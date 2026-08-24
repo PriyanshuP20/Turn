@@ -244,16 +244,28 @@ fun GameScreen(
                                     .padding(horizontal = 20.dp)
                                     .pointerInput(awaitingSettle) {
                                         if (awaitingSettle) return@pointerInput
+                                        var totalX = 0f
+                                        var totalY = 0f
+                                        var triggered = false
                                         detectDragGestures(
+                                            onDragStart = {
+                                                totalX = 0f
+                                                totalY = 0f
+                                                triggered = false
+                                            },
                                             onDragEnd = {},
                                             onDragCancel = {},
                                         ) { change, dragAmount ->
                                             change.consume()
-                                            val (dx, dy) = dragAmount
-                                             if (abs(dx) > swipeThresholdPx || abs(dy) > swipeThresholdPx) {
-                                                 val clockwise = if (abs(dx) > abs(dy)) dx > 0 else dy > 0
-                                                 soundManager.rotate(clockwise)
-                                                 viewModel.onAction(
+                                            if (triggered) return@detectDragGestures
+                                            totalX += dragAmount.x
+                                            totalY += dragAmount.y
+                                            if (abs(totalX) > swipeThresholdPx || abs(totalY) > swipeThresholdPx) {
+                                                triggered = true
+                                                val clockwise =
+                                                    if (abs(totalX) > abs(totalY)) totalX > 0 else totalY > 0
+                                                soundManager.rotate(clockwise)
+                                                viewModel.onAction(
                                                     if (clockwise) {
                                                         GameAction.RotateClockwise
                                                     } else {
