@@ -173,3 +173,44 @@ walls, PvP. Do not add these.
 3. **#6 Sign-in** (Anonymous-first)
 4. **#2 Cloud save**
 5. **#3 Community levels** → **#4 Ratings** (biggest scope, do last)
+
+---
+
+## PRD Tab 2 — Deferred Experimental Mechanics
+
+Implemented already from that tab: What If? mode, Time-Rewind, ghost
+solution, Solution Cinema, Puzzle Seeds (+ seed entry), Sandbox/LAB,
+Automatic Difficulty Rating, Puzzle DNA, Thinking Style, Mirror / Hidden
+Walls / Fog / Memory challenge modifiers, orientation Doors, unlockable
+world themes, Puzzle Photography, challenge share.
+
+**Deferred — each is a physics-engine overhaul** (PhysicsEngine.kt +
+LevelParser + PuzzleBoard rendering + solver state key). Roughly 1–2 weeks
+each to do well:
+
+| Idea | PRD ref | Note |
+|---|---|---|
+| Reverse Mode | #11 | Needs inverse-physics solver |
+| Frozen Objects | #13 | New object type in engine + solver key |
+| Magnetic Balls | #14 | Pairwise forces break the uniform-gravity model |
+| Portals | #15 | Teleport rules + orientation semantics |
+| Magnets | #16 | Same as magnetic balls |
+| Wind | #17 | Per-cell directional force |
+| Liquid | #18 | Cellular-automation fluid — biggest overhaul |
+| Fire | #19 | Spread simulation + time pressure |
+| Ice / Friction | #20–21 | Requires friction model (balls currently roll to walls) |
+| Time-Dependent Gravity | #22 | Ticks conflict with the deterministic engine |
+| Gravity Zones | #23 | Per-region gravity vectors |
+| Gravity Well / Orbitals | #24–25 | Point attractors + orbital integration |
+| Breakable Walls / Momentum / Bounce | #26–28 | Momentum model |
+| Ball Relationships | #29 | Per-ball physics profiles |
+| Moving Walls | #32 | Board mutation semantics + solver support |
+| Lock & Key / Numbered Rotation | #33–34 | State-carrying tiles |
+| Deception Levels | #41 | Conflicts with the fair-play design pillar |
+| Daily Global Puzzle | #48 | Backend — see Daily Leaderboard above |
+| Personal Best Ghost | #49 | Partially covered by Watch Replay |
+| Dynamic App Icon | #44 | Native Android work, no backend |
+
+If adding any of these, keep the PRD's north star: *"I rotate a tiny
+physical world and predict what happens"* — every mechanic must stay
+deterministic and solver-friendly.

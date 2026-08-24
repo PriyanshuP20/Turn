@@ -87,6 +87,9 @@ fun PuzzleBoard(
     rotation: BoardRotation,
     modifier: Modifier = Modifier,
     highlightBallId: String? = null,
+    wallsHidden: Boolean = false,
+    fog: Boolean = false,
+    contentsHidden: Boolean = false,
 ) {
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
@@ -214,6 +217,9 @@ fun PuzzleBoard(
                 pulsePhase = pulsePhase,
                 highlightBallId = highlightBallId,
                 highContrast = highContrast,
+                wallsHidden = wallsHidden && rotation == BoardRotation.DEG_0,
+                contentsHidden = contentsHidden,
+                fog = fog,
             )
         }
 
@@ -249,6 +255,9 @@ private fun DrawScope.drawWorld(
     pulsePhase: Float,
     highlightBallId: String?,
     highContrast: Boolean,
+    wallsHidden: Boolean,
+    contentsHidden: Boolean,
+    fog: Boolean,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -316,51 +325,97 @@ private fun DrawScope.drawWorld(
             )
         }
 
-        // Holes: deep voids.
-        for (tile in board.tiles) {
-            if (tile.type != TileType.HOLE) continue
-            drawHole(tile.position.column * cell, tile.position.row * cell, cell)
+        // Holes: deep voids (hidden in memory mode until revealed).
+        if (!contentsHidden) {
+            for (tile in board.tiles) {
+                if (tile.type != TileType.HOLE) continue
+                drawHole(tile.position.column * cell, tile.position.row * cell, cell)
+            }
         }
 
         // Targets under balls.
-        for (target in targets) {
-            drawTarget(target, cell, pulsePhase, highContrast)
+        if (!contentsHidden) {
+            for (target in targets) {
+                drawTarget(target, cell, pulsePhase, highContrast)
+            }
         }
 
-        // Walls: stone blocks belonging to the world.
+        // Walls: stone blocks belonging to the world. Hidden-wall challenges
+        // reveal them only on horizontal gravities (doc: "Hidden World").
+        val wallAlpha = if (wallsHidden) 0.12f else 1f
+        if (wallAlpha < 1f) {
+            drawIntoCanvas { canvas ->
+                val paint = Paint()
+                paint.asFrameworkPaint().alpha = (wallAlpha * 255).toInt()
+                canvas.saveLayer(Rect(Offset.Zero, size), paint)
+            }
+        }
         for (tile in board.tiles) {
             if (tile.type != TileType.WALL) continue
             drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast)
         }
+        if (wallAlpha < 1f) {
+            drawIntoCanvas { it.restore() }
+        }
 
-        // Hint highlight: pulsing ring under the relevant ball.
-        if (highlightBallId != null) {
-            val end = ballEnds[highlightBallId]
-            if (end != null) {
-                val haloPulse = 0.5f + 0.5f * pulsePhase
-                drawCircle(
-                    color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
-                    radius = cell * (0.42f + 0.04f * haloPulse),
-                    center = Offset(
-                        end.x * cell + cell / 2,
-                        end.y * cell + cell / 2,
-                    ),
-                    style = Stroke(width = cell * 0.06f),
+        if (!contentsHidden) {
+            // Hint highlight: pulsing ring under the relevant ball.
+            if (highlightBallId != null) {
+                val end = ballEnds[highlightBallId]
+                if (end != null) {
+                    val haloPulse = 0.5f + 0.5f * pulsePhase
+                    drawCircle(
+                        color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
+                        radius = cell * (0.42f + 0.04f * haloPulse),
+                        center = Offset(
+                            end.x * cell + cell / 2,
+                            end.y * cell + cell / 2,
+                        ),
+                        style = Stroke(width = cell * 0.06f),
+                    )
+                }
+            }
+
+            // Balls last: they are the brightest interactive elements.
+            val eased = FastOutSlowInEasing.transform(travel)
+            for (ball in balls) {
+                val end = ballEnds[ball.id]
+                    ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                val start = ballStarts[ball.id] ?: end
+                val pos = Offset(
+                    start.x + (end.x - start.x) * eased,
+                    start.y + (end.y - start.y) * eased,
                 )
+                drawBall(pos, ball.color, cell, appear, highContrast)
             }
         }
 
-        // Balls last: they are the brightest interactive elements.
-        val eased = FastOutSlowInEasing.transform(travel)
-        for (ball in balls) {
-            val end = ballEnds[ball.id]
-                ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
-            val start = ballStarts[ball.id] ?: end
-            val pos = Offset(
-                start.x + (end.x - start.x) * eased,
-                start.y + (end.y - start.y) * eased,
-            )
-            drawBall(pos, ball.color, cell, appear, highContrast)
+        // Fog of war (doc: "Fog of War"): dim the world except around balls.
+        if (fog) {
+            drawIntoCanvas { canvas ->
+                val fogPaint = Paint().asFrameworkPaint().apply {
+                    color = android.graphics.Color.argb(215, 11, 15, 30)
+                }
+                canvas.nativeCanvas.drawRect(
+                    0f, 0f, size.width, size.height,
+                    fogPaint,
+                )
+                val clear = Paint().asFrameworkPaint().apply {
+                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+                }
+                val cellW = size.width / board.columns.coerceAtLeast(1)
+                val cellH = size.height / board.rows.coerceAtLeast(1)
+                balls.forEach { ball ->
+                    val end = ballEnds[ball.id]
+                        ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                    canvas.nativeCanvas.drawCircle(
+                        end.x * cellW + cellW / 2,
+                        end.y * cellH + cellH / 2,
+                        cellW * 1.9f,
+                        clear,
+                    )
+                }
+            }
         }
     }
 }

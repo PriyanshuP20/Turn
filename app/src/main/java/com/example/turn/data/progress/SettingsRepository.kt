@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,6 +21,7 @@ class SettingsRepository(private val context: Context) {
         val rotateHintSeen = booleanPreferencesKey("rotate_hint_seen")
         val reducedMotion = booleanPreferencesKey("reduced_motion")
         val highContrast = booleanPreferencesKey("high_contrast")
+        val theme = stringPreferencesKey("theme")
     }
 
     val soundEnabled: Flow<Boolean> = context.settingsStore.data.map { it[Keys.soundEnabled] ?: true }
@@ -30,6 +32,9 @@ class SettingsRepository(private val context: Context) {
     val rotateHintSeen: Flow<Boolean> = context.settingsStore.data.map { it[Keys.rotateHintSeen] ?: false }
     val reducedMotion: Flow<Boolean> = context.settingsStore.data.map { it[Keys.reducedMotion] ?: false }
     val highContrast: Flow<Boolean> = context.settingsStore.data.map { it[Keys.highContrast] ?: false }
+
+    /** Background world theme: midnight / aurora / sunset (doc: "Board Collectibles"). */
+    val theme: Flow<String> = context.settingsStore.data.map { it[Keys.theme] ?: "midnight" }
 
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.soundEnabled] = enabled }
@@ -53,5 +58,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHighContrast(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.highContrast] = enabled }
+    }
+
+    suspend fun setTheme(theme: String) {
+        context.settingsStore.edit { it[Keys.theme] = theme }
     }
 }

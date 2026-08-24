@@ -25,12 +25,30 @@ import androidx.compose.animation.core.tween
 /**
  * Deep midnight-indigo backdrop with two almost imperceptible ambient glows
  * drifting over 15-20s (doc §42 "Background"). Every screen composes this.
+ * Unlockable world themes recolor the gradient (doc: "Board Collectibles").
  */
 @Composable
 fun TurnBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val theme = LocalBackgroundTheme.current
+    val topColor = when (theme) {
+        "aurora" -> Color(0xFF0B2230)
+        "sunset" -> Color(0xFF2B1533)
+        else -> Color(0xFF171C32)
+    }
+    val glowA = when (theme) {
+        "aurora" -> Mint.copy(alpha = 0.10f)
+        "sunset" -> Color(0xFFFF8A65).copy(alpha = 0.10f)
+        else -> Violet.copy(alpha = 0.10f)
+    }
+    val glowB = when (theme) {
+        "aurora" -> Violet.copy(alpha = 0.08f)
+        "sunset" -> Gold.copy(alpha = 0.08f)
+        else -> Cyan.copy(alpha = 0.07f)
+    }
+
     val reducedMotion = LocalReducedMotion.current
     val transition = rememberInfiniteTransition(label = "ambient")
 
@@ -57,27 +75,27 @@ fun TurnBackground(
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF171C32), Night),
+                    colors = listOf(topColor, Night),
                 ),
             )
 
             drawIntoCanvas { canvas ->
                 val glowPaint = Paint()
-                // Soft violet glow, upper area.
+                // Soft glow, upper area.
                 drawGlow(
                     canvas = canvas,
                     paint = glowPaint,
                     center = Offset(size.width * (0.28f + driftA), size.height * 0.18f),
                     radius = size.width * 0.75f,
-                    color = Violet.copy(alpha = 0.10f),
+                    color = glowA,
                 )
-                // Soft cyan glow, lower area.
+                // Soft glow, lower area.
                 drawGlow(
                     canvas = canvas,
                     paint = glowPaint,
                     center = Offset(size.width * (0.78f + (driftB - 1f)), size.height * 0.86f),
                     radius = size.width * 0.65f,
-                    color = Cyan.copy(alpha = 0.07f),
+                    color = glowB,
                 )
             }
         }

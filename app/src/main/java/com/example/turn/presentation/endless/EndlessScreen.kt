@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +30,8 @@ import com.example.turn.app.PendingGame
 import com.example.turn.app.turnApp
 import com.example.turn.data.endless.EndlessRepository
 import com.example.turn.domain.generate.LevelGenerator
+import com.example.turn.domain.generate.SeedCodec
+import com.example.turn.ui.theme.Coral
 import com.example.turn.ui.theme.Gold
 import com.example.turn.ui.theme.Mint
 import com.example.turn.ui.theme.Mist
@@ -56,6 +61,27 @@ fun EndlessScreen(
 
     val bestRun by endlessRepository.bestRun.collectAsState(initial = 0)
     var generating by remember { mutableStateOf(false) }
+    var seedInput by remember { mutableStateOf("") }
+    var seedError by remember { mutableStateOf(false) }
+
+    fun startRun(seed: Long, difficulty: Int) {
+        generating = true
+        soundManager.tap()
+        scope.launch {
+            PendingGame.endlessDifficulty = difficulty
+            val level = withContext(Dispatchers.Default) {
+                LevelGenerator().generate(seed = seed, difficulty = difficulty)
+            }
+            if (level != null) {
+                PendingGame.level = level.copy(id = "endless")
+                PendingGame.challenge = null
+                PendingGame.seedCode = SeedCodec.encode(seed)
+                onPlayClick()
+            } else {
+                generating = false
+            }
+        }
+    }
 
     TurnBackground {
         Column(
@@ -148,26 +174,66 @@ fun EndlessScreen(
                             indication = null,
                             enabled = !generating,
                         ) {
-                            generating = true
-                            soundManager.tap()
-                            scope.launch {
-                                PendingGame.endlessDifficulty = 1
-                                val level = withContext(Dispatchers.Default) {
-                                    LevelGenerator().generate(
-                                        seed = System.currentTimeMillis(),
-                                        difficulty = 1,
-                                    )
-                                }
-                                if (level != null) {
-                                    PendingGame.level = level.copy(id = "endless")
-                                    PendingGame.challenge = null
-                                    onPlayClick()
-                                } else {
-                                    generating = false
-                                }
-                            }
+                            startRun(seed = System.currentTimeMillis(), difficulty = 1)
                         }
                         .padding(vertical = 16.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Puzzle seeds (doc: "Puzzle Seeds"): play a shared code.
+            var seedField by remember { mutableStateOf(seedInput) }
+            OutlinedTextField(
+                value = seedField,
+                onValueChange = {
+                    seedField = it.uppercase().take(10)
+                    seedInput = it
+                    seedError = false
+                },
+                singleLine = true,
+                isError = seedError,
+                placeholder = { Text("ENTER SEED · e.g. 8F29K", color = Mist.copy(alpha = 0.6f)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Violet,
+                    unfocusedBorderColor = Mist.copy(alpha = 0.4f),
+                    cursorColor = Violet,
+                    errorBorderColor = Coral,
+                    focusedTextColor = Snow,
+                    unfocusedTextColor = Snow,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val seedInteraction = rememberPressInteraction()
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = NightElevated.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressScale(seedInteraction),
+            ) {
+                Text(
+                    text = "PLAY SEED",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Snow,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = seedInteraction,
+                            indication = null,
+                            enabled = !generating,
+                        ) {
+                            val seed = SeedCodec.decode(seedInput)
+                            if (seed == null) {
+                                seedError = true
+                            } else {
+                                startRun(seed = seed, difficulty = 3)
+                            }
+                        }
+                        .padding(vertical = 13.dp),
                 )
             }
 

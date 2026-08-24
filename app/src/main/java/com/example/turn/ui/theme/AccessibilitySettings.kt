@@ -10,5 +10,8 @@ val LocalReducedMotion = staticCompositionLocalOf { false }
 
 val LocalHighContrast = staticCompositionLocalOf { false }
 
+/** Unlockable background world (doc: "Board Collectibles"): midnight / aurora / sunset. */
+val LocalBackgroundTheme = staticCompositionLocalOf { "midnight" }
+
 /** Motion duration honoring the reduced-motion preference. */
 fun motionMillis(baseMs: Int, reducedMotion: Boolean): Int = if (reducedMotion) 1 else baseMs

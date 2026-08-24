@@ -166,6 +166,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 onSaved = {
                     navController.popBackStack(Routes.CUSTOM, inclusive = false)
                 },
+                onPlayInLab = {
+                    navController.navigate(Routes.game("sandbox"))
+                },
                 onBackClick = {
                     navController.popBackStack()
                 },

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +64,7 @@ import com.example.turn.data.progress.ProgressRepository
 import com.example.turn.data.progress.SettingsRepository
 import com.example.turn.data.progress.StatsRepository
 import com.example.turn.domain.generate.LevelGenerator
+import com.example.turn.domain.generate.SeedCodec
 import com.example.turn.domain.model.GameStatus
 import com.example.turn.domain.model.Rotation
 import com.example.turn.presentation.game.components.PuzzleBoard
@@ -88,7 +91,7 @@ import kotlin.math.abs
 private const val SWIPE_THRESHOLD_DP = 50
 
 /** Where the current level came from; drives win behavior (doc §product map). */
-private enum class GameMode { CAMPAIGN, DAILY, ENDLESS, CUSTOM }
+private enum class GameMode { CAMPAIGN, DAILY, ENDLESS, CUSTOM, SANDBOX }
 
 @Composable
 fun GameScreen(
@@ -122,6 +125,7 @@ fun GameScreen(
     val mode = when {
         levelId == "daily" -> GameMode.DAILY
         levelId == "endless" -> GameMode.ENDLESS
+        levelId == "sandbox" -> GameMode.SANDBOX
         levelId.startsWith("custom") -> GameMode.CUSTOM
         else -> GameMode.CAMPAIGN
     }
@@ -132,6 +136,21 @@ fun GameScreen(
     // Replay player (doc: "Replay", "Ghost Solution").
     var replayMoves by remember { mutableStateOf<List<Rotation>?>(null) }
     var replayLabel by remember { mutableStateOf("") }
+
+    // Memory challenge: 2s preview, then the board contents hide until settle.
+    var memoryRevealed by remember { mutableStateOf(true) }
+    LaunchedEffect(levelId, challenge) {
+        if (challenge == Challenge.MEMORY) {
+            memoryRevealed = true
+            delay(2000)
+            memoryRevealed = false
+        }
+    }
+
+    LaunchedEffect(levelId) {
+        viewModel.setMirror(challenge == Challenge.MIRROR)
+        viewModel.setSandbox(mode == GameMode.SANDBOX || PendingGame.sandbox)
+    }
 
     // Input is locked while the board rotates and balls settle, then released.
     // Keyed on moveCount so it recovers even when the status value repeats.
@@ -207,7 +226,7 @@ fun GameScreen(
                 achievementRepository.onEndlessSolved(endlessSolvedThisRun)
             }
 
-            GameMode.CUSTOM -> Unit
+            GameMode.CUSTOM, GameMode.SANDBOX -> Unit
         }
     }
 
@@ -232,7 +251,7 @@ fun GameScreen(
                 }
             }
 
-            GameMode.DAILY, GameMode.ENDLESS -> {
+            GameMode.DAILY, GameMode.ENDLESS, GameMode.SANDBOX -> {
                 val level = PendingGame.level
                 if (level != null) {
                     viewModel.loadLevel(0, level.toGameState())
@@ -274,6 +293,9 @@ fun GameScreen(
     }
 
     TurnBackground {
+        // Solution Cinema (doc: "Solution Cinema"): the UI vanishes while a
+        // recorded/optimal run plays itself.
+        val cinema = replayMoves != null
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -283,14 +305,15 @@ fun GameScreen(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Minimal top bar: back - level - menu.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                AnimatedVisibility(visible = !cinema) {
+                    // Minimal top bar: back - level - menu.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     CircleIconButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
@@ -330,31 +353,45 @@ fun GameScreen(
                             },
                         )
                     }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                AnimatedVisibility(visible = !cinema) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = if (state.maxTurns > 0) {
-                        "${turnLabel(state.moveCount)}  ·  MAX ${state.maxTurns}"
-                    } else {
-                        turnLabel(state.moveCount)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Violet,
-                )
+                        Text(
+                            text = if (state.maxTurns > 0) {
+                                "${turnLabel(state.moveCount)}  ·  MAX ${state.maxTurns}"
+                            } else {
+                                turnLabel(state.moveCount)
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Violet,
+                        )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                        if (mode == GameMode.ENDLESS && PendingGame.seedCode != null) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "SEED: ${PendingGame.seedCode}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Mist,
+                            )
+                        }
 
-                TurnHistoryStrip(
-                    history = state.moveHistory,
-                    modifier = Modifier.height(18.dp),
-                )
+                        Spacer(modifier = Modifier.height(4.dp))
 
-                HintPanel(
-                    hintText = state.hintText,
-                    hintSolution = state.hintSolution,
-                )
+                        TurnHistoryStrip(
+                            history = state.moveHistory,
+                            modifier = Modifier.height(18.dp),
+                        )
+
+                        HintPanel(
+                            hintText = state.hintText,
+                            hintSolution = state.hintSolution,
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -389,6 +426,9 @@ fun GameScreen(
                                 targets = state.targets,
                                 rotation = state.rotation,
                                 highlightBallId = state.highlightedBallId,
+                                wallsHidden = challenge == Challenge.HIDDEN_WALLS,
+                                fog = challenge == Challenge.FOG,
+                                contentsHidden = challenge == Challenge.MEMORY && !memoryRevealed && !awaitingSettle,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -473,6 +513,7 @@ fun GameScreen(
                         }
 
                         // Bottom controls: subtle, board is the hero.
+                        AnimatedVisibility(visible = !cinema) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -486,6 +527,13 @@ fun GameScreen(
                                 enabled = state.isUndoAvailable &&
                                     state.status == GameStatus.PLAYING &&
                                     challenge != Challenge.NO_UNDO,
+                                // Hold to rewind through history (doc: "Time-Rewind").
+                                holdRepeat = {
+                                    if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
+                                        soundManager.undo()
+                                        viewModel.onAction(GameAction.Undo)
+                                    }
+                                },
                                 onClick = {
                                     awaitingSettle = false
                                     soundManager.undo()
@@ -516,6 +564,7 @@ fun GameScreen(
                                 )
                             }
                         }
+                        }
                     }
 
                     else -> {
@@ -524,7 +573,7 @@ fun GameScreen(
                 }
             }
 
-            OverlayAnimated(visible = state.isWon) {
+            OverlayAnimated(visible = state.isWon && !state.experimental) {
                 WinOverlay(
                     moveCount = state.moveCount,
                     stars = state.earnedStars,
@@ -546,6 +595,7 @@ fun GameScreen(
                                 val level = LevelGenerator().generate(seed, PendingGame.endlessDifficulty)
                                 if (level != null) {
                                     PendingGame.level = level.copy(id = "endless")
+                                    PendingGame.seedCode = SeedCodec.encode(seed)
                                     awaitingSettle = false
                                     viewModel.loadLevel(0, level.toGameState())
                                 }
@@ -558,6 +608,14 @@ fun GameScreen(
                         soundManager.tap()
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
+                    },
+                    onExperiment = if (mode != GameMode.ENDLESS) {
+                        {
+                            soundManager.tap()
+                            viewModel.beginExperiment()
+                        }
+                    } else {
+                        null
                     },
                     onWatchReplay = if (mode == GameMode.CAMPAIGN) {
                         {
@@ -575,7 +633,7 @@ fun GameScreen(
                     } else {
                         null
                     },
-                    onShowOptimal = if (mode == GameMode.CAMPAIGN || mode == GameMode.DAILY || mode == GameMode.CUSTOM) {
+                    onShowOptimal = if (mode != GameMode.SANDBOX) {
                         {
                             soundManager.tap()
                             val solution = viewModel.optimalSolution()
@@ -610,6 +668,7 @@ fun GameScreen(
                                 )
                                 if (level != null) {
                                     PendingGame.level = level.copy(id = "endless")
+                                    PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
                                     awaitingSettle = false
                                     viewModel.loadLevel(0, level.toGameState())
                                 } else {
@@ -624,6 +683,44 @@ fun GameScreen(
                         }
                     },
                 )
+            }
+
+            // "What If?" mode bar (doc: "What If? Mode").
+            AnimatedVisibility(visible = state.experimental) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Violet.copy(alpha = 0.9f),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 24.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = "EXPERIMENTING",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Snow,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        val doneInteraction = rememberPressInteraction()
+                        Text(
+                            text = "DONE",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Snow,
+                            modifier = Modifier
+                                .pressScale(doneInteraction)
+                                .clickable(
+                                    interactionSource = doneInteraction,
+                                    indication = null,
+                                ) {
+                                    soundManager.tap()
+                                    viewModel.endExperiment()
+                                },
+                        )
+                    }
+                }
             }
         }
     }
@@ -767,6 +864,7 @@ private fun WinOverlay(
     nextLabel: String = "NEXT LEVEL",
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
+    onExperiment: (() -> Unit)? = null,
     onWatchReplay: (() -> Unit)? = null,
     onShowOptimal: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
@@ -827,6 +925,9 @@ private fun WinOverlay(
             Spacer(modifier = Modifier.height(10.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (onExperiment != null) {
+                    OverlayLink("Experiment", onExperiment)
+                }
                 if (onWatchReplay != null) {
                     OverlayLink("Watch replay", onWatchReplay)
                 }
@@ -863,11 +964,12 @@ private fun OverlayLink(
     )
 }
 
-/** Share card (doc: "Share Result"): the solution sequence is the hook. */
+/** Share card (doc: "Share Result", "Can You Beat This?"): board image + solution. */
 private fun shareResult(context: android.content.Context, state: GameUiState, mode: GameMode) {
     val title = when (mode) {
         GameMode.DAILY -> "TURN Daily #${state.levelNumber}"
         GameMode.ENDLESS -> "TURN Endless"
+        GameMode.SANDBOX -> "TURN Lab"
         GameMode.CUSTOM -> "TURN Custom"
         else -> "TURN Level %02d".format(state.levelNumber)
     }
@@ -875,11 +977,45 @@ private fun shareResult(context: android.content.Context, state: GameUiState, mo
         .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
         .joinToString(" ")
     val stars = "★".repeat(state.earnedStars) + "☆".repeat(3 - state.earnedStars)
+    val challengeLine = when (mode) {
+        GameMode.ENDLESS -> PendingGame.seedCode?.let { "Can you beat this? Seed: $it" }
+        else -> null
+    }
     val text = buildString {
         appendLine(title)
         appendLine("Solved in ${turnLabel(state.moveCount)} $stars")
         if (arrows.isNotEmpty()) appendLine(arrows)
+        challengeLine?.let { appendLine(it) }
     }
+
+    // Puzzle Photography: attach a rendered board image when possible.
+    val board = state.board
+    if (board != null) {
+        runCatching {
+            val bitmap = com.example.turn.ui.share.BoardImageRenderer.render(
+                board = board,
+                balls = state.objects.filterIsInstance<com.example.turn.domain.model.Ball>(),
+                targets = state.targets,
+                solution = state.moveHistory,
+                title = title,
+            )
+            val file = com.example.turn.ui.share.BoardImageRenderer.saveToCache(
+                context, bitmap, "turn_share.png",
+            )
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file,
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                putExtra(android.content.Intent.EXTRA_TEXT, text)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(android.content.Intent.createChooser(intent, "Share result"))
+            return
+        }
+    }
+
     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(android.content.Intent.EXTRA_TEXT, text)
@@ -990,8 +1126,21 @@ private fun ControlButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     accent: Boolean = false,
+    holdRepeat: (() -> Unit)? = null,
 ) {
     val interaction = rememberPressInteraction()
+    val pressed by interaction.collectIsPressedAsState()
+
+    // Time-Rewind: holding the button keeps rewinding through history.
+    LaunchedEffect(pressed, holdRepeat) {
+        if (!pressed || holdRepeat == null || !enabled) return@LaunchedEffect
+        delay(420)
+        while (true) {
+            holdRepeat()
+            delay(300)
+        }
+    }
+
     Surface(
         shape = CircleShape,
         color = when {

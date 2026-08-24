@@ -2,6 +2,7 @@ package com.example.turn.domain.engine
 
 import com.example.turn.domain.model.Ball
 import com.example.turn.domain.model.Board
+import com.example.turn.domain.model.BoardRotation
 import com.example.turn.domain.model.Direction
 import com.example.turn.domain.model.GameObject
 import com.example.turn.domain.model.GameState
@@ -35,7 +36,7 @@ class PhysicsEngine {
 
         val desiredMovements = mutableMapOf<String, Position>()
         for (ball in balls) {
-            val nextPos = calculateNextPosition(ball, gravity, state.board, state.objects)
+            val nextPos = calculateNextPosition(ball, gravity, state.board, state.objects, state.rotation)
             if (nextPos != ball.position) {
                 desiredMovements[ball.id] = nextPos
             }
@@ -79,6 +80,7 @@ class PhysicsEngine {
         direction: Direction,
         board: Board,
         objects: List<GameObject>,
+        rotation: BoardRotation,
     ): Position {
         var pos = ball.position
         while (true) {
@@ -94,6 +96,13 @@ class PhysicsEngine {
             val tile = board.tileAt(next) ?: return pos
             when (tile.type) {
                 TileType.WALL -> return pos
+                // Orientation-conditional doors (doc: "Conditional Objects"):
+                // closed on horizontal gravities, open on vertical.
+                TileType.DOOR -> if (rotation == BoardRotation.DEG_90 ||
+                    rotation == BoardRotation.DEG_270
+                ) {
+                    return pos
+                }
                 TileType.HOLE -> return next
                 else -> Unit
             }

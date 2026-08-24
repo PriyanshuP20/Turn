@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,6 +28,7 @@ import com.example.turn.data.progress.ProgressRepository
 import com.example.turn.data.progress.StatsRepository
 import com.example.turn.ui.theme.Mint
 import com.example.turn.ui.theme.Mist
+import com.example.turn.ui.theme.NightElevated
 import com.example.turn.ui.theme.Snow
 import com.example.turn.ui.theme.TurnBackground
 import com.example.turn.ui.theme.Violet
@@ -64,6 +67,16 @@ fun StatsScreen(
         clockwise == 0 && counterClockwise == 0 -> "—"
         clockwise >= counterClockwise -> "↻ Clockwise"
         else -> "↺ Counter-clockwise"
+    }
+
+    // Playful thinking style (doc: "Thinking Style").
+    val style = when {
+        levelsSolved == 0 -> "THE NEWCOMER 🌱" to "Every world starts with one turn."
+        perfectRate >= 60 -> "THE PLANNER 🧠" to "You usually think several rotations ahead."
+        counterClockwise > clockwise * 2 -> "THE REBEL 🌀" to "You take the road less rotated."
+        clockwise > counterClockwise * 2 -> "THE MACHINE ⚙️" to "Clockwise efficiency, always."
+        perfectRate in 1..29 -> "THE EXPLORER 🧭" to "You wander, you wonder, you win."
+        else -> "THE TURNER 🔄" to "Balanced, steady, unstoppable."
     }
 
     TurnBackground {
@@ -115,6 +128,36 @@ fun StatsScreen(
             StatRow("Total turns", "$totalTurns")
             StatRow("Most used rotation", favoriteRotation)
             StatRow("Perfect rate", "$perfectRate%")
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = NightElevated.copy(alpha = 0.85f),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "YOUR PUZZLE STYLE",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Violet,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = style.first,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Mint,
+                    )
+                    Text(
+                        text = style.second,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Mist,
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(26.dp))
 

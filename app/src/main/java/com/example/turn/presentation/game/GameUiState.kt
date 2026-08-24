@@ -29,6 +29,7 @@ data class GameUiState(
     val highlightedBallId: String? = null,
     val usedUndo: Boolean = false,
     val maxTurns: Int = -1,
+    val experimental: Boolean = false,
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

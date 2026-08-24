@@ -7,6 +7,7 @@ import com.example.turn.domain.engine.GameEngine
 import com.example.turn.domain.model.GameState
 import com.example.turn.domain.model.GameStatus
 import com.example.turn.domain.model.Rotation
+import com.example.turn.domain.model.mirroredHorizontally
 import com.example.turn.domain.solver.LevelSolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,10 +35,50 @@ class GameViewModel(
     private var moveHistory: List<Rotation> = emptyList()
     private var usedUndo: Boolean = false
     private var maxTurns: Int = -1
+    private var mirror: Boolean = false
+    private var sandbox: Boolean = false
+    private var solvedState: GameState? = null
 
     /** Challenge: fail the level once more than [max] turns are used. */
     fun setMaxTurns(max: Int) {
         maxTurns = max
+    }
+
+    /** Challenge: the world reflects horizontally after every rotation. */
+    fun setMirror(enabled: Boolean) {
+        mirror = enabled
+    }
+
+    /** Sandbox/LAB: physics toy — no win/fail transitions, no recording. */
+    fun setSandbox(enabled: Boolean) {
+        sandbox = enabled
+    }
+
+    /**
+     * "What If?" mode (doc: "What If? Mode"): after solving, keep rotating
+     * the solved world freely. Falls snap back to the solved state.
+     */
+    fun beginExperiment() {
+        val current = currentState ?: return
+        if (current.status != GameStatus.WON) return
+        solvedState = current
+        currentState = current
+        _uiState.value = _uiState.value.copy(
+            status = GameStatus.PLAYING,
+            experimental = true,
+            isUndoAvailable = false,
+        )
+    }
+
+    fun endExperiment() {
+        val solved = solvedState ?: return
+        currentState = solved
+        _uiState.value = _uiState.value.copy(
+            status = GameStatus.WON,
+            experimental = false,
+            objects = solved.objects,
+            rotation = solved.rotation,
+        )
     }
 
     /** Optimal solution from the untouched start state (doc: "Ghost Solution"). */
@@ -52,6 +93,7 @@ class GameViewModel(
         moveHistory = emptyList()
         usedUndo = false
         maxTurns = -1
+        solvedState = null
         _uiState.value = state.toUiState(levelId = state.levelId, levelNumber = levelNumber)
             .copy(optimalMoves = levelSolver.solve(state).optimalMoves)
     }
@@ -170,12 +212,40 @@ class GameViewModel(
     }
 
     private fun applyRotation(current: GameState, rotation: Rotation, ui: GameUiState) {
-        if (current.status != GameStatus.PLAYING) return
+        // Experiment/sandbox: the world keeps turning after victory.
+        val experimenting = ui.experimental || sandbox
+        if (current.status != GameStatus.PLAYING && !experimenting) return
+        if (current.status == GameStatus.WON && !experimenting) return
 
         val result = gameEngine.rotate(current, rotation)
-        currentState = result.state
+        var state = result.state
+        if (mirror && state.status != GameStatus.FAILED) {
+            state = state.mirroredHorizontally()
+        }
+
+        // Experiment/sandbox: falls snap back instead of ending the run.
+        if (experimenting && state.status == GameStatus.FAILED) {
+            val anchor = solvedState ?: initialState ?: return
+            currentState = anchor
+            moveHistory = if (sandbox) emptyList() else moveHistory
+            _uiState.value = anchor.toUiState(ui.levelId, ui.levelNumber)
+                .copy(
+                    optimalMoves = ui.optimalMoves,
+                    moveHistory = moveHistory,
+                    status = GameStatus.PLAYING,
+                    experimental = ui.experimental,
+                )
+            return
+        }
+
+        // Sandbox never transitions to WON — it is a physics toy.
+        if (sandbox && state.status == GameStatus.WON) {
+            state = state.copy(status = GameStatus.PLAYING)
+        }
+
+        currentState = state
         moveHistory = moveHistory + rotation
-        val newUi = result.state.toUiState(ui.levelId, ui.levelNumber)
+        val newUi = state.toUiState(ui.levelId, ui.levelNumber)
             .copy(
                 levelName = ui.levelName,
                 optimalMoves = ui.optimalMoves,
@@ -186,17 +256,27 @@ class GameViewModel(
                 highlightedBallId = null,
                 usedUndo = usedUndo,
                 maxTurns = maxTurns,
+                experimental = ui.experimental,
             )
 
         when {
-            result.state.status == GameStatus.WON -> {
-                val stars = calculateStars(result.state.moveCount, ui.optimalMoves)
+            sandbox -> _uiState.value = newUi
+
+            state.status == GameStatus.WON && ui.experimental -> {
+                // Experiment win: solvedState stays anchored; no re-recording.
+                solvedState = state
+                _uiState.value = newUi.copy(earnedStars = ui.earnedStars)
+            }
+
+            state.status == GameStatus.WON -> {
+                val stars = calculateStars(state.moveCount, ui.optimalMoves)
+                solvedState = state
                 _uiState.value = newUi.copy(earnedStars = stars)
-                recordWin(ui.levelId, result.state.moveCount, stars)
+                recordWin(ui.levelId, state.moveCount, stars)
             }
 
             // Challenge: turn limit exhausted without solving.
-            maxTurns > 0 && result.state.moveCount > maxTurns -> {
+            maxTurns > 0 && state.moveCount > maxTurns -> {
                 _uiState.value = newUi.copy(status = GameStatus.FAILED)
             }
 
