@@ -42,6 +42,7 @@ private const val TOTAL_LEVELS = 30
 @Composable
 fun StatsScreen(
     onBackClick: () -> Unit,
+    onAchievementsClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val progressRepository = remember(context) { ProgressRepository(context) }
@@ -114,6 +115,24 @@ fun StatsScreen(
             StatRow("Total turns", "$totalTurns")
             StatRow("Most used rotation", favoriteRotation)
             StatRow("Perfect rate", "$perfectRate%")
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            val achievementsInteraction = rememberPressInteraction()
+            Text(
+                text = "🏆  ACHIEVEMENTS",
+                style = MaterialTheme.typography.titleMedium,
+                color = Violet,
+                modifier = Modifier
+                    .pressScale(achievementsInteraction)
+                    .clickable(
+                        interactionSource = achievementsInteraction,
+                        indication = null,
+                    ) {
+                        soundManager.tap()
+                        onAchievementsClick()
+                    },
+            )
 
             Spacer(modifier = Modifier.weight(1f))
         }

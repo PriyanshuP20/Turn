@@ -28,7 +28,8 @@ class LevelAssetsTest {
     @Test
     fun `thirty level files are shipped`() {
         val files = levelFiles()
-        assertEquals(30, files.size)
+        // 30 campaign levels + the secret "THE VOID" (level_031).
+        assertEquals(31, files.size)
     }
 
     @Test

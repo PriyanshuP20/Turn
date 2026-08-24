@@ -23,6 +23,18 @@ class ProgressRepository(private val context: Context) {
     private fun levelCompletedKey(levelId: String) = stringPreferencesKey("${levelId}_completed")
     private fun levelBestMovesKey(levelId: String) = intPreferencesKey("${levelId}_best_moves")
     private fun levelStarsKey(levelId: String) = intPreferencesKey("${levelId}_stars")
+    private fun levelReplayKey(levelId: String) = stringPreferencesKey("${levelId}_replay")
+
+    /** Last winning rotation sequence, "C"/"W" per turn (doc: "Replay"). */
+    fun getReplay(levelId: String): Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[levelReplayKey(levelId)]
+    }
+
+    suspend fun saveReplay(levelId: String, replay: String) {
+        context.dataStore.edit { prefs ->
+            prefs[levelReplayKey(levelId)] = replay
+        }
+    }
 
     val totalLevelsCompleted: Flow<Int> = context.dataStore.data.map { prefs ->
         prefs.asMap().count { (key, value) ->

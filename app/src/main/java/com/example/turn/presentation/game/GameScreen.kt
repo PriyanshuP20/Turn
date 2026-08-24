@@ -50,11 +50,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.turn.app.Challenge
+import com.example.turn.app.PendingGame
 import com.example.turn.app.turnApp
+import com.example.turn.data.achievement.AchievementRepository
+import com.example.turn.data.custom.CustomLevelRepository
+import com.example.turn.data.daily.DailyRepository
+import com.example.turn.data.endless.EndlessRepository
 import com.example.turn.data.level.LevelRepository
 import com.example.turn.data.progress.ProgressRepository
 import com.example.turn.data.progress.SettingsRepository
 import com.example.turn.data.progress.StatsRepository
+import com.example.turn.domain.generate.LevelGenerator
 import com.example.turn.domain.model.GameStatus
 import com.example.turn.domain.model.Rotation
 import com.example.turn.presentation.game.components.PuzzleBoard
@@ -73,10 +80,15 @@ import com.example.turn.ui.theme.Violet
 import com.example.turn.ui.theme.pressScale
 import com.example.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import kotlin.math.abs
 
 private const val SWIPE_THRESHOLD_DP = 50
+
+/** Where the current level came from; drives win behavior (doc §product map). */
+private enum class GameMode { CAMPAIGN, DAILY, ENDLESS, CUSTOM }
 
 @Composable
 fun GameScreen(
@@ -98,9 +110,28 @@ fun GameScreen(
     val levelRepository = remember(context) { LevelRepository(context) }
     val settingsRepository = remember(context) { SettingsRepository(context) }
     val statsRepository = remember(context) { StatsRepository(context) }
+    val progressRepository = remember(context) { ProgressRepository(context) }
+    val dailyRepository = remember(context) { DailyRepository(context) }
+    val endlessRepository = remember(context) { EndlessRepository(context) }
+    val achievementRepository = remember(context) { AchievementRepository(context) }
+    val customLevelRepository = remember(context) { CustomLevelRepository(context) }
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
+
+    val mode = when {
+        levelId == "daily" -> GameMode.DAILY
+        levelId == "endless" -> GameMode.ENDLESS
+        levelId.startsWith("custom") -> GameMode.CUSTOM
+        else -> GameMode.CAMPAIGN
+    }
+    val challenge = remember { PendingGame.challenge }
+    var endlessSolvedThisRun by remember { mutableStateOf(0) }
+    var endlessSolvedTotal by remember { mutableStateOf(0) }
+
+    // Replay player (doc: "Replay", "Ghost Solution").
+    var replayMoves by remember { mutableStateOf<List<Rotation>?>(null) }
+    var replayLabel by remember { mutableStateOf("") }
 
     // Input is locked while the board rotates and balls settle, then released.
     // Keyed on moveCount so it recovers even when the status value repeats.
@@ -135,6 +166,51 @@ fun GameScreen(
         }
     }
 
+    // Win bookkeeping per mode: daily result, replay recording, achievements.
+    LaunchedEffect(state.isWon) {
+        if (!state.isWon) return@LaunchedEffect
+        when (mode) {
+            GameMode.DAILY -> {
+                val epochDay = LocalDate.now().toEpochDay()
+                dailyRepository.recordResult(epochDay, state.moveCount, state.earnedStars)
+                val streak = dailyRepository.streakEndingAt(epochDay).first()
+                achievementRepository.onDailyCompleted(streak)
+            }
+
+            GameMode.CAMPAIGN -> {
+                val replay = state.moveHistory
+                    .map { if (it == Rotation.CLOCKWISE) "C" else "W" }
+                    .joinToString("")
+                progressRepository.saveReplay(state.levelId, replay)
+
+                achievementRepository.onWin(
+                    usedUndo = state.usedUndo,
+                    moves = state.moveCount,
+                    optimalMoves = state.optimalMoves,
+                    stars = state.earnedStars,
+                )
+
+                // World Master: every level in this world at 3 stars.
+                val worldLevels = levelRepository.getLevelsByChapter()[worldOf(state.levelNumber)]
+                if (worldLevels != null && worldLevels.isNotEmpty()) {
+                    val allPerfect = worldLevels.all { level ->
+                        progressRepository.getLevelProgress(level.id).first().stars == 3
+                    }
+                    if (allPerfect) achievementRepository.unlock("world_master")
+                }
+            }
+
+            GameMode.ENDLESS -> {
+                endlessSolvedThisRun += 1
+                endlessSolvedTotal += 1
+                endlessRepository.recordRun(endlessSolvedThisRun)
+                achievementRepository.onEndlessSolved(endlessSolvedThisRun)
+            }
+
+            GameMode.CUSTOM -> Unit
+        }
+    }
+
     LaunchedEffect(state.status, hapticsEnabled) {
         if (!hapticsEnabled) return@LaunchedEffect
         when (state.status) {
@@ -145,13 +221,56 @@ fun GameScreen(
     }
 
     LaunchedEffect(levelId) {
-        val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
-        val level = levelRepository.getLevelById(levelId)
-        if (level != null) {
-            viewModel.loadLevel(levelNumber, level.toGameState())
-        } else {
-            viewModel.setLoadError("Level $levelId could not be loaded")
+        when (mode) {
+            GameMode.CAMPAIGN -> {
+                val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
+                val level = levelRepository.getLevelById(levelId)
+                if (level != null) {
+                    viewModel.loadLevel(levelNumber, level.toGameState())
+                } else {
+                    viewModel.setLoadError("Level $levelId could not be loaded")
+                }
+            }
+
+            GameMode.DAILY, GameMode.ENDLESS -> {
+                val level = PendingGame.level
+                if (level != null) {
+                    viewModel.loadLevel(0, level.toGameState())
+                } else {
+                    viewModel.setLoadError("Puzzle could not be loaded")
+                }
+            }
+
+            GameMode.CUSTOM -> {
+                val level = customLevelRepository.load(levelId)
+                if (level != null) {
+                    viewModel.loadLevel(0, level.toGameState())
+                } else {
+                    viewModel.setLoadError("Custom level not found")
+                }
+            }
         }
+    }
+
+    // Challenge: turn limit is optimal + 2.
+    LaunchedEffect(state.optimalMoves, challenge) {
+        if (challenge == Challenge.MAX_TURNS && state.optimalMoves > 0) {
+            viewModel.setMaxTurns(state.optimalMoves + 2)
+        }
+    }
+
+    // Replay player: reset then apply each recorded turn with settle pauses.
+    LaunchedEffect(replayMoves) {
+        val moves = replayMoves ?: return@LaunchedEffect
+        viewModel.onAction(GameAction.Restart)
+        delay(if (reducedMotion) 200L else 700L)
+        for (move in moves) {
+            viewModel.onAction(
+                if (move == Rotation.CLOCKWISE) GameAction.RotateClockwise else GameAction.RotateCounterClockwise,
+            )
+            delay(if (reducedMotion) 150L else SETTLE_DURATION_MS + 120L)
+        }
+        replayMoves = null
     }
 
     TurnBackground {
@@ -216,7 +335,11 @@ fun GameScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = turnLabel(state.moveCount),
+                    text = if (state.maxTurns > 0) {
+                        "${turnLabel(state.moveCount)}  ·  MAX ${state.maxTurns}"
+                    } else {
+                        turnLabel(state.moveCount)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = Violet,
                 )
@@ -269,8 +392,8 @@ fun GameScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
-                                    .pointerInput(awaitingSettle) {
-                                        if (awaitingSettle) return@pointerInput
+                                    .pointerInput(awaitingSettle, replayMoves) {
+                                        if (awaitingSettle || replayMoves != null) return@pointerInput
                                         var totalX = 0f
                                         var totalY = 0f
                                         var triggered = false
@@ -305,6 +428,38 @@ fun GameScreen(
                                         }
                                     },
                             )
+
+                            // Blind challenge: the world hides itself mid-turn.
+                            if (challenge == Challenge.BLIND && awaitingSettle) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(Night.copy(alpha = 0.94f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "···",
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        color = Mist,
+                                    )
+                                }
+                            }
+
+                            // Replay banner while a recorded/optimal run plays.
+                            if (replayMoves != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Violet.copy(alpha = 0.85f),
+                                    modifier = Modifier.padding(top = 6.dp),
+                                ) {
+                                    Text(
+                                        text = replayLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Snow,
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
+                                    )
+                                }
+                            }
                         }
 
                         // Teach through play: hint only until first rotation ever.
@@ -328,7 +483,9 @@ fun GameScreen(
                         ) {
                             ControlButton(
                                 label = "↶",
-                                enabled = state.isUndoAvailable && state.status == GameStatus.PLAYING,
+                                enabled = state.isUndoAvailable &&
+                                    state.status == GameStatus.PLAYING &&
+                                    challenge != Challenge.NO_UNDO,
                                 onClick = {
                                     awaitingSettle = false
                                     soundManager.undo()
@@ -372,24 +529,99 @@ fun GameScreen(
                     moveCount = state.moveCount,
                     stars = state.earnedStars,
                     isNewBest = state.isNewBest,
+                    nextLabel = when (mode) {
+                        GameMode.DAILY -> "DONE"
+                        GameMode.ENDLESS -> "NEXT PUZZLE"
+                        else -> "NEXT LEVEL"
+                    },
                     onNextLevel = {
                         soundManager.tap()
-                        onNextLevel()
+                        when (mode) {
+                            GameMode.DAILY, GameMode.CUSTOM -> onBackClick()
+
+                            GameMode.ENDLESS -> {
+                                PendingGame.endlessDifficulty =
+                                    (PendingGame.endlessDifficulty + 1).coerceAtMost(5)
+                                val seed = System.currentTimeMillis()
+                                val level = LevelGenerator().generate(seed, PendingGame.endlessDifficulty)
+                                if (level != null) {
+                                    PendingGame.level = level.copy(id = "endless")
+                                    awaitingSettle = false
+                                    viewModel.loadLevel(0, level.toGameState())
+                                }
+                            }
+
+                            else -> onNextLevel()
+                        }
                     },
                     onReplay = {
                         soundManager.tap()
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },
+                    onWatchReplay = if (mode == GameMode.CAMPAIGN) {
+                        {
+                            soundManager.tap()
+                            scope.launch {
+                                val encoded = progressRepository.getReplay(state.levelId).first()
+                                if (!encoded.isNullOrEmpty()) {
+                                    replayLabel = "REPLAY"
+                                    replayMoves = encoded.map { c ->
+                                        if (c == 'C') Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onShowOptimal = if (mode == GameMode.CAMPAIGN || mode == GameMode.DAILY || mode == GameMode.CUSTOM) {
+                        {
+                            soundManager.tap()
+                            val solution = viewModel.optimalSolution()
+                            if (solution.isNotEmpty()) {
+                                replayLabel = "OPTIMAL SOLUTION"
+                                replayMoves = solution
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onShare = {
+                        soundManager.tap()
+                        shareResult(context, state, mode)
+                    },
                 )
             }
 
             OverlayAnimated(visible = state.isFailed) {
                 FailOverlay(
+                    turnLimit = challenge == Challenge.MAX_TURNS,
                     onRetry = {
                         soundManager.tap()
-                        awaitingSettle = false
-                        viewModel.onAction(GameAction.Restart)
+                        when (mode) {
+                            // One fall ends the run (doc: "Endless Mode").
+                            GameMode.ENDLESS -> {
+                                endlessSolvedThisRun = 0
+                                PendingGame.endlessDifficulty = 1
+                                val level = LevelGenerator().generate(
+                                    seed = System.currentTimeMillis(),
+                                    difficulty = 1,
+                                )
+                                if (level != null) {
+                                    PendingGame.level = level.copy(id = "endless")
+                                    awaitingSettle = false
+                                    viewModel.loadLevel(0, level.toGameState())
+                                } else {
+                                    viewModel.onAction(GameAction.Restart)
+                                }
+                            }
+
+                            else -> {
+                                awaitingSettle = false
+                                viewModel.onAction(GameAction.Restart)
+                            }
+                        }
                     },
                 )
             }
@@ -407,6 +639,8 @@ private fun showRotateHint(state: GameUiState, rotateHintSeen: Boolean): Boolean
         state.board != null &&
         state.moveCount == 0 &&
         state.status == GameStatus.PLAYING
+
+private fun worldOf(levelNumber: Int): Int = (levelNumber - 1) / 5 + 1
 
 private fun turnLabel(moves: Int): String =
     if (moves == 1) "1 TURN" else "%d TURNS".format(moves)
@@ -530,8 +764,12 @@ private fun WinOverlay(
     moveCount: Int,
     stars: Int,
     isNewBest: Boolean,
+    nextLabel: String = "NEXT LEVEL",
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
+    onWatchReplay: (() -> Unit)? = null,
+    onShowOptimal: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -580,7 +818,7 @@ private fun WinOverlay(
             Spacer(modifier = Modifier.height(26.dp))
 
             PillButton(
-                label = "NEXT LEVEL",
+                label = nextLabel,
                 container = Violet,
                 contentColor = Snow,
                 onClick = onNextLevel,
@@ -588,17 +826,65 @@ private fun WinOverlay(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            val replayInteraction = rememberPressInteraction()
-            Text(
-                text = "Replay",
-                style = MaterialTheme.typography.labelLarge,
-                color = Mist,
-                modifier = Modifier
-                    .pressScale(replayInteraction)
-                    .clickable(interactionSource = replayInteraction, indication = null, onClick = onReplay),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (onWatchReplay != null) {
+                    OverlayLink("Watch replay", onWatchReplay)
+                }
+                if (onShowOptimal != null) {
+                    OverlayLink("Show optimal", onShowOptimal)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OverlayLink("Replay level", onReplay)
+                if (onShare != null) {
+                    OverlayLink("Share", onShare)
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun OverlayLink(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = Mist,
+        modifier = Modifier
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    )
+}
+
+/** Share card (doc: "Share Result"): the solution sequence is the hook. */
+private fun shareResult(context: android.content.Context, state: GameUiState, mode: GameMode) {
+    val title = when (mode) {
+        GameMode.DAILY -> "TURN Daily #${state.levelNumber}"
+        GameMode.ENDLESS -> "TURN Endless"
+        GameMode.CUSTOM -> "TURN Custom"
+        else -> "TURN Level %02d".format(state.levelNumber)
+    }
+    val arrows = state.moveHistory
+        .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
+        .joinToString(" ")
+    val stars = "★".repeat(state.earnedStars) + "☆".repeat(3 - state.earnedStars)
+    val text = buildString {
+        appendLine(title)
+        appendLine("Solved in ${turnLabel(state.moveCount)} $stars")
+        if (arrows.isNotEmpty()) appendLine(arrows)
+    }
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(android.content.Intent.createChooser(intent, "Share result"))
 }
 
 @Composable
@@ -621,6 +907,7 @@ private fun StarRow(stars: Int) {
 
 @Composable
 private fun FailOverlay(
+    turnLimit: Boolean,
     onRetry: () -> Unit,
 ) {
     Box(
@@ -635,7 +922,7 @@ private fun FailOverlay(
                 .padding(bottom = 44.dp),
         ) {
             Text(
-                text = "FELL",
+                text = if (turnLimit) "OUT OF TURNS" else "FELL",
                 style = MaterialTheme.typography.headlineLarge,
                 color = Coral,
             )
@@ -643,7 +930,11 @@ private fun FailOverlay(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "The ball fell into a hole",
+                text = if (turnLimit) {
+                    "The turn limit ran out before every ball found home"
+                } else {
+                    "The ball fell into a hole"
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
             )

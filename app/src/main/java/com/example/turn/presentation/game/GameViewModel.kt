@@ -32,11 +32,26 @@ class GameViewModel(
     private var currentState: GameState? = null
     private var initialState: GameState? = null
     private var moveHistory: List<Rotation> = emptyList()
+    private var usedUndo: Boolean = false
+    private var maxTurns: Int = -1
+
+    /** Challenge: fail the level once more than [max] turns are used. */
+    fun setMaxTurns(max: Int) {
+        maxTurns = max
+    }
+
+    /** Optimal solution from the untouched start state (doc: "Ghost Solution"). */
+    fun optimalSolution(): List<Rotation> {
+        val initial = initialState ?: return emptyList()
+        return levelSolver.solve(initial).solution
+    }
 
     fun loadLevel(levelNumber: Int, state: GameState) {
         initialState = state
         currentState = state
         moveHistory = emptyList()
+        usedUndo = false
+        maxTurns = -1
         _uiState.value = state.toUiState(levelId = state.levelId, levelNumber = levelNumber)
             .copy(optimalMoves = levelSolver.solve(state).optimalMoves)
     }
@@ -58,6 +73,7 @@ class GameViewModel(
                 val restored = gameEngine.undo(current)
                 currentState = restored
                 moveHistory = moveHistory.dropLast(1)
+                usedUndo = true
                 _uiState.value = restored.toUiState(ui.levelId, ui.levelNumber)
                     .copy(
                         levelName = ui.levelName,
@@ -67,6 +83,8 @@ class GameViewModel(
                         hintText = null,
                         hintSolution = emptyList(),
                         highlightedBallId = null,
+                        usedUndo = true,
+                        maxTurns = maxTurns,
                     )
             }
             is GameAction.Restart -> {
@@ -166,14 +184,23 @@ class GameViewModel(
                 hintText = null,
                 hintSolution = emptyList(),
                 highlightedBallId = null,
+                usedUndo = usedUndo,
+                maxTurns = maxTurns,
             )
 
-        if (result.state.status == GameStatus.WON) {
-            val stars = calculateStars(result.state.moveCount, ui.optimalMoves)
-            _uiState.value = newUi.copy(earnedStars = stars)
-            recordWin(ui.levelId, result.state.moveCount, stars)
-        } else {
-            _uiState.value = newUi
+        when {
+            result.state.status == GameStatus.WON -> {
+                val stars = calculateStars(result.state.moveCount, ui.optimalMoves)
+                _uiState.value = newUi.copy(earnedStars = stars)
+                recordWin(ui.levelId, result.state.moveCount, stars)
+            }
+
+            // Challenge: turn limit exhausted without solving.
+            maxTurns > 0 && result.state.moveCount > maxTurns -> {
+                _uiState.value = newUi.copy(status = GameStatus.FAILED)
+            }
+
+            else -> _uiState.value = newUi
         }
     }
 

@@ -6,6 +6,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.example.turn.presentation.achievements.AchievementsScreen
+import com.example.turn.presentation.custom.CustomLevelsScreen
+import com.example.turn.presentation.daily.DailyScreen
+import com.example.turn.presentation.editor.EditorScreen
+import com.example.turn.presentation.endless.EndlessScreen
 import com.example.turn.presentation.game.GameScreen
 import com.example.turn.presentation.home.HomeScreen
 import com.example.turn.presentation.levels.LevelSelectScreen
@@ -18,6 +23,11 @@ object Routes {
     const val GAME = "game/{levelId}"
     const val SETTINGS = "settings"
     const val STATS = "stats"
+    const val ACHIEVEMENTS = "achievements"
+    const val DAILY = "daily"
+    const val ENDLESS = "endless"
+    const val CUSTOM = "custom"
+    const val EDITOR = "editor"
 
     fun game(levelId: String) = "game/$levelId"
 }
@@ -41,6 +51,15 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onStatsClick = {
                     navController.navigate(Routes.STATS)
+                },
+                onDailyClick = {
+                    navController.navigate(Routes.DAILY)
+                },
+                onEndlessClick = {
+                    navController.navigate(Routes.ENDLESS)
+                },
+                onCreateClick = {
+                    navController.navigate(Routes.CUSTOM)
                 },
             )
         }
@@ -89,6 +108,64 @@ fun TurnNavGraph(navController: NavHostController) {
 
         composable(Routes.STATS) {
             StatsScreen(
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onAchievementsClick = {
+                    navController.navigate(Routes.ACHIEVEMENTS)
+                },
+            )
+        }
+
+        composable(Routes.ACHIEVEMENTS) {
+            AchievementsScreen(
+                onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.DAILY) {
+            DailyScreen(
+                onPlayClick = {
+                    navController.navigate(Routes.game("daily"))
+                },
+                onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.ENDLESS) {
+            EndlessScreen(
+                onPlayClick = {
+                    navController.navigate(Routes.game("endless"))
+                },
+                onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.CUSTOM) {
+            CustomLevelsScreen(
+                onPlayLevel = {
+                    navController.navigate(Routes.game(PendingGame.level?.id ?: "custom"))
+                },
+                onCreateClick = {
+                    navController.navigate(Routes.EDITOR)
+                },
+                onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.EDITOR) {
+            EditorScreen(
+                onSaved = {
+                    navController.popBackStack(Routes.CUSTOM, inclusive = false)
+                },
                 onBackClick = {
                     navController.popBackStack()
                 },

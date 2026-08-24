@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.example.turn.app.turnApp
+import com.example.turn.data.secret.SecretRepository
 import com.example.turn.ui.theme.BoardSurface
 import com.example.turn.ui.theme.GameMotion
 import com.example.turn.ui.theme.Mist
@@ -49,15 +54,25 @@ import com.example.turn.ui.theme.WallBase
 import com.example.turn.ui.theme.pressScale
 import com.example.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     onPlayClick: () -> Unit,
     onLevelsClick: () -> Unit,
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
+    onDailyClick: () -> Unit = {},
+    onEndlessClick: () -> Unit = {},
+    onCreateClick: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val soundManager = LocalContext.current.turnApp.soundManager
+    val secretRepository = remember { SecretRepository(context) }
+    val scope = rememberCoroutineScope()
+    var secretToast by remember { mutableStateOf<String?>(null) }
+
     TurnBackground {
         Column(
             modifier = Modifier
@@ -71,6 +86,20 @@ fun HomeScreen(
                 text = "TURN",
                 style = MaterialTheme.typography.displayLarge,
                 color = Snow,
+                modifier = Modifier.combinedClickable(
+                    onLongClick = {
+                        scope.launch {
+                            val newly = secretRepository.unlockSecret()
+                            secretToast = if (newly) {
+                                soundManager.win()
+                                "✨ SECRET WORLD UNLOCKED"
+                            } else {
+                                "The void already knows you."
+                            }
+                        }
+                    },
+                    onClick = {},
+                ),
             )
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -90,15 +119,28 @@ fun HomeScreen(
 
             PlayPill(onClick = { soundManager.tap(); onPlayClick() })
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
+            SecondaryLink(label = "DAILY TURN", onClick = { soundManager.tap(); onDailyClick() })
+            Spacer(modifier = Modifier.height(6.dp))
             SecondaryLink(label = "LEVELS", onClick = { soundManager.tap(); onLevelsClick() })
+            Spacer(modifier = Modifier.height(6.dp))
+            SecondaryLink(label = "ENDLESS", onClick = { soundManager.tap(); onEndlessClick() })
+            Spacer(modifier = Modifier.height(6.dp))
+            SecondaryLink(label = "CREATE", onClick = { soundManager.tap(); onCreateClick() })
             Spacer(modifier = Modifier.height(6.dp))
             SecondaryLink(label = "SETTINGS", onClick = { soundManager.tap(); onSettingsClick() })
             Spacer(modifier = Modifier.height(6.dp))
             SecondaryLink(label = "STATS", onClick = { soundManager.tap(); onStatsClick() })
 
             Spacer(modifier = Modifier.weight(0.55f))
+        }
+    }
+
+    LaunchedEffect(secretToast) {
+        secretToast?.let { message ->
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            secretToast = null
         }
     }
 }

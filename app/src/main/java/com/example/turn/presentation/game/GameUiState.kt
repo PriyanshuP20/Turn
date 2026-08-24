@@ -27,6 +27,8 @@ data class GameUiState(
     val hintText: String? = null,
     val hintSolution: List<Rotation> = emptyList(),
     val highlightedBallId: String? = null,
+    val usedUndo: Boolean = false,
+    val maxTurns: Int = -1,
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

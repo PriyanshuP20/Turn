@@ -1,9 +1,11 @@
 package com.example.turn.presentation.levels
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,15 +21,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -40,10 +46,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.turn.app.Challenge
+import com.example.turn.app.PendingGame
 import com.example.turn.app.turnApp
 import com.example.turn.data.level.LevelRepository
 import com.example.turn.data.progress.LevelProgress
 import com.example.turn.data.progress.ProgressRepository
+import com.example.turn.data.secret.SecretRepository
 import com.example.turn.domain.model.BallColor
 import com.example.turn.domain.model.Level
 import com.example.turn.domain.model.TileType
@@ -81,8 +90,15 @@ fun LevelSelectScreen(
     val context = LocalContext.current
     val levelRepository = remember(context) { LevelRepository(context) }
     val progressRepository = remember(context) { ProgressRepository(context) }
-    val levels = remember(context) { levelRepository.getAllLevels() }
     val soundManager = remember { context.turnApp.soundManager }
+    val secretRepository = remember(context) { SecretRepository(context) }
+    val secretUnlocked by secretRepository.secretWorldUnlocked.collectAsState(initial = false)
+
+    // THE VOID stays invisible until the home-screen secret is found.
+    val levels = remember(context, secretUnlocked) {
+        levelRepository.getAllLevels().filter { it.id != "level_031" || secretUnlocked }
+    }
+    var challengeForLevel by remember { mutableStateOf<Level?>(null) }
 
     TurnBackground {
         Scaffold(
@@ -167,6 +183,12 @@ fun LevelSelectScreen(
                                             onLevelClick(level.id)
                                         }
                                     },
+                                    onLongClick = {
+                                        if (isUnlocked && levelNum <= 30) {
+                                            soundManager.tap()
+                                            challengeForLevel = level
+                                        }
+                                    },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -184,8 +206,54 @@ fun LevelSelectScreen(
             }
         }
     }
+
+    // Challenge picker (doc: "Challenge Mode"): long-press a level tile.
+    challengeForLevel?.let { level ->
+        AlertDialog(
+            onDismissRequest = { challengeForLevel = null },
+            title = { Text("CHALLENGE", color = Snow) },
+            text = {
+                Column {
+                    Text(
+                        text = "Solve %02d with a restriction.".format(
+                            level.id.removePrefix("level_").toIntOrNull() ?: 0,
+                        ),
+                        color = Mist,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Challenge.entries.forEach { challenge ->
+                        TextButton(onClick = {
+                            soundManager.tap()
+                            challengeForLevel = null
+                            PendingGame.level = null
+                            PendingGame.challenge = challenge
+                            onLevelClick(level.id)
+                        }) {
+                            Column {
+                                Text(challenge.label, color = Mint)
+                                Text(
+                                    challenge.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Mist,
+                                )
+                            }
+                        }
+                    }
+                    TextButton(onClick = {
+                        challengeForLevel = null
+                    }) {
+                        Text("CANCEL", color = Mist)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {},
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MiniBoardLevelTile(
     level: Level,
@@ -193,6 +261,7 @@ private fun MiniBoardLevelTile(
     isUnlocked: Boolean,
     stars: Int,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val borderColor = when {
@@ -215,7 +284,11 @@ private fun MiniBoardLevelTile(
                     shape = RoundedCornerShape(16.dp),
                 )
                 .border(width = 1.5.dp, color = borderColor, shape = RoundedCornerShape(16.dp))
-                .clickable(enabled = isUnlocked, onClick = onClick),
+                .combinedClickable(
+                    enabled = isUnlocked,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             MiniBoardPreview(
