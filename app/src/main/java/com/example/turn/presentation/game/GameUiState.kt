@@ -4,6 +4,7 @@ import com.example.turn.domain.model.Board
 import com.example.turn.domain.model.BoardRotation
 import com.example.turn.domain.model.GameObject
 import com.example.turn.domain.model.GameStatus
+import com.example.turn.domain.model.Rotation
 import com.example.turn.domain.model.Target
 
 data class GameUiState(
@@ -21,6 +22,11 @@ data class GameUiState(
     val earnedStars: Int = 0,
     val isNewBest: Boolean = false,
     val loadError: String? = null,
+    val moveHistory: List<Rotation> = emptyList(),
+    val hintLevel: Int = 0,
+    val hintText: String? = null,
+    val hintSolution: List<Rotation> = emptyList(),
+    val highlightedBallId: String? = null,
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

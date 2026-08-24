@@ -49,13 +49,15 @@ import com.example.turn.ui.theme.BlueBall
 import com.example.turn.ui.theme.BoardSurface
 import com.example.turn.ui.theme.GameMotion
 import com.example.turn.ui.theme.HoleVoid
+import com.example.turn.ui.theme.LocalHighContrast
+import com.example.turn.ui.theme.LocalReducedMotion
 import com.example.turn.ui.theme.RedBall
 import com.example.turn.ui.theme.Snow
+import com.example.turn.ui.theme.motionMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val wallFill = Color(0xFF4B5274)
-private val wallEdgeLight = Color.White.copy(alpha = 0.14f)
 private val wallEdgeDark = Color.Black.copy(alpha = 0.22f)
 private val cellFill = Color(0xFF2B3150)
 
@@ -84,7 +86,10 @@ fun PuzzleBoard(
     targets: List<Target>,
     rotation: BoardRotation,
     modifier: Modifier = Modifier,
+    highlightBallId: String? = null,
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val highContrast = LocalHighContrast.current
     val angle = remember { Animatable(rotation.degrees.toFloat()) }
     val squash = remember { Animatable(1f) }
     var angleInitialized by remember { mutableStateOf(false) }
@@ -100,11 +105,11 @@ fun PuzzleBoard(
             val delta = shortestAngleDelta(angle.value, rotation.degrees.toFloat())
             angle.animateTo(
                 angle.value + delta,
-                tween(durationMillis = GameMotion.BOARD_ROTATION_MS, easing = FastOutSlowInEasing),
+                tween(durationMillis = motionMillis(GameMotion.BOARD_ROTATION_MS, reducedMotion), easing = FastOutSlowInEasing),
             )
         }
-        squash.animateTo(0.97f, tween(durationMillis = GameMotion.ANTICIPATION_MS))
-        squash.animateTo(1f, tween(durationMillis = GameMotion.BOARD_ROTATION_MS / 2))
+        squash.animateTo(0.97f, tween(durationMillis = motionMillis(GameMotion.ANTICIPATION_MS, reducedMotion)))
+        squash.animateTo(1f, tween(durationMillis = motionMillis(GameMotion.BOARD_ROTATION_MS / 2, reducedMotion)))
         spin.join()
     }
 
@@ -119,6 +124,7 @@ fun PuzzleBoard(
             return@LaunchedEffect
         }
         hintDirection = rotation.toGravity()
+        if (reducedMotion) return@LaunchedEffect
         delay(GameMotion.BOARD_ROTATION_MS - 80L)
         hintAlpha.animateTo(0.45f, tween(durationMillis = 120))
         hintAlpha.animateTo(0f, tween(durationMillis = GameMotion.GRAVITY_HINT_MS - 120))
@@ -129,7 +135,7 @@ fun PuzzleBoard(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = GameMotion.TARGET_PULSE_MS * 2),
+            animation = tween(durationMillis = motionMillis(GameMotion.TARGET_PULSE_MS * 2, reducedMotion)),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "pulsePhase",
@@ -150,11 +156,11 @@ fun PuzzleBoard(
             startPositions = newEnds
             endPositions = newEnds
             travelProgress = 1f
-            appearProgress = 0f
+            appearProgress = if (reducedMotion) 1f else 0f
             androidx.compose.animation.core.animate(
                 initialValue = 0f,
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = GameMotion.SCREEN_TRANSITION_MS),
+                animationSpec = tween(durationMillis = motionMillis(GameMotion.SCREEN_TRANSITION_MS, reducedMotion)),
             ) { value, _ -> appearProgress = value }
             return@LaunchedEffect
         }
@@ -165,9 +171,13 @@ fun PuzzleBoard(
             val e = endPositions.getValue(id)
             maxOf(kotlin.math.abs(s.x - e.x), kotlin.math.abs(s.y - e.y))
         } ?: 1f
-        val duration = (GameMotion.BALL_MOVE_MS * maxDistance)
-            .toInt()
-            .coerceIn(GameMotion.BALL_MOVE_MS, GameMotion.MAX_BALL_TRAVEL_MS)
+        val duration = if (reducedMotion) {
+            1
+        } else {
+            (GameMotion.BALL_MOVE_MS * maxDistance)
+                .toInt()
+                .coerceIn(GameMotion.BALL_MOVE_MS, GameMotion.MAX_BALL_TRAVEL_MS)
+        }
         travelProgress = 0f
         androidx.compose.animation.core.animate(
             initialValue = 0f,
@@ -202,6 +212,8 @@ fun PuzzleBoard(
                 travel = travelProgress,
                 appear = appearProgress,
                 pulsePhase = pulsePhase,
+                highlightBallId = highlightBallId,
+                highContrast = highContrast,
             )
         }
 
@@ -235,6 +247,8 @@ private fun DrawScope.drawWorld(
     travel: Float,
     appear: Float,
     pulsePhase: Float,
+    highlightBallId: String?,
+    highContrast: Boolean,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -310,13 +324,30 @@ private fun DrawScope.drawWorld(
 
         // Targets under balls.
         for (target in targets) {
-            drawTarget(target, cell, pulsePhase)
+            drawTarget(target, cell, pulsePhase, highContrast)
         }
 
         // Walls: stone blocks belonging to the world.
         for (tile in board.tiles) {
             if (tile.type != TileType.WALL) continue
-            drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell)
+            drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast)
+        }
+
+        // Hint highlight: pulsing ring under the relevant ball.
+        if (highlightBallId != null) {
+            val end = ballEnds[highlightBallId]
+            if (end != null) {
+                val haloPulse = 0.5f + 0.5f * pulsePhase
+                drawCircle(
+                    color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
+                    radius = cell * (0.42f + 0.04f * haloPulse),
+                    center = Offset(
+                        end.x * cell + cell / 2,
+                        end.y * cell + cell / 2,
+                    ),
+                    style = Stroke(width = cell * 0.06f),
+                )
+            }
         }
 
         // Balls last: they are the brightest interactive elements.
@@ -329,7 +360,7 @@ private fun DrawScope.drawWorld(
                 start.x + (end.x - start.x) * eased,
                 start.y + (end.y - start.y) * eased,
             )
-            drawBall(pos, ball.color, cell, appear)
+            drawBall(pos, ball.color, cell, appear, highContrast)
         }
     }
 }
@@ -359,7 +390,7 @@ private fun DrawScope.drawHole(x: Float, y: Float, cell: Float) {
     )
 }
 
-private fun DrawScope.drawTarget(target: Target, cell: Float, pulsePhase: Float) {
+private fun DrawScope.drawTarget(target: Target, cell: Float, pulsePhase: Float, highContrast: Boolean) {
     val center = Offset(
         target.position.column * cell + cell / 2,
         target.position.row * cell + cell / 2,
@@ -369,26 +400,26 @@ private fun DrawScope.drawTarget(target: Target, cell: Float, pulsePhase: Float)
 
     // Pulsing halo.
     drawCircle(
-        color = color.copy(alpha = 0.16f * (0.6f + 0.4f * haloPulse)),
+        color = color.copy(alpha = if (highContrast) 0.30f else 0.16f * (0.6f + 0.4f * haloPulse)),
         radius = cell * (0.40f + 0.05f * haloPulse),
         center = center,
     )
     // Outer ring.
     drawCircle(
-        color = color.copy(alpha = 0.9f),
+        color = color.copy(alpha = if (highContrast) 1f else 0.9f),
         radius = cell * 0.30f,
         center = center,
-        style = Stroke(width = cell * 0.075f),
+        style = Stroke(width = cell * (if (highContrast) 0.11f else 0.075f)),
     )
     // Inner dot.
     drawCircle(
-        color = color.copy(alpha = 0.75f),
+        color = color.copy(alpha = if (highContrast) 1f else 0.75f),
         radius = cell * 0.13f,
         center = center,
     )
 }
 
-private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float) {
+private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float, highContrast: Boolean) {
     val inset = cell * 0.05f
     val rectTopLeft = Offset(x + inset, y + inset)
     val rectSize = Size(cell - inset * 2, cell - inset * 2)
@@ -402,10 +433,23 @@ private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float) {
         size = rectSize,
         cornerRadius = radius,
     )
+    if (highContrast) {
+        // Crisp outline so walls read clearly against the slab.
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.55f),
+            topLeft = rectTopLeft,
+            size = rectSize,
+            cornerRadius = radius,
+            style = Stroke(width = cell * 0.045f),
+        )
+    }
     // Top bevel light.
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(wallEdgeLight, Color.Transparent),
+            colors = listOf(
+                Color.White.copy(alpha = if (highContrast) 0.26f else 0.10f),
+                Color.Transparent,
+            ),
             startY = rectTopLeft.y,
             endY = rectTopLeft.y + rectSize.height * 0.55f,
         ),
@@ -426,7 +470,7 @@ private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float) {
     )
 }
 
-private fun DrawScope.drawBall(cellPos: Offset, color: BallColor, cell: Float, appear: Float) {
+private fun DrawScope.drawBall(cellPos: Offset, color: BallColor, cell: Float, appear: Float, highContrast: Boolean) {
     val cx = cellPos.x * cell + cell / 2
     val cy = cellPos.y * cell + cell / 2
     val center = Offset(cx, cy)
@@ -454,6 +498,14 @@ private fun DrawScope.drawBall(cellPos: Offset, color: BallColor, cell: Float, a
         radius = radius,
         center = center,
     )
+    if (highContrast) {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.85f),
+            radius = radius,
+            center = center,
+            style = Stroke(width = cell * 0.045f),
+        )
+    }
     // Specular highlight.
     drawCircle(
         color = Snow.copy(alpha = 0.65f * appear),

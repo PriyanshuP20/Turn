@@ -55,6 +55,7 @@ fun HomeScreen(
     onPlayClick: () -> Unit,
     onLevelsClick: () -> Unit,
     onSettingsClick: () -> Unit = {},
+    onStatsClick: () -> Unit = {},
 ) {
     val soundManager = LocalContext.current.turnApp.soundManager
     TurnBackground {
@@ -94,6 +95,8 @@ fun HomeScreen(
             SecondaryLink(label = "LEVELS", onClick = { soundManager.tap(); onLevelsClick() })
             Spacer(modifier = Modifier.height(6.dp))
             SecondaryLink(label = "SETTINGS", onClick = { soundManager.tap(); onSettingsClick() })
+            Spacer(modifier = Modifier.height(6.dp))
+            SecondaryLink(label = "STATS", onClick = { soundManager.tap(); onStatsClick() })
 
             Spacer(modifier = Modifier.weight(0.55f))
         }

@@ -10,12 +10,14 @@ import com.example.turn.presentation.game.GameScreen
 import com.example.turn.presentation.home.HomeScreen
 import com.example.turn.presentation.levels.LevelSelectScreen
 import com.example.turn.presentation.settings.SettingsScreen
+import com.example.turn.presentation.stats.StatsScreen
 
 object Routes {
     const val HOME = "home"
     const val LEVELS = "levels"
     const val GAME = "game/{levelId}"
     const val SETTINGS = "settings"
+    const val STATS = "stats"
 
     fun game(levelId: String) = "game/$levelId"
 }
@@ -36,6 +38,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onSettingsClick = {
                     navController.navigate(Routes.SETTINGS)
+                },
+                onStatsClick = {
+                    navController.navigate(Routes.STATS)
                 },
             )
         }
@@ -76,6 +81,14 @@ fun TurnNavGraph(navController: NavHostController) {
 
         composable(Routes.SETTINGS) {
             SettingsScreen(
+                onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.STATS) {
+            StatsScreen(
                 onBackClick = {
                     navController.popBackStack()
                 },

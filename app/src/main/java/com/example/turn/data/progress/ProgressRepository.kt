@@ -30,6 +30,25 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
+    /** Numbers of completed levels, e.g. {1, 2, 7}; powers world-completion stats. */
+    val completedLevelNumbers: Flow<Set<Int>> = context.dataStore.data.map { prefs ->
+        prefs.asMap().mapNotNull { (key, value) ->
+            val name = key.name
+            if (name.endsWith("_completed") && value == "true") {
+                name.removeSuffix("_completed").removePrefix("level_").toIntOrNull()
+            } else {
+                null
+            }
+        }.toSet()
+    }
+
+    /** Levels with a 3-star best (doc: "Perfect solutions"). */
+    val perfectLevels: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs.asMap().count { (key, value) ->
+            key.name.endsWith("_stars") && value == 3
+        }
+    }
+
     fun getLevelProgress(levelId: String): Flow<LevelProgress> {
         return context.dataStore.data.map { prefs ->
             LevelProgress(

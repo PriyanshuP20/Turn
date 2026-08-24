@@ -54,11 +54,14 @@ import com.example.turn.app.turnApp
 import com.example.turn.data.level.LevelRepository
 import com.example.turn.data.progress.ProgressRepository
 import com.example.turn.data.progress.SettingsRepository
+import com.example.turn.data.progress.StatsRepository
 import com.example.turn.domain.model.GameStatus
+import com.example.turn.domain.model.Rotation
 import com.example.turn.presentation.game.components.PuzzleBoard
 import com.example.turn.ui.theme.Coral
 import com.example.turn.ui.theme.GameMotion
 import com.example.turn.ui.theme.Gold
+import com.example.turn.ui.theme.LocalReducedMotion
 import com.example.turn.ui.theme.Mint
 import com.example.turn.ui.theme.Mist
 import com.example.turn.ui.theme.Night
@@ -94,6 +97,7 @@ fun GameScreen(
 
     val levelRepository = remember(context) { LevelRepository(context) }
     val settingsRepository = remember(context) { SettingsRepository(context) }
+    val statsRepository = remember(context) { StatsRepository(context) }
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
@@ -102,6 +106,7 @@ fun GameScreen(
     // Keyed on moveCount so it recovers even when the status value repeats.
     var awaitingSettle by remember { mutableStateOf(false) }
     var lastMoveSeen by remember { mutableStateOf(-1) }
+    val reducedMotion = LocalReducedMotion.current
 
     LaunchedEffect(state.moveCount, state.status) {
         if (state.moveCount != lastMoveSeen) {
@@ -114,7 +119,7 @@ fun GameScreen(
                 if (!rotateHintSeen) {
                     scope.launch { settingsRepository.setRotateHintSeen(true) }
                 }
-                delay(SETTLE_DURATION_MS)
+                delay(if (reducedMotion) 60L else SETTLE_DURATION_MS)
                 awaitingSettle = false
             }
         } else {
@@ -189,14 +194,23 @@ fun GameScreen(
                         )
                     }
 
-                    CircleIconButton(
-                        icon = Icons.Filled.Settings,
-                        contentDescription = "Settings",
-                        onClick = {
-                            soundManager.tap()
-                            onSettingsClick()
-                        },
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HintButton(
+                            enabled = state.status == GameStatus.PLAYING,
+                            onClick = {
+                                soundManager.tap()
+                                viewModel.onHint()
+                            },
+                        )
+                        CircleIconButton(
+                            icon = Icons.Filled.Settings,
+                            contentDescription = "Settings",
+                            onClick = {
+                                soundManager.tap()
+                                onSettingsClick()
+                            },
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -205,6 +219,18 @@ fun GameScreen(
                     text = turnLabel(state.moveCount),
                     style = MaterialTheme.typography.titleMedium,
                     color = Violet,
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                TurnHistoryStrip(
+                    history = state.moveHistory,
+                    modifier = Modifier.height(18.dp),
+                )
+
+                HintPanel(
+                    hintText = state.hintText,
+                    hintSolution = state.hintSolution,
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -239,6 +265,7 @@ fun GameScreen(
                                 objects = state.objects,
                                 targets = state.targets,
                                 rotation = state.rotation,
+                                highlightBallId = state.highlightedBallId,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -265,6 +292,7 @@ fun GameScreen(
                                                 val clockwise =
                                                     if (abs(totalX) > abs(totalY)) totalX > 0 else totalY > 0
                                                 soundManager.rotate(clockwise)
+                                                scope.launch { statsRepository.recordRotation(clockwise) }
                                                 viewModel.onAction(
                                                     if (clockwise) {
                                                         GameAction.RotateClockwise
@@ -315,6 +343,7 @@ fun GameScreen(
                                     enabled = state.status == GameStatus.PLAYING,
                                     onClick = {
                                         soundManager.rotate(false)
+                                        scope.launch { statsRepository.recordRotation(false) }
                                         viewModel.onAction(GameAction.RotateCounterClockwise)
                                     },
                                 )
@@ -324,6 +353,7 @@ fun GameScreen(
                                     enabled = state.status == GameStatus.PLAYING,
                                     onClick = {
                                         soundManager.rotate(true)
+                                        scope.launch { statsRepository.recordRotation(true) }
                                         viewModel.onAction(GameAction.RotateClockwise)
                                     },
                                 )
@@ -380,6 +410,98 @@ private fun showRotateHint(state: GameUiState, rotateHintSeen: Boolean): Boolean
 
 private fun turnLabel(moves: Int): String =
     if (moves == 1) "1 TURN" else "%d TURNS".format(moves)
+
+/** Recent rotation history (doc: "Undo History"): oldest first, latest emphasized. */
+@Composable
+private fun TurnHistoryStrip(
+    history: List<Rotation>,
+    modifier: Modifier = Modifier,
+) {
+    val visible = history.takeLast(8)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        visible.forEachIndexed { index, rotation ->
+            val isLatest = index == visible.lastIndex
+            Text(
+                text = if (rotation == Rotation.CLOCKWISE) "↻" else "↺",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isLatest) Snow else Mist.copy(alpha = 0.55f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HintButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    Surface(
+        shape = CircleShape,
+        color = NightElevated.copy(alpha = if (enabled) 0.85f else 0.45f),
+        shadowElevation = if (enabled) 4.dp else 0.dp,
+        modifier = Modifier
+            .size(46.dp)
+            .pressScale(interaction),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = "💡",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HintPanel(
+    hintText: String?,
+    hintSolution: List<Rotation>,
+) {
+    AnimatedVisibility(visible = hintText != null) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = NightElevated.copy(alpha = 0.9f),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = hintText.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                    textAlign = TextAlign.Center,
+                )
+                if (hintSolution.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = hintSolution
+                            .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
+                            .joinToString("  "),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Snow,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun OverlayAnimated(

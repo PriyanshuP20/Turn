@@ -48,6 +48,8 @@ fun SettingsScreen(
     val soundEnabled by repository.soundEnabled.collectAsState(initial = true)
     val hapticsEnabled by repository.hapticsEnabled.collectAsState(initial = true)
     val darkMode by repository.darkMode.collectAsState(initial = true)
+    val reducedMotion by repository.reducedMotion.collectAsState(initial = false)
+    val highContrast by repository.highContrast.collectAsState(initial = false)
 
     TurnBackground {
         Scaffold(
@@ -99,6 +101,28 @@ fun SettingsScreen(
                     onCheckedChange = { checked ->
                         soundManager.toggle()
                         scope.launch { repository.setDarkMode(checked) }
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                SectionHeader("ACCESSIBILITY")
+
+                SettingsToggle(
+                    title = "Reduced motion",
+                    checked = reducedMotion,
+                    onCheckedChange = { checked ->
+                        soundManager.toggle()
+                        scope.launch { repository.setReducedMotion(checked) }
+                    },
+                )
+
+                SettingsToggle(
+                    title = "High contrast",
+                    checked = highContrast,
+                    onCheckedChange = { checked ->
+                        soundManager.toggle()
+                        scope.launch { repository.setHighContrast(checked) }
                     },
                 )
 

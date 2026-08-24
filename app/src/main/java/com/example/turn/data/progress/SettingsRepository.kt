@@ -18,6 +18,8 @@ class SettingsRepository(private val context: Context) {
         val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
         val darkMode = booleanPreferencesKey("dark_mode")
         val rotateHintSeen = booleanPreferencesKey("rotate_hint_seen")
+        val reducedMotion = booleanPreferencesKey("reduced_motion")
+        val highContrast = booleanPreferencesKey("high_contrast")
     }
 
     val soundEnabled: Flow<Boolean> = context.settingsStore.data.map { it[Keys.soundEnabled] ?: true }
@@ -26,6 +28,8 @@ class SettingsRepository(private val context: Context) {
 
     /** Shown until the player demonstrates the rotation gesture once (doc §11 tutorial). */
     val rotateHintSeen: Flow<Boolean> = context.settingsStore.data.map { it[Keys.rotateHintSeen] ?: false }
+    val reducedMotion: Flow<Boolean> = context.settingsStore.data.map { it[Keys.reducedMotion] ?: false }
+    val highContrast: Flow<Boolean> = context.settingsStore.data.map { it[Keys.highContrast] ?: false }
 
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.soundEnabled] = enabled }
@@ -41,5 +45,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setRotateHintSeen(seen: Boolean) {
         context.settingsStore.edit { it[Keys.rotateHintSeen] = seen }
+    }
+
+    suspend fun setReducedMotion(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.reducedMotion] = enabled }
+    }
+
+    suspend fun setHighContrast(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.highContrast] = enabled }
     }
 }

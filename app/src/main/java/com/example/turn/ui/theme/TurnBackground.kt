@@ -31,22 +31,23 @@ fun TurnBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val transition = rememberInfiniteTransition(label = "ambient")
 
     val driftA by transition.animateFloat(
-        initialValue = -0.1f,
-        targetValue = 0.12f,
+        initialValue = if (reducedMotion) 0f else -0.1f,
+        targetValue = if (reducedMotion) 0f else 0.12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18_000),
+            animation = tween(durationMillis = if (reducedMotion) Int.MAX_VALUE else 18_000),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "driftA",
     )
     val driftB by transition.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.08f,
+        initialValue = if (reducedMotion) 1f else 0.9f,
+        targetValue = if (reducedMotion) 1f else 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24_000),
+            animation = tween(durationMillis = if (reducedMotion) Int.MAX_VALUE else 24_000),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "driftB",

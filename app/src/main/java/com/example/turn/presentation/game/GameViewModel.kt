@@ -31,10 +31,12 @@ class GameViewModel(
     private val gameEngine = GameEngine()
     private var currentState: GameState? = null
     private var initialState: GameState? = null
+    private var moveHistory: List<Rotation> = emptyList()
 
     fun loadLevel(levelNumber: Int, state: GameState) {
         initialState = state
         currentState = state
+        moveHistory = emptyList()
         _uiState.value = state.toUiState(levelId = state.levelId, levelNumber = levelNumber)
             .copy(optimalMoves = levelSolver.solve(state).optimalMoves)
     }
@@ -55,16 +57,98 @@ class GameViewModel(
             is GameAction.Undo -> {
                 val restored = gameEngine.undo(current)
                 currentState = restored
+                moveHistory = moveHistory.dropLast(1)
                 _uiState.value = restored.toUiState(ui.levelId, ui.levelNumber)
-                    .copy(levelName = ui.levelName, optimalMoves = ui.optimalMoves)
+                    .copy(
+                        levelName = ui.levelName,
+                        optimalMoves = ui.optimalMoves,
+                        moveHistory = moveHistory,
+                        hintLevel = 0,
+                        hintText = null,
+                        hintSolution = emptyList(),
+                        highlightedBallId = null,
+                    )
             }
             is GameAction.Restart -> {
                 val init = initialState ?: return
                 currentState = init
+                moveHistory = emptyList()
                 _uiState.value = init.toUiState(ui.levelId, ui.levelNumber)
-                    .copy(levelName = ui.levelName, optimalMoves = ui.optimalMoves)
+                    .copy(
+                        levelName = ui.levelName,
+                        optimalMoves = ui.optimalMoves,
+                        moveHistory = emptyList(),
+                        hintLevel = 0,
+                        hintText = null,
+                        hintSolution = emptyList(),
+                        highlightedBallId = null,
+                    )
             }
         }
+    }
+
+    /**
+     * Progressive hints (doc: "Hint System"): each press reveals more,
+     * computed fresh from the current position so it is always accurate.
+     * 1 nudge -> 2 highlight ball -> 3 first move -> 4 full solution.
+     */
+    fun onHint() {
+        val current = currentState ?: return
+        if (current.status != GameStatus.PLAYING) return
+
+        val ui = _uiState.value
+        val nextLevel = (ui.hintLevel + 1).coerceAtMost(4)
+        val result = levelSolver.solve(current)
+        if (!result.solvable) return
+
+        var highlight: String? = ui.highlightedBallId
+        var text: String? = ui.hintText
+        var solution: List<Rotation> = ui.hintSolution
+
+        when (nextLevel) {
+            1 -> {
+                text = "Think about where gravity pulls after the next rotation."
+                highlight = null
+                solution = emptyList()
+            }
+            2 -> {
+                highlight = firstMovedBall(current, result.solution)
+                text = "This ball reaches its target first."
+                solution = emptyList()
+            }
+            3 -> {
+                text = firstMoveLabel(result.solution.firstOrNull())
+                solution = emptyList()
+            }
+            else -> {
+                text = "Full solution:"
+                solution = result.solution
+                highlight = null
+            }
+        }
+
+        _uiState.value = ui.copy(
+            hintLevel = nextLevel,
+            hintText = text,
+            hintSolution = solution,
+            highlightedBallId = highlight,
+        )
+    }
+
+    private fun firstMovedBall(state: GameState, solution: List<Rotation>): String? {
+        if (solution.isEmpty()) return null
+        val before = state.objects.associate { it.id to it.position }
+        val after = gameEngine.rotate(state, solution.first()).state.objects
+            .associate { it.id to it.position }
+        return after.entries
+            .firstOrNull { (id, position) -> before[id] != position }
+            ?.key
+    }
+
+    private fun firstMoveLabel(rotation: Rotation?): String = when (rotation) {
+        Rotation.CLOCKWISE -> "Start by rotating the board clockwise (↻)."
+        Rotation.COUNTER_CLOCKWISE -> "Start by rotating the board counter-clockwise (↺)."
+        null -> "No moves needed."
     }
 
     private fun applyRotation(current: GameState, rotation: Rotation, ui: GameUiState) {
@@ -72,8 +156,17 @@ class GameViewModel(
 
         val result = gameEngine.rotate(current, rotation)
         currentState = result.state
+        moveHistory = moveHistory + rotation
         val newUi = result.state.toUiState(ui.levelId, ui.levelNumber)
-            .copy(levelName = ui.levelName, optimalMoves = ui.optimalMoves)
+            .copy(
+                levelName = ui.levelName,
+                optimalMoves = ui.optimalMoves,
+                moveHistory = moveHistory,
+                hintLevel = 0,
+                hintText = null,
+                hintSolution = emptyList(),
+                highlightedBallId = null,
+            )
 
         if (result.state.status == GameStatus.WON) {
             val stars = calculateStars(result.state.moveCount, ui.optimalMoves)
