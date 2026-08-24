@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.example.turn.app.turnApp
 import com.example.turn.ui.theme.BoardSurface
 import com.example.turn.ui.theme.GameMotion
 import com.example.turn.ui.theme.Mist
@@ -54,6 +56,7 @@ fun HomeScreen(
     onLevelsClick: () -> Unit,
     onSettingsClick: () -> Unit = {},
 ) {
+    val soundManager = LocalContext.current.turnApp.soundManager
     TurnBackground {
         Column(
             modifier = Modifier
@@ -84,13 +87,13 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            PlayPill(onClick = onPlayClick)
+            PlayPill(onClick = { soundManager.tap(); onPlayClick() })
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            SecondaryLink(label = "LEVELS", onClick = onLevelsClick)
+            SecondaryLink(label = "LEVELS", onClick = { soundManager.tap(); onLevelsClick() })
             Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "SETTINGS", onClick = onSettingsClick)
+            SecondaryLink(label = "SETTINGS", onClick = { soundManager.tap(); onSettingsClick() })
 
             Spacer(modifier = Modifier.weight(0.55f))
         }

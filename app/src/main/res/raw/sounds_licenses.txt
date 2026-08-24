@@ -1,0 +1,12 @@
+Sounds in this directory are from Kenney (www.kenney.nl):
+
+  snd_tap.ogg      Interface Sounds -> click_002
+  snd_back.ogg     Interface Sounds -> back_001
+  snd_rotate.ogg   Interface Sounds -> scroll_002
+  snd_undo.ogg     Interface Sounds -> minimize_002
+  snd_win.ogg      Interface Sounds -> confirmation_002
+  snd_fail.ogg     Interface Sounds -> error_004
+  snd_toggle.ogg   Interface Sounds -> switch_002
+
+License: Creative Commons Zero (CC0) http://creativecommons.org/publicdomain/zero/1.0/
+The sounds have been renamed to match their role in the app.

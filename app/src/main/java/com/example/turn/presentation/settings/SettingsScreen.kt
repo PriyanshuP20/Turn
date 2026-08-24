@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.turn.app.turnApp
 import com.example.turn.data.progress.SettingsRepository
 import com.example.turn.ui.theme.Mint
 import com.example.turn.ui.theme.Mist
@@ -41,6 +42,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val repository = remember { SettingsRepository(context) }
+    val soundManager = remember { context.turnApp.soundManager }
     val scope = rememberCoroutineScope()
 
     val soundEnabled by repository.soundEnabled.collectAsState(initial = true)
@@ -72,13 +74,19 @@ fun SettingsScreen(
                 SettingsToggle(
                     title = "Sound",
                     checked = soundEnabled,
-                    onCheckedChange = { scope.launch { repository.setSoundEnabled(it) } },
+                    onCheckedChange = { checked ->
+                        if (checked) soundManager.toggle()
+                        scope.launch { repository.setSoundEnabled(checked) }
+                    },
                 )
 
                 SettingsToggle(
                     title = "Haptics",
                     checked = hapticsEnabled,
-                    onCheckedChange = { scope.launch { repository.setHapticsEnabled(it) } },
+                    onCheckedChange = { checked ->
+                        soundManager.toggle()
+                        scope.launch { repository.setHapticsEnabled(checked) }
+                    },
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -88,7 +96,10 @@ fun SettingsScreen(
                 SettingsToggle(
                     title = "Dark mode",
                     checked = darkMode,
-                    onCheckedChange = { scope.launch { repository.setDarkMode(it) } },
+                    onCheckedChange = { checked ->
+                        soundManager.toggle()
+                        scope.launch { repository.setDarkMode(checked) }
+                    },
                 )
 
                 Spacer(modifier = Modifier.weight(1f))

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.turn.app.turnApp
 import com.example.turn.data.level.LevelRepository
 import com.example.turn.data.progress.ProgressRepository
 import com.example.turn.data.progress.SettingsRepository
@@ -89,6 +90,7 @@ fun GameScreen(
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val soundManager = remember { context.turnApp.soundManager }
 
     val levelRepository = remember(context) { LevelRepository(context) }
     val settingsRepository = remember(context) { SettingsRepository(context) }
@@ -117,6 +119,14 @@ fun GameScreen(
             }
         } else {
             awaitingSettle = false
+        }
+    }
+
+    LaunchedEffect(state.status) {
+        when (state.status) {
+            GameStatus.WON -> soundManager.win()
+            GameStatus.FAILED -> soundManager.fail()
+            else -> Unit
         }
     }
 
@@ -160,7 +170,10 @@ fun GameScreen(
                     CircleIconButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        onClick = onBackClick,
+                        onClick = {
+                            soundManager.back()
+                            onBackClick()
+                        },
                     )
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -179,7 +192,10 @@ fun GameScreen(
                     CircleIconButton(
                         icon = Icons.Filled.Settings,
                         contentDescription = "Settings",
-                        onClick = onSettingsClick,
+                        onClick = {
+                            soundManager.tap()
+                            onSettingsClick()
+                        },
                     )
                 }
 
@@ -234,9 +250,10 @@ fun GameScreen(
                                         ) { change, dragAmount ->
                                             change.consume()
                                             val (dx, dy) = dragAmount
-                                            if (abs(dx) > swipeThresholdPx || abs(dy) > swipeThresholdPx) {
-                                                val clockwise = if (abs(dx) > abs(dy)) dx > 0 else dy > 0
-                                                viewModel.onAction(
+                                             if (abs(dx) > swipeThresholdPx || abs(dy) > swipeThresholdPx) {
+                                                 val clockwise = if (abs(dx) > abs(dy)) dx > 0 else dy > 0
+                                                 soundManager.rotate(clockwise)
+                                                 viewModel.onAction(
                                                     if (clockwise) {
                                                         GameAction.RotateClockwise
                                                     } else {
@@ -274,6 +291,7 @@ fun GameScreen(
                                 enabled = state.isUndoAvailable && state.status == GameStatus.PLAYING,
                                 onClick = {
                                     awaitingSettle = false
+                                    soundManager.undo()
                                     viewModel.onAction(GameAction.Undo)
                                 },
                             )
@@ -283,13 +301,19 @@ fun GameScreen(
                                     label = "↺",
                                     accent = true,
                                     enabled = state.status == GameStatus.PLAYING,
-                                    onClick = { viewModel.onAction(GameAction.RotateCounterClockwise) },
+                                    onClick = {
+                                        soundManager.rotate(false)
+                                        viewModel.onAction(GameAction.RotateCounterClockwise)
+                                    },
                                 )
                                 ControlButton(
                                     label = "↻",
                                     accent = true,
                                     enabled = state.status == GameStatus.PLAYING,
-                                    onClick = { viewModel.onAction(GameAction.RotateClockwise) },
+                                    onClick = {
+                                        soundManager.rotate(true)
+                                        viewModel.onAction(GameAction.RotateClockwise)
+                                    },
                                 )
                             }
                         }
@@ -306,8 +330,12 @@ fun GameScreen(
                     moveCount = state.moveCount,
                     stars = state.earnedStars,
                     isNewBest = state.isNewBest,
-                    onNextLevel = onNextLevel,
+                    onNextLevel = {
+                        soundManager.tap()
+                        onNextLevel()
+                    },
                     onReplay = {
+                        soundManager.tap()
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },
@@ -317,6 +345,7 @@ fun GameScreen(
             OverlayAnimated(visible = state.isFailed) {
                 FailOverlay(
                     onRetry = {
+                        soundManager.tap()
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },

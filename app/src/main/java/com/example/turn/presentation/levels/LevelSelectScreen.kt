@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.turn.app.turnApp
 import com.example.turn.data.level.LevelRepository
 import com.example.turn.data.progress.LevelProgress
 import com.example.turn.data.progress.ProgressRepository
@@ -81,6 +82,7 @@ fun LevelSelectScreen(
     val levelRepository = remember(context) { LevelRepository(context) }
     val progressRepository = remember(context) { ProgressRepository(context) }
     val levels = remember(context) { levelRepository.getAllLevels() }
+    val soundManager = remember { context.turnApp.soundManager }
 
     TurnBackground {
         Scaffold(
@@ -161,6 +163,7 @@ fun LevelSelectScreen(
                                     stars = progress.stars,
                                     onClick = {
                                         if (isUnlocked) {
+                                            soundManager.tap()
                                             onLevelClick(level.id)
                                         }
                                     },
