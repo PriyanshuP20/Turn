@@ -1,0 +1,17 @@
+{
+  "id": "level_020",
+  "version": 1,
+  "name": "Mirror",
+  "rows": 5,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "###.rb#",
+    "#.....#",
+    "#.R.B##",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 3, "allowUndo": true }
+}

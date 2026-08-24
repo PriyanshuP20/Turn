@@ -1,0 +1,17 @@
+{
+  "id": "level_023",
+  "version": 1,
+  "name": "Tightrope",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "#r#O#",
+    "#...#",
+    "##.R#",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 4, "allowUndo": true }
+}

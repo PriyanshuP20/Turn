@@ -1,0 +1,17 @@
+{
+  "id": "level_001",
+  "version": 1,
+  "name": "First Fall",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "#..##",
+    "#...#",
+    "#.Rr#",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 1, "allowUndo": true }
+}

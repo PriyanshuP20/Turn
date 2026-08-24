@@ -1,0 +1,27 @@
+package com.example.turn.presentation.game
+
+import com.example.turn.domain.model.Board
+import com.example.turn.domain.model.BoardRotation
+import com.example.turn.domain.model.GameObject
+import com.example.turn.domain.model.GameStatus
+import com.example.turn.domain.model.Target
+
+data class GameUiState(
+    val board: Board? = null,
+    val objects: List<GameObject> = emptyList(),
+    val targets: List<Target> = emptyList(),
+    val rotation: BoardRotation = BoardRotation.DEG_0,
+    val moveCount: Int = 0,
+    val status: GameStatus = GameStatus.PLAYING,
+    val levelId: String = "",
+    val levelNumber: Int = 0,
+    val levelName: String = "",
+    val isUndoAvailable: Boolean = false,
+    val optimalMoves: Int = -1,
+    val earnedStars: Int = 0,
+    val isNewBest: Boolean = false,
+    val loadError: String? = null,
+) {
+    val isWon: Boolean get() = status == GameStatus.WON
+    val isFailed: Boolean get() = status == GameStatus.FAILED
+}

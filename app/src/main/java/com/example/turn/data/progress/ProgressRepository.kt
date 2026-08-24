@@ -1,0 +1,72 @@
+package com.example.turn.data.progress
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "turn_progress")
+
+data class LevelProgress(
+    val completed: Boolean = false,
+    val bestMoves: Int = Int.MAX_VALUE,
+    val stars: Int = 0,
+)
+
+class ProgressRepository(private val context: Context) {
+
+    private fun levelCompletedKey(levelId: String) = stringPreferencesKey("${levelId}_completed")
+    private fun levelBestMovesKey(levelId: String) = intPreferencesKey("${levelId}_best_moves")
+    private fun levelStarsKey(levelId: String) = intPreferencesKey("${levelId}_stars")
+
+    val totalLevelsCompleted: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs.asMap().count { (key, value) ->
+            key.name.endsWith("_completed") && value == "true"
+        }
+    }
+
+    fun getLevelProgress(levelId: String): Flow<LevelProgress> {
+        return context.dataStore.data.map { prefs ->
+            LevelProgress(
+                completed = prefs[levelCompletedKey(levelId)] == "true",
+                bestMoves = prefs[levelBestMovesKey(levelId)] ?: Int.MAX_VALUE,
+                stars = prefs[levelStarsKey(levelId)] ?: 0,
+            )
+        }
+    }
+
+    fun isLevelUnlocked(levelId: String): Flow<Boolean> {
+        return context.dataStore.data.map { prefs ->
+            val levelNum = levelId.removePrefix("level_").toIntOrNull() ?: 1
+            if (levelNum == 1) return@map true
+
+            val prevLevelId = "level_%03d".format(levelNum - 1)
+            prefs[levelCompletedKey(prevLevelId)] == "true"
+        }
+    }
+
+    suspend fun saveLevelResult(levelId: String, moves: Int, stars: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[levelCompletedKey(levelId)] = "true"
+
+            val currentBest = prefs[levelBestMovesKey(levelId)] ?: Int.MAX_VALUE
+            if (moves < currentBest) {
+                prefs[levelBestMovesKey(levelId)] = moves
+            }
+
+            val currentStars = prefs[levelStarsKey(levelId)] ?: 0
+            if (stars > currentStars) {
+                prefs[levelStarsKey(levelId)] = stars
+            }
+        }
+    }
+
+    suspend fun resetProgress() {
+        context.dataStore.edit { it.clear() }
+    }
+}

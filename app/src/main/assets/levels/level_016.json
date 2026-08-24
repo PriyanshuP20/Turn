@@ -1,0 +1,17 @@
+{
+  "id": "level_016",
+  "version": 1,
+  "name": "Pair",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "#r###",
+    "#R#b#",
+    "##.B#",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 2, "allowUndo": true }
+}

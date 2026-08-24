@@ -1,0 +1,17 @@
+{
+  "id": "level_009",
+  "version": 1,
+  "name": "Boxed",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "##r.#",
+    "#.#R#",
+    "#..##",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 3, "allowUndo": true }
+}

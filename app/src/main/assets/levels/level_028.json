@@ -1,0 +1,19 @@
+{
+  "id": "level_028",
+  "version": 1,
+  "name": "Combo 3",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "##.#..#",
+    "#rb.#O#",
+    "#O#.#.#",
+    "#.#.#.#",
+    "#.#R.B#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 5, "allowUndo": true }
+}

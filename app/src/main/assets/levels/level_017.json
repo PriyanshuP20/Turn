@@ -1,0 +1,17 @@
+{
+  "id": "level_017",
+  "version": 1,
+  "name": "Twins",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "##Rr#",
+    "#.#r#",
+    "#..R#",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 2, "allowUndo": true }
+}

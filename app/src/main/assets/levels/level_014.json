@@ -1,0 +1,17 @@
+{
+  "id": "level_014",
+  "version": 1,
+  "name": "Angled",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "#..r#",
+    "#R###",
+    "#####",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 3, "allowUndo": true }
+}

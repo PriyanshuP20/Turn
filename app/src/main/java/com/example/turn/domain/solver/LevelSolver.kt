@@ -1,0 +1,76 @@
+package com.example.turn.domain.solver
+
+import com.example.turn.domain.engine.GameEngine
+import com.example.turn.domain.model.BoardRotation
+import com.example.turn.domain.model.GameState
+import com.example.turn.domain.model.Rotation
+import java.util.LinkedList
+
+data class SolverState(
+    val objectPositions: List<Pair<String, Int>>,
+    val rotation: BoardRotation,
+)
+
+data class SolverResult(
+    val solvable: Boolean,
+    val optimalMoves: Int,
+    val solution: List<Rotation>,
+)
+
+class LevelSolver(
+    private val gameEngine: GameEngine = GameEngine(),
+) {
+
+    fun solve(initialState: GameState, maxDepth: Int = 50): SolverResult {
+        val startKey = stateToKey(initialState)
+        val visited = mutableSetOf(startKey)
+        val queue = LinkedList<SolverNode>()
+
+        queue.add(SolverNode(state = initialState, moves = emptyList()))
+
+        while (queue.isNotEmpty()) {
+            val node = queue.poll() ?: continue
+
+            if (gameEngine.isSolved(node.state)) {
+                return SolverResult(
+                    solvable = true,
+                    optimalMoves = node.moves.size,
+                    solution = node.moves,
+                )
+            }
+
+            if (node.moves.size >= maxDepth) continue
+
+            for (rotation in Rotation.entries) {
+                val result = gameEngine.rotate(node.state, rotation)
+                val newKey = stateToKey(result.state)
+
+                if (newKey !in visited) {
+                    visited.add(newKey)
+                    queue.add(SolverNode(
+                        state = result.state,
+                        moves = node.moves + rotation,
+                    ))
+                }
+            }
+        }
+
+        return SolverResult(
+            solvable = false,
+            optimalMoves = -1,
+            solution = emptyList(),
+        )
+    }
+
+    private fun stateToKey(state: GameState): String {
+        val positions = state.objects.joinToString(",") { obj ->
+            "${obj.id}@${obj.position.row}:${obj.position.column}"
+        }
+        return "${state.rotation.name}|$positions"
+    }
+}
+
+private data class SolverNode(
+    val state: GameState,
+    val moves: List<Rotation>,
+)

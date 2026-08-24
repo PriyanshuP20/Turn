@@ -1,0 +1,17 @@
+{
+  "id": "level_024",
+  "version": 1,
+  "name": "Leap of Faith",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "##OO#",
+    "#..##",
+    "#Rr.#",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": { "maxMoves": 4, "allowUndo": true }
+}
