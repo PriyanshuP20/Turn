@@ -1,12 +1,20 @@
 package com.example.turn.presentation.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -34,6 +42,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,11 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,9 +114,9 @@ fun GameScreen(
     ),
 ) {
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val soundManager = remember { context.turnApp.soundManager }
+    val gameHaptics = remember { context.turnApp.hapticsManager }
 
     val levelRepository = remember(context) { LevelRepository(context) }
     val settingsRepository = remember(context) { SettingsRepository(context) }
@@ -137,6 +145,49 @@ fun GameScreen(
     var replayMoves by remember { mutableStateOf<List<Rotation>?>(null) }
     var replayLabel by remember { mutableStateOf("") }
 
+    // Input is locked while the board rotates and balls settle, then released.
+    // Keyed on moveCount so it recovers even when the status value repeats.
+    var awaitingSettle by remember { mutableStateOf(false) }
+    var lastMoveSeen by remember { mutableStateOf(-1) }
+    val reducedMotion = LocalReducedMotion.current
+
+    // Finger-following rotation (doc: "Make the board react to the finger"):
+    // touch → grab response → the board tilts with the finger → release
+    // springs it through the 90° commit. The visual drag offset stays fully
+    // separate from the committed game state (doc Tab 7 §18).
+    var fingerTilt by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val releaseTilt = remember { androidx.compose.animation.core.Animatable(0f) }
+    var grabbed by remember { mutableStateOf(false) }
+
+    fun springDragBack() {
+        scope.launch {
+            releaseTilt.snapTo(fingerTilt)
+            fingerTilt = 0f
+            releaseTilt.animateTo(
+                0f,
+                androidx.compose.animation.core.spring(
+                    dampingRatio = 0.72f,
+                    stiffness = 320f,
+                ),
+            )
+        }
+    }
+
+    fun commitTurn(clockwise: Boolean) {
+        soundManager.rotate(clockwise)
+        if (hapticsEnabled) {
+            gameHaptics.rotateStart()
+        }
+        scope.launch { statsRepository.recordRotation(clockwise) }
+        viewModel.onAction(
+            if (clockwise) GameAction.RotateClockwise else GameAction.RotateCounterClockwise,
+        )
+        awaitingSettle = true
+        // Handoff continuity: the tilt springs home while the board's own
+        // rotation takes over — no dip, just a continuous turn into 90°.
+        springDragBack()
+    }
+
     // Memory challenge: 2s preview, then the board contents hide until settle.
     var memoryRevealed by remember { mutableStateOf(true) }
     LaunchedEffect(levelId, challenge) {
@@ -152,20 +203,11 @@ fun GameScreen(
         viewModel.setSandbox(mode == GameMode.SANDBOX || PendingGame.sandbox)
     }
 
-    // Input is locked while the board rotates and balls settle, then released.
-    // Keyed on moveCount so it recovers even when the status value repeats.
-    var awaitingSettle by remember { mutableStateOf(false) }
-    var lastMoveSeen by remember { mutableStateOf(-1) }
-    val reducedMotion = LocalReducedMotion.current
-
     LaunchedEffect(state.moveCount, state.status) {
         if (state.moveCount != lastMoveSeen) {
             lastMoveSeen = state.moveCount
             if (state.moveCount > 0) {
                 awaitingSettle = true
-                if (hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
                 if (!rotateHintSeen) {
                     scope.launch { settingsRepository.setRotateHintSeen(true) }
                 }
@@ -233,8 +275,8 @@ fun GameScreen(
     LaunchedEffect(state.status, hapticsEnabled) {
         if (!hapticsEnabled) return@LaunchedEffect
         when (state.status) {
-            GameStatus.WON -> haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            GameStatus.FAILED -> haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            GameStatus.WON -> gameHaptics.success()
+            GameStatus.FAILED -> gameHaptics.fail()
             else -> Unit
         }
     }
@@ -296,16 +338,38 @@ fun GameScreen(
         // Solution Cinema (doc: "Solution Cinema"): the UI vanishes while a
         // recorded/optimal run plays itself.
         val cinema = replayMoves != null
+
+        // §8 "Thinking Mode" + §9 "Ambient Pause": an idle clock reset by any
+        // touch. After a few seconds the world softens; after ~20s the HUD
+        // fades away and the board sits there like a tiny world on a desk.
+        var lastInteractionAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        var idleSeconds by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(500)
+                idleSeconds = (System.currentTimeMillis() - lastInteractionAt) / 1000f
+            }
+        }
+        val ambientUi = ((idleSeconds - GameMotion.IDLE_AMBIENT_S) /
+            (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)).coerceIn(0f, 1f)
+        val hudAlpha = 1f - (1f - GameMotion.UI_AMBIENT_ALPHA) * ambientUi
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 12.dp, bottom = 20.dp),
+                .padding(top = 12.dp, bottom = 20.dp)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        lastInteractionAt = System.currentTimeMillis()
+                    }
+                },
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AnimatedVisibility(visible = !cinema) {
+                AnimatedVisibility(visible = !cinema, modifier = Modifier.graphicsLayer { alpha = hudAlpha }) {
                     // Minimal top bar: back - level - menu.
                     Row(
                         modifier = Modifier
@@ -356,7 +420,7 @@ fun GameScreen(
                     }
                 }
 
-                AnimatedVisibility(visible = !cinema) {
+                AnimatedVisibility(visible = !cinema, modifier = Modifier.graphicsLayer { alpha = hudAlpha }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(modifier = Modifier.height(10.dp))
 
@@ -415,9 +479,38 @@ fun GameScreen(
                         val swipeThresholdPx = with(LocalDensity.current) {
                             SWIPE_THRESHOLD_DP.dp.toPx()
                         }
+                        val flickVelocityPxMs = with(LocalDensity.current) {
+                            GameMotion.FLICK_VELOCITY_DP_MS.dp.toPx()
+                        }
+
+                        // Fail shake (doc: "Hole Design": tiny restrained shake).
+                        val shakeOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+                        LaunchedEffect(state.status) {
+                            if (state.status == GameStatus.FAILED && !reducedMotion) {
+                                shakeOffset.animateTo(
+                                    1f,
+                                    androidx.compose.animation.core.keyframes {
+                                        durationMillis = GameMotion.FAIL_SHAKE_MS
+                                        0f at 0
+                                        1f at 45
+                                        -0.7f at 110
+                                        0.45f at 180
+                                        -0.2f at 245
+                                        0f at GameMotion.FAIL_SHAKE_MS
+                                    },
+                                )
+                            } else {
+                                shakeOffset.snapTo(0f)
+                            }
+                        }
 
                         Box(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .graphicsLayer {
+                                    translationX = shakeOffset.value *
+                                        GameMotion.FAIL_SHAKE_AMPLITUDE_DP.dp.toPx()
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             PuzzleBoard(
@@ -429,6 +522,26 @@ fun GameScreen(
                                 wallsHidden = challenge == Challenge.HIDDEN_WALLS,
                                 fog = challenge == Challenge.FOG,
                                 contentsHidden = challenge == Challenge.MEMORY && !memoryRevealed && !awaitingSettle,
+                                dragAngle = fingerTilt + releaseTilt.value,
+                                grabbed = grabbed,
+                                celebrate = state.isWon && !state.experimental,
+                                perfect = state.isWon && !state.experimental && state.earnedStars == 3,
+                                idleSeconds = idleSeconds,
+                                onRotationSettled = {
+                                    if (hapticsEnabled) gameHaptics.lock()
+                                },
+                                onBallImpact = { panX, strength ->
+                                    soundManager.collision(panX, strength)
+                                    if (hapticsEnabled) gameHaptics.collision(strength)
+                                },
+                                onCellTick = { panX -> soundManager.rollTick(panX) },
+                                onBallAbsorbed = { panX ->
+                                    soundManager.absorb(panX)
+                                    if (hapticsEnabled) gameHaptics.target()
+                                },
+                                onBallLost = {
+                                    if (hapticsEnabled) gameHaptics.hole()
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -436,35 +549,81 @@ fun GameScreen(
                                         if (awaitingSettle || replayMoves != null) return@pointerInput
                                         var totalX = 0f
                                         var totalY = 0f
-                                        var triggered = false
+                                        var axis = 0 // 0 undecided · 1 horizontal · 2 vertical
+                                        var lastTime = 0L
+                                        var velocity = 0f
+
+                                        fun clockwiseFor(): Boolean =
+                                            if (axis == 2) totalY > 0 else totalX > 0
+
+                                        fun progressFor(): Float {
+                                            val along = if (axis == 2) abs(totalY) else abs(totalX)
+                                            return along / swipeThresholdPx
+                                        }
+
                                         detectDragGestures(
                                             onDragStart = {
+                                                grabbed = true
                                                 totalX = 0f
                                                 totalY = 0f
-                                                triggered = false
+                                                axis = 0
+                                                velocity = 0f
+                                                lastTime = 0L
+                                                if (releaseTilt.value != 0f) {
+                                                    scope.launch { releaseTilt.snapTo(0f) }
+                                                }
+                                                if (hapticsEnabled) gameHaptics.grab()
                                             },
-                                            onDragEnd = {},
-                                            onDragCancel = {},
+                                            onDragEnd = {
+                                                grabbed = false
+                                                val progress = abs(progressFor())
+                                                val isFlick = velocity >= flickVelocityPxMs &&
+                                                    progress >= GameMotion.FLICK_MIN_PROGRESS
+                                                if (axis != 0 && (progress >= 1f || isFlick)) {
+                                                    commitTurn(clockwiseFor())
+                                                } else {
+                                                    springDragBack()
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                grabbed = false
+                                                springDragBack()
+                                            },
                                         ) { change, dragAmount ->
                                             change.consume()
-                                            if (triggered) return@detectDragGestures
                                             totalX += dragAmount.x
                                             totalY += dragAmount.y
-                                            if (abs(totalX) > swipeThresholdPx || abs(totalY) > swipeThresholdPx) {
-                                                triggered = true
-                                                val clockwise =
-                                                    if (abs(totalX) > abs(totalY)) totalX > 0 else totalY > 0
-                                                soundManager.rotate(clockwise)
-                                                scope.launch { statsRepository.recordRotation(clockwise) }
-                                                viewModel.onAction(
-                                                    if (clockwise) {
-                                                        GameAction.RotateClockwise
-                                                    } else {
-                                                        GameAction.RotateCounterClockwise
-                                                    },
-                                                )
-                                                awaitingSettle = true
+
+                                            // Flick energy: blend recent speed so a
+                                            // decisive swipe commits early
+                                            // (doc: "Gesture controls energy").
+                                            val now = change.uptimeMillis
+                                            if (lastTime > 0L) {
+                                                val dt = (now - lastTime).coerceAtLeast(1L)
+                                                val step = kotlin.math.hypot(
+                                                    dragAmount.x.toDouble(),
+                                                    dragAmount.y.toDouble(),
+                                                ).toFloat() / dt
+                                                velocity = velocity * 0.55f + step * 0.45f
                                             }
+                                            lastTime = now
+
+                                            if (axis == 0 &&
+                                                kotlin.math.hypot(
+                                                    totalX.toDouble(),
+                                                    totalY.toDouble(),
+                                                ) > 12f
+                                            ) {
+                                                axis = if (abs(totalX) > abs(totalY)) 1 else 2
+                                            }
+                                            if (axis == 0) return@detectDragGestures
+
+                                            // The world leans into the finger — visual
+                                            // only; the game state stays untouched.
+                                            val sign =
+                                                if (clockwiseFor()) 1f else -1f
+                                            fingerTilt = sign * progressFor()
+                                                .coerceIn(0f, 1.15f) * GameMotion.DRAG_MAX_DEGREES
                                         }
                                     },
                             )
@@ -502,18 +661,46 @@ fun GameScreen(
                             }
                         }
 
-                        // Teach through play: hint only until first rotation ever.
+                        // Teach through play: hint only until first rotation ever
+                        // (doc: "Tutorial Interaction" — a tiny animated hand).
                         AnimatedVisibility(visible = showRotateHint(state, rotateHintSeen)) {
-                            Text(
-                                text = "SWIPE TO ROTATE THE WORLD",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Mist,
-                                modifier = Modifier.padding(vertical = 10.dp),
+                            val handTransition =
+                                androidx.compose.animation.core.rememberInfiniteTransition(label = "handHint")
+                            val handPhase by handTransition.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 1f,
+                                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                    animation = androidx.compose.animation.core.tween(
+                                        durationMillis = 1300,
+                                        easing = androidx.compose.animation.core.LinearEasing,
+                                    ),
+                                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                                ),
+                                label = "handPhase",
                             )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = "👆",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.graphicsLayer {
+                                        translationX = (handPhase - 0.5f) * 26.dp.toPx()
+                                        alpha = 0.5f + 0.5f * handPhase
+                                    },
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "SWIPE TO ROTATE THE WORLD",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Mist,
+                                )
+                            }
                         }
 
                         // Bottom controls: subtle, board is the hero.
-                        AnimatedVisibility(visible = !cinema) {
+                        AnimatedVisibility(visible = !cinema, modifier = Modifier.graphicsLayer { alpha = hudAlpha }) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -889,6 +1076,22 @@ private fun WinOverlay(
             Spacer(modifier = Modifier.height(14.dp))
 
             StarRow(stars)
+
+            // §22 "'Perfect' Should Feel Special": name the moment.
+            if (stars == 3) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Gold.copy(alpha = 0.16f),
+                ) {
+                    Text(
+                        text = "PERFECT",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Gold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 

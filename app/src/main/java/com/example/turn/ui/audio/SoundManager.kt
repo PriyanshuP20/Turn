@@ -73,6 +73,28 @@ class SoundManager(
     fun rotate(clockwise: Boolean) =
         play(rotateId, volume = 0.8f, rate = if (clockwise) 1f else 0.85f)
 
+    /**
+     * Ball impact against a wall or stack (doc: "Different surfaces should
+     * sound different" — stone TOK here). [panX] -1..1 positions the hit in
+     * stereo space so the player can hear where it landed; [strength]
+     * 0..1 scales loudness and depth with the fall distance.
+     */
+    fun collision(panX: Float = 0f, strength: Float = 0.4f) {
+        val v = (0.35f + 0.45f * strength.coerceIn(0f, 1f))
+        play(tapId, volume = v, rate = 0.62f - 0.10f * strength.coerceIn(0f, 1f), panX = panX)
+    }
+
+    /**
+     * Tiny tick as a ball crosses a cell while falling (doc: "Dynamic
+     * Soundscape": "The player should almost be able to hear the physics").
+     */
+    fun rollTick(panX: Float = 0f) =
+        play(tapId, volume = 0.16f, rate = 1.5f, panX = panX)
+
+    /** Ball absorbed by its target: pleasant chime at its location. */
+    fun absorb(panX: Float = 0f) =
+        play(toggleId, volume = 0.55f, rate = 1.25f, panX = panX)
+
     /** Undo last move. */
     fun undo() = play(undoId, volume = 0.7f)
 
@@ -85,11 +107,14 @@ class SoundManager(
     /** Settings switch flipped on. */
     fun toggle() = play(toggleId, volume = 0.7f)
 
-    private fun play(soundId: Int, volume: Float, rate: Float = 1f) {
+    private fun play(soundId: Int, volume: Float, rate: Float = 1f, panX: Float = 0f) {
         if (!enabled) return
         val isLoaded = synchronized(loaded) { soundId in loaded }
         if (soundId == 0 || !isLoaded) return
-        soundPool.play(soundId, volume, volume, 1, 0, rate)
+        val pan = panX.coerceIn(-1f, 1f)
+        val left = volume * (0.5f - 0.5f * pan).coerceAtLeast(0.15f)
+        val right = volume * (0.5f + 0.5f * pan).coerceAtLeast(0.15f)
+        soundPool.play(soundId, left, right, 1, 0, rate)
     }
 
     fun release() {
