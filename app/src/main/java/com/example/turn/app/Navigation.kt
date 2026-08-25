@@ -7,6 +7,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.turn.presentation.achievements.AchievementsScreen
+import com.example.turn.presentation.characters.CharactersScreen
 import com.example.turn.presentation.custom.CustomLevelsScreen
 import com.example.turn.presentation.daily.DailyScreen
 import com.example.turn.presentation.editor.EditorScreen
@@ -28,6 +29,7 @@ object Routes {
     const val ENDLESS = "endless"
     const val CUSTOM = "custom"
     const val EDITOR = "editor"
+    const val CHARACTERS = "characters"
 
     fun game(levelId: String) = "game/$levelId"
 }
@@ -60,6 +62,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onCreateClick = {
                     navController.navigate(Routes.CUSTOM)
+                },
+                onCharactersClick = {
+                    navController.navigate(Routes.CHARACTERS)
                 },
             )
         }
@@ -169,6 +174,14 @@ fun TurnNavGraph(navController: NavHostController) {
                 onPlayInLab = {
                     navController.navigate(Routes.game("sandbox"))
                 },
+                onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.CHARACTERS) {
+            CharactersScreen(
                 onBackClick = {
                     navController.popBackStack()
                 },

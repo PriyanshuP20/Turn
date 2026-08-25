@@ -66,6 +66,7 @@ fun HomeScreen(
     onDailyClick: () -> Unit = {},
     onEndlessClick: () -> Unit = {},
     onCreateClick: () -> Unit = {},
+    onCharactersClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val soundManager = LocalContext.current.turnApp.soundManager
@@ -128,6 +129,8 @@ fun HomeScreen(
             SecondaryLink(label = "ENDLESS", onClick = { soundManager.tap(); onEndlessClick() })
             Spacer(modifier = Modifier.height(6.dp))
             SecondaryLink(label = "CREATE", onClick = { soundManager.tap(); onCreateClick() })
+            Spacer(modifier = Modifier.height(6.dp))
+            SecondaryLink(label = "CHARACTERS", onClick = { soundManager.tap(); onCharactersClick() })
             Spacer(modifier = Modifier.height(6.dp))
             SecondaryLink(label = "SETTINGS", onClick = { soundManager.tap(); onSettingsClick() })
             Spacer(modifier = Modifier.height(6.dp))

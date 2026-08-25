@@ -22,6 +22,7 @@ class SettingsRepository(private val context: Context) {
         val reducedMotion = booleanPreferencesKey("reduced_motion")
         val highContrast = booleanPreferencesKey("high_contrast")
         val theme = stringPreferencesKey("theme")
+        val selectedCharacter = stringPreferencesKey("selected_character")
     }
 
     val soundEnabled: Flow<Boolean> = context.settingsStore.data.map { it[Keys.soundEnabled] ?: true }
@@ -35,6 +36,10 @@ class SettingsRepository(private val context: Context) {
 
     /** Background world theme: midnight / aurora / sunset (doc: "Board Collectibles"). */
     val theme: Flow<String> = context.settingsStore.data.map { it[Keys.theme] ?: "midnight" }
+
+    /** Equipped character (doc: "Character System" — cosmetic only, engine untouched). */
+    val selectedCharacter: Flow<String> =
+        context.settingsStore.data.map { it[Keys.selectedCharacter] ?: "CLASSIC_BALL" }
 
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.soundEnabled] = enabled }
@@ -62,5 +67,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setTheme(theme: String) {
         context.settingsStore.edit { it[Keys.theme] = theme }
+    }
+
+    suspend fun setSelectedCharacter(raw: String) {
+        context.settingsStore.edit { it[Keys.selectedCharacter] = raw }
     }
 }

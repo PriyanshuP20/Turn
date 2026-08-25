@@ -63,6 +63,7 @@ import com.example.turn.ui.theme.LocalReducedMotion
 import com.example.turn.ui.theme.RedBall
 import com.example.turn.ui.theme.Snow
 import com.example.turn.ui.theme.motionMillis
+import com.example.turn.ui.character.CharacterId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -135,6 +136,7 @@ fun PuzzleBoard(
     celebrate: Boolean = false,
     perfect: Boolean = false,
     idleSeconds: Float = 0f,
+    character: CharacterId = CharacterId.CLASSIC_BALL,
     onRotationSettled: () -> Unit = {},
     onBallImpact: (panX: Float, strength: Float) -> Unit = { _, _ -> },
     onCellTick: (panX: Float) -> Unit = {},
@@ -617,6 +619,7 @@ fun PuzzleBoard(
                     bounceDirs = bounceDirs,
                     fx = pendingFx,
                     fxT = fxProgress.value,
+                    character = character,
                 )
             }
         }
@@ -691,6 +694,7 @@ private fun DrawScope.drawWorld(
     bounceDirs: Map<String, Offset>,
     fx: List<BoardFx>,
     fxT: Float,
+    character: CharacterId,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -928,14 +932,57 @@ private fun DrawScope.drawWorld(
                 )
                 val bounce = bounceDirs[ball.id] ?: Offset.Zero
                 val bouncePx = GameMotion.BALL_BOUNCE_FRACTION * bounceT
-                drawBall(
-                    pos + bounce * bouncePx,
-                    ball.color,
-                    cell,
-                    appear,
-                    highContrast,
-                    ballSquash,
-                )
+                if (character == CharacterId.MILO) {
+                    // Milo (doc: "Character PRD 2"): same physics, expressive
+                    // renderer. One large eye tracks the matching target —
+                    // tutorialization through character behavior.
+                    val match = targets.firstOrNull { it.color == ball.color }
+                    val onTarget = match != null && ball.position == match.position
+                    val moveDir = bounceDirs[ball.id] ?: Offset.Zero
+                    val look = when {
+                        onTarget -> Offset.Zero
+                        moveDir != Offset.Zero -> moveDir
+                        match != null -> {
+                            val d = Offset(
+                                match.position.column.toFloat() - ball.position.column.toFloat(),
+                                match.position.row.toFloat() - ball.position.row.toFloat(),
+                            )
+                            val len = d.getDistance()
+                            if (len > 0.01f) d / len else Offset.Zero
+                        }
+                        else -> Offset.Zero
+                    }
+                    // Occasional idle blink (~every 4.5s, offset per ball).
+                    val blink = ((dustPhase * 2f + (ball.id.hashCode() and 7) * 0.125f) % 1f) < 0.05f
+                    // The ribbon hangs with gravity; it trails behind motion.
+                    val ribbonDir = if (moveDir != Offset.Zero) {
+                        Offset(-moveDir.x, -moveDir.y)
+                    } else {
+                        Offset(0f, 1f)
+                    }
+                    drawMilo(
+                        cellPos = pos + bounce * bouncePx,
+                        color = ball.color,
+                        cell = cell,
+                        appear = appear,
+                        highContrast = highContrast,
+                        squash = ballSquash,
+                        look = look,
+                        onTarget = onTarget,
+                        blink = blink,
+                        ribbonDir = ribbonDir,
+                        sway = pulsePhase,
+                    )
+                } else {
+                    drawBall(
+                        pos + bounce * bouncePx,
+                        ball.color,
+                        cell,
+                        appear,
+                        highContrast,
+                        ballSquash,
+                    )
+                }
             }
         }
 
@@ -1230,6 +1277,163 @@ private fun DrawScope.drawBall(
         color = Snow.copy(alpha = 0.20f * appear),
         radius = radius * 0.10f,
         center = Offset(cx - radius * 0.30f, cy - radius * 0.55f),
+    )
+}
+
+private val miloPupil = Color(0xFF141830)
+
+/**
+ * Milo — the signature TURN character (doc: "Character PRD 2").
+ *
+ * A small asymmetric soft-bodied blob with one large eye and a tiny ribbon
+ * that responds to gravity. Same physics as the classic ball — this is a
+ * renderer swap, nothing else.
+ *
+ * Personality (doc: "The character should look at things"):
+ *   - the eye tracks the matching target ("that's where it wants to go")
+ *   - looks along its motion while falling
+ *   - occasional idle blink, offset per ball so a pair never syncs
+ *   - happy closed eye resting on its target
+ *   - squash on impact, stretch while falling (shared ballSquash param)
+ *   - ribbon hangs with gravity and trails behind motion
+ */
+private fun DrawScope.drawMilo(
+    cellPos: Offset,
+    color: BallColor,
+    cell: Float,
+    appear: Float,
+    highContrast: Boolean,
+    squash: Float = 1f,
+    look: Offset,
+    onTarget: Boolean,
+    blink: Boolean,
+    ribbonDir: Offset,
+    sway: Float,
+) {
+    val cx = cellPos.x * cell + cell / 2
+    val cy = cellPos.y * cell + cell / 2
+    val radius = cell * 0.33f * (0.6f + 0.4f * appear)
+    val base = ballColor(color)
+
+    // Contact shadow: squashes with the body during anticipation.
+    drawOval(
+        color = Color.Black.copy(alpha = 0.30f * appear),
+        topLeft = Offset(cx - radius * 0.95f, cy + radius * 0.55f),
+        size = Size(radius * 1.9f / squash, radius * 0.75f),
+    )
+
+    // Ribbon: secondary physics — hangs with gravity, trails motion,
+    // sways gently while idle (doc: "The scarf idea").
+    val ribbonLen = radius * 1.05f
+    val swayAngle = kotlin.math.sin(sway * 6.28318f.toDouble()).toFloat() * 0.18f
+    val perp = Offset(-ribbonDir.y, ribbonDir.x)
+    val rotated = Offset(
+        ribbonDir.x + perp.x * swayAngle,
+        ribbonDir.y + perp.y * swayAngle,
+    )
+    val ribbonBase = Offset(cx, cy - radius * 0.85f)
+    val ribbonEnd = ribbonBase + rotated * ribbonLen
+    val ribbonMid = ribbonBase + rotated * (ribbonLen * 0.55f) + perp * (radius * 0.18f * swayAngle * 3f)
+    val ribbonPath = Path().apply {
+        moveTo(ribbonBase.x, ribbonBase.y)
+        quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
+    }
+    drawPath(
+        path = ribbonPath,
+        color = base.darken(0.72f),
+        style = Stroke(
+            width = radius * 0.16f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        ),
+    )
+    drawPath(
+        path = ribbonPath,
+        brush = Brush.horizontalGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)),
+            startX = ribbonBase.x,
+            endX = ribbonEnd.x,
+        ),
+        style = Stroke(
+            width = radius * 0.16f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        ),
+    )
+
+    // Soft asymmetric body: a touch wider than tall, sitting low.
+    val bodyTop = Offset(cx - radius * 1.06f, cy - radius * 0.94f * squash)
+    val bodySize = Size(radius * 2.12f, radius * 1.94f * squash)
+    drawOval(
+        brush = Brush.radialGradient(
+            *arrayOf(
+                0.0f to base.lighten(1.32f),
+                0.55f to base,
+                1.0f to base.darken(0.60f),
+            ),
+            center = Offset(cx - radius * 0.3f, cy - radius * 0.42f),
+            radius = radius * 1.7f,
+        ),
+        topLeft = bodyTop,
+        size = bodySize,
+    )
+    if (highContrast) {
+        drawOval(
+            color = Color.White.copy(alpha = 0.85f),
+            topLeft = bodyTop,
+            size = bodySize,
+            style = Stroke(width = cell * 0.045f),
+        )
+    }
+
+    // The eye: one large, expressive (doc: "Why one eye?").
+    val eyeCenter = Offset(cx + look.x * radius * 0.16f, cy - radius * 0.12f + look.y * radius * 0.16f)
+    val eyeRadius = radius * 0.52f
+    when {
+        onTarget -> {
+            // Happy closed eye — a tiny, quiet celebration.
+            drawArc(
+                color = miloPupil,
+                startAngle = 25f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(eyeCenter.x - eyeRadius * 0.7f, eyeCenter.y - eyeRadius * 0.7f),
+                size = Size(eyeRadius * 1.4f, eyeRadius * 1.4f),
+                style = Stroke(width = radius * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+
+        blink -> {
+            // Idle blink: a soft closed lid.
+            drawLine(
+                color = miloPupil,
+                start = Offset(eyeCenter.x - eyeRadius * 0.62f, eyeCenter.y),
+                end = Offset(eyeCenter.x + eyeRadius * 0.62f, eyeCenter.y),
+                strokeWidth = radius * 0.08f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+        }
+
+        else -> {
+            drawCircle(color = Snow, radius = eyeRadius, center = eyeCenter)
+            val pupil = eyeCenter + look * (eyeRadius * 0.34f)
+            drawCircle(color = miloPupil, radius = eyeRadius * 0.52f, center = pupil)
+            drawCircle(
+                color = Snow.copy(alpha = 0.9f),
+                radius = eyeRadius * 0.14f,
+                center = pupil - Offset(eyeRadius * 0.16f, eyeRadius * 0.18f),
+            )
+        }
+    }
+
+    // Specular highlight: sells the soft material.
+    drawCircle(
+        color = Snow.copy(alpha = 0.55f * appear),
+        radius = radius * 0.14f,
+        center = Offset(cx - radius * 0.42f, cy - radius * 0.52f),
+    )
+    drawCircle(
+        color = Snow.copy(alpha = 0.18f * appear),
+        radius = radius * 0.07f,
+        center = Offset(cx - radius * 0.30f, cy - radius * 0.64f),
     )
 }
 

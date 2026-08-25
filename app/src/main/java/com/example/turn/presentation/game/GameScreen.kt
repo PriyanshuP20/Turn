@@ -128,6 +128,8 @@ fun GameScreen(
     val customLevelRepository = remember(context) { CustomLevelRepository(context) }
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
+    val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
+    val character = com.example.turn.ui.character.CharacterId.from(selectedCharacterRaw)
     val scope = rememberCoroutineScope()
 
     val mode = when {
@@ -527,6 +529,7 @@ fun GameScreen(
                                 celebrate = state.isWon && !state.experimental,
                                 perfect = state.isWon && !state.experimental && state.earnedStars == 3,
                                 idleSeconds = idleSeconds,
+                                character = character,
                                 onRotationSettled = {
                                     if (hapticsEnabled) gameHaptics.lock()
                                 },
