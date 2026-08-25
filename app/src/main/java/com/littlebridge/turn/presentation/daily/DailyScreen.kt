@@ -1,0 +1,267 @@
+package com.littlebridge.turn.presentation.daily
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.app.PendingGame
+import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.daily.DailyRepository
+import com.littlebridge.turn.domain.generate.LevelGenerator
+import com.littlebridge.turn.domain.model.Level
+import com.littlebridge.turn.presentation.game.components.PuzzleBoard
+import com.littlebridge.turn.ui.theme.Gold
+import com.littlebridge.turn.ui.theme.Mint
+import com.littlebridge.turn.ui.theme.Mist
+import com.littlebridge.turn.ui.theme.NightElevated
+import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.TurnBackground
+import com.littlebridge.turn.ui.theme.Violet
+import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * One puzzle a day, same for everyone (doc: "Daily Puzzle"). Deterministic
+ * from the date, so no server is needed.
+ */
+@Composable
+fun DailyScreen(
+    onPlayClick: () -> Unit,
+    onBackClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val soundManager = remember { context.turnApp.soundManager }
+    val dailyRepository = remember(context) { DailyRepository(context) }
+
+    val today = LocalDate.now()
+    val epochDay = today.toEpochDay()
+    val result by dailyRepository.getResult(epochDay).collectAsState(
+        initial = com.littlebridge.turn.data.daily.DailyEntry(epochDay, false, Int.MAX_VALUE, 0),
+    )
+    val streak by dailyRepository.streakEndingAt(epochDay).collectAsState(initial = 0)
+
+    var level by remember { mutableStateOf<Level?>(null) }
+    LaunchedEffect(epochDay) {
+        level = withContext(Dispatchers.Default) {
+            LevelGenerator().generate(seed = epochDay * 1_000_003L, difficulty = 3)
+        }
+    }
+
+    TurnBackground {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val backInteraction = rememberPressInteraction()
+                Text(
+                    text = "←",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Snow,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(end = 16.dp)
+                        .pressScale(backInteraction)
+                        .clickable(
+                            interactionSource = backInteraction,
+                            indication = null,
+                        ) {
+                            soundManager.back()
+                            onBackClick()
+                        },
+                )
+                Text(
+                    text = "DAILY TURN",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Snow,
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(0.8f))
+
+            Text(
+                text = today.format(DateTimeFormatter.ofPattern("EEEE · MMM d")),
+                style = MaterialTheme.typography.titleMedium,
+                color = Mist,
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "PUZZLE #${puzzleNumber(epochDay)}",
+                style = MaterialTheme.typography.labelLarge,
+                color = Violet,
+            )
+
+            if (streak > 0) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "🔥 $streak DAY STREAK",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Gold,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Box(
+                modifier = Modifier.fillMaxWidth(0.62f),
+                contentAlignment = Alignment.Center,
+            ) {
+                val currentLevel = level
+                if (currentLevel == null) {
+                    CircularProgressIndicator(color = Violet, modifier = Modifier.padding(40.dp))
+                } else {
+                    PuzzleBoard(
+                        board = currentLevel.toGameState().board,
+                        objects = currentLevel.toGameState().objects,
+                        targets = currentLevel.toGameState().targets,
+                        rotation = currentLevel.toGameState().rotation,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            when {
+                result.completed -> {
+                    Text(
+                        text = "SOLVED",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Mint,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "★".repeat(result.stars) + "☆".repeat(3 - result.stars) +
+                            "   ${result.bestMoves} TURNS",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Snow,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Tomorrow's puzzle in ${hoursUntilTomorrow()}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Mist,
+                    )
+                }
+
+                else -> {
+                    DailyPillButton(
+                        label = if (level == null) "GENERATING…" else "PLAY",
+                        enabled = level != null,
+                        onClick = {
+                            val currentLevel = level
+                            if (currentLevel != null) {
+                                soundManager.tap()
+                                PendingGame.level = currentLevel
+                                PendingGame.challenge = null
+                                onPlayClick()
+                            }
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Last 7 days (doc: "daily history").
+            val week by dailyRepository.history(epochDay, days = 7).collectAsState(initial = emptyList())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                week.forEach { entry ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "★".repeat(entry.stars).ifEmpty { "·" },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (entry.completed) Gold else Mist.copy(alpha = 0.4f),
+                        )
+                        Text(
+                            text = "D${(entry.epochDay % 10).toInt()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Mist.copy(alpha = 0.6f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
+fun puzzleNumber(epochDay: Long): Long = (epochDay - EPOCH_BASE).coerceAtLeast(1)
+
+private fun hoursUntilTomorrow(): String {
+    val now = Instant.now()
+    val tomorrow = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
+    val minutes = java.time.Duration.between(now, tomorrow).toMinutes()
+    return "%dh %02dm".format(minutes / 60, minutes % 60)
+}
+
+private const val EPOCH_BASE = 19723L // 2024-01-01
+
+@Composable
+private fun DailyPillButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (enabled) Violet else NightElevated.copy(alpha = 0.6f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = Snow,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick,
+                )
+                .padding(vertical = 16.dp),
+        )
+    }
+}

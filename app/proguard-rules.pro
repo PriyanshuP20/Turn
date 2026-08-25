@@ -1,2 +1,2 @@
 -dontwarn javax.annotation.**
--keep class com.example.turn.domain.model.** { *; }
+-keep class com.littlebridge.turn.domain.model.** { *; }

@@ -1,0 +1,1510 @@
+package com.littlebridge.turn.presentation.game.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import com.littlebridge.turn.domain.model.Ball
+import com.littlebridge.turn.domain.model.BallColor
+import com.littlebridge.turn.domain.model.Board
+import com.littlebridge.turn.domain.model.BoardRotation
+import com.littlebridge.turn.domain.model.Direction
+import com.littlebridge.turn.domain.model.GameObject
+import com.littlebridge.turn.domain.model.Target
+import com.littlebridge.turn.domain.model.TileType
+import com.littlebridge.turn.ui.theme.BlueBall
+import com.littlebridge.turn.ui.theme.BoardSurface
+import com.littlebridge.turn.ui.theme.GameMotion
+import com.littlebridge.turn.ui.theme.Gold
+import com.littlebridge.turn.ui.theme.HoleVoid
+import com.littlebridge.turn.ui.theme.LocalHighContrast
+import com.littlebridge.turn.ui.theme.LocalReducedMotion
+import com.littlebridge.turn.ui.theme.RedBall
+import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.motionMillis
+import com.littlebridge.turn.ui.character.CharacterId
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+private val wallFill = Color(0xFF4B5274)
+private val wallEdgeDark = Color.Black.copy(alpha = 0.22f)
+private val cellFill = Color(0xFF2B3150)
+private val sideDepthFill = Color(0xFF161A2E)
+private val contactShadow = Color.Black.copy(alpha = 0.55f)
+
+fun ballColor(color: BallColor): Color = when (color) {
+    BallColor.RED -> RedBall
+    BallColor.BLUE -> BlueBall
+}
+
+/** One-shot world reaction attached to a cell: hole fall, absorb, win ripple. */
+private enum class FxKind { SHRINK_HOLE, ABSORB, WIN_RIPPLE, SPARKLE }
+
+private data class BoardFx(
+    val key: String,
+    val kind: FxKind,
+    val color: BallColor?,
+    val cell: Offset,
+)
+
+/** A single idle dust mote drifting inside the slab (doc: "Living World"). */
+private data class DustMote(
+    val startX: Float,
+    val startY: Float,
+    val driftY: Float,
+    val driftX: Float,
+    val phase: Float,
+    val size: Float,
+)
+
+/**
+ * The hero element: a small physical artifact sitting in the player's hand
+ * (doc: "Think of the board as a physical object", Tab 7).
+ *
+ * Layered 2.5D illusion:
+ *   rotation trail → ambient shadow → side depth (thickness) → slab →
+ *   lighting → edge highlight → walls/objects/targets → effects → contact
+ *   shadow.
+ *
+ * Physicality (Tab 7 checklist ①–⑩):
+ *   - finger-following drag offset ([dragAngle]) with spring snap + overshoot
+ *   - grab response (scale 0.995), shadow tightens under the finger
+ *   - phases: grab → lift (+ squash anticipation) → rotate (spring) →
+ *     impact (lock) → settle → [pause] → gravity wakes → balls fall
+ *   - cinematic camera: zoom breathes in while turning, follows long falls
+ *   - rotation trail ghosts: the world visibly turns through space
+ *   - directional lighting + parallax shadows follow the angle
+ *   - living idle: dust motes drift, targets breathe while untouched
+ *   - ball anticipation squash, per-cell roll ticks, impact micro-shift,
+ *     end-of-travel bounce, hole shrink + absorb ripples
+ */
+@Composable
+fun PuzzleBoard(
+    board: Board,
+    objects: List<GameObject>,
+    targets: List<Target>,
+    rotation: BoardRotation,
+    modifier: Modifier = Modifier,
+    highlightBallId: String? = null,
+    wallsHidden: Boolean = false,
+    fog: Boolean = false,
+    contentsHidden: Boolean = false,
+    dragProgressProvider: () -> Float = { 0f },
+    onDragConsumed: () -> Unit = {},
+    grabbed: Boolean = false,
+    celebrate: Boolean = false,
+    perfect: Boolean = false,
+    idleSecondsProvider: () -> Float = { 0f },
+    character: CharacterId = CharacterId.CLASSIC_BALL,
+    onRotationSettled: () -> Unit = {},
+    onBallImpact: (panX: Float, strength: Float) -> Unit = { _, _ -> },
+    onCellTick: (panX: Float) -> Unit = {},
+    onBallAbsorbed: (panX: Float) -> Unit = {},
+    onBallLost: () -> Unit = {},
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val highContrast = LocalHighContrast.current
+
+    val angle = remember { Animatable(rotation.degrees.toFloat()) }
+    val squash = remember { Animatable(1f) }
+    val lift = remember { Animatable(0f) }
+    val settleDrop = remember { Animatable(0f) }
+    val impactShift = remember { Animatable(0f) }
+    val ballSquash = remember { Animatable(1f) }
+    val cameraZoom = remember { Animatable(1f) }
+    val trailStrength = remember { Animatable(0f) }
+    val tilt = remember { Animatable(0f) }
+    val brightnessFlash = remember { Animatable(0f) }
+    var angleInitialized by remember { mutableStateOf(false) }
+
+    // True between commit and lock: ball travel waits for the world to stop
+    // turning, then breathes for a beat before gravity wakes (Tab 7 §20).
+    var isRotating by remember { mutableStateOf(false) }
+    var trailDirection by remember { mutableFloatStateOf(1f) }
+
+    // Rotation phases (doc: "Rotation should have phases"):
+    // grab (caller) → lift → rotate (spring) → impact → settle.
+    LaunchedEffect(rotation) {
+        if (!angleInitialized) {
+            angleInitialized = true
+            angle.snapTo(rotation.degrees.toFloat())
+            return@LaunchedEffect
+        }
+
+        // Finger handoff (doc: "75% → ~70°; release → spring to 90°"):
+        // capture the tilt under the finger FIRST, then tell the gesture
+        // layer to clear it — the board continues from that exact angle in
+        // one unbroken spring. Reading after a clear would see 0 and the
+        // world would snap back before turning (the "double rotation").
+        val handoff = dragProgressProvider().coerceIn(-1.15f, 1.15f) * GameMotion.DRAG_MAX_DEGREES
+        onDragConsumed()
+        if (handoff != 0f) {
+            angle.snapTo(angle.value + handoff)
+        }
+        val targetDegrees = rotation.degrees.toFloat()
+        val delta = shortestAngleDelta(angle.value, targetDegrees)
+
+        if (reducedMotion) {
+            angle.snapTo(targetDegrees)
+            onRotationSettled()
+            return@LaunchedEffect
+        }
+
+        isRotating = true
+        trailDirection = if (delta >= 0f) 1f else -1f
+
+        // §2 "The Board Has Physical Weight": a beat of resistance before
+        // the world gives — grab haptic has already fired under the finger.
+        if (!reducedMotion) {
+            delay(GameMotion.ROTATE_RESISTANCE_MS)
+        }
+
+        // Cinematic camera: the lens leans in while the world turns.
+        launch {
+            cameraZoom.animateTo(
+                GameMotion.CAMERA_ROTATE_ZOOM,
+                tween(durationMillis = GameMotion.CAMERA_EASE_MS),
+            )
+            cameraZoom.animateTo(
+                1f,
+                tween(durationMillis = GameMotion.CAMERA_EASE_MS + 80),
+            )
+        }
+        // §3 "True 3D Rotation": the slab leans into the turn on its
+        // perspective axis, then settles flat — thickness you can feel.
+        if (!reducedMotion) {
+            launch {
+                tilt.animateTo(
+                    -trailDirection * GameMotion.TILT_MAX_DEGREES,
+                    tween(durationMillis = GameMotion.TILT_IN_MS),
+                )
+                tilt.animateTo(
+                    0f,
+                    tween(
+                        durationMillis = GameMotion.BOARD_ROTATION_MS,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            }
+        }
+        // Rotation trail: ghosts fade out through the turn (doc: "Rotation Trails").
+        launch {
+            trailStrength.animateTo(1f, tween(durationMillis = 90))
+            trailStrength.animateTo(
+                0f,
+                tween(
+                    durationMillis = GameMotion.BOARD_ROTATION_MS + 140,
+                    easing = LinearEasing,
+                ),
+            )
+        }
+        // Phase 1 — Grab anticipation + Phase 2 — Lift: the board compresses
+        // a hair and separates from the surface (doc: "Use anticipation").
+        launch {
+            squash.animateTo(0.97f, tween(durationMillis = GameMotion.BOARD_LIFT_MS))
+        }
+        launch {
+            lift.animateTo(1f, tween(durationMillis = GameMotion.BOARD_LIFT_MS))
+        }
+        // Phase 3 — Rotate: spring to the exact 90° target from wherever
+        // the handoff left us.
+        angle.animateTo(
+            targetDegrees,
+            spring(
+                dampingRatio = GameMotion.ROTATE_DAMPING,
+                stiffness = GameMotion.ROTATE_STIFFNESS,
+                visibilityThreshold = 0.05f,
+            ),
+        )
+        squash.animateTo(1f, tween(durationMillis = GameMotion.IMPACT_MS))
+        // Phase 4 — Impact + settle: ~1px drop, shadow compresses.
+        lift.animateTo(0f, tween(durationMillis = GameMotion.IMPACT_MS))
+        launch {
+            settleDrop.animateTo(GameMotion.SETTLE_DROP_PX, tween(durationMillis = 45))
+            settleDrop.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 500f))
+        }
+        isRotating = false
+        onRotationSettled()
+    }
+
+    // Screen-relative gravity flow hint, shown right after each turn: dots
+    // plus a short-lived directional wake (doc: "Give gravity a visual wake").
+    val wakeProgress = remember { Animatable(0f) }
+    val hintAlpha = remember { Animatable(0f) }
+    var hintDirection by remember { mutableStateOf(Direction.DOWN) }
+    var hintInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(rotation) {
+        if (!hintInitialized) {
+            hintInitialized = true
+            hintDirection = rotation.toGravity()
+            return@LaunchedEffect
+        }
+        hintDirection = rotation.toGravity()
+        if (reducedMotion) return@LaunchedEffect
+        delay(GameMotion.BOARD_ROTATION_MS - 80L)
+        launch {
+            wakeProgress.snapTo(0f)
+            wakeProgress.animateTo(1f, tween(durationMillis = GameMotion.GRAVITY_HINT_MS))
+        }
+        hintAlpha.animateTo(0.45f, tween(durationMillis = 120))
+        hintAlpha.animateTo(0f, tween(durationMillis = GameMotion.GRAVITY_HINT_MS - 120))
+    }
+
+    val pulse = rememberInfiniteTransition(label = "targetPulse")
+    val pulsePhase by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = motionMillis(GameMotion.TARGET_PULSE_MS * 2, reducedMotion)),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pulsePhase",
+    )
+
+    // Living world: dust motes drift inside the slab, nearly imperceptible.
+    val dust = remember(board.columns, board.rows) {
+        buildDustMotes(GameMotion.DUST_MOTES)
+    }
+    val dustPhase by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = GameMotion.DUST_CYCLE_MS, easing = LinearEasing),
+        ),
+        label = "dustPhase",
+    )
+
+    // Ball travel animation between engine states, with anticipation squash,
+    // per-cell roll ticks, impact reaction and an end-of-travel bounce.
+    var startPositions by remember { mutableStateOf(emptyMap<String, Offset>()) }
+    var endPositions by remember { mutableStateOf(emptyMap<String, Offset>()) }
+    var lastBallColors by remember { mutableStateOf(emptyMap<String, BallColor>()) }
+    var travelProgress by remember { mutableFloatStateOf(1f) }
+    var appearProgress by remember { mutableFloatStateOf(1f) }
+    var bounceDirs by remember { mutableStateOf(emptyMap<String, Offset>()) }
+    var pendingFx by remember { mutableStateOf(emptyList<BoardFx>()) }
+    val bounceT = remember { Animatable(0f) }
+    val fxProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(objects) {
+        val balls = objects.filterIsInstance<Ball>()
+        val newEnds = objects.associate { obj ->
+            obj.id to Offset(obj.position.column.toFloat(), obj.position.row.toFloat())
+        }
+        if (endPositions.isEmpty()) {
+            // Fresh board: snap into place, then let the pieces pop in.
+            startPositions = newEnds
+            endPositions = newEnds
+            lastBallColors = balls.associate { it.id to it.color }
+            travelProgress = 1f
+            appearProgress = if (reducedMotion) 1f else 0f
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = motionMillis(GameMotion.SCREEN_TRANSITION_MS, reducedMotion)),
+            ) { value, _ -> appearProgress = value }
+            return@LaunchedEffect
+        }
+
+        // One-shot world reactions for pieces that left the board this step:
+        // hole falls shrink away, target entries ripple (doc: "Target Design",
+        // "Hole Design"). Played after the gravity wake, with the fall.
+        val removed = startPositions.keys.subtract(newEnds.keys)
+        val effects = removed.mapNotNull { id ->
+            val cell = endPositions[id] ?: return@mapNotNull null
+            val col = cell.x.toInt()
+            val row = cell.y.toInt()
+            val fellIntoHole = board.tiles.any {
+                it.type == TileType.HOLE &&
+                    it.position.column == col &&
+                    it.position.row == row
+            }
+            if (fellIntoHole) {
+                BoardFx(id, FxKind.SHRINK_HOLE, null, cell)
+            } else {
+                BoardFx(id, FxKind.ABSORB, lastBallColors[id], cell)
+            }
+        }
+        startPositions = endPositions
+        endPositions = newEnds
+        lastBallColors = balls.associate { it.id to it.color }
+
+        // Hold every piece at its previous cell through the turn and the
+        // gravity wake. travelProgress is still 1f from the last move, so
+        // without this the ball renders at its destination for a beat,
+        // snaps back, then animates — the exact glitch this prevents.
+        travelProgress = 0f
+        bounceDirs = emptyMap()
+        val maxDistance = endPositions.keys.maxOfOrNull { id ->
+            val s = startPositions[id] ?: endPositions.getValue(id)
+            val e = endPositions.getValue(id)
+            maxOf(kotlin.math.abs(s.x - e.x), kotlin.math.abs(s.y - e.y))
+        } ?: 1f
+
+        // Gravity waits for the world to stop turning, then a short beat
+        // (doc: "Don't make the ball move during rotation": 50–100 ms pause).
+        if (isRotating) {
+            snapshotFlow { isRotating }.first { !it }
+        }
+        if (!reducedMotion) {
+            delay(GameMotion.GRAVITY_WAKE_PAUSE_MS)
+        }
+
+        // Now the world reacts: hole falls and absorbs play with the fall.
+        if (effects.isNotEmpty()) {
+            effects.forEach { effect ->
+                when (effect.kind) {
+                    FxKind.SHRINK_HOLE -> onBallLost()
+                    FxKind.ABSORB -> onBallAbsorbed(
+                        effect.cell.x / board.columns.coerceAtLeast(1) * 2f - 1f,
+                    )
+                    FxKind.WIN_RIPPLE, FxKind.SPARKLE -> Unit
+                }
+            }
+            pendingFx = effects
+            fxProgress.snapTo(0f)
+            fxProgress.animateTo(1f, tween(durationMillis = GameMotion.HOLE_SHRINK_MS))
+            pendingFx = emptyList()
+        }
+
+        val duration = if (reducedMotion) {
+            1
+        } else {
+            (GameMotion.BALL_MOVE_MS * maxDistance)
+                .toInt()
+                .coerceIn(GameMotion.BALL_MOVE_MS, GameMotion.MAX_BALL_TRAVEL_MS)
+        }
+        if (duration <= 1) {
+            travelProgress = 1f
+            return@LaunchedEffect
+        }
+        // Anticipation: tiny compression before the movement (doc: "Use anticipation").
+        ballSquash.animateTo(GameMotion.BALL_ANTICIPATION_SCALE, tween(durationMillis = 55))
+        // The squash recovers as the ball travels.
+        launch {
+            ballSquash.animateTo(1f, tween(durationMillis = duration))
+        }
+
+        // Cinematic camera leans toward long falls (doc: "Cinematic Camera").
+        val longFall = maxDistance >= 3f && !reducedMotion
+        if (longFall) {
+            launch {
+                cameraZoom.animateTo(
+                    GameMotion.CAMERA_TRAVEL_ZOOM,
+                    tween(durationMillis = GameMotion.CAMERA_EASE_MS),
+                )
+                cameraZoom.animateTo(1f, tween(durationMillis = GameMotion.CAMERA_EASE_MS + 60))
+            }
+        }
+
+        var lastTick = 0
+        val mover = endPositions.keys.firstOrNull { id ->
+            val s = startPositions[id] ?: Offset.Zero
+            val e = endPositions.getValue(id)
+            s != e
+        }
+        animate(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+        ) { value, _ ->
+            travelProgress = value
+            // Roll ticks: the player hears the physics cross each cell.
+            if (!reducedMotion && mover != null) {
+                val crossed = (value * maxDistance).toInt()
+                if (crossed > lastTick) {
+                    lastTick = crossed
+                    val e = endPositions[mover] ?: return@animate
+                    onCellTick(e.x / board.columns.coerceAtLeast(1) * 2f - 1f)
+                }
+            }
+        }
+        // Collision micro-animation: the world reacts to the impact
+        // (doc: "Collision should affect the board") — with sound, haptic
+        // strength scaled by the fall, and a small end-of-travel bounce.
+        if (maxDistance > 0.5f) {
+            val strength = (maxDistance / 6f).coerceIn(0.25f, 1f)
+            val impactEnd = endPositions[mover]
+            if (impactEnd != null) {
+                onBallImpact(impactEnd.x / board.columns.coerceAtLeast(1) * 2f - 1f, strength)
+            }
+            impactShift.animateTo(1f, tween(durationMillis = 40))
+            impactShift.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 600f))
+            // Momentum: overshoot along the fall direction, then pull back
+            // (doc: "fall → bounce → roll → stop").
+            if (!reducedMotion) {
+                bounceDirs = endPositions.mapValues { (id, end) ->
+                    val s = startPositions[id] ?: end
+                    val d = end - s
+                    val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
+                    if (len < 0.5f) Offset.Zero else d / len
+                }.filterValues { it != Offset.Zero }
+                if (bounceDirs.isNotEmpty()) {
+                    bounceT.snapTo(1f)
+                    bounceT.animateTo(
+                        0f,
+                        spring(
+                            dampingRatio = 0.42f,
+                            stiffness = Spring.StiffnessMediumLow,
+                            visibilityThreshold = 0.001f,
+                        ),
+                    )
+                    bounceDirs = emptyMap()
+                }
+            }
+        }
+    }
+
+    // Solve celebration: matched targets release soft expanding ripples
+    // (doc: "Level Completion Transition" — let the player see their success).
+    // A perfect solve earns the doc-§22 moment: golden sparkles, a brightness
+    // flash, and the camera's tiny cinematic zoom-out.
+    LaunchedEffect(celebrate, perfect, targets, objects) {
+        if (!celebrate) {
+            if (cameraZoom.value != 1f) {
+                cameraZoom.animateTo(1f, tween(durationMillis = GameMotion.CAMERA_EASE_MS))
+            }
+            return@LaunchedEffect
+        }
+        launch {
+            cameraZoom.animateTo(
+                GameMotion.WIN_ZOOM_OUT,
+                tween(durationMillis = GameMotion.CAMERA_EASE_MS + 60),
+            )
+        }
+        val balls = objects.filterIsInstance<Ball>()
+        val matched = targets.filter { target ->
+            balls.any { it.color == target.color && it.position == target.position }
+        }
+        if (matched.isEmpty()) return@LaunchedEffect
+        val ripples = matched.map { target ->
+            BoardFx(
+                "win_${target.id}",
+                FxKind.WIN_RIPPLE,
+                target.color,
+                Offset(target.position.column.toFloat(), target.position.row.toFloat()),
+            )
+        }
+        if (perfect) {
+            launch {
+                brightnessFlash.animateTo(1f, tween(durationMillis = 90))
+                brightnessFlash.animateTo(
+                    0f,
+                    tween(
+                        durationMillis = GameMotion.PERFECT_FLASH_MS,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            }
+            val sparkles = matched.flatMap { target ->
+                (0 until 6).map { k ->
+                    BoardFx(
+                        "spark_${target.id}_$k",
+                        FxKind.SPARKLE,
+                        target.color,
+                        Offset(target.position.column.toFloat(), target.position.row.toFloat()),
+                    )
+                }
+            }
+            pendingFx = ripples + sparkles
+            fxProgress.snapTo(0f)
+            fxProgress.animateTo(1f, tween(durationMillis = GameMotion.PERFECT_FLASH_MS + 200))
+            pendingFx = emptyList()
+        } else {
+            pendingFx = ripples
+            fxProgress.snapTo(0f)
+            fxProgress.animateTo(1f, tween(durationMillis = GameMotion.ABSORB_RIPPLE_MS + 160))
+            pendingFx = emptyList()
+        }
+    }
+
+    // Grab response: the contact shadow tightens under the finger
+    // (doc: "touch → board responds → shadow tightens").
+    val grabAmount by animateFloatAsState(
+        targetValue = if (grabbed) 1f else 0f,
+        animationSpec = tween(durationMillis = GameMotion.GRAB_MS),
+        label = "grabAmount",
+    )
+
+    val grabScale = animateFloatAsState(
+        targetValue = if (grabbed) GameMotion.GRAB_SCALE else 1f,
+        animationSpec = tween(durationMillis = GameMotion.GRAB_MS),
+        label = "grabScale",
+    ).value
+
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(board.columns.toFloat() / board.rows.toFloat())
+                .graphicsLayer {
+                    // Deferred reads only: the drag offset is sampled at draw
+                    // time so finger movement never recomposes the tree.
+                    rotationZ = angle.value +
+                        dragProgressProvider() * GameMotion.DRAG_MAX_DEGREES
+                    rotationX = tilt.value
+                    val zoom = cameraZoom.value
+                    // §10: the board arrives slightly small and settles to full.
+                    val arrival =
+                        GameMotion.SLAB_APPEAR_SCALE + (1f - GameMotion.SLAB_APPEAR_SCALE) * appearProgress
+                    scaleX = squash.value * grabScale * zoom * arrival
+                    scaleY = squash.value * grabScale * zoom * arrival
+                    cameraDistance = 12f * density
+                },
+        ) {
+            // Thinking/ambient softening computed at draw time — the idle
+            // clock must never recompose the tree mid-gesture.
+            val idle = idleSecondsProvider()
+            val drawCalm = ((idle - GameMotion.IDLE_THINKING_S) /
+                (GameMotion.IDLE_THINKING_FULL_S - GameMotion.IDLE_THINKING_S)).coerceIn(0f, 1f)
+            val drawAmbient = ((idle - GameMotion.IDLE_AMBIENT_S) /
+                (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)).coerceIn(0f, 1f)
+            translate(impactShift.value * size.width * 0.0012f, settleDrop.value) {
+                drawWorld(
+                    board = board,
+                    targets = targets,
+                    balls = objects.filterIsInstance<Ball>(),
+                    ballStarts = startPositions,
+                    ballEnds = endPositions,
+                    travel = travelProgress,
+                    appear = appearProgress,
+                    pulsePhase = pulsePhase,
+                    highlightBallId = highlightBallId,
+                    highContrast = highContrast,
+                    wallsHidden = wallsHidden && rotation == BoardRotation.DEG_0,
+                    contentsHidden = contentsHidden,
+                    fog = fog,
+                    ballSquash = ballSquash.value,
+                    lift = lift.value,
+                    grab = grabAmount,
+                    visualAngleDegrees = angle.value + dragProgressProvider() * GameMotion.DRAG_MAX_DEGREES,
+                    trailStrength = trailStrength.value,
+                    trailDirection = trailDirection,
+                    dust = dust,
+                    dustPhase = dustPhase,
+                    showDust = !reducedMotion,
+                    calm = drawCalm,
+                    ambient = drawAmbient,
+                    flash = brightnessFlash.value,
+                    bounceT = bounceT.value,
+                    bounceDirs = bounceDirs,
+                    fx = pendingFx,
+                    fxT = fxProgress.value,
+                    character = character,
+                )
+            }
+        }
+
+        // Gravity flow hint lives outside the rotated layer: gravity is
+        // screen-relative, the world is what turns.
+        Canvas(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = hintAlpha.value },
+        ) {
+            drawGravityHint(hintDirection, board.columns.coerceAtLeast(board.rows), wakeProgress.value)
+        }
+    }
+}
+
+private fun shortestAngleDelta(from: Float, to: Float): Float {
+    val raw = (to - from) % 360f
+    return when {
+        raw > 180f -> raw - 360f
+        raw < -180f -> raw + 360f
+        else -> raw
+    }
+}
+
+/** Deterministic pseudo-random dust layout — no allocation at draw time. */
+private fun buildDustMotes(count: Int): List<DustMote> {
+    var seed = 0x51A7
+    fun next(): Float {
+        seed = seed * 1103515245 + 12345
+        return ((seed shr 16) and 0x7FFF).toFloat() / 0x7FFF.toFloat()
+    }
+    return List(count) {
+        DustMote(
+            startX = 0.08f + next() * 0.84f,
+            startY = 0.12f + next() * 0.76f,
+            driftY = -(0.05f + next() * 0.10f),
+            driftX = (next() - 0.5f) * 0.05f,
+            phase = next(),
+            size = 0.008f + next() * 0.010f,
+        )
+    }
+}
+
+private fun DrawScope.drawWorld(
+    board: Board,
+    targets: List<Target>,
+    balls: List<Ball>,
+    ballStarts: Map<String, Offset>,
+    ballEnds: Map<String, Offset>,
+    travel: Float,
+    appear: Float,
+    pulsePhase: Float,
+    highlightBallId: String?,
+    highContrast: Boolean,
+    wallsHidden: Boolean,
+    contentsHidden: Boolean,
+    fog: Boolean,
+    ballSquash: Float,
+    lift: Float,
+    grab: Float,
+    visualAngleDegrees: Float,
+    trailStrength: Float,
+    trailDirection: Float,
+    dust: List<DustMote>,
+    dustPhase: Float,
+    showDust: Boolean,
+    calm: Float,
+    ambient: Float,
+    flash: Float,
+    bounceT: Float,
+    bounceDirs: Map<String, Offset>,
+    fx: List<BoardFx>,
+    fxT: Float,
+    character: CharacterId,
+) {
+    val cell = size.width / board.columns.coerceAtLeast(1)
+    val slabRadius = CornerRadius(size.width * 0.09f)
+    val depth = cell * GameMotion.BOARD_DEPTH_FRACTION
+    val angleRad = Math.toRadians(visualAngleDegrees.toDouble())
+    val lightFacing = kotlin.math.cos(angleRad).toFloat() // 1 at 0°, -1 at 180°
+    // Stillness on grab (doc: "Everything becomes still for a split second")
+    // and softening while the player thinks (doc: "Thinking Mode").
+    val pulseGain = (1f - 0.8f * grab) * (1f - 0.35f * calm)
+    val dustGain = (1f - 0.85f * grab) * (0.85f + 0.5f * ambient)
+
+    val slabRect = Rect(
+        offset = Offset(cell * 0.04f, cell * 0.02f),
+        size = Size(size.width - cell * 0.08f, size.height - cell * 0.10f),
+    )
+
+    // Rotation trail: faint ghost slabs lagging behind the turn — the world
+    // visibly turns through space (doc: "Rotation Trails").
+    if (trailStrength > 0.01f) {
+        val pivot = Offset(slabRect.center.x, slabRect.center.y)
+        for (k in 1..GameMotion.TRAIL_GHOSTS) {
+            val ghostAlpha =
+                GameMotion.TRAIL_ALPHA * trailStrength * (1f - k / (GameMotion.TRAIL_GHOSTS + 1f))
+            rotate(degrees = -trailDirection * k * 9f * trailStrength, pivot = pivot) {
+                drawRoundRect(
+                    color = sideDepthFill.copy(alpha = ghostAlpha),
+                    topLeft = Offset(slabRect.left, slabRect.top + depth),
+                    size = slabRect.size,
+                    cornerRadius = slabRadius,
+                )
+                drawRoundRect(
+                    color = BoardSurface.copy(alpha = ghostAlpha * 1.6f),
+                    topLeft = slabRect.topLeft,
+                    size = slabRect.size,
+                    cornerRadius = slabRadius,
+                )
+            }
+        }
+    }
+
+    // Ambient shadow: large and soft, shifts opposite the rotation (parallax).
+    val ambientShift = -kotlin.math.sin(angleRad).toFloat() * cell * 0.22f
+    drawIntoCanvas { canvas ->
+        val paint = Paint().asFrameworkPaint().apply {
+            isAntiAlias = true
+            color = Color.Black.copy(alpha = 0.42f - lift * 0.10f).toArgb()
+            maskFilter = android.graphics.BlurMaskFilter(
+                cell * (0.45f + lift * 0.10f),
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+        canvas.nativeCanvas.drawRoundRect(
+            slabRect.left + cell * 0.25f + ambientShift,
+            slabRect.top + cell * 0.7f + lift * cell * 0.12f,
+            slabRect.right + cell * 0.25f + ambientShift,
+            slabRect.bottom + cell * 0.7f + lift * cell * 0.12f,
+            slabRadius.x,
+            slabRadius.y,
+            paint,
+        )
+    }
+
+    // Contact shadow: tight and dark, directly under the board. Tightens
+    // while grabbed/lifted (doc: "grab → shadow tightens").
+    drawIntoCanvas { canvas ->
+        val paint = Paint().asFrameworkPaint().apply {
+            isAntiAlias = true
+            color = contactShadow.copy(alpha = 0.5f + grab * 0.08f - lift * 0.12f).toArgb()
+            maskFilter = android.graphics.BlurMaskFilter(
+                cell * (0.10f - grab * 0.02f + lift * 0.05f),
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+        canvas.nativeCanvas.drawRoundRect(
+            slabRect.left + cell * 0.10f - ambientShift * 0.3f,
+            slabRect.bottom - cell * 0.06f,
+            slabRect.right + cell * 0.10f - ambientShift * 0.3f,
+            slabRect.bottom + cell * 0.22f + lift * cell * 0.05f,
+            slabRadius.x,
+            slabRadius.y,
+            paint,
+        )
+    }
+
+    // Side depth: a slightly darker band of board material peeking below
+    // the slab — thickness (doc: "Give the board thickness").
+    drawRoundRect(
+        color = sideDepthFill,
+        topLeft = Offset(slabRect.left, slabRect.top + depth),
+        size = Size(slabRect.width, slabRect.height),
+        cornerRadius = slabRadius,
+    )
+    // Side shading darkens as the edge turns away from the light.
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.25f - 0.12f * lightFacing),
+        topLeft = Offset(slabRect.left, slabRect.top + depth),
+        size = Size(slabRect.width, slabRect.height),
+        cornerRadius = slabRadius,
+    )
+
+    // Slab surface.
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(BoardSurface, Color(0xFF20253F)),
+        ),
+        topLeft = slabRect.topLeft,
+        size = slabRect.size,
+        cornerRadius = slabRadius,
+    )
+
+    val clip = Path().apply {
+        addRoundRect(RoundRect(slabRect, slabRadius))
+    }
+    clipPath(clip) {
+        // Directional lighting: the top-light bevel brightens when the
+        // light-facing edge turns toward the virtual light (doc: "Make the
+        // lighting directional").
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.08f + 0.05f * lightFacing),
+                    Color.Transparent,
+                ),
+                startY = slabRect.top,
+                endY = slabRect.top + slabRect.height * 0.4f,
+            ),
+            topLeft = slabRect.topLeft,
+            size = slabRect.size,
+            cornerRadius = slabRadius,
+        )
+
+        // Edge highlight: a thin bright line on the light-facing edge.
+        drawRoundRect(
+            color = Color.White.copy(alpha = (0.10f + 0.10f * lightFacing) * (1f - 0.25f * calm)),
+            topLeft = slabRect.topLeft,
+            size = slabRect.size,
+            cornerRadius = slabRadius,
+            style = Stroke(width = cell * 0.035f),
+        )
+
+        // Living world: microscopic dust drifting across the surface
+        // (doc: "The 'Living World' Board"). Stillness otherwise.
+        if (showDust && dustGain > 0.02f) {
+            for (mote in dust) {
+                val life = dustPhase + mote.phase
+                val fy = (life - kotlin.math.floor(life.toDouble())).toFloat()
+                val cx = slabRect.left +
+                    (mote.startX + mote.driftX * fy) * slabRect.width
+                val cy = slabRect.top +
+                    ((mote.startY + mote.driftY * fy + 1f) % 1f) * slabRect.height
+                val twinkle = 0.5f + 0.5f * kotlin.math.sin((fy * 6.28318f + mote.phase * 6.28318f).toDouble()).toFloat()
+                drawCircle(
+                    color = Snow.copy(alpha = 0.05f * twinkle * dustGain),
+                    radius = cell * mote.size,
+                    center = Offset(cx, cy),
+                )
+            }
+        }
+
+        // Soft cell insets for open floor.
+        for (tile in board.tiles) {
+            if (tile.type != TileType.EMPTY) continue
+            val inset = cell * 0.14f
+            drawRoundRect(
+                color = cellFill.copy(alpha = 0.55f),
+                topLeft = Offset(
+                    tile.position.column * cell + inset,
+                    tile.position.row * cell + inset,
+                ),
+                size = Size(cell - inset * 2, cell - inset * 2),
+                cornerRadius = CornerRadius(cell * 0.18f),
+            )
+        }
+
+        // Holes: deep voids (hidden in memory mode until revealed).
+        if (!contentsHidden) {
+            for (tile in board.tiles) {
+                if (tile.type != TileType.HOLE) continue
+                drawHole(tile.position.column * cell, tile.position.row * cell, cell)
+            }
+        }
+
+        // Targets under balls.
+        if (!contentsHidden) {
+            for (target in targets) {
+                drawTarget(target, cell, pulsePhase, pulseGain, highContrast)
+            }
+        }
+
+        // Walls: stone blocks belonging to the world. Hidden-wall challenges
+        // reveal them only on horizontal gravities (doc: "Hidden World").
+        val wallAlpha = if (wallsHidden) 0.12f else 1f
+        if (wallAlpha < 1f) {
+            drawIntoCanvas { canvas ->
+                val paint = Paint()
+                paint.asFrameworkPaint().alpha = (wallAlpha * 255).toInt()
+                canvas.saveLayer(Rect(Offset.Zero, size), paint)
+            }
+        }
+        for (tile in board.tiles) {
+            if (tile.type != TileType.WALL) continue
+            drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast)
+        }
+        if (wallAlpha < 1f) {
+            drawIntoCanvas { it.restore() }
+        }
+
+        if (!contentsHidden) {
+            // Hint highlight: pulsing ring under the relevant ball.
+            if (highlightBallId != null) {
+                val end = ballEnds[highlightBallId]
+                if (end != null) {
+                    val haloPulse = (0.5f + 0.5f * pulsePhase) * pulseGain
+                    drawCircle(
+                        color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
+                        radius = cell * (0.42f + 0.04f * haloPulse),
+                        center = Offset(
+                            end.x * cell + cell / 2,
+                            end.y * cell + cell / 2,
+                        ),
+                        style = Stroke(width = cell * 0.06f),
+                    )
+                }
+            }
+
+            // Balls last: they are the brightest interactive elements.
+            val eased = FastOutSlowInEasing.transform(travel)
+            for (ball in balls) {
+                val end = ballEnds[ball.id]
+                    ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                val start = ballStarts[ball.id] ?: end
+                val pos = Offset(
+                    start.x + (end.x - start.x) * eased,
+                    start.y + (end.y - start.y) * eased,
+                )
+                val bounce = bounceDirs[ball.id] ?: Offset.Zero
+                val bouncePx = GameMotion.BALL_BOUNCE_FRACTION * bounceT
+                if (character == CharacterId.MILO) {
+                    // Milo (doc: "Character PRD 2"): same physics, expressive
+                    // renderer. One large eye tracks the matching target —
+                    // tutorialization through character behavior.
+                    val match = targets.firstOrNull { it.color == ball.color }
+                    val onTarget = match != null && ball.position == match.position
+                    val moveDir = bounceDirs[ball.id] ?: Offset.Zero
+                    val look = when {
+                        onTarget -> Offset.Zero
+                        moveDir != Offset.Zero -> moveDir
+                        match != null -> {
+                            val d = Offset(
+                                match.position.column.toFloat() - ball.position.column.toFloat(),
+                                match.position.row.toFloat() - ball.position.row.toFloat(),
+                            )
+                            val len = d.getDistance()
+                            if (len > 0.01f) d / len else Offset.Zero
+                        }
+                        else -> Offset.Zero
+                    }
+                    // Occasional idle blink (~every 4.5s, offset per ball).
+                    val blink = ((dustPhase * 2f + (ball.id.hashCode() and 7) * 0.125f) % 1f) < 0.05f
+                    // The ribbon hangs with gravity; it trails behind motion.
+                    val ribbonDir = if (moveDir != Offset.Zero) {
+                        Offset(-moveDir.x, -moveDir.y)
+                    } else {
+                        Offset(0f, 1f)
+                    }
+                    drawMilo(
+                        cellPos = pos + bounce * bouncePx,
+                        color = ball.color,
+                        cell = cell,
+                        appear = appear,
+                        highContrast = highContrast,
+                        squash = ballSquash,
+                        look = look,
+                        onTarget = onTarget,
+                        blink = blink,
+                        ribbonDir = ribbonDir,
+                        sway = pulsePhase,
+                    )
+                } else {
+                    drawBall(
+                        pos + bounce * bouncePx,
+                        ball.color,
+                        cell,
+                        appear,
+                        highContrast,
+                        ballSquash,
+                    )
+                }
+            }
+        }
+
+        // One-shot world effects: hole falls, absorbs, win ripples, sparkles.
+        if (fx.isNotEmpty() && !contentsHidden) {
+            for (effect in fx) {
+                drawFx(effect, fxT.coerceIn(0f, 1f), cell)
+            }
+        }
+
+        // §22 "Perfect": the board material briefly brightens — 300ms of
+        // perfection is enough.
+        if (flash > 0.01f) {
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.12f * flash),
+                topLeft = slabRect.topLeft,
+                size = slabRect.size,
+                cornerRadius = slabRadius,
+            )
+        }
+
+        // Fog of war (doc: "Fog of War"): dim the world except around balls.
+        if (fog) {
+            drawIntoCanvas { canvas ->
+                val fogPaint = Paint().asFrameworkPaint().apply {
+                    color = android.graphics.Color.argb(215, 11, 15, 30)
+                }
+                canvas.nativeCanvas.drawRect(
+                    0f, 0f, size.width, size.height,
+                    fogPaint,
+                )
+                val clear = Paint().asFrameworkPaint().apply {
+                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+                }
+                val cellW = size.width / board.columns.coerceAtLeast(1)
+                val cellH = size.height / board.rows.coerceAtLeast(1)
+                balls.forEach { ball ->
+                    val end = ballEnds[ball.id]
+                        ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                    canvas.nativeCanvas.drawCircle(
+                        end.x * cellW + cellW / 2,
+                        end.y * cellH + cellH / 2,
+                        cellW * 1.9f,
+                        clear,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Hole fall / absorb / win ripple, all sharing one progress clock. */
+private fun DrawScope.drawFx(effect: BoardFx, t: Float, cell: Float) {
+    val center = Offset(effect.cell.x * cell + cell / 2, effect.cell.y * cell + cell / 2)
+    val color = effect.color?.let { ballColor(it) } ?: Snow
+    when (effect.kind) {
+        FxKind.SHRINK_HOLE -> {
+            // The piece shrinks away into the void (doc: "Hole Design").
+            val scale = (1f - t).coerceAtLeast(0f)
+            if (scale <= 0.01f) return
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF9BA3CC), Color(0xFF39406A)),
+                    center = center - Offset(0f, cell * 0.14f * t),
+                    radius = cell * 0.34f * scale + 0.01f,
+                ),
+                radius = cell * 0.33f * scale + 0.01f,
+                center = center - Offset(0f, cell * 0.14f * t),
+            )
+        }
+
+        FxKind.ABSORB -> {
+            // Expanding ripple as the socket swallows its ball.
+            drawCircle(
+                color = color.copy(alpha = 0.55f * (1f - t)),
+                radius = cell * (0.30f + 0.55f * t),
+                center = center,
+                style = Stroke(width = cell * 0.07f * (1f - t * 0.7f)),
+            )
+        }
+
+        FxKind.WIN_RIPPLE -> {
+            // Softer, wider celebration ripple on every matched socket.
+            val ease = FastOutSlowInEasing.transform(t)
+            drawCircle(
+                color = color.copy(alpha = 0.40f * (1f - ease)),
+                radius = cell * (0.32f + 0.85f * ease),
+                center = center,
+                style = Stroke(width = cell * 0.09f * (1f - ease * 0.8f)),
+            )
+        }
+
+        FxKind.SPARKLE -> {
+            // §22: golden sparks radiating from a perfectly matched socket.
+            val index = effect.key.substringAfterLast('_').toIntOrNull() ?: 0
+            val angle = (index * 60f) + t * 40f
+            val distance = cell * (0.35f + 0.75f * FastOutSlowInEasing.transform(t))
+            val dir = Offset(
+                kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(),
+                kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat(),
+            )
+            val pos = center + dir * distance
+            drawCircle(
+                color = Gold.copy(alpha = 0.9f * (1f - t)),
+                radius = cell * 0.055f * (1f - t * 0.6f) + 0.01f,
+                center = pos,
+            )
+            drawCircle(
+                color = Gold.copy(alpha = 0.35f * (1f - t)),
+                radius = cell * 0.11f * (1f - t * 0.5f) + 0.01f,
+                center = pos,
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawHole(x: Float, y: Float, cell: Float) {
+    val center = Offset(x + cell / 2, y + cell / 2)
+    val radius = cell * 0.42f
+
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(HoleVoid, Color(0xFF12162B)),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+    // Rim shadow sells the depth.
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+}
+
+private fun DrawScope.drawTarget(
+    target: Target,
+    cell: Float,
+    pulsePhase: Float,
+    pulseGain: Float,
+    highContrast: Boolean,
+) {
+    val center = Offset(
+        target.position.column * cell + cell / 2,
+        target.position.row * cell + cell / 2,
+    )
+    val color = ballColor(target.color)
+    val haloPulse = (0.5f + 0.5f * pulsePhase) * pulseGain
+
+    // Recessed socket under the ring sells depth.
+    drawCircle(
+        color = Color.Black.copy(alpha = 0.22f),
+        radius = cell * 0.34f,
+        center = center,
+    )
+    // Pulsing halo.
+    drawCircle(
+        color = color.copy(alpha = if (highContrast) 0.30f else 0.16f * (0.6f + 0.4f * haloPulse)),
+        radius = cell * (0.40f + 0.05f * haloPulse),
+        center = center,
+    )
+    // Outer ring.
+    drawCircle(
+        color = color.copy(alpha = if (highContrast) 1f else 0.9f),
+        radius = cell * 0.30f,
+        center = center,
+        style = Stroke(width = cell * (if (highContrast) 0.11f else 0.075f)),
+    )
+    // Inner dot.
+    drawCircle(
+        color = color.copy(alpha = if (highContrast) 1f else 0.75f),
+        radius = cell * 0.13f,
+        center = center,
+    )
+}
+
+private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float, highContrast: Boolean) {
+    val inset = cell * 0.05f
+    val rectTopLeft = Offset(x + inset, y + inset)
+    val rectSize = Size(cell - inset * 2, cell - inset * 2)
+    val radius = CornerRadius(cell * 0.22f)
+
+    // Side shadow under each block: same material logic as the board.
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.28f),
+        topLeft = Offset(rectTopLeft.x, rectTopLeft.y + cell * 0.06f),
+        size = rectSize,
+        cornerRadius = radius,
+    )
+
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(wallFill, wallFill.darken(0.82f)),
+        ),
+        topLeft = rectTopLeft,
+        size = rectSize,
+        cornerRadius = radius,
+    )
+    if (highContrast) {
+        // Crisp outline so walls read clearly against the slab.
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.55f),
+            topLeft = rectTopLeft,
+            size = rectSize,
+            cornerRadius = radius,
+            style = Stroke(width = cell * 0.045f),
+        )
+    }
+    // Top bevel light.
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (highContrast) 0.26f else 0.10f),
+                Color.Transparent,
+            ),
+            startY = rectTopLeft.y,
+            endY = rectTopLeft.y + rectSize.height * 0.55f,
+        ),
+        topLeft = rectTopLeft,
+        size = rectSize,
+        cornerRadius = radius,
+    )
+    // Bottom shade.
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, wallEdgeDark),
+            startY = rectTopLeft.y + rectSize.height * 0.5f,
+            endY = rectTopLeft.y + rectSize.height,
+        ),
+        topLeft = rectTopLeft,
+        size = rectSize,
+        cornerRadius = radius,
+    )
+}
+
+private fun DrawScope.drawBall(
+    cellPos: Offset,
+    color: BallColor,
+    cell: Float,
+    appear: Float,
+    highContrast: Boolean,
+    squash: Float = 1f,
+) {
+    val cx = cellPos.x * cell + cell / 2
+    val cy = cellPos.y * cell + cell / 2
+    val center = Offset(cx, cy)
+    val radius = cell * 0.33f * (0.6f + 0.4f * appear) * squash
+    val base = ballColor(color)
+
+    // Contact shadow: squashes with the ball during anticipation.
+    drawOval(
+        color = Color.Black.copy(alpha = 0.30f * appear),
+        topLeft = Offset(cx - radius * 0.95f, cy + radius * 0.55f),
+        size = Size(radius * 1.9f / squash, radius * 0.75f),
+    )
+
+    // Glossy body.
+    drawCircle(
+        brush = Brush.radialGradient(
+            *arrayOf(
+                0.0f to base.lighten(1.35f),
+                0.55f to base,
+                1.0f to base.darken(0.62f),
+            ),
+            center = Offset(cx - radius * 0.35f, cy - radius * 0.4f),
+            radius = radius * 1.6f,
+        ),
+        radius = radius,
+        center = center,
+    )
+    if (highContrast) {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.85f),
+            radius = radius,
+            center = center,
+            style = Stroke(width = cell * 0.045f),
+        )
+    }
+    // Specular highlight: the tiny reflection that sells the material.
+    drawCircle(
+        color = Snow.copy(alpha = 0.65f * appear),
+        radius = radius * 0.22f,
+        center = Offset(cx - radius * 0.38f, cy - radius * 0.42f),
+    )
+    drawCircle(
+        color = Snow.copy(alpha = 0.20f * appear),
+        radius = radius * 0.10f,
+        center = Offset(cx - radius * 0.30f, cy - radius * 0.55f),
+    )
+}
+
+private val miloPupil = Color(0xFF141830)
+
+/**
+ * Milo — the signature TURN character (doc: "Character PRD 2").
+ *
+ * A small asymmetric soft-bodied blob with one large eye and a tiny ribbon
+ * that responds to gravity. Same physics as the classic ball — this is a
+ * renderer swap, nothing else.
+ *
+ * Personality (doc: "The character should look at things"):
+ *   - the eye tracks the matching target ("that's where it wants to go")
+ *   - looks along its motion while falling
+ *   - occasional idle blink, offset per ball so a pair never syncs
+ *   - happy closed eye resting on its target
+ *   - squash on impact, stretch while falling (shared ballSquash param)
+ *   - ribbon hangs with gravity and trails behind motion
+ */
+private fun DrawScope.drawMilo(
+    cellPos: Offset,
+    color: BallColor,
+    cell: Float,
+    appear: Float,
+    highContrast: Boolean,
+    squash: Float = 1f,
+    look: Offset,
+    onTarget: Boolean,
+    blink: Boolean,
+    ribbonDir: Offset,
+    sway: Float,
+) {
+    val cx = cellPos.x * cell + cell / 2
+    val cy = cellPos.y * cell + cell / 2
+    val radius = cell * 0.33f * (0.6f + 0.4f * appear)
+    val base = ballColor(color)
+
+    // Contact shadow: squashes with the body during anticipation.
+    drawOval(
+        color = Color.Black.copy(alpha = 0.30f * appear),
+        topLeft = Offset(cx - radius * 0.95f, cy + radius * 0.55f),
+        size = Size(radius * 1.9f / squash, radius * 0.75f),
+    )
+
+    // Ribbon: secondary physics — hangs with gravity, trails motion,
+    // sways gently while idle (doc: "The scarf idea").
+    val ribbonLen = radius * 1.05f
+    val swayAngle = kotlin.math.sin(sway * 6.28318f.toDouble()).toFloat() * 0.18f
+    val perp = Offset(-ribbonDir.y, ribbonDir.x)
+    val rotated = Offset(
+        ribbonDir.x + perp.x * swayAngle,
+        ribbonDir.y + perp.y * swayAngle,
+    )
+    val ribbonBase = Offset(cx, cy - radius * 0.85f)
+    val ribbonEnd = ribbonBase + rotated * ribbonLen
+    val ribbonMid = ribbonBase + rotated * (ribbonLen * 0.55f) + perp * (radius * 0.18f * swayAngle * 3f)
+    val ribbonPath = Path().apply {
+        moveTo(ribbonBase.x, ribbonBase.y)
+        quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
+    }
+    drawPath(
+        path = ribbonPath,
+        color = base.darken(0.72f),
+        style = Stroke(
+            width = radius * 0.16f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        ),
+    )
+    drawPath(
+        path = ribbonPath,
+        brush = Brush.horizontalGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)),
+            startX = ribbonBase.x,
+            endX = ribbonEnd.x,
+        ),
+        style = Stroke(
+            width = radius * 0.16f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        ),
+    )
+
+    // Soft asymmetric body: a touch wider than tall, sitting low.
+    val bodyTop = Offset(cx - radius * 1.06f, cy - radius * 0.94f * squash)
+    val bodySize = Size(radius * 2.12f, radius * 1.94f * squash)
+    drawOval(
+        brush = Brush.radialGradient(
+            *arrayOf(
+                0.0f to base.lighten(1.32f),
+                0.55f to base,
+                1.0f to base.darken(0.60f),
+            ),
+            center = Offset(cx - radius * 0.3f, cy - radius * 0.42f),
+            radius = radius * 1.7f,
+        ),
+        topLeft = bodyTop,
+        size = bodySize,
+    )
+    if (highContrast) {
+        drawOval(
+            color = Color.White.copy(alpha = 0.85f),
+            topLeft = bodyTop,
+            size = bodySize,
+            style = Stroke(width = cell * 0.045f),
+        )
+    }
+
+    // The eye: one large, expressive (doc: "Why one eye?").
+    val eyeCenter = Offset(cx + look.x * radius * 0.16f, cy - radius * 0.12f + look.y * radius * 0.16f)
+    val eyeRadius = radius * 0.52f
+    when {
+        onTarget -> {
+            // Happy closed eye — a tiny, quiet celebration.
+            drawArc(
+                color = miloPupil,
+                startAngle = 25f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(eyeCenter.x - eyeRadius * 0.7f, eyeCenter.y - eyeRadius * 0.7f),
+                size = Size(eyeRadius * 1.4f, eyeRadius * 1.4f),
+                style = Stroke(width = radius * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+
+        blink -> {
+            // Idle blink: a soft closed lid.
+            drawLine(
+                color = miloPupil,
+                start = Offset(eyeCenter.x - eyeRadius * 0.62f, eyeCenter.y),
+                end = Offset(eyeCenter.x + eyeRadius * 0.62f, eyeCenter.y),
+                strokeWidth = radius * 0.08f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+        }
+
+        else -> {
+            drawCircle(color = Snow, radius = eyeRadius, center = eyeCenter)
+            val pupil = eyeCenter + look * (eyeRadius * 0.34f)
+            drawCircle(color = miloPupil, radius = eyeRadius * 0.52f, center = pupil)
+            drawCircle(
+                color = Snow.copy(alpha = 0.9f),
+                radius = eyeRadius * 0.14f,
+                center = pupil - Offset(eyeRadius * 0.16f, eyeRadius * 0.18f),
+            )
+        }
+    }
+
+    // Specular highlight: sells the soft material.
+    drawCircle(
+        color = Snow.copy(alpha = 0.55f * appear),
+        radius = radius * 0.14f,
+        center = Offset(cx - radius * 0.42f, cy - radius * 0.52f),
+    )
+    drawCircle(
+        color = Snow.copy(alpha = 0.18f * appear),
+        radius = radius * 0.07f,
+        center = Offset(cx - radius * 0.30f, cy - radius * 0.64f),
+    )
+}
+
+private fun DrawScope.drawGravityHint(direction: Direction, cells: Int, wake: Float) {
+    val cell = size.width / cells.coerceAtLeast(1)
+    val center = Offset(size.width / 2, size.height / 2)
+    val spacing = cell * 0.85f
+    val alphas = listOf(0.30f, 0.20f, 0.11f)
+
+    val dirVec = when (direction) {
+        Direction.DOWN -> Offset(0f, 1f)
+        Direction.UP -> Offset(0f, -1f)
+        Direction.LEFT -> Offset(-1f, 0f)
+        Direction.RIGHT -> Offset(1f, 0f)
+    }
+
+    for ((index, alpha) in alphas.withIndex()) {
+        val dotCenter = center + dirVec * (spacing * (index + 1))
+        drawCircle(
+            color = Snow.copy(alpha = alpha),
+            radius = cell * (0.10f - index * 0.02f),
+            center = dotCenter,
+        )
+    }
+
+    // Gravity wake: faint streaks sweeping outward in the gravity direction,
+    // fading with the hint itself (doc: "The environment itself subtly moves
+    // in the direction of gravity").
+    if (wake > 0f && wake < 1f) {
+        val lanes = listOf(-1.6f, -0.55f, 0.55f, 1.6f)
+        val perpendicular = Offset(-dirVec.y, dirVec.x)
+        for ((laneIndex, lane) in lanes.withIndex()) {
+            val head = (wake + laneIndex * 0.13f) % 1f
+            val tail = (head - 0.16f).coerceAtLeast(0f)
+            val from = center +
+                perpendicular * (lane * cell * 0.55f) +
+                dirVec * (spacing * (0.6f + head * 2.2f))
+            val to = center +
+                perpendicular * (lane * cell * 0.55f) +
+                dirVec * (spacing * (0.6f + tail * 2.2f))
+            drawLine(
+                color = Snow.copy(alpha = 0.16f * (1f - wake)),
+                start = from,
+                end = to,
+                strokeWidth = cell * 0.035f,
+            )
+        }
+    }
+}
+
+private fun Color.lighten(factor: Float): Color = Color(
+    red = (red * factor).coerceAtMost(1f),
+    green = (green * factor).coerceAtMost(1f),
+    blue = (blue * factor).coerceAtMost(1f),
+    alpha = alpha,
+)
+
+private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)

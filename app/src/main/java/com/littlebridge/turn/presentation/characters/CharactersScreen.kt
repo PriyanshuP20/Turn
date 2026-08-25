@@ -1,0 +1,416 @@
+package com.littlebridge.turn.presentation.characters
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.progress.SettingsRepository
+import com.littlebridge.turn.ui.audio.HapticsManager
+import com.littlebridge.turn.ui.character.CharacterId
+import com.littlebridge.turn.ui.theme.BoardSurface
+import com.littlebridge.turn.ui.theme.Coral
+import com.littlebridge.turn.ui.theme.Cyan
+import com.littlebridge.turn.ui.theme.Mint
+import com.littlebridge.turn.ui.theme.Mist
+import com.littlebridge.turn.ui.theme.NightElevated
+import com.littlebridge.turn.ui.theme.OutlineSoft
+import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.TurnBackground
+import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlinx.coroutines.launch
+
+private val miloPupil = Color(0xFF141830)
+
+/**
+ * The character collection (doc: "Character Menu").
+ *
+ * Not a store — a row of little inhabitants of the TURN world. Owned
+ * characters equip on tap; locked slots stay quiet mysteries. Every
+ * character is mechanically identical in gameplay (cosmetics only).
+ */
+@Composable
+fun CharactersScreen(
+    onBackClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val soundManager = context.turnApp.soundManager
+    val haptics = remember { HapticsManager(context) }
+    val settingsRepository = remember(context) { SettingsRepository(context) }
+    val selectedRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
+    val selected = CharacterId.from(selectedRaw)
+    val scope = rememberCoroutineScope()
+
+    TurnBackground {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val backInteraction = rememberPressInteraction()
+                Surface(
+                    shape = CircleShape,
+                    color = NightElevated.copy(alpha = 0.85f),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .size(46.dp)
+                        .pressScale(backInteraction),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Snow,
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null,
+                            ) {
+                                soundManager.back()
+                                onBackClick()
+                            },
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "CHARACTERS",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Snow,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.size(46.dp))
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Interactive showcase: the equipped inhabitant on its slab,
+            // breathing and looking around (doc: "character preview").
+            CharacterPortrait(
+                character = selected,
+                animate = true,
+                modifier = Modifier.size(150.dp),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = selected.displayName.uppercase(),
+                style = MaterialTheme.typography.titleMedium,
+                color = Snow,
+            )
+            Text(
+                text = "EQUIPPED",
+                style = MaterialTheme.typography.labelMedium,
+                color = Mint,
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Text(
+                text = "YOUR COLLECTION",
+                style = MaterialTheme.typography.labelLarge,
+                color = Mist,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                CharacterId.entries.forEach { character ->
+                    val owned = character.unlocked
+                    val equipped = character == selected
+                    CollectionCard(
+                        character = character,
+                        owned = owned,
+                        equipped = equipped,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (!owned) return@CollectionCard
+                            soundManager.toggle()
+                            haptics.target()
+                            scope.launch {
+                                settingsRepository.setSelectedCharacter(character.name)
+                            }
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Every character plays exactly the same.\nPick who travels with you.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollectionCard(
+    character: CharacterId,
+    owned: Boolean,
+    equipped: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    val border = when {
+        equipped -> Mint.copy(alpha = 0.7f)
+        owned -> OutlineSoft
+        else -> OutlineSoft.copy(alpha = 0.5f)
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .pressScale(interaction, pressedScale = 0.96f)
+            .clickable(interactionSource = interaction, indication = null, enabled = owned, onClick = onClick),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = NightElevated.copy(alpha = if (owned) 0.9f else 0.5f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, border, RoundedCornerShape(20.dp)),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+            ) {
+                CharacterPortrait(
+                    character = character,
+                    animate = owned,
+                    modifier = Modifier.size(52.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (owned) character.displayName else "?",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (owned) Snow else Mist.copy(alpha = 0.6f),
+        )
+        val status = when {
+            equipped -> "EQUIPPED"
+            character == CharacterId.CLASSIC_BALL -> "FREE"
+            owned -> "TAP TO EQUIP"
+            else -> "???"
+        }
+        Text(
+            text = status,
+            style = MaterialTheme.typography.labelSmall,
+            color = when {
+                equipped -> Mint
+                owned -> Mist
+                else -> Mist.copy(alpha = 0.5f)
+            },
+        )
+    }
+}
+
+/**
+ * A living portrait: the classic glossy ball, or Milo blinking and
+ * glancing around (doc: "idle → blink → look around").
+ */
+@Composable
+fun CharacterPortrait(
+    character: CharacterId,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "portrait")
+    val cycle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4500, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "cycle",
+    )
+    val sway by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "sway",
+    )
+
+    Canvas(modifier = modifier) {
+        val r = size.minDimension * 0.26f
+        val cx = size.width / 2
+        val cy = size.height / 2 + r * 0.08f
+
+        // Small slab under the inhabitant.
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(BoardSurface, Color(0xFF20253F))),
+            topLeft = Offset(cx - r * 1.9f, cy + r * 0.9f),
+            size = Size(r * 3.8f, r * 0.9f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.5f),
+        )
+
+        when (character) {
+            CharacterId.CLASSIC_BALL -> {
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.30f),
+                    topLeft = Offset(cx - r * 0.95f, cy + r * 0.55f),
+                    size = Size(r * 1.9f, r * 0.7f),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        *arrayOf(
+                            0.0f to Coral.lighten(1.35f),
+                            0.55f to Coral,
+                            1.0f to Coral.darken(0.62f),
+                        ),
+                        center = Offset(cx - r * 0.35f, cy - r * 0.4f),
+                        radius = r * 1.6f,
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy),
+                )
+                drawCircle(
+                    color = Snow.copy(alpha = 0.65f),
+                    radius = r * 0.2f,
+                    center = Offset(cx - r * 0.38f, cy - r * 0.42f),
+                )
+            }
+
+            CharacterId.MILO -> {
+                val blink = animate && (cycle % 1f) < 0.045f
+                val lookX = if (animate) sway * r * 0.16f else 0f
+                val lookY = if (animate) kotlin.math.sin(cycle * 6.2832f) * r * 0.08f else 0f
+
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.30f),
+                    topLeft = Offset(cx - r * 0.95f, cy + r * 0.55f),
+                    size = Size(r * 1.9f, r * 0.7f),
+                )
+                // Ribbon hanging down, swaying.
+                val ribbonBase = Offset(cx, cy - r * 0.85f)
+                val ribbonEnd = Offset(cx + lookX * 1.2f, ribbonBase.y - r * 1.05f)
+                val ribbonMid = Offset(
+                    (ribbonBase.x + ribbonEnd.x) / 2 + sway * r * 0.22f,
+                    (ribbonBase.y + ribbonEnd.y) / 2,
+                )
+                drawPath(
+                    path = Path().apply {
+                        moveTo(ribbonBase.x, ribbonBase.y)
+                        quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
+                    },
+                    color = Coral.darken(0.72f),
+                    style = Stroke(width = r * 0.16f, cap = StrokeCap.Round),
+                )
+                // Asymmetric soft body.
+                drawOval(
+                    brush = Brush.radialGradient(
+                        *arrayOf(
+                            0.0f to Coral.lighten(1.32f),
+                            0.55f to Coral,
+                            1.0f to Coral.darken(0.60f),
+                        ),
+                        center = Offset(cx - r * 0.3f, cy - r * 0.42f),
+                        radius = r * 1.7f,
+                    ),
+                    topLeft = Offset(cx - r * 1.06f, cy - r * 0.94f),
+                    size = Size(r * 2.12f, r * 1.94f),
+                )
+                // One large eye.
+                val eye = Offset(cx + lookX, cy - r * 0.12f + lookY)
+                val eyeR = r * 0.52f
+                if (blink) {
+                    drawLine(
+                        color = miloPupil,
+                        start = Offset(eye.x - eyeR * 0.62f, eye.y),
+                        end = Offset(eye.x + eyeR * 0.62f, eye.y),
+                        strokeWidth = r * 0.08f,
+                        cap = StrokeCap.Round,
+                    )
+                } else {
+                    drawCircle(color = Snow, radius = eyeR, center = eye)
+                    drawCircle(
+                        color = miloPupil,
+                        radius = eyeR * 0.52f,
+                        center = Offset(eye.x + lookX * 1.6f, eye.y + lookY * 1.6f),
+                    )
+                    drawCircle(
+                        color = Snow.copy(alpha = 0.9f),
+                        radius = eyeR * 0.14f,
+                        center = Offset(eye.x + lookX * 1.6f - eyeR * 0.16f, eye.y + lookY * 1.6f - eyeR * 0.18f),
+                    )
+                }
+                drawCircle(
+                    color = Snow.copy(alpha = 0.55f),
+                    radius = r * 0.14f,
+                    center = Offset(cx - r * 0.42f, cy - r * 0.52f),
+                )
+            }
+
+            // Locked mysteries stay silhouettes (doc: locked slots).
+            CharacterId.WISP, CharacterId.SPROUT -> {
+                drawCircle(color = OutlineSoft.copy(alpha = 0.8f), radius = r, center = Offset(cx, cy))
+            }
+        }
+    }
+}
+
+private fun Color.lighten(factor: Float): Color = Color(
+    red = (red * factor).coerceAtMost(1f),
+    green = (green * factor).coerceAtMost(1f),
+    blue = (blue * factor).coerceAtMost(1f),
+    alpha = alpha,
+)
+
+private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)
