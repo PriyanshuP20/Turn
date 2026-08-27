@@ -8,3 +8,9 @@
 .externalNativeBuild
 .cxx
 .kotlin
+
+# Signing secrets — never commit
+keystore.properties
+*.jks
+*.keystore
+/TurnSecrets/
