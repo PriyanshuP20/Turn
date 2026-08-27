@@ -1,0 +1,1 @@
+{"id": "level_038", "version": 1, "name": "Hold the Door", "rows": 6, "columns": 6, "tiles": ["######", "#r...#", "#D#..#", "#.S..#", "#....#", "#R...#"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true}}

@@ -37,7 +37,7 @@ object GameMotion {
     const val ROTATE_STIFFNESS = 340f
     const val DRAG_MAX_DEGREES = 60f      // finger-follow range (doc: "75% → ~70°")
     const val COMMIT_THRESHOLD_DP = 72    // drag distance that commits a turn
-    const val FLICK_MIN_PROGRESS = 0.28f  // minimum drag fraction a flick can commit
+    const val FLICK_MIN_PROGRESS = 0.45f  // minimum drag fraction a flick can commit
     const val FLICK_VELOCITY_DP_MS = 1.1f // flick speed that overrides distance
 
     // Cinematic camera (doc: "Cinematic Camera"): zoom breathes with action.

@@ -1,0 +1,1 @@
+{"id": "level_043", "version": 1, "name": "Bank Shot", "rows": 6, "columns": 6, "tiles": ["######", "#r...#", "#....#", "#....#", "#....#", "#R...#"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true, "bounce": true}}

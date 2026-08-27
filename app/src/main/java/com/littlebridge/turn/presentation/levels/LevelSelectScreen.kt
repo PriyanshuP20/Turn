@@ -71,12 +71,18 @@ import com.littlebridge.turn.ui.theme.WallBase
 private data class Chapter(val name: String, val subtitle: String)
 
 private val chapters = listOf(
-    Chapter("GRAVITY", "Learn to control the world."),
-    Chapter("WALLS", "Solid ground changes everything."),
-    Chapter("ROUTING", "Find the path home."),
-    Chapter("MULTIPLE BALLS", "One turn moves everything."),
-    Chapter("HOLES", "Mind the gap."),
-    Chapter("COMBINATIONS", "Everything at once."),
+    Chapter("FIRST LIGHT", "The world wakes. Gravity is yours."),
+    Chapter("STONEWORKS", "Stone rises. Paths narrow."),
+    Chapter("THE CROSSING", "Every turn moves everything."),
+    Chapter("CROWD", "Two balls. One world. Choose carefully."),
+    Chapter("THE ABYSS", "The void watches. Do not fall."),
+    Chapter("CONVERGENCE", "All you've learned, at once."),
+    Chapter("FROST", "Ice remembers nothing. You slide or you stop."),
+    Chapter("THE GATE", "Switches hold the doors. Hold the switches."),
+    Chapter("SPRING", "The world pushes back. Predict the rebound."),
+    Chapter("SPECTRUM", "Every color has a home. Find them all."),
+    Chapter("THE DEEP", "Frost, gates, springs, color — together."),
+    Chapter("MASTERY", "You know the world. Now master it."),
 )
 
 private const val LEVELS_PER_CHAPTER = 5
@@ -125,7 +131,7 @@ fun LevelSelectScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Thirty tiny worlds to turn.",
+                            text = "Sixty tiny worlds to turn.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = Mist,
                         )
@@ -184,7 +190,7 @@ fun LevelSelectScreen(
                                         }
                                     },
                                     onLongClick = {
-                                        if (isUnlocked && levelNum <= 30) {
+                                        if (isUnlocked && levelNum <= 61) {
                                             soundManager.tap()
                                             challengeForLevel = level
                                         }
@@ -357,8 +363,8 @@ private fun MiniBoardPreview(
                         radius = cell * 0.34f,
                         center = Offset(x + cell / 2, y + cell / 2),
                     )
-                    'R', 'B' -> drawBallMini(x, y, cell, red = char == 'R')
-                    'r', 'b' -> drawTargetMini(x, y, cell, red = char == 'r')
+                    'R', 'B', 'G', 'Y', 'N' -> drawBallMini(x, y, cell, char)
+                    'r', 'b', 'g', 'y', 'n' -> drawTargetMini(x, y, cell, char)
                     else -> Unit
                 }
             }
@@ -370,10 +376,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBallMini(
     x: Float,
     y: Float,
     cell: Float,
-    red: Boolean,
+    char: Char,
 ) {
     val center = Offset(x + cell / 2, y + cell / 2)
-    val color = if (red) ballColor(BallColor.RED) else ballColor(BallColor.BLUE)
+    val color = ballColor(when (char) {
+        'R' -> BallColor.RED
+        'B' -> BallColor.BLUE
+        'G' -> BallColor.GREEN
+        'Y' -> BallColor.YELLOW
+        else -> BallColor.NEUTRAL
+    })
     drawCircle(color = color, radius = cell * 0.32f, center = center)
     drawCircle(
         color = Color.White.copy(alpha = 0.6f),
@@ -386,10 +398,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTargetMini(
     x: Float,
     y: Float,
     cell: Float,
-    red: Boolean,
+    char: Char,
 ) {
     val center = Offset(x + cell / 2, y + cell / 2)
-    val color = if (red) ballColor(BallColor.RED) else ballColor(BallColor.BLUE)
+    val color = ballColor(when (char) {
+        'r' -> BallColor.RED
+        'b' -> BallColor.BLUE
+        'g' -> BallColor.GREEN
+        'y' -> BallColor.YELLOW
+        else -> BallColor.NEUTRAL
+    })
     drawCircle(
         color = color,
         radius = cell * 0.30f,

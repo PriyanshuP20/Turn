@@ -1,9 +1,11 @@
 package com.littlebridge.turn.domain.engine
 
 import com.littlebridge.turn.domain.model.Ball
+import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.GameSnapshot
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
+import com.littlebridge.turn.domain.model.PhysicsMode
 import com.littlebridge.turn.domain.model.Rotation
 
 data class SimulationResult(
@@ -67,6 +69,7 @@ class GameEngine(
             moveCount = snapshot.moveCount,
             status = GameStatus.PLAYING,
             history = history.dropLast(1),
+            physicsMode = state.physicsMode,
         )
     }
 
@@ -75,7 +78,9 @@ class GameEngine(
             state.objects.any { obj ->
                 obj is Ball &&
                     obj.position == target.position &&
-                    obj.color == target.color
+                    (obj.color == target.color ||
+                        obj.color == BallColor.NEUTRAL ||
+                        target.color == BallColor.NEUTRAL)
             }
         }
     }

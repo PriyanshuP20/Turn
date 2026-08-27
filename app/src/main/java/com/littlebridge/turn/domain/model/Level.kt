@@ -25,6 +25,7 @@ data class Level(
             moveCount = 0,
             status = GameStatus.PLAYING,
             history = emptyList(),
+            physicsMode = if (rules?.bounce == true) PhysicsMode.BOUNCE else PhysicsMode.SLIDE,
         )
     }
 }
@@ -50,4 +51,6 @@ data class LevelTarget(
 data class LevelRules(
     val maxMoves: Int? = null,
     val allowUndo: Boolean = true,
+    /** Bounce physics: balls rebound off walls at half distance (doc #2). */
+    val bounce: Boolean = false,
 )

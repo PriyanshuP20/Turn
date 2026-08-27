@@ -1,0 +1,1 @@
+{"id": "level_061", "version": 1, "name": "Finale", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#D#.O.#", "#.S...#", "#N..O.#", "#R..Y.#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 12, "allowUndo": true, "bounce": true}}

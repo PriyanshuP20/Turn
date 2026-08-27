@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import com.littlebridge.turn.domain.model.Ball
+import com.littlebridge.turn.domain.model.BallColor
+import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.domain.model.Target
 import com.littlebridge.turn.domain.model.TileType
@@ -51,15 +53,23 @@ object BoardImageRenderer {
         canvas.drawRoundRect(RectF(left, top, left + boardSize, top + boardSize), 48f, 48f, slab)
 
         val block = Paint().apply { color = 0xFF4B5274.toInt() }
-        val targetPaint = Paint().apply {
-            color = 0xFFF45B69.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.09f
-            isAntiAlias = true
-        }
-        val ballPaint = Paint().apply {
-            color = 0xFFF45B69.toInt()
-            isAntiAlias = true
+
+        fun paintFor(color: BallColor, stroke: Boolean = false): Paint {
+            val argb = when (color) {
+                BallColor.RED -> 0xFFF45B69.toInt()
+                BallColor.BLUE -> 0xFF4DD9FF.toInt()
+                BallColor.GREEN -> 0xFF48E0A4.toInt()
+                BallColor.YELLOW -> 0xFFFFD166.toInt()
+                BallColor.NEUTRAL -> 0xFFF5F7FF.toInt()
+            }
+            return Paint().apply {
+                this.color = argb
+                isAntiAlias = true
+                if (stroke) {
+                    style = Paint.Style.STROKE
+                    strokeWidth = cell * 0.09f
+                }
+            }
         }
 
         for (tile in board.tiles) {
@@ -81,7 +91,7 @@ object BoardImageRenderer {
                 left + target.position.column * cell + cell / 2,
                 top + target.position.row * cell + cell / 2,
                 cell * 0.30f,
-                targetPaint,
+                paintFor(target.color, stroke = true),
             )
         }
 
@@ -90,7 +100,7 @@ object BoardImageRenderer {
                 left + ball.position.column * cell + cell / 2,
                 top + ball.position.row * cell + cell / 2,
                 cell * 0.32f,
-                ballPaint,
+                paintFor(ball.color),
             )
         }
 

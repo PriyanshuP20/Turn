@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.domain.generate.LevelGenerator
 import com.littlebridge.turn.domain.model.Level
@@ -68,6 +69,10 @@ fun DailyScreen(
         initial = com.littlebridge.turn.data.daily.DailyEntry(epochDay, false, Int.MAX_VALUE, 0),
     )
     val streak by dailyRepository.streakEndingAt(epochDay).collectAsState(initial = 0)
+
+    // Daily modifier rotation (doc #12): each day of week gets a fixed modifier.
+    val dailyChallenge = remember(epochDay) { dailyChallengeFor(epochDay) }
+    val dailyModifierName = remember(epochDay) { dailyChallengeName(dailyChallenge) }
 
     var level by remember { mutableStateOf<Level?>(null) }
     LaunchedEffect(epochDay) {
@@ -128,6 +133,16 @@ fun DailyScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = Violet,
             )
+
+            // Daily modifier label (doc #12).
+            if (dailyChallenge != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = dailyModifierName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Gold,
+                )
+            }
 
             if (streak > 0) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -190,7 +205,7 @@ fun DailyScreen(
                             if (currentLevel != null) {
                                 soundManager.tap()
                                 PendingGame.level = currentLevel
-                                PendingGame.challenge = null
+                                PendingGame.challenge = dailyChallenge
                                 onPlayClick()
                             }
                         },
@@ -225,6 +240,32 @@ fun DailyScreen(
 }
 
 fun puzzleNumber(epochDay: Long): Long = (epochDay - EPOCH_BASE).coerceAtLeast(1)
+
+/** Rotating daily modifier based on day-of-week (doc #12). */
+private fun dailyChallengeFor(epochDay: Long): Challenge? {
+    // Map day-of-week (0=Mon … 6=Sun) to a modifier; null = no modifier.
+    return when ((epochDay % 7).toInt()) {
+        0 -> Challenge.FOG
+        1 -> Challenge.BLIND
+        2 -> Challenge.MIRROR
+        3 -> Challenge.MEMORY
+        4 -> Challenge.HIDDEN_WALLS
+        5 -> Challenge.FOG
+        else -> null
+    }
+}
+
+private fun dailyChallengeName(challenge: Challenge?): String = when (challenge) {
+    Challenge.FOG -> "MODIFIER: FOG"
+    Challenge.BLIND -> "MODIFIER: BLIND"
+    Challenge.MIRROR -> "MODIFIER: MIRROR"
+    Challenge.MEMORY -> "MODIFIER: MEMORY"
+    Challenge.HIDDEN_WALLS -> "MODIFIER: HIDDEN WALLS"
+    Challenge.NO_UNDO -> "MODIFIER: NO UNDO"
+    Challenge.MAX_TURNS -> "MODIFIER: LIMITED TURNS"
+    Challenge.FRAGILE -> "MODIFIER: FRAGILE"
+    null -> ""
+}
 
 private fun hoursUntilTomorrow(): String {
     val now = Instant.now()

@@ -14,6 +14,7 @@ enum class Challenge(
     HIDDEN_WALLS("HIDDEN WALLS", "Walls reveal themselves only sideways"),
     FOG("FOG OF WAR", "👁️ Only the space around your balls is lit"),
     MEMORY("MEMORY", "🧠 The board shows itself only while settling"),
+    FRAGILE("FRAGILE", "🔮 Any ball hitting a wall shatters the run"),
 }
 
 /**

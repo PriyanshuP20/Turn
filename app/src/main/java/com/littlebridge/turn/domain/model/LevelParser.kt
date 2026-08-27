@@ -23,8 +23,12 @@ object LevelParser {
      *  # = wall   . = empty   (space) = empty
      *  R = red ball    r = red target
      *  B = blue ball   b = blue target
+     *  G = green ball  g = green target
+     *  Y = yellow ball y = yellow target
+     *  N = neutral ball  n = neutral target (any color matches)
      *  O = hole        I = ice
      *  S = switch      D = door
+     *  C = coin (collectible, balls pass through)
      *
      * Rows are padded to equal length. Unknown characters throw
      * [LevelParseException] so malformed levels never reach gameplay.
@@ -63,10 +67,35 @@ object LevelParser {
                         tiles.add(Tile(position, TileType.EMPTY))
                         targets.add(Target(id = "target_b_${rowIndex}_$colIndex", position = position, color = BallColor.BLUE))
                     }
+                    'G' -> {
+                        tiles.add(Tile(position, TileType.EMPTY))
+                        balls.add(Ball(id = "ball_g_${rowIndex}_$colIndex", position = position, color = BallColor.GREEN))
+                    }
+                    'g' -> {
+                        tiles.add(Tile(position, TileType.EMPTY))
+                        targets.add(Target(id = "target_g_${rowIndex}_$colIndex", position = position, color = BallColor.GREEN))
+                    }
+                    'Y' -> {
+                        tiles.add(Tile(position, TileType.EMPTY))
+                        balls.add(Ball(id = "ball_y_${rowIndex}_$colIndex", position = position, color = BallColor.YELLOW))
+                    }
+                    'y' -> {
+                        tiles.add(Tile(position, TileType.EMPTY))
+                        targets.add(Target(id = "target_y_${rowIndex}_$colIndex", position = position, color = BallColor.YELLOW))
+                    }
+                    'N' -> {
+                        tiles.add(Tile(position, TileType.EMPTY))
+                        balls.add(Ball(id = "ball_n_${rowIndex}_$colIndex", position = position, color = BallColor.NEUTRAL))
+                    }
+                    'n' -> {
+                        tiles.add(Tile(position, TileType.EMPTY))
+                        targets.add(Target(id = "target_n_${rowIndex}_$colIndex", position = position, color = BallColor.NEUTRAL))
+                    }
                     'O' -> tiles.add(Tile(position, TileType.HOLE))
                     'I' -> tiles.add(Tile(position, TileType.ICE))
                     'S' -> tiles.add(Tile(position, TileType.SWITCH))
                     'D' -> tiles.add(Tile(position, TileType.DOOR))
+                    'C' -> tiles.add(Tile(position, TileType.COIN))
                     else -> throw LevelParseException(
                         "Unknown character '$char' at row $rowIndex, column $colIndex"
                     )

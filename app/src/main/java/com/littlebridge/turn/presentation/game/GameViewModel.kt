@@ -87,6 +87,22 @@ class GameViewModel(
         return levelSolver.solve(initial).solution
     }
 
+    /**
+     * Live prediction (doc #1/#20: "make the drag true"): compute where balls
+     * would settle if the given rotation were applied right now, without
+     * actually mutating state.  Returns ball-id → predicted position.
+     * Called during drag to render ghost balls at their future homes.
+     */
+    fun previewRotation(clockwise: Boolean): List<Pair<String, com.littlebridge.turn.domain.model.Position>> {
+        val current = currentState ?: return emptyList()
+        if (current.status != GameStatus.PLAYING) return emptyList()
+        val rotation = if (clockwise) Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
+        val result = gameEngine.rotate(current, rotation)
+        return result.state.objects
+            .filterIsInstance<com.littlebridge.turn.domain.model.Ball>()
+            .map { it.id to it.position }
+    }
+
     fun loadLevel(levelNumber: Int, state: GameState) {
         initialState = state
         currentState = state
@@ -270,8 +286,18 @@ class GameViewModel(
 
             state.status == GameStatus.WON -> {
                 val stars = calculateStars(state.moveCount, ui.optimalMoves)
+                val elegance = calculateElegance(moveHistory)
+                val totalCoins = state.board.tiles.count { it.type == com.littlebridge.turn.domain.model.TileType.COIN }
+                val perfectRun = !usedUndo && state.moveCount <= ui.optimalMoves &&
+                    state.collectedCoins.size >= totalCoins
                 solvedState = state
-                _uiState.value = newUi.copy(earnedStars = stars)
+                _uiState.value = newUi.copy(
+                    earnedStars = stars,
+                    eleganceStars = elegance,
+                    collectedCoins = state.collectedCoins,
+                    totalCoins = totalCoins,
+                    isPerfectRun = perfectRun,
+                )
                 recordWin(ui.levelId, state.moveCount, stars)
             }
 
@@ -304,6 +330,23 @@ class GameViewModel(
             else -> 1
         }
     }
+
+    /**
+     * Elegance axis (doc #7): fewer rotation-direction changes = more elegant.
+     * 3 stars = 0 changes (all same direction), 2 = ≤1 change, else 1.
+     */
+    private fun calculateElegance(history: List<Rotation>): Int {
+        if (history.size <= 1) return 3
+        var changes = 0
+        for (i in 1 until history.size) {
+            if (history[i] != history[i - 1]) changes++
+        }
+        return when {
+            changes == 0 -> 3
+            changes <= 1 -> 2
+            else -> 1
+        }
+    }
 }
 
 private fun GameState.toUiState(
@@ -319,4 +362,7 @@ private fun GameState.toUiState(
     levelId = levelId,
     levelNumber = levelNumber,
     isUndoAvailable = history.isNotEmpty(),
+    collectedCoins = collectedCoins,
+    totalCoins = board.tiles.count { it.type == com.littlebridge.turn.domain.model.TileType.COIN },
+    isStuck = com.littlebridge.turn.domain.engine.PhysicsEngine().isStuck(this),
 )

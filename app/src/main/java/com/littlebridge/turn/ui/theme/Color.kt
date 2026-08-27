@@ -25,4 +25,7 @@ val OutlineSoft = Color(0xFF333A5E)
 // Gameplay semantics.
 val RedBall = Coral
 val BlueBall = Cyan
+val GreenBall = Mint
+val YellowBall = Gold
+val NeutralBall = Snow
 val HoleVoid = Color(0xFF07091A)

@@ -1,0 +1,1 @@
+{"id": "level_051", "version": 1, "name": "Spectrum Abyss", "rows": 7, "columns": 7, "tiles": ["#######", "#r.b.y#", "#.O.O.#", "#.....#", "#.....#", "#.....#", "#R.B.Y#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}

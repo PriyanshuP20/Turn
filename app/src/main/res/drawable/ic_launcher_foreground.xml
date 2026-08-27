@@ -1,9 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Soft drop shadow under the board -->
     <path
-        android:fillColor="#F5F5F5"
-        android:pathData="M34,34h40v40h-40z"/>
+        android:fillColor="#40000000"
+        android:pathData="M40,33 L70,33 A9,9 0 0 1 79,42 L79,72 A9,9 0 0 1 70,81 L40,81 A9,9 0 0 1 31,72 L31,42 A9,9 0 0 1 40,33 Z" />
+
+    <!-- Tilted puzzle board -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-8">
+        <!-- Board body -->
+        <path
+            android:fillColor="#FF242A45"
+            android:strokeColor="#FF4B5274"
+            android:strokeWidth="1.5"
+            android:pathData="M39,30 L69,30 A9,9 0 0 1 78,39 L78,69 A9,9 0 0 1 69,78 L39,78 A9,9 0 0 1 30,69 L30,39 A9,9 0 0 1 39,30 Z" />
+        <!-- Inner grid lines -->
+        <path
+            android:strokeColor="#FF333A5E"
+            android:strokeWidth="1"
+            android:pathData="M42,34 L42,74 M66,34 L66,74 M34,42 L74,42 M34,66 L74,66" />
+
+        <!-- Hole (bottom-left) -->
+        <path android:pathData="M46.5,68 A6.5,6.5 0 1 0 33.5,68 A6.5,6.5 0 1 0 46.5,68 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="40"
+                    android:centerY="68"
+                    android:gradientRadius="7.5">
+                    <item android:offset="0.0" android:color="#FF02030C" />
+                    <item android:offset="0.7" android:color="#FF070B22" />
+                    <item android:offset="1.0" android:color="#FF10173A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:strokeColor="#FF000000"
+            android:strokeWidth="0.8"
+            android:pathData="M46.5,68 A6.5,6.5 0 1 0 33.5,68 A6.5,6.5 0 1 0 46.5,68 Z" />
+
+        <!-- Violet ball (top-left) -->
+        <path android:pathData="M46.5,40 A6.5,6.5 0 1 0 33.5,40 A6.5,6.5 0 1 0 46.5,40 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="38"
+                    android:centerY="38"
+                    android:gradientRadius="9">
+                    <item android:offset="0.0" android:color="#FFCFC6FF" />
+                    <item android:offset="0.55" android:color="#FF7C6CFF" />
+                    <item android:offset="1.0" android:color="#FF5B4BD4" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Mint ball (top-right) -->
+        <path android:pathData="M74.5,40 A6.5,6.5 0 1 0 61.5,40 A6.5,6.5 0 1 0 74.5,40 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="66"
+                    android:centerY="38"
+                    android:gradientRadius="9">
+                    <item android:offset="0.0" android:color="#FFBEF8DD" />
+                    <item android:offset="0.55" android:color="#FF48E0A4" />
+                    <item android:offset="1.0" android:color="#FF2BB888" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Gold ball (bottom-right) -->
+        <path android:pathData="M74.5,68 A6.5,6.5 0 1 0 61.5,68 A6.5,6.5 0 1 0 74.5,68 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="66"
+                    android:centerY="66"
+                    android:gradientRadius="9">
+                    <item android:offset="0.0" android:color="#FFFFEBA8" />
+                    <item android:offset="0.55" android:color="#FFFFD166" />
+                    <item android:offset="1.0" android:color="#FFE8B03C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Tiny gloss highlights on balls -->
+        <path android:fillColor="#33FFFFFF" android:pathData="M37,36 A1.8,1.8 0 1 0 33.4,36 A1.8,1.8 0 1 0 37,36 Z" />
+        <path android:fillColor="#33FFFFFF" android:pathData="M65,36 A1.8,1.8 0 1 0 61.4,36 A1.8,1.8 0 1 0 65,36 Z" />
+        <path android:fillColor="#33FFFFFF" android:pathData="M65,64 A1.8,1.8 0 1 0 61.4,64 A1.8,1.8 0 1 0 65,64 Z" />
+    </group>
+
+    <!-- Rotation arrow (turn indicator), upper-right -->
+    <path
+        android:strokeColor="#FF7C6CFF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M58.3,23.3 A31,31 0 0 1 84.7,49.7" />
+    <path
+        android:fillColor="#FF7C6CFF"
+        android:pathData="M84.7,49.7 L79.6,42.4 L87.6,41.2 Z" />
 </vector>

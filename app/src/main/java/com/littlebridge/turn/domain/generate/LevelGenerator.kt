@@ -68,13 +68,18 @@ class LevelGenerator(
         val openCells = interiorCells.drop(wallCount).toMutableList()
         val pairCells = mutableListOf<Pair<Int, Int>>()
         val pairs = if (difficulty >= 4 && openCells.size >= 8) 2 else 1
+        val colorPalette = when {
+            difficulty >= 5 -> charArrayOf('R', 'B', 'G', 'Y')
+            difficulty >= 3 -> charArrayOf('R', 'B', 'G')
+            else -> charArrayOf('R', 'B')
+        }
         for (pairIndex in 0 until pairs) {
             if (openCells.size < 2) break
             val ballCell = openCells.removeAt(random.nextInt(openCells.size))
             val targetCell = openCells.removeAt(random.nextInt(openCells.size))
             pairCells.add(ballCell)
             pairCells.add(targetCell)
-            val color = if (pairIndex == 0) 'R' else 'B'
+            val color = colorPalette[pairIndex % colorPalette.size]
             grid[ballCell.first][ballCell.second] = color
             grid[targetCell.first][targetCell.second] = color.lowercaseChar()
         }

@@ -1,0 +1,1 @@
+{"id": "level_046", "version": 1, "name": "Spring & Ice", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#.#.#.#", "#.....#", "#.#.#.#", "#.....#", "#R....#"], "objects": [], "targets": [], "rules": {"maxMoves": 10, "allowUndo": true, "bounce": true}}

@@ -1,0 +1,1 @@
+{"id": "level_053", "version": 1, "name": "Spring Ice", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#.....#", "#..O..#", "#.....#", "#..I..#", "#R....#"], "objects": [], "targets": [], "rules": {"maxMoves": 10, "allowUndo": true, "bounce": true}}

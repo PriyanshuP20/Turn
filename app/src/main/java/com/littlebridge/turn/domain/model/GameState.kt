@@ -6,6 +6,9 @@ data class GameSnapshot(
     val moveCount: Int,
 )
 
+/** Physics model for the level (doc #2: "Momentum + bounce"). */
+enum class PhysicsMode { SLIDE, BOUNCE }
+
 data class GameState(
     val levelId: String,
     val board: Board,
@@ -15,6 +18,9 @@ data class GameState(
     val moveCount: Int,
     val status: GameStatus,
     val history: List<GameSnapshot>,
+    val physicsMode: PhysicsMode = PhysicsMode.SLIDE,
+    /** Coin positions collected so far (doc #6: collectibles). */
+    val collectedCoins: Set<Position> = emptySet(),
 )
 
 enum class GameStatus {

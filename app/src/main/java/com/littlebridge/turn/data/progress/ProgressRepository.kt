@@ -24,6 +24,8 @@ class ProgressRepository(private val context: Context) {
     private fun levelBestMovesKey(levelId: String) = intPreferencesKey("${levelId}_best_moves")
     private fun levelStarsKey(levelId: String) = intPreferencesKey("${levelId}_stars")
     private fun levelReplayKey(levelId: String) = stringPreferencesKey("${levelId}_replay")
+    private fun levelSkippedKey(levelId: String) = stringPreferencesKey("${levelId}_skipped")
+    private val skipTokensKey = intPreferencesKey("skip_tokens")
 
     /** Last winning rotation sequence, "C"/"W" per turn (doc: "Replay"). */
     fun getReplay(levelId: String): Flow<String?> = context.dataStore.data.map { prefs ->
@@ -71,13 +73,38 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
+    /** Skip tokens available (doc #9: branching progression). Earned per world. */
+    val skipTokens: Flow<Int> = context.dataStore.data.map { it[skipTokensKey] ?: 0 }
+
     fun isLevelUnlocked(levelId: String): Flow<Boolean> {
         return context.dataStore.data.map { prefs ->
             val levelNum = levelId.removePrefix("level_").toIntOrNull() ?: 1
             if (levelNum == 1) return@map true
 
             val prevLevelId = "level_%03d".format(levelNum - 1)
-            prefs[levelCompletedKey(prevLevelId)] == "true"
+            prefs[levelCompletedKey(prevLevelId)] == "true" ||
+                prefs[levelSkippedKey(levelId)] == "true"
+        }
+    }
+
+    /** Spend a skip token to unlock [levelId] without completing the prior (doc #9). */
+    suspend fun skipLevel(levelId: String): Boolean {
+        var success = false
+        context.dataStore.edit { prefs ->
+            val tokens = prefs[skipTokensKey] ?: 0
+            if (tokens > 0 && prefs[levelSkippedKey(levelId)] != "true") {
+                prefs[skipTokensKey] = tokens - 1
+                prefs[levelSkippedKey(levelId)] = "true"
+                success = true
+            }
+        }
+        return success
+    }
+
+    /** Award a skip token (called on world completion, doc #9). */
+    suspend fun awardSkipToken() {
+        context.dataStore.edit { prefs ->
+            prefs[skipTokensKey] = (prefs[skipTokensKey] ?: 0) + 1
         }
     }
 

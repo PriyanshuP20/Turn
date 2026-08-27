@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.abs
 
-private const val SWIPE_THRESHOLD_DP = 50
+private const val SWIPE_THRESHOLD_DP = 80
 
 /** Where the current level came from; drives win behavior (doc §product map). */
 private enum class GameMode { CAMPAIGN, DAILY, ENDLESS, CUSTOM, SANDBOX }
@@ -161,6 +161,15 @@ fun GameScreen(
     val releaseTilt = remember { androidx.compose.animation.core.Animatable(0f) }
     var grabbed by remember { mutableStateOf(false) }
 
+    // Live prediction ghosts (doc #1/#20: "predict what happens"):
+    // while dragging, show translucent ghost balls at where they'll settle
+    // after the pending rotation.  Computed once when the drag direction is
+    // determined, not on every frame.
+    var predictedGhosts by remember {
+        mutableStateOf<List<Pair<String, com.littlebridge.turn.domain.model.Position>>>(emptyList())
+    }
+    var ghostAlpha by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+
     fun springDragBack() {
         scope.launch {
             releaseTilt.snapTo(fingerProgress)
@@ -176,6 +185,11 @@ fun GameScreen(
     }
 
     fun commitTurn(clockwise: Boolean) {
+        // Guard: ignore input while the board is still settling from the
+        // previous rotation.  This prevents double rotations from both
+        // the drag gesture and the rotate buttons.
+        if (awaitingSettle) return
+
         // Audio + haptic start WITH the motion, not at commit — the board
         // resists for a beat first (doc storyboard: "100 ms — board begins
         // rotating. A subtle mechanical sound starts.").
@@ -406,6 +420,19 @@ fun GameScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             color = Snow,
                         )
+                        // Milo opening beat (doc #15): narrative context per chapter.
+                        if (state.moveCount == 0 && state.status == GameStatus.PLAYING) {
+                            Text(
+                                text = com.littlebridge.turn.ui.character.MiloStory.beat(
+                                    state.levelNumber / 5,
+                                    com.littlebridge.turn.ui.character.MiloStory.Moment.START,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Mist.copy(alpha = 0.7f),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -462,6 +489,31 @@ fun GameScreen(
                             hintText = state.hintText,
                             hintSolution = state.hintSolution,
                         )
+
+                        // Stuck hint (doc #14): no ball can move under current
+                        // gravity — the player must rotate to a different angle.
+                        if (state.isStuck && state.status == GameStatus.PLAYING) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "↻ NOTHING CAN FALL HERE — ROTATE",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Coral,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            // Milo story beat on stuck (doc #15).
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = com.littlebridge.turn.ui.character.MiloStory.beat(
+                                    state.levelNumber / 5,
+                                    com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Mist,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
 
@@ -560,6 +612,8 @@ fun GameScreen(
                                 onBallLost = {
                                     if (hapticsEnabled) gameHaptics.hole()
                                 },
+                                predictedGhosts = predictedGhosts,
+                                ghostAlpha = ghostAlpha,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -570,6 +624,11 @@ fun GameScreen(
                                         var axis = 0 // 0 undecided · 1 horizontal · 2 vertical
                                         var lastTime = 0L
                                         var velocity = 0f
+                                        // Track whether a rotation already committed
+                                        // during this gesture so onDragEnd doesn't
+                                        // fire a second one (fixes double-swipe).
+                                        var committedDuringDrag = false
+                                        var lastPredictedCw = false
 
                                         fun clockwiseFor(): Boolean =
                                             if (axis == 2) totalY > 0 else totalX > 0
@@ -587,6 +646,9 @@ fun GameScreen(
                                                 axis = 0
                                                 velocity = 0f
                                                 lastTime = 0L
+                                                committedDuringDrag = false
+                                                predictedGhosts = emptyList()
+                                                ghostAlpha = 0f
                                                 if (releaseTilt.value != 0f) {
                                                     scope.launch { releaseTilt.snapTo(0f) }
                                                 }
@@ -594,6 +656,15 @@ fun GameScreen(
                                             },
                                             onDragEnd = {
                                                 grabbed = false
+                                                predictedGhosts = emptyList()
+                                                ghostAlpha = 0f
+                                                // If a rotation already committed during
+                                                // the drag (auto-commit), do NOT commit
+                                                // again on lift — one swipe = one rotation.
+                                                if (committedDuringDrag) {
+                                                    springDragBack()
+                                                    return@detectDragGestures
+                                                }
                                                 val progress = abs(progressFor())
                                                 val isFlick = velocity >= flickVelocityPxMs &&
                                                     progress >= GameMotion.FLICK_MIN_PROGRESS
@@ -605,6 +676,8 @@ fun GameScreen(
                                             },
                                             onDragCancel = {
                                                 grabbed = false
+                                                predictedGhosts = emptyList()
+                                                ghostAlpha = 0f
                                                 springDragBack()
                                             },
                                         ) { change, dragAmount ->
@@ -633,18 +706,89 @@ fun GameScreen(
                                                 ) > 12f
                                             ) {
                                                 axis = if (abs(totalX) > abs(totalY)) 1 else 2
+                                                // Direction just locked — compute prediction
+                                                // ghosts once so the player can see where
+                                                // balls will land (doc #1: "predict what
+                                                // happens").  Recompute if direction flips.
+                                                val cw = clockwiseFor()
+                                                lastPredictedCw = cw
+                                                predictedGhosts = viewModel.previewRotation(cw)
                                             }
                                             if (axis == 0) return@detectDragGestures
 
-                                            // The world leans into the finger — visual
-                                            // only; the game state stays untouched.
+                                            // Direction flip check: if the player drags
+                                            // back past the start and crosses to the other
+                                            // direction, recompute the prediction.
+                                            val currentCw = clockwiseFor()
+                                            if (currentCw != lastPredictedCw && progressFor() > 0.05f) {
+                                                lastPredictedCw = currentCw
+                                                predictedGhosts = viewModel.previewRotation(currentCw)
+                                            }
+
+                                            // The world leans into the finger — the drag
+                                            // IS the input now (doc #1/#20: "make the drag
+                                            // true").  When the finger crosses the full
+                                            // rotation threshold, commit immediately
+                                            // without waiting for lift.  The world turns
+                                            // under the finger; after settle the player
+                                            // can keep dragging for the next rotation.
                                             val sign =
                                                 if (clockwiseFor()) 1f else -1f
                                             fingerProgress = sign * progressFor()
                                                 .coerceIn(0f, 1.15f)
+
+                                            // Ghost fade: appear as the drag gets serious
+                                            // (past 30% of threshold), full at 80%.
+                                            ghostAlpha = (abs(fingerProgress) - 0.3f)
+                                                .coerceIn(0f, 1f) / 0.5f
+
+                                            // Auto-commit: continuous drag-rotate.
+                                            // Mark committed so onDragEnd won't double-fire.
+                                            // NOTE: do NOT zero fingerProgress here — the
+                                            // board's LaunchedEffect(rotation) reads it via
+                                            // onDragConsumed to seamlessly hand off the tilt
+                                            // into the 90° spring.  Zeroing here would make
+                                            // the board snap back before turning (jitter).
+                                            if (abs(fingerProgress) >= 1f && !awaitingSettle && !committedDuringDrag) {
+                                                val cw = clockwiseFor()
+                                                committedDuringDrag = true
+                                                predictedGhosts = emptyList()
+                                                ghostAlpha = 0f
+                                                totalX = 0f
+                                                totalY = 0f
+                                                velocity = 0f
+                                                commitTurn(cw)
+                                            }
                                         }
                                     },
                             )
+
+                            // Live gravity preview (doc #1: "free-angle with
+                            // snap zones"): while the finger drags, show which
+                            // way gravity will pull after the commit.  The drag
+                            // is the input — this makes the cause-effect visible.
+                            if (grabbed && abs(fingerProgress) > 0.15f && !awaitingSettle) {
+                                val nextRotation = if (fingerProgress > 0f) {
+                                    state.rotation.rotateClockwise()
+                                } else {
+                                    state.rotation.rotateCounterClockwise()
+                                }
+                                val arrow = when (nextRotation.toGravity()) {
+                                    com.littlebridge.turn.domain.model.Direction.DOWN -> "↓"
+                                    com.littlebridge.turn.domain.model.Direction.UP -> "↑"
+                                    com.littlebridge.turn.domain.model.Direction.LEFT -> "←"
+                                    com.littlebridge.turn.domain.model.Direction.RIGHT -> "→"
+                                }
+                                val intensity = (abs(fingerProgress) * 0.7f).coerceIn(0f, 0.7f)
+                                Text(
+                                    text = arrow,
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = Mint.copy(alpha = intensity),
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 4.dp),
+                                )
+                            }
 
                             // Blind challenge: the world hides itself mid-turn.
                             if (challenge == Challenge.BLIND && awaitingSettle) {
@@ -750,13 +894,13 @@ fun GameScreen(
                                 ControlButton(
                                     label = "↺",
                                     accent = true,
-                                    enabled = state.status == GameStatus.PLAYING,
+                                    enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
                                     onClick = { commitTurn(false) },
                                 )
                                 ControlButton(
                                     label = "↻",
                                     accent = true,
-                                    enabled = state.status == GameStatus.PLAYING,
+                                    enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
                                     onClick = { commitTurn(true) },
                                 )
                             }
@@ -774,7 +918,11 @@ fun GameScreen(
                 WinOverlay(
                     moveCount = state.moveCount,
                     stars = state.earnedStars,
+                    eleganceStars = state.eleganceStars,
                     isNewBest = state.isNewBest,
+                    coinsCollected = state.collectedCoins.size,
+                    totalCoins = state.totalCoins,
+                    isPerfectRun = state.isPerfectRun,
                     nextLabel = when (mode) {
                         GameMode.DAILY -> "DONE"
                         GameMode.ENDLESS -> "NEXT PUZZLE"
@@ -1061,7 +1209,11 @@ private fun OverlayAnimated(
 private fun WinOverlay(
     moveCount: Int,
     stars: Int,
+    eleganceStars: Int = 0,
     isNewBest: Boolean,
+    coinsCollected: Int = 0,
+    totalCoins: Int = 0,
+    isPerfectRun: Boolean = false,
     nextLabel: String = "NEXT LEVEL",
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
@@ -1089,10 +1241,46 @@ private fun WinOverlay(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // Two-axis star rating (doc #7): efficiency + elegance.
             StarRow(stars)
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "⚙",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mist,
+                )
+                EleganceRow(eleganceStars)
+            }
 
-            // §22 "'Perfect' Should Feel Special": name the moment.
-            if (stars == 3) {
+            // Coins collected (doc #6: collectibles).
+            if (totalCoins > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "🪙 $coinsCollected / $totalCoins",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (coinsCollected >= totalCoins) Gold else Mist,
+                )
+            }
+
+            // Perfect run: no undo + optimal + all coins (doc #6).
+            if (isPerfectRun) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Gold.copy(alpha = 0.16f),
+                ) {
+                    Text(
+                        text = "PERFECT RUN",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Gold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                    )
+                }
+            } else if (stars == 3) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -1253,6 +1441,21 @@ private fun StarRow(stars: Int) {
                     scaleX = if (earned) 1f else 0.9f
                     scaleY = if (earned) 1f else 0.9f
                 },
+            )
+        }
+    }
+}
+
+/** Elegance axis (doc #7): smaller stars for the direction-change score. */
+@Composable
+private fun EleganceRow(stars: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(3) { index ->
+            val earned = index < stars
+            Text(
+                text = "✦",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (earned) Mint else OutlineSoft,
             )
         }
     }

@@ -1,0 +1,1 @@
+{"id": "level_047", "version": 1, "name": "Two Colors", "rows": 5, "columns": 5, "tiles": ["#####", "#r.b.#", "#....#", "#....#", "#R.B.#"], "objects": [], "targets": [], "rules": {"maxMoves": 3, "allowUndo": true}}

@@ -1,0 +1,1 @@
+{"id": "level_033", "version": 1, "name": "Frozen Path", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "##.##", "#...#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}

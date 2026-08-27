@@ -18,7 +18,7 @@ class LevelRepository(private val context: Context) {
 
         val levels = mutableListOf<Level>()
 
-        for (i in 1..30) {
+        for (i in 1..61) {
             val filename = "level_%03d.json".format(i)
             try {
                 val content = context.assets.open("levels/$filename").bufferedReader().readText()

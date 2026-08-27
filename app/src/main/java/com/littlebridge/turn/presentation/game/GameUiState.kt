@@ -4,6 +4,7 @@ import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.GameStatus
+import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.domain.model.Target
 
@@ -20,6 +21,8 @@ data class GameUiState(
     val isUndoAvailable: Boolean = false,
     val optimalMoves: Int = -1,
     val earnedStars: Int = 0,
+    /** Elegance axis: fewer rotation-direction changes = more elegant (doc #7). */
+    val eleganceStars: Int = 0,
     val isNewBest: Boolean = false,
     val loadError: String? = null,
     val moveHistory: List<Rotation> = emptyList(),
@@ -30,6 +33,14 @@ data class GameUiState(
     val usedUndo: Boolean = false,
     val maxTurns: Int = -1,
     val experimental: Boolean = false,
+    /** Coin positions collected this run (doc #6: collectibles). */
+    val collectedCoins: Set<Position> = emptySet(),
+    /** Total coins on the board (for the win overlay counter). */
+    val totalCoins: Int = 0,
+    /** Perfect run: no undo + optimal moves + all coins (doc #6). */
+    val isPerfectRun: Boolean = false,
+    /** Stuck: no ball can move under current gravity (doc #14). */
+    val isStuck: Boolean = false,
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.endless.EndlessRepository
@@ -74,7 +75,9 @@ fun EndlessScreen(
             }
             if (level != null) {
                 PendingGame.level = level.copy(id = "endless")
-                PendingGame.challenge = null
+                // Stacking modifiers + biome progression (doc #11):
+                // every 3rd level adds a modifier; biome name changes by tier.
+                PendingGame.challenge = endlessModifierFor(difficulty)
                 PendingGame.seedCode = SeedCodec.encode(seed)
                 onPlayClick()
             } else {
@@ -130,12 +133,34 @@ fun EndlessScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // Biome progression display (doc #11).
+            val biomeName = endlessBiomeName(bestRun + 1)
+            if (biomeName != null) {
+                Text(
+                    text = "BIOME: $biomeName",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Gold,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
             Text(
                 text = "Every solve raises the difficulty. One fall ends the run.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
                 textAlign = TextAlign.Center,
             )
+
+            // Show active modifier for the next level (doc #11).
+            val nextMod = endlessModifierFor(bestRun + 1)
+            if (nextMod != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "NEXT MODIFIER: ${nextMod.label}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Coral,
+                )
+            }
 
             Spacer(modifier = Modifier.height(26.dp))
 
@@ -247,4 +272,24 @@ fun EndlessScreen(
             )
         }
     }
+}
+
+/** Stacking modifiers for endless mode (doc #11): every 3rd level adds one. */
+private fun endlessModifierFor(level: Int): Challenge? = when {
+    level >= 15 -> Challenge.MEMORY
+    level >= 12 -> Challenge.HIDDEN_WALLS
+    level >= 9 -> Challenge.MIRROR
+    level >= 6 -> Challenge.BLIND
+    level >= 3 -> Challenge.FOG
+    else -> null
+}
+
+/** Biome progression names (doc #11): themed tiers as the run continues. */
+private fun endlessBiomeName(level: Int): String? = when {
+    level >= 15 -> "THE VOID"
+    level >= 12 -> "THE DEEP"
+    level >= 9 -> "FROST"
+    level >= 6 -> "THE GATE"
+    level >= 3 -> "STONEWORKS"
+    else -> "FIRST LIGHT"
 }

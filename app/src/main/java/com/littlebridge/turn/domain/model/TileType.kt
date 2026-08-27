@@ -8,4 +8,6 @@ enum class TileType {
     SWITCH,
     DOOR,
     ICE,
+    /** Collectible coin — balls pass through, collected for bonus score (doc #6). */
+    COIN,
 }

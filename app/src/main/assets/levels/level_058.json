@@ -1,0 +1,1 @@
+{"id": "level_058", "version": 1, "name": "Master II", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#O#.#.#", "#N....#", "#.#.#O#", "#R..Y.#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 12, "allowUndo": true, "bounce": true}}

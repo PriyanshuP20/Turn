@@ -31,7 +31,26 @@ object Achievements {
         Achievement("streak_7", "On Fire", "Reach a 7-day daily streak."),
         Achievement("endless_5", "Marathon", "Solve 5 endless puzzles in one run."),
         Achievement("creator", "Architect", "Create and save your own level."),
+        // Secret achievements — hidden until earned (doc #10).
+        Achievement("one_direction", "???", "???"),
+        Achievement("coin_collector", "???", "???"),
+        Achievement("all_colors", "???", "???"),
+        Achievement("bounce_master", "???", "???"),
+        Achievement("ice_walker", "???", "???"),
     )
+
+    /** IDs that are hidden until unlocked. */
+    val SECRET_IDS = setOf("one_direction", "coin_collector", "all_colors", "bounce_master", "ice_walker")
+
+    /** Real names/descriptions, shown only after unlock. */
+    fun reveal(id: String): Achievement? = when (id) {
+        "one_direction" -> Achievement("one_direction", "One Way", "Solve a level rotating in only one direction.")
+        "coin_collector" -> Achievement("coin_collector", "Collector", "Collect every coin in 10 levels.")
+        "all_colors" -> Achievement("all_colors", "Spectrum", "Solve a level with all 4 colors.")
+        "bounce_master" -> Achievement("bounce_master", "Spring", "Solve a bounce level perfectly.")
+        "ice_walker" -> Achievement("ice_walker", "Frostborn", "Solve an ice level perfectly.")
+        else -> ALL.find { it.id == id }
+    }
 }
 
 /**
@@ -101,6 +120,45 @@ class AchievementRepository(private val context: Context) {
             prefs[unlockedKey] = updated
         }
         return newlyUnlocked
+    }
+
+    /**
+     * Check secret achievements after a win (doc #10).
+     * Called with play-pattern info that reveals hidden achievements.
+     */
+    suspend fun checkSecrets(
+        oneDirection: Boolean,
+        allCoinsCollected: Boolean,
+        colorCount: Int,
+        isBounceLevel: Boolean,
+        isIceLevel: Boolean,
+        isPerfect: Boolean,
+    ): List<String> {
+        val newly = mutableListOf<String>()
+        context.achievementStore.edit { prefs ->
+            val unlocked = prefs[unlockedKey] ?: emptySet()
+            val updated = unlocked.toMutableSet()
+
+            fun tryUnlock(id: String) {
+                if (id !in updated) {
+                    updated.add(id)
+                    newly.add(id)
+                }
+            }
+
+            if (oneDirection) tryUnlock("one_direction")
+            if (allCoinsCollected) {
+                val coinCount = (prefs[perfectCountKey] ?: 0) + 1
+                prefs[perfectCountKey] = coinCount
+                if (coinCount >= 10) tryUnlock("coin_collector")
+            }
+            if (colorCount >= 4) tryUnlock("all_colors")
+            if (isBounceLevel && isPerfect) tryUnlock("bounce_master")
+            if (isIceLevel && isPerfect) tryUnlock("ice_walker")
+
+            prefs[unlockedKey] = updated
+        }
+        return newly
     }
 
     suspend fun onDailyCompleted(streak: Int): List<String> {

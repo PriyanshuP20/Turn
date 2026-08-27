@@ -57,10 +57,13 @@ import com.littlebridge.turn.ui.theme.BlueBall
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
+import com.littlebridge.turn.ui.theme.GreenBall
 import com.littlebridge.turn.ui.theme.HoleVoid
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
+import com.littlebridge.turn.ui.theme.NeutralBall
 import com.littlebridge.turn.ui.theme.RedBall
+import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.character.CharacterId
@@ -77,6 +80,9 @@ private val contactShadow = Color.Black.copy(alpha = 0.55f)
 fun ballColor(color: BallColor): Color = when (color) {
     BallColor.RED -> RedBall
     BallColor.BLUE -> BlueBall
+    BallColor.GREEN -> GreenBall
+    BallColor.YELLOW -> YellowBall
+    BallColor.NEUTRAL -> NeutralBall
 }
 
 /** One-shot world reaction attached to a cell: hole fall, absorb, win ripple. */
@@ -143,6 +149,13 @@ fun PuzzleBoard(
     onCellTick: (panX: Float) -> Unit = {},
     onBallAbsorbed: (panX: Float) -> Unit = {},
     onBallLost: () -> Unit = {},
+    /** Live prediction ghosts (doc #1: "predict what happens"): ball-id →
+     *  predicted settle position after the pending rotation.  Rendered as
+     *  translucent ghost balls so the player can see the outcome before
+     *  committing — making the drag *predictive*, not decorative. */
+    predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
+    /** 0–1 fade-in for ghosts, driven by drag progress. */
+    ghostAlpha: Float = 0f,
 ) {
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
@@ -164,6 +177,35 @@ fun PuzzleBoard(
     var isRotating by remember { mutableStateOf(false) }
     var trailDirection by remember { mutableFloatStateOf(1f) }
 
+    // Smoothed finger-follow: instead of reading dragProgressProvider() raw
+    // at draw time (which causes jitter from pixel-level noise), we chase it
+    // with a critically-damped spring.  This gives the board a tiny bit of
+    // inertia that filters out hand tremor without feeling laggy.
+    val smoothDrag = remember { androidx.compose.animation.core.Animatable(0f) }
+    // While grabbed, continuously chase the raw finger value with a fast
+    // spring — smooths jitter but stays responsive (no perceptible lag).
+    LaunchedEffect(grabbed) {
+        if (grabbed) {
+            // High stiffness = near-instant tracking, dampingRatio > 1 = no overshoot.
+            while (true) {
+                val target = dragProgressProvider().coerceIn(-1.15f, 1.15f)
+                smoothDrag.animateTo(
+                    target,
+                    androidx.compose.animation.core.spring(
+                        dampingRatio = 1.2f,
+                        stiffness = 600f,
+                    ),
+                )
+            }
+        } else {
+            // When the finger lifts, let the spring settle to 0 naturally.
+            smoothDrag.animateTo(0f, androidx.compose.animation.core.spring(
+                dampingRatio = 0.8f,
+                stiffness = 400f,
+            ))
+        }
+    }
+
     // Rotation phases (doc: "Rotation should have phases"):
     // grab (caller) → lift → rotate (spring) → impact → settle.
     LaunchedEffect(rotation) {
@@ -178,8 +220,9 @@ fun PuzzleBoard(
         // layer to clear it — the board continues from that exact angle in
         // one unbroken spring. Reading after a clear would see 0 and the
         // world would snap back before turning (the "double rotation").
-        val handoff = dragProgressProvider().coerceIn(-1.15f, 1.15f) * GameMotion.DRAG_MAX_DEGREES
+        val handoff = smoothDrag.value.coerceIn(-1.15f, 1.15f) * GameMotion.DRAG_MAX_DEGREES
         onDragConsumed()
+        smoothDrag.snapTo(0f)
         if (handoff != 0f) {
             angle.snapTo(angle.value + handoff)
         }
@@ -187,7 +230,7 @@ fun PuzzleBoard(
         val delta = shortestAngleDelta(angle.value, targetDegrees)
 
         if (reducedMotion) {
-            angle.snapTo(targetDegrees)
+            angle.snapTo(angle.value + delta)
             onRotationSettled()
             return@LaunchedEffect
         }
@@ -248,10 +291,12 @@ fun PuzzleBoard(
         launch {
             lift.animateTo(1f, tween(durationMillis = GameMotion.BOARD_LIFT_MS))
         }
-        // Phase 3 — Rotate: spring to the exact 90° target from wherever
-        // the handoff left us.
+        // Phase 3 — Rotate: spring to the continuous target (angle + delta),
+        // NOT the wrapped rotation.degrees.  This prevents the "reset" where
+        // after 3 CW rotations (angle=270°) a 4th CW (target=0°) would spin
+        // backwards 270° instead of forward 90°.
         angle.animateTo(
-            targetDegrees,
+            angle.value + delta,
             spring(
                 dampingRatio = GameMotion.ROTATE_DAMPING,
                 stiffness = GameMotion.ROTATE_STIFFNESS,
@@ -585,8 +630,9 @@ fun PuzzleBoard(
                 .graphicsLayer {
                     // Deferred reads only: the drag offset is sampled at draw
                     // time so finger movement never recomposes the tree.
+                    // smoothDrag filters out pixel-level jitter.
                     rotationZ = angle.value +
-                        dragProgressProvider() * GameMotion.DRAG_MAX_DEGREES
+                        smoothDrag.value * GameMotion.DRAG_MAX_DEGREES
                     rotationX = tilt.value
                     val zoom = cameraZoom.value
                     // §10: the board arrives slightly small and settles to full.
@@ -622,7 +668,7 @@ fun PuzzleBoard(
                     ballSquash = ballSquash.value,
                     lift = lift.value,
                     grab = grabAmount,
-                    visualAngleDegrees = angle.value + dragProgressProvider() * GameMotion.DRAG_MAX_DEGREES,
+                    visualAngleDegrees = angle.value + smoothDrag.value * GameMotion.DRAG_MAX_DEGREES,
                     trailStrength = trailStrength.value,
                     trailDirection = trailDirection,
                     dust = dust,
@@ -636,6 +682,8 @@ fun PuzzleBoard(
                     fx = pendingFx,
                     fxT = fxProgress.value,
                     character = character,
+                    predictedGhosts = predictedGhosts,
+                    ghostAlpha = ghostAlpha,
                 )
             }
         }
@@ -711,6 +759,8 @@ private fun DrawScope.drawWorld(
     fx: List<BoardFx>,
     fxT: Float,
     character: CharacterId,
+    predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
+    ghostAlpha: Float = 0f,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -932,6 +982,39 @@ private fun DrawScope.drawWorld(
                             end.y * cell + cell / 2,
                         ),
                         style = Stroke(width = cell * 0.06f),
+                    )
+                }
+            }
+
+            // Live prediction ghosts (doc #1/#20: "predict what happens"):
+            // translucent balls at where they'll settle after the pending
+            // rotation.  Fades in as the drag crosses the threshold so the
+            // player can see the outcome *before* committing — the drag
+            // becomes predictive, not decorative.
+            if (ghostAlpha > 0.01f && predictedGhosts.isNotEmpty()) {
+                val ballsList = balls
+                for ((ballId, predPos) in predictedGhosts) {
+                    val ball = ballsList.firstOrNull { it.id == ballId } ?: continue
+                    // Skip ghost if the ball isn't actually moving (no point
+                    // showing a ghost on top of the real ball).
+                    if (ball.position == predPos) continue
+                    val ghostCenter = Offset(
+                        predPos.column.toFloat() * cell + cell / 2,
+                        predPos.row.toFloat() * cell + cell / 2,
+                    )
+                    // Pulsing ring at the predicted landing spot.
+                    val pulse = 0.5f + 0.5f * pulsePhase
+                    drawCircle(
+                        color = ballColor(ball.color).copy(alpha = 0.25f * ghostAlpha),
+                        radius = cell * (0.36f + 0.03f * pulse),
+                        center = ghostCenter,
+                    )
+                    // Dashed-style inner ghost ball.
+                    drawCircle(
+                        color = ballColor(ball.color).copy(alpha = 0.15f * ghostAlpha),
+                        radius = cell * 0.28f,
+                        center = ghostCenter,
+                        style = Stroke(width = cell * 0.05f),
                     )
                 }
             }

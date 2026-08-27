@@ -105,20 +105,21 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            RotatingMiniBoard(modifier = Modifier.fillMaxWidth(0.52f))
+            RotatingMiniBoard(
+                modifier = Modifier.fillMaxWidth(0.52f),
+                onClick = { soundManager.tap(); onPlayClick() },
+            )
 
             Spacer(modifier = Modifier.height(26.dp))
 
             Text(
-                text = "ROTATE THE WORLD",
+                text = "TAP THE WORLD TO BEGIN",
                 style = MaterialTheme.typography.labelLarge,
                 color = Mist,
                 textAlign = TextAlign.Center,
             )
 
             Spacer(modifier = Modifier.weight(1f))
-
-            PlayPill(onClick = { soundManager.tap(); onPlayClick() })
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -153,9 +154,13 @@ fun HomeScreen(
  * screen should communicate the mechanic before a single tap.
  */
 @Composable
-private fun RotatingMiniBoard(modifier: Modifier = Modifier) {
+private fun RotatingMiniBoard(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+) {
     var step by remember { mutableIntStateOf(0) }
     val angle = remember { Animatable(0f) }
+    val interaction = rememberPressInteraction()
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -173,6 +178,8 @@ private fun RotatingMiniBoard(modifier: Modifier = Modifier) {
         shadowElevation = 16.dp,
         modifier = modifier
             .aspectRatio(1f)
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .graphicsLayer {
                 rotationZ = angle.value
                 cameraDistance = 14f * density
@@ -237,35 +244,6 @@ private fun RotatingMiniBoard(modifier: Modifier = Modifier) {
                 color = Snow.copy(alpha = 0.65f),
                 radius = cell * 0.08f,
                 center = Offset(cell * 3.36f, cell * 3.34f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayPill(onClick: () -> Unit) {
-    val interaction = rememberPressInteraction()
-    Surface(
-        shape = RoundedCornerShape(50),
-        shadowElevation = 12.dp,
-        modifier = Modifier
-            .width(240.dp)
-            .height(60.dp)
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(listOf(Violet, Color(0xFF6857E8))),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "PLAY",
-                style = MaterialTheme.typography.labelLarge,
-                color = Snow,
             )
         }
     }

@@ -36,7 +36,7 @@ import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 
 private const val LEVELS_PER_WORLD = 5
-private const val TOTAL_LEVELS = 30
+private const val TOTAL_LEVELS = 61
 
 /**
  * "Your journey" profile (doc: "Personal Statistics"): lifetime play data,
@@ -58,6 +58,7 @@ fun StatsScreen(
     val totalTurns by statsRepository.totalTurns.collectAsState(initial = 0)
     val clockwise by statsRepository.clockwiseCount.collectAsState(initial = 0)
     val counterClockwise by statsRepository.counterClockwiseCount.collectAsState(initial = 0)
+    val skipTokens by progressRepository.skipTokens.collectAsState(initial = 0)
 
     val worldsCompleted = completedNumbers
         .groupBy { (it - 1) / LEVELS_PER_WORLD }
@@ -158,6 +159,56 @@ fun StatsScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            // Seed of Week (doc #17): deterministic weekly seed, shareable.
+            val weekSeed = java.time.LocalDate.now().let { date ->
+                date.toEpochDay() / 7 * 7
+            }
+            val weekSeedCode = com.littlebridge.turn.domain.generate.SeedCodec.encode(weekSeed)
+            SectionHeader("SEED OF WEEK")
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = NightElevated.copy(alpha = 0.85f),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "Share this seed with friends:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Mist,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = weekSeedCode,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Mint,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Same seed = same puzzle for everyone this week.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Mist.copy(alpha = 0.7f),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Puzzle fingerprint (doc #18): self-comparison metrics.
+            SectionHeader("PUZZLE FINGERPRINT")
+            StatRow("Avg turns per solve",
+                if (levelsSolved > 0) "${totalTurns / levelsSolved}" else "—")
+            StatRow("Rotation balance",
+                if (clockwise + counterClockwise > 0) {
+                    val pct = clockwise * 100 / (clockwise + counterClockwise)
+                    "↻ $pct% / ↺ ${100 - pct}%"
+                } else "—")
+            StatRow("Skip tokens", "$skipTokens")
 
             Spacer(modifier = Modifier.height(26.dp))
 

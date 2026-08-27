@@ -1,0 +1,1 @@
+{"id": "level_052", "version": 1, "name": "Frozen Gate", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#D#...#", "#.I.#.#", "#.S...#", "#R....#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 7, "allowUndo": true}}

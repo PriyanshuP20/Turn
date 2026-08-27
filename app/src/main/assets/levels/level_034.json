@@ -1,0 +1,1 @@
+{"id": "level_034", "version": 1, "name": "Thin Ice", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "##.I#", "#...#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}

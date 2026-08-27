@@ -1,0 +1,1 @@
+{"id": "level_041", "version": 1, "name": "Gatekeeper", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#D#...#", "#.S.#.#", "#D#...#", "#R....#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 7, "allowUndo": true}}
