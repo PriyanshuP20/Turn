@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turn — Rotate the World. Solve the Puzzle.</title>
+    <meta name="description" content="Turn is a minimalist rotation puzzle game. Spin tiny worlds, guide glowing balls to their targets, and master gravity in 60+ hand-crafted levels.">
+    <style>
+        :root {
+            --bg: #0F1226;
+            --surface: #181D38;
+            --surface-light: #20253F;
+            --text: #E8EAF6;
+            --muted: #9AA0C7;
+            --accent: #48E0A4;
+            --violet: #7C6CE8;
+            --gold: #F5C842;
+            --snow: #F8FAFF;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* ===== Hero ===== */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 40px 20px;
+            position: relative;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(ellipse at 50% 30%, rgba(72,224,164,0.08) 0%, transparent 60%),
+                        radial-gradient(ellipse at 70% 70%, rgba(124,108,232,0.08) 0%, transparent 60%);
+            pointer-events: none;
+        }
+        .hero-content { position: relative; z-index: 1; max-width: 640px; }
+
+        .app-icon {
+            width: 120px;
+            height: 120px;
+            border-radius: 28px;
+            margin-bottom: 32px;
+            background: linear-gradient(145deg, var(--surface), var(--surface-light));
+            box-shadow: 0 20px 60px rgba(72,224,164,0.15), 0 8px 24px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .app-icon-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 3px;
+            width: 72px;
+            height: 72px;
+        }
+        .app-icon-cell {
+            border-radius: 4px;
+            background: rgba(154,160,199,0.08);
+        }
+        .app-icon-ball {
+            border-radius: 50%;
+            width: 70%;
+            height: 70%;
+            align-self: center;
+            justify-self: center;
+        }
+        .ball-violet { background: radial-gradient(circle at 35% 35%, #B0A0FF, var(--violet), #4A3DB8); box-shadow: 0 0 12px rgba(124,108,232,0.5); }
+        .ball-mint { background: radial-gradient(circle at 35% 35%, #A8F5D8, var(--accent), #2BA07A); box-shadow: 0 0 12px rgba(72,224,164,0.5); }
+        .ball-gold { background: radial-gradient(circle at 35% 35%, #FFEB99, var(--gold), #C49B2C); box-shadow: 0 0 12px rgba(245,200,66,0.5); }
+        .hole-dark { background: radial-gradient(circle, #02030C, #10173A); box-shadow: inset 0 0 8px rgba(0,0,0,0.8); }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero .tagline {
+            font-size: 1.3rem;
+            color: var(--muted);
+            margin-bottom: 36px;
+            font-weight: 400;
+        }
+        .cta-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, var(--accent), #2BA07A);
+            color: var(--bg);
+            font-size: 1.15rem;
+            font-weight: 700;
+            padding: 16px 40px;
+            border-radius: 50px;
+            text-decoration: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 8px 30px rgba(72,224,164,0.3);
+        }
+        .cta-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px rgba(72,224,164,0.45);
+        }
+        .cta-button svg { width: 22px; height: 22px; }
+
+        .scroll-hint {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--muted);
+            font-size: 0.8rem;
+            opacity: 0.5;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(8px); }
+        }
+
+        /* ===== Sections ===== */
+        .section {
+            padding: 80px 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .section h2 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .section .section-sub {
+            text-align: center;
+            color: var(--muted);
+            font-size: 1.1rem;
+            margin-bottom: 50px;
+        }
+
+        /* ===== Feature grid ===== */
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 24px;
+        }
+        .feature-card {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 32px 28px;
+            border: 1px solid rgba(154,160,199,0.1);
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .feature-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(72,224,164,0.3);
+        }
+        .feature-icon {
+            font-size: 2rem;
+            margin-bottom: 14px;
+            display: block;
+        }
+        .feature-card h3 {
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+            color: var(--accent);
+        }
+        .feature-card p {
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+
+        /* ===== How it works ===== */
+        .steps {
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+        .step {
+            display: flex;
+            gap: 24px;
+            align-items: flex-start;
+        }
+        .step-number {
+            flex-shrink: 0;
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--violet), #5A4DD0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--snow);
+        }
+        .step-content h3 {
+            font-size: 1.15rem;
+            margin-bottom: 6px;
+        }
+        .step-content p {
+            color: var(--muted);
+        }
+
+        /* ===== Stats ===== */
+        .stats-row {
+            display: flex;
+            justify-content: center;
+            gap: 60px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        .stat-item { text-align: center; }
+        .stat-number {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .stat-label {
+            color: var(--muted);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* ===== Modes ===== */
+        .modes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        .mode-card {
+            background: var(--surface);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            border: 1px solid rgba(154,160,199,0.08);
+        }
+        .mode-card .mode-emoji { font-size: 2.2rem; margin-bottom: 10px; }
+        .mode-card h3 { font-size: 1.05rem; margin-bottom: 6px; color: var(--text); }
+        .mode-card p { color: var(--muted); font-size: 0.88rem; }
+
+        /* ===== Footer ===== */
+        .footer {
+            text-align: center;
+            padding: 50px 20px;
+            border-top: 1px solid rgba(154,160,199,0.15);
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+        .footer a { color: var(--violet); text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+        .footer-links { margin-bottom: 16px; display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+
+        @media (max-width: 600px) {
+            .hero h1 { font-size: 2.5rem; }
+            .hero .tagline { font-size: 1.1rem; }
+            .stats-row { gap: 30px; }
+            .stat-number { font-size: 2.2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== Hero ===== -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="app-icon">
+                <div class="app-icon-grid">
+                    <div class="app-icon-cell"><div class="app-icon-ball ball-violet"></div></div>
+                    <div class="app-icon-cell"></div>
+                    <div class="app-icon-cell"><div class="app-icon-ball ball-mint"></div></div>
+                    <div class="app-icon-cell"></div>
+                    <div class="app-icon-cell"></div>
+                    <div class="app-icon-cell"></div>
+                    <div class="app-icon-cell"><div class="app-icon-ball hole-dark"></div></div>
+                    <div class="app-icon-cell"></div>
+                    <div class="app-icon-cell"><div class="app-icon-ball ball-gold"></div></div>
+                </div>
+            </div>
+            <h1>Turn</h1>
+            <p class="tagline">Rotate the world. Guide the light. Solve the puzzle.</p>
+            <a href="#" class="cta-button">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5c0-.86.95-1.39 1.68-.92L20.5 11.08c.66.4.66 1.36 0 1.76L4.68 21.42C3.95 21.89 3 21.36 3 20.5z"/></svg>
+                Get it on Google Play
+            </a>
+        </div>
+        <div class="scroll-hint">scroll to explore</div>
+    </section>
+
+    <!-- ===== How it works ===== -->
+    <section class="section">
+        <h2>How it works</h2>
+        <p class="section-sub">Three taps to learn. A lifetime to master.</p>
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <h3>Rotate the board</h3>
+                    <p>Turn the entire world 90 degrees clockwise or counter-clockwise. Gravity shifts — every ball on the board falls in the new direction.</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <h3>Guide the balls home</h3>
+                    <p>Each glowing ball has a matching target. Walls block the path, holes swallow balls forever, and doors open only from the right angle. Plan your rotations to route every ball to its goal.</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <h3>Solve in fewer moves</h3>
+                    <p>Every level has an optimal solution. Match it for three stars. Use undo to rewind, or progressive hints when you're stuck — from a gentle nudge to the full solution.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Stats ===== -->
+    <section class="section" style="padding-top: 0;">
+        <div class="stats-row">
+            <div class="stat-item">
+                <div class="stat-number">60+</div>
+                <div class="stat-label">Hand-crafted levels</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">6</div>
+                <div class="stat-label">Game modes</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">0</div>
+                <div class="stat-label">Ads. No tracking.</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Features ===== -->
+    <section class="section">
+        <h2>Built for thinkers</h2>
+        <p class="section-sub">Everything you need to puzzle, nothing you don't.</p>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <span class="feature-icon">🌀</span>
+                <h3>Rotation physics</h3>
+                <p>Turn the board and gravity does the rest. Balls slide, walls block, holes consume. Every rotation is a commitment — predict the outcome before you turn.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">⭐</span>
+                <h3>Star ratings</h3>
+                <p>Solve in the optimal number of moves to earn three stars. Replay any level to perfect your score and climb your own leaderboard.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">💡</span>
+                <h3>Progressive hints</h3>
+                <p>Stuck? Tap hint for a gentle nudge. Tap again to highlight the key ball. Tap again for the first move. Tap once more for the full solution. You're always in control.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">↩️</span>
+                <h3>Undo & restart</h3>
+                <p>Made a wrong turn? Rewind with undo. Want to start fresh? Restart in one tap. Experiment freely — no penalty for trying.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🔮</span>
+                <h3>What If? mode</h3>
+                <p>After solving a level, keep rotating the solved world. Balls snap back to their solution positions when they fall — a physics toy with no stakes.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🪄</span>
+                <h3>Mirror mode</h3>
+                <p>The world flips horizontally after every rotation. Your mental model breaks and rebuilds — the same puzzle, a completely different challenge.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">👻</span>
+                <h3>Ghost solution</h3>
+                <p>Watch the optimal solution play back as a cinematic replay. See the perfect path before you attempt it yourself.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🎫</span>
+                <h3>Skip tokens</h3>
+                <p>Stuck on a level? Earn skip tokens by completing worlds and spend them to bypass any level. Come back to it later when you're ready.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🔒</span>
+                <h3>100% private</h3>
+                <p>No accounts. No internet. No ads. No analytics. Your progress lives on your device and nowhere else. Play offline, anywhere.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Game modes ===== -->
+    <section class="section">
+        <h2>Six ways to play</h2>
+        <p class="section-sub">A mode for every mood.</p>
+        <div class="modes-grid">
+            <div class="mode-card">
+                <div class="mode-emoji">🗺️</div>
+                <h3>Campaign</h3>
+                <p>60+ hand-crafted levels across six chapters. Learn the mechanics, master the combinations, and conquer the finale.</p>
+            </div>
+            <div class="mode-card">
+                <div class="mode-emoji">📅</div>
+                <h3>Daily Turn</h3>
+                <p>One puzzle every day, same for everyone. Keep your streak alive and test yourself against a fresh challenge each morning.</p>
+            </div>
+            <div class="mode-card">
+                <div class="mode-emoji">♾️</div>
+                <h3>Endless</h3>
+                <p>Procedurally generated puzzles that keep going as long as you can solve them. How far can your streak run?</p>
+            </div>
+            <div class="mode-card">
+                <div class="mode-emoji">🎨</div>
+                <h3>Create</h3>
+                <p>Build your own puzzles with a full level editor. Place walls, balls, targets, and holes. Test, sandbox, and share your creations.</p>
+            </div>
+            <div class="mode-card">
+                <div class="mode-emoji">🏆</div>
+                <h3>Achievements</h3>
+                <p>Earn puzzle-specific achievements — from your first turn to perfect runs and streaks. Can you collect them all?</p>
+            </div>
+            <div class="mode-card">
+                <div class="mode-emoji">📊</div>
+                <h3>Stats</h3>
+                <p>Track your total rotations, levels solved, perfect solutions, and daily streaks. Watch your puzzle skills grow.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Final CTA ===== -->
+    <section class="section" style="text-align: center;">
+        <h2>Ready to turn?</h2>
+        <p class="section-sub">Download Turn and start solving. No sign-up, no ads, no catch.</p>
+        <a href="#" class="cta-button" style="margin-top: 10px;">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5c0-.86.95-1.39 1.68-.92L20.5 11.08c.66.4.66 1.36 0 1.76L4.68 21.42C3.95 21.89 3 21.36 3 20.5z"/></svg>
+            Get it on Google Play
+        </a>
+    </section>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+        <div class="footer-links">
+            <a href="https://priyanshup20.github.io/privacy-policies/policies/turn.html">Privacy Policy</a>
+            <a href="mailto:littlebridge.team@gmail.com">Support</a>
+        </div>
+        <p>&copy; 2026 Littlebridge. Turn is a trademark of Littlebridge.</p>
+    </footer>
+
+</body>
+</html>
