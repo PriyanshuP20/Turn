@@ -6,7 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.data.sync.SyncEntry
+import com.littlebridge.turn.data.sync.applySyncEntries
+import com.littlebridge.turn.data.sync.toSyncEntry
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dailyStore: DataStore<Preferences> by preferencesDataStore(name = "turn_daily")
@@ -101,4 +105,14 @@ class DailyRepository(private val context: Context) {
     suspend fun reset() {
         context.dailyStore.edit { it.clear() }
     }
+
+    /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */
+    suspend fun syncSnapshot(): Map<String, SyncEntry> =
+        context.dailyStore.data.first().asMap().entries.associate { (key, value) ->
+            key.name to value.toSyncEntry()
+        }
+
+    /** Applies a merged snapshot back into the store (§7 C.3). */
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) =
+        context.dailyStore.applySyncEntries(entries)
 }

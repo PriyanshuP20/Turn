@@ -7,7 +7,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.data.sync.SyncEntry
+import com.littlebridge.turn.data.sync.applySyncEntries
+import com.littlebridge.turn.data.sync.toSyncEntry
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_settings")
@@ -23,6 +27,10 @@ class SettingsRepository(private val context: Context) {
         val theme = stringPreferencesKey("theme")
         val selectedCharacter = stringPreferencesKey("selected_character")
         val leftHanded = booleanPreferencesKey("left_handed")
+
+        // Cloud sync (BACKEND_TRACKER §7).
+        val signInPromptShown = booleanPreferencesKey("sign_in_prompt_shown")
+        val cloudSyncedUid = stringPreferencesKey("cloud_synced_uid")
     }
 
     companion object {
@@ -86,4 +94,30 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLeftHanded(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.leftHanded] = enabled }
     }
+
+    /** One-time "keep your progress" prompt already shown (§7 B.4). */
+    val signInPromptShown: Flow<Boolean> =
+        context.settingsStore.data.map { it[Keys.signInPromptShown] ?: false }
+
+    suspend fun setSignInPromptShown(shown: Boolean) {
+        context.settingsStore.edit { it[Keys.signInPromptShown] = shown }
+    }
+
+    /** Last Google uid this device fully synced with (§7 C.3 — restore-once). */
+    val cloudSyncedUid: Flow<String> =
+        context.settingsStore.data.map { it[Keys.cloudSyncedUid] ?: "" }
+
+    suspend fun setCloudSyncedUid(uid: String) {
+        context.settingsStore.edit { it[Keys.cloudSyncedUid] = uid }
+    }
+
+    /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */
+    suspend fun syncSnapshot(): Map<String, SyncEntry> =
+        context.settingsStore.data.first().asMap().entries.associate { (key, value) ->
+            key.name to value.toSyncEntry()
+        }
+
+    /** Applies a merged snapshot back into the store (§7 C.3). */
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) =
+        context.settingsStore.applySyncEntries(entries)
 }

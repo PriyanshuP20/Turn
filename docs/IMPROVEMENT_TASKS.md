@@ -189,11 +189,12 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - "You solved 14 levels this week · 6 perfect" card on Stats screen.
 
 ### Backend (per BACKEND_TRACKER.md build order)
-- [ ] **5.4 — Firebase anonymous auth (Play Games upgradeable)** 🟠 `M`
+- [ ] **5.4 — Google sign-in via Credential Manager → Firebase Auth (anonymous-first, link to keep guest progress)** 🟠 `M`
+  - ✅ Code complete + device-verified with placeholder config (`data/auth/AuthRepository.kt`, Settings ACCOUNT section, first-daily-win prompt). Not live: needs §7 Phase A Firebase console setup (see BACKEND_TRACKER §7 status note).
 - [ ] **5.5 — Daily puzzle global leaderboard** 🟠 `M`
   - Firestore `daily_scores`; post on daily win; top-20 UI below streak strip on `DailyScreen`.
-- [ ] **5.6 — Cloud save / progress sync** 🟠 `L`
-  - Serialize the 6 DataStores → Firestore; "keep best" merge policy matching `saveLevelResult` (stars max, moves min).
+- [ ] **5.6 — Cloud save / progress sync (Firestore, keep-best merge)** 🟠 `L`
+  - ✅ Code complete + unit-tested (14 MergeEngine tests) + device-verified with placeholder config (`data/sync/`, 7 repos snapshot/restore, post-win + background triggers). Not live: same §7 Phase A dependency as 5.4.
 - [ ] **5.7 — Community levels (upload/browse/like)** 🟡 `XL`
   - Server-validated uploads via Cloud Function; Trending/Best/New tabs.
 - [ ] **5.8 — Level ratings** ⚪ `M`

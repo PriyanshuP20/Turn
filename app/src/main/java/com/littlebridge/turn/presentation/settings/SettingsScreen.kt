@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +60,11 @@ import com.littlebridge.turn.data.endless.EndlessRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.progress.StatsRepository
+import com.littlebridge.turn.data.auth.AuthState
+import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.secret.SecretRepository
+import com.littlebridge.turn.data.sync.SyncStatus
+import kotlinx.coroutines.launch
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.Mint
@@ -78,6 +83,17 @@ private const val PRIVACY_POLICY_URL =
 
 /** Sound credits (Kenney interface sounds, CC0). */
 private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds"
+
+/** One-line cloud sync state for the ACCOUNT section (§7 C.4). */
+private fun syncLine(status: SyncStatus): String = when (status) {
+    SyncStatus.Idle -> "Progress is stored on this device."
+    SyncStatus.Syncing -> "Syncing…"
+    is SyncStatus.Synced -> "Backed up " +
+        java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(status.atEpochMs))
+    SyncStatus.Offline -> "Cloud not configured yet — progress stays on this device."
+    is SyncStatus.Error -> "Sync error: ${status.message}"
+}
 
 /**
  * Refactored settings (doc §38 "Data-Driven UI"):
@@ -121,6 +137,10 @@ fun SettingsScreen(
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
+    }
+
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
     TurnBackground {
@@ -250,6 +270,69 @@ fun SettingsScreen(
                                 soundManager.toggle()
                                 viewModel.setHighContrast(checked)
                             },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // ── ACCOUNT ─────────────────────────────────────
+                    // Google sign-in + cloud save (BACKEND_TRACKER §7 B.3).
+                    SettingsSection(title = "ACCOUNT") {
+                        val authState by app.authRepository.state.collectAsStateWithLifecycle()
+                        val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
+                        val scope = rememberCoroutineScope()
+                        when (val current = authState) {
+                            is AuthState.Google -> {
+                                SettingActionRow(
+                                    icon = "☁️",
+                                    title = "Signed in as ${current.displayName ?: current.email ?: "Google account"}",
+                                    description = "Progress is saved to your account",
+                                    actionLabel = "SIGN OUT",
+                                    onClick = {
+                                        soundManager.toggle()
+                                        scope.launch { app.authRepository.signOut() }
+                                    },
+                                )
+                                SettingDivider()
+                                SettingActionRow(
+                                    icon = "⬇️",
+                                    title = "Restore from cloud",
+                                    description = "Merge saved progress into this device — never loses a best",
+                                    onClick = {
+                                        soundManager.toggle()
+                                        scope.launch { app.cloudSyncRepository.restoreFromCloud(thenPush = true) }
+                                    },
+                                )
+                            }
+                            else -> {
+                                SettingActionRow(
+                                    icon = "☁️",
+                                    title = "Save progress with Google",
+                                    description = "Playing as guest — progress lives only on this device",
+                                    actionLabel = "SIGN IN",
+                                    onClick = {
+                                        soundManager.toggle()
+                                        scope.launch {
+                                            when (val result = app.authRepository.signInWithGoogle(context)) {
+                                                is GoogleSignInResult.Success ->
+                                                    toast("Progress is now saved to your Google account")
+                                                GoogleSignInResult.Cancelled -> Unit
+                                                GoogleSignInResult.BackendNotConfigured ->
+                                                    toast("Cloud save needs Firebase setup — BACKEND_TRACKER §7 Phase A")
+                                                is GoogleSignInResult.Error ->
+                                                    toast("Sign-in failed: ${result.message}")
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        SettingDivider()
+                        Text(
+                            text = syncLine(syncStatus),
+                            fontSize = 11.sp,
+                            color = Mist,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         )
                     }
 

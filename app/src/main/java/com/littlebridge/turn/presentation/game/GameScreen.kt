@@ -38,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +66,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.auth.AuthState
+import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
@@ -286,6 +290,9 @@ fun GameScreen(
         }
     }
 
+    // Value-before-ask prompt (§7 B.4), triggered by the first daily win.
+    var showSignInPrompt by remember { mutableStateOf(false) }
+
     // Win bookkeeping per mode: daily result, replay recording, achievements.
     LaunchedEffect(state.isWon) {
         if (!state.isWon) return@LaunchedEffect
@@ -293,6 +300,8 @@ fun GameScreen(
             AnalyticsEvents.LEVEL_WIN,
             mapOf("mode" to mode.name, "level" to state.levelId, "moves" to state.moveCount, "stars" to state.earnedStars),
         )
+        // Cloud save: debounced push of changed stores (§7 C.1).
+        context.turnApp.cloudSyncRepository.syncAfterWin()
         when (mode) {
             GameMode.DAILY -> {
                 val epochDay = LocalDate.now().toEpochDay()
@@ -300,6 +309,15 @@ fun GameScreen(
                 val streak = dailyRepository.streakEndingAt(epochDay).first()
                 analytics.log(AnalyticsEvents.DAILY_COMPLETE, mapOf("streak" to streak))
                 achievementRepository.onDailyCompleted(streak)
+
+                // Value-before-ask (§7 B.4): after the first daily win, offer
+                // Google sign-in once — never again after dismissal.
+                if (!settingsRepository.signInPromptShown.first() &&
+                    context.turnApp.authRepository.state.value !is AuthState.Google
+                ) {
+                    settingsRepository.setSignInPromptShown(true)
+                    showSignInPrompt = true
+                }
             }
 
             GameMode.CAMPAIGN -> {
@@ -334,6 +352,41 @@ fun GameScreen(
 
             GameMode.CUSTOM, GameMode.SANDBOX -> Unit
         }
+    }
+
+    // "Keep this progress forever?" (§7 B.4) — once, after the first daily
+    // win. Dismissal marks the flag; it never blocks play and never nags.
+    if (showSignInPrompt) {
+        AlertDialog(
+            onDismissRequest = { showSignInPrompt = false },
+            containerColor = NightElevated,
+            title = {
+                Text("Keep this progress forever?", color = Snow)
+            },
+            text = {
+                Text(
+                    "Save it to a Google account and it follows you to any " +
+                        "device — levels, stars, streaks. A one-tap sign-in, no passwords.",
+                    color = Mist,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSignInPrompt = false
+                    scope.launch {
+                        when (val result = context.turnApp.authRepository.signInWithGoogle(context)) {
+                            is GoogleSignInResult.Success -> android.widget.Toast.makeText(
+                                context, "Progress is now saved to your Google account", android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                            else -> Unit
+                        }
+                    }
+                }) { Text("Save with Google", color = Mint) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignInPrompt = false }) { Text("Not now", color = Mist) }
+            },
+        )
     }
 
     LaunchedEffect(state.status) {
