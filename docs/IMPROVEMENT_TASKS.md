@@ -221,6 +221,10 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 - [ ] **6.7 — Deferred physics overhauls** ⚪ `XL` each
   - Portals, magnets, wind, liquid, fire, reverse mode — see deferred table in `BACKEND_TRACKER.md`. Keep deterministic + solver-friendly if added.
 
+- [x] **6.8 — Stats "Your Journey" premium gamified revamp** ✅ FIXED 🟡 `M`
+  - New `StatsViewModel` (one-shot fold of all 7 repos) + pure `StatsMath.kt` (rank ladder 🌱→🌌, thinking-style personas, rotation balance, daily sassy insight) with 17 unit tests.
+  - Screen: animated journey ring + count-ups (reduced-motion aware), rank badge, 7-day daily streak strip, per-world progress bars with star tallies, signature stat tiles (turns, endless best, perfect rate, avg turns), rotation-balance bar, achievement medal strip → trophy case, seed-of-week card.
+
 ---
 
 ## Quick-Win Batch (one sitting, ~half a day)
