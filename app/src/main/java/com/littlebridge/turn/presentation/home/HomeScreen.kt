@@ -2,30 +2,41 @@ package com.littlebridge.turn.presentation.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,22 +48,31 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.daily.DailyRepository
+import com.littlebridge.turn.data.level.LevelRepository
+import com.littlebridge.turn.data.progress.ProgressRepository
+import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.HoleVoid
+import com.littlebridge.turn.ui.theme.HomeTheme
+import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
@@ -64,6 +84,17 @@ import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Premium home screen (doc: "Home Screen Revamp").
+ *
+ * Composition establishes a clear hierarchy:
+ *   GAME IDENTITY → PLAY → PROGRESS → MODES → SECONDARY FEATURES
+ *
+ * Every value is data-driven via [HomeViewModel]; the layout is responsive
+ * and edge-to-edge (handled by [TurnBackground]). The hero board
+ * communicates the rotation mechanic before a single tap, and a long-press
+ * on the TURN logo still unlocks the secret world.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -75,77 +106,202 @@ fun HomeScreen(
     onEndlessClick: () -> Unit = {},
     onCreateClick: () -> Unit = {},
     onCharactersClick: () -> Unit = {},
+    viewModel: HomeViewModel = viewModel(
+        factory = HomeViewModelFactory(
+            ProgressRepository(LocalContext.current),
+            LevelRepository(LocalContext.current),
+            SettingsRepository(LocalContext.current),
+            DailyRepository(LocalContext.current),
+        ),
+    ),
 ) {
     val context = LocalContext.current
-    val soundManager = LocalContext.current.turnApp.soundManager
+    val soundManager = context.turnApp.soundManager
     val secretRepository = remember { SecretRepository(context) }
     val scope = rememberCoroutineScope()
     var secretToast by remember { mutableStateOf<String?>(null) }
+    val reducedMotion = LocalReducedMotion.current
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // ── Entry animation (doc §27) ──────────────────────────────────
+    val logoAnim = remember { Animatable(0f) }
+    val boardAnim = remember { Animatable(0f) }
+    val ctaAnim = remember { Animatable(0f) }
+    val modesAnim = remember { Animatable(0f) }
+    val secondaryAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        if (reducedMotion) {
+            listOf(logoAnim, boardAnim, ctaAnim, modesAnim, secondaryAnim).forEach {
+                it.snapTo(1f)
+            }
+            return@LaunchedEffect
+        }
+        logoAnim.animateTo(1f, tween(HomeTheme.ENTRY_LOGO_MS, easing = FastOutSlowInEasing))
+        boardAnim.animateTo(1f, tween(HomeTheme.ENTRY_BOARD_MS, easing = FastOutSlowInEasing))
+        delay(HomeTheme.ENTRY_STAGGER_MS.toLong())
+        ctaAnim.animateTo(1f, tween(HomeTheme.ENTRY_CTA_MS, easing = FastOutSlowInEasing))
+        delay(HomeTheme.ENTRY_STAGGER_MS.toLong())
+        modesAnim.animateTo(1f, tween(HomeTheme.ENTRY_MODES_MS, easing = FastOutSlowInEasing))
+        delay(HomeTheme.ENTRY_STAGGER_MS.toLong())
+        secondaryAnim.animateTo(
+            1f,
+            tween(HomeTheme.ENTRY_SECONDARY_MS, easing = FastOutSlowInEasing),
+        )
+    }
 
     TurnBackground {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = HomeTheme.horizontalPadding)
+                .padding(top = 20.dp, bottom = HomeTheme.bottomSpacing),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.weight(1.1f))
-
-            Text(
-                text = "TURN",
-                style = MaterialTheme.typography.displayLarge,
-                color = Snow,
-                modifier = Modifier.combinedClickable(
-                    onLongClick = {
-                        scope.launch {
-                            val newly = secretRepository.unlockSecret()
-                            secretToast = if (newly) {
-                                soundManager.win()
-                                "✨ SECRET WORLD UNLOCKED"
-                            } else {
-                                "The void already knows you."
-                            }
+            GameLogo(
+                onSecretLongPress = {
+                    scope.launch {
+                        val newly = secretRepository.unlockSecret()
+                        secretToast = if (newly) {
+                            soundManager.win()
+                            "✨ SECRET WORLD UNLOCKED"
+                        } else {
+                            "The void already knows you."
                         }
+                    }
+                },
+                modifier = Modifier.graphicsLayer {
+                    alpha = logoAnim.value
+                    translationY = (1f - logoAnim.value) * -12f
+                },
+            )
+
+            Spacer(modifier = Modifier.height(HomeTheme.heroTopSpacing))
+
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val boardSize = (maxWidth * HomeTheme.heroBoardWidthFraction)
+                    .coerceIn(HomeTheme.heroBoardMin, HomeTheme.heroBoardMax)
+                HeroPuzzleBoard(
+                    size = boardSize,
+                    onClick = { soundManager.tap(); onPlayClick() },
+                    reducedMotion = reducedMotion,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = boardAnim.value
+                        scaleX = 0.94f + 0.06f * boardAnim.value
+                        scaleY = 0.94f + 0.06f * boardAnim.value
                     },
-                    onClick = {},
-                ),
-            )
+                )
+            }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(HomeTheme.ctaTopSpacing))
 
-            RotatingMiniBoard(
-                modifier = Modifier.fillMaxWidth(0.52f),
+            PrimaryAction(
+                state = state,
                 onClick = { soundManager.tap(); onPlayClick() },
+                modifier = Modifier.graphicsLayer {
+                    alpha = ctaAnim.value
+                    translationY = (1f - ctaAnim.value) * 12f
+                },
             )
 
-            Spacer(modifier = Modifier.height(26.dp))
-
-            Text(
-                text = "TAP THE WORLD TO BEGIN",
-                style = MaterialTheme.typography.labelLarge,
-                color = Mist,
-                textAlign = TextAlign.Center,
+            Spacer(modifier = Modifier.height(HomeTheme.dividerTopSpacing))
+            HomeDivider(
+                modifier = Modifier.graphicsLayer {
+                    alpha = modesAnim.value * HomeTheme.dividerAlpha
+                },
             )
+            Spacer(modifier = Modifier.height(HomeTheme.modesTopSpacing))
 
-            Spacer(modifier = Modifier.weight(1f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(HomeTheme.cardSpacing),
+            ) {
+                GameModeCard(
+                    icon = HomeIconKind.LEVELS,
+                    title = "LEVELS",
+                    subtitle = "${state.completedLevels} / ${state.totalLevels} solved",
+                    onClick = { soundManager.tap(); onLevelsClick() },
+                    modifier = Modifier.weight(1f).graphicsLayer {
+                        alpha = modesAnim.value
+                        translationY = (1f - modesAnim.value) * 14f
+                    },
+                )
+                GameModeCard(
+                    icon = HomeIconKind.DAILY,
+                    title = "DAILY TURN",
+                    subtitle = when {
+                        state.dailyStreak > 0 -> "${state.dailyStreak} DAY STREAK"
+                        state.dailyCompletedToday -> "DONE TODAY"
+                        else -> "TODAY'S PUZZLE"
+                    },
+                    accent = if (state.dailyAvailable) HomeTheme.accent else HomeTheme.accentMint,
+                    onClick = { soundManager.tap(); onDailyClick() },
+                    modifier = Modifier.weight(1f).graphicsLayer {
+                        alpha = modesAnim.value
+                        translationY = (1f - modesAnim.value) * 14f
+                    },
+                )
+                GameModeCard(
+                    icon = HomeIconKind.ENDLESS,
+                    title = "ENDLESS",
+                    subtitle = "How far can you go",
+                    onClick = { soundManager.tap(); onEndlessClick() },
+                    modifier = Modifier.weight(1f).graphicsLayer {
+                        alpha = modesAnim.value
+                        translationY = (1f - modesAnim.value) * 14f
+                    },
+                )
+            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(HomeTheme.secondaryTopSpacing))
 
-            SecondaryLink(label = "DAILY TURN", onClick = { soundManager.tap(); onDailyClick() })
-            Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "LEVELS", onClick = { soundManager.tap(); onLevelsClick() })
-            Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "ENDLESS", onClick = { soundManager.tap(); onEndlessClick() })
-            Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "CREATE", onClick = { soundManager.tap(); onCreateClick() })
-            Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "CHARACTERS", onClick = { soundManager.tap(); onCharactersClick() })
-            Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "SETTINGS", onClick = { soundManager.tap(); onSettingsClick() })
-            Spacer(modifier = Modifier.height(6.dp))
-            SecondaryLink(label = "STATS", onClick = { soundManager.tap(); onStatsClick() })
-
-            Spacer(modifier = Modifier.weight(0.55f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Top,
+            ) {
+                SecondaryAction(
+                    icon = HomeIconKind.CHARACTER,
+                    label = "CHARACTERS",
+                    onClick = { soundManager.tap(); onCharactersClick() },
+                    modifier = Modifier.graphicsLayer {
+                        alpha = secondaryAnim.value
+                        translationY = (1f - secondaryAnim.value) * 10f
+                    },
+                )
+                SecondaryAction(
+                    icon = HomeIconKind.CREATE,
+                    label = "CREATE",
+                    onClick = { soundManager.tap(); onCreateClick() },
+                    modifier = Modifier.graphicsLayer {
+                        alpha = secondaryAnim.value
+                        translationY = (1f - secondaryAnim.value) * 10f
+                    },
+                )
+                SecondaryAction(
+                    icon = HomeIconKind.STATS,
+                    label = "STATS",
+                    onClick = { soundManager.tap(); onStatsClick() },
+                    modifier = Modifier.graphicsLayer {
+                        alpha = secondaryAnim.value
+                        translationY = (1f - secondaryAnim.value) * 10f
+                    },
+                )
+                SecondaryAction(
+                    icon = HomeIconKind.SETTINGS,
+                    label = "SETTINGS",
+                    onClick = { soundManager.tap(); onSettingsClick() },
+                    modifier = Modifier.graphicsLayer {
+                        alpha = secondaryAnim.value
+                        translationY = (1f - secondaryAnim.value) * 10f
+                    },
+                )
+            }
         }
     }
 
@@ -157,168 +313,170 @@ fun HomeScreen(
     }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// GAME LOGO
+// ═══════════════════════════════════════════════════════════════════
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GameLogo(
+    onSecretLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "TURN",
+            style = HomeTheme.logo,
+            color = HomeTheme.textPrimary,
+            modifier = Modifier.combinedClickable(
+                onLongClick = onSecretLongPress,
+                onClick = {},
+            ),
+        )
+        Spacer(modifier = Modifier.height(HomeTheme.taglineTopPadding))
+        Text(
+            text = "ROTATE. THINK. SOLVE.",
+            style = HomeTheme.tagline,
+            color = HomeTheme.textMuted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// HERO PUZZLE BOARD
+// ═══════════════════════════════════════════════════════════════════
+
 /**
- * Small floating board that turns 90° every few seconds (doc §7): the home
- * screen should communicate the mechanic before a single tap.  The board
- * illustration mirrors the app icon — 3×3 grid, dark hole, violet/mint/gold
- * balls — with a static violet rotation arrow orbiting the upper-right.
+ * The hero element of the home screen (doc §6–10). A miniature puzzle
+ * board — the world the player rotates. Idle motion is a smooth, calm
+ * auto-rotation: the board turns 90° (the game's actual mechanic), rests,
+ * then turns again in a continuous loop. This communicates "this world
+ * rotates" without any separate icon or arrow.
  */
 @Composable
-private fun RotatingMiniBoard(
+private fun HeroPuzzleBoard(
+    size: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
 ) {
-    var step by remember { mutableIntStateOf(0) }
     val angle = remember { Animatable(0f) }
     val interaction = rememberPressInteraction()
 
+    // Smooth auto-rotation: turn 90° clockwise, pause, repeat forever.
+    // The angle accumulates so the motion is always forward and fluid —
+    // no snap-back, no direction reversal, no jitter.
     LaunchedEffect(Unit) {
+        if (reducedMotion) return@LaunchedEffect
+        var turns = 0
         while (true) {
-            delay(2_600L)
-            step = (step + 1).mod(4)
+            delay(HomeTheme.IDLE_PAUSE_MS)
+            turns++
             angle.animateTo(
-                step * 90f,
-                tween(durationMillis = GameMotion.BOARD_ROTATION_MS + 120, easing = FastOutSlowInEasing),
+                turns * HomeTheme.IDLE_TURN_DEGREES,
+                tween(HomeTheme.IDLE_TURN_MS, easing = FastOutSlowInEasing),
             )
         }
     }
 
     Box(
         modifier = modifier
-            .aspectRatio(1f)
+            .size(size)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // Static rotation arrow orbiting the board (does not rotate with it).
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val arcRadius = size.width * 0.46f
-            val thickness = size.width * 0.045f
-
-            // Arc from upper-left to upper-right (clockwise turn cue).
-            drawArc(
-                color = Violet,
-                startAngle = -82f,
-                sweepAngle = 74f,
-                useCenter = false,
-                topLeft = Offset(cx - arcRadius, cy - arcRadius),
-                size = Size(arcRadius * 2, arcRadius * 2),
-                style = Stroke(width = thickness, cap = StrokeCap.Round),
-            )
-
-            // Arrowhead at the end of the arc (upper-right).
-            val endAngle = Math.toRadians(-8.0)
-            val tipX = cx + arcRadius * kotlin.math.cos(endAngle).toFloat()
-            val tipY = cy + arcRadius * kotlin.math.sin(endAngle).toFloat()
-            val tangentX = -kotlin.math.sin(endAngle).toFloat()
-            val tangentY = kotlin.math.cos(endAngle).toFloat()
-            val baseX = tipX - thickness * 1.6f * tangentX
-            val baseY = tipY - thickness * 1.6f * tangentY
-            val normalX = -tangentY
-            val normalY = tangentX
-            val halfWidth = thickness * 1.1f
-            drawIntoCanvas { canvas ->
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(tipX, tipY)
-                    lineTo(baseX + halfWidth * normalX, baseY + halfWidth * normalY)
-                    lineTo(baseX - halfWidth * normalX, baseY - halfWidth * normalY)
-                    close()
-                }
-                canvas.drawPath(path, androidx.compose.ui.graphics.Paint().apply {
-                    color = Violet
-                    isAntiAlias = true
-                })
-            }
-        }
-
         // Rotating board (mirrors the app icon illustration).
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            shadowElevation = 16.dp,
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 12.dp,
             modifier = Modifier
-                .fillMaxSize(0.72f)
+                .fillMaxWidth(0.72f)
+                .aspectRatio(1f)
                 .graphicsLayer {
                     rotationZ = angle.value
                     cameraDistance = 14f * density
                 },
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val cell = size.width / 3f
-                val cornerR = size.width * 0.12f
-
-                // Board body.
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(BoardSurface, Color(0xFF20253F)),
-                    ),
-                    cornerRadius = CornerRadius(cornerR),
-                )
-                // Board outline.
-                drawRoundRect(
-                    color = WallBase,
-                    cornerRadius = CornerRadius(cornerR),
-                    style = Stroke(width = size.width * 0.018f),
-                )
-
-                // 3×3 grid lines.
-                for (i in 1..2) {
-                    val pos = cell * i
-                    drawLine(
-                        color = OutlineSoft,
-                        start = Offset(pos, cornerR * 0.6f),
-                        end = Offset(pos, size.width - cornerR * 0.6f),
-                        strokeWidth = size.width * 0.012f,
-                    )
-                    drawLine(
-                        color = OutlineSoft,
-                        start = Offset(cornerR * 0.6f, pos),
-                        end = Offset(size.width - cornerR * 0.6f, pos),
-                        strokeWidth = size.width * 0.012f,
-                    )
-                }
-
-                val ballR = cell * 0.30f
-                val holeR = cell * 0.28f
-
-                // Cell centers: (row, col) → top-left offset
-                fun center(row: Int, col: Int) =
-                    Offset(cell * (col + 0.5f), cell * (row + 0.5f))
-
-                // Dark hole — bottom-left (row 2, col 0).
-                val holeC = center(2, 0)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF02030C), HoleVoid, Color(0xFF10173A)),
-                        center = Offset(holeC.x, holeC.y - holeR * 0.15f),
-                        radius = holeR * 1.2f,
-                    ),
-                    radius = holeR,
-                    center = holeC,
-                )
-                drawCircle(
-                    color = Color.Black.copy(alpha = 0.5f),
-                    radius = holeR,
-                    center = holeC,
-                    style = Stroke(width = size.width * 0.01f),
-                )
-
-                // Violet ball — top-left (row 0, col 0).
-                drawBall(center(0, 0), ballR, Violet.copy(red = 1f, green = 0.85f, blue = 1f), Violet, VioletDeep)
-
-                // Mint ball — top-right (row 0, col 2).
-                drawBall(center(0, 2), ballR, Color(0xFFBEF8DD), Mint, Color(0xFF2BB888))
-
-                // Gold ball — bottom-right (row 2, col 2).
-                drawBall(center(2, 2), ballR, Color(0xFFFFEBA8), Gold, Color(0xFFE8B03C))
+            Canvas(modifier = Modifier.fillMaxWidth()) {
+                drawHeroBoard()
             }
         }
     }
 }
 
-/** Draws a glossy ball with radial gradient + specular highlight. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBall(
+private fun DrawScope.drawHeroBoard() {
+    val cell = size.width / 3f
+    val cornerR = size.width * 0.12f
+
+    // Board body.
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(BoardSurface, Color(0xFF20253F)),
+        ),
+        cornerRadius = CornerRadius(cornerR),
+    )
+    // Board outline.
+    drawRoundRect(
+        color = WallBase,
+        cornerRadius = CornerRadius(cornerR),
+        style = Stroke(width = size.width * 0.018f),
+    )
+
+    // 3×3 grid lines.
+    for (i in 1..2) {
+        val pos = cell * i
+        drawLine(
+            color = OutlineSoft,
+            start = Offset(pos, cornerR * 0.6f),
+            end = Offset(pos, size.width - cornerR * 0.6f),
+            strokeWidth = size.width * 0.012f,
+        )
+        drawLine(
+            color = OutlineSoft,
+            start = Offset(cornerR * 0.6f, pos),
+            end = Offset(size.width - cornerR * 0.6f, pos),
+            strokeWidth = size.width * 0.012f,
+        )
+    }
+
+    val ballR = cell * 0.30f
+    val holeR = cell * 0.28f
+
+    fun center(row: Int, col: Int) = Offset(cell * (col + 0.5f), cell * (row + 0.5f))
+
+    // Dark hole — bottom-left (row 2, col 0).
+    val holeC = center(2, 0)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFF02030C), HoleVoid, Color(0xFF10173A)),
+            center = Offset(holeC.x, holeC.y - holeR * 0.15f),
+            radius = holeR * 1.2f,
+        ),
+        radius = holeR,
+        center = holeC,
+    )
+    drawCircle(
+        color = Color.Black.copy(alpha = 0.5f),
+        radius = holeR,
+        center = holeC,
+        style = Stroke(width = size.width * 0.01f),
+    )
+
+    // Violet ball — top-left.
+    drawBall(center(0, 0), ballR, Violet.copy(red = 1f, green = 0.85f, blue = 1f), Violet, VioletDeep)
+    // Mint ball — top-right.
+    drawBall(center(0, 2), ballR, Color(0xFFBEF8DD), Mint, Color(0xFF2BB888))
+    // Gold ball — bottom-right.
+    drawBall(center(2, 2), ballR, Color(0xFFFFEBA8), Gold, Color(0xFFE8B03C))
+}
+
+/** Glossy ball with radial gradient + specular highlight (matches app icon). */
+private fun DrawScope.drawBall(
     center: Offset,
     radius: Float,
     highlight: Color,
@@ -334,14 +492,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBall(
         radius = radius,
         center = center,
     )
-    // Rim shadow.
     drawCircle(
         color = Color.Black.copy(alpha = 0.25f),
         radius = radius,
         center = center,
         style = Stroke(width = radius * 0.06f),
     )
-    // Specular highlight.
     drawCircle(
         color = Snow.copy(alpha = 0.55f),
         radius = radius * 0.22f,
@@ -349,20 +505,303 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBall(
     )
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// PRIMARY ACTION + PROGRESS
+// ═══════════════════════════════════════════════════════════════════
+
 @Composable
-private fun SecondaryLink(
-    label: String,
+private fun PrimaryAction(
+    state: HomeUiState,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = rememberPressInteraction()
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = Mist,
-        modifier = Modifier
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    val pressed by interaction.collectIsPressedAsState()
+    val brightness by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = tween(GameMotion.IMPACT_MS, easing = LinearEasing),
+        label = "ctaBrightness",
     )
+
+    // Subtle glow breathing — draws the eye to the primary action.
+    val glowTransition = rememberInfiniteTransition(label = "ctaGlow")
+    val glowAlpha by glowTransition.animateFloat(
+        initialValue = 0.18f,
+        targetValue = 0.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(HomeTheme.CTA_PULSE_MS, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glowAlpha",
+    )
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(min = HomeTheme.ctaWidthMin, max = HomeTheme.ctaWidthMax)
+                .height(HomeTheme.ctaHeight)
+                .pressScale(interaction)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Glow halo behind the button.
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HomeTheme.ctaHeight + 24.dp)
+                    .graphicsLayer { alpha = glowAlpha },
+            ) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                drawIntoCanvas { canvas ->
+                    val paint = androidx.compose.ui.graphics.Paint().apply {
+                        isAntiAlias = true
+                        this.asFrameworkPaint().apply {
+                            shader = android.graphics.RadialGradient(
+                                cx, cy, size.width * 0.55f,
+                                intArrayOf(
+                                    HomeTheme.ctaGlow.toArgb(),
+                                    Color.Transparent.toArgb(),
+                                ),
+                                floatArrayOf(0f, 1f),
+                                android.graphics.Shader.TileMode.CLAMP,
+                            )
+                        }
+                    }
+                    canvas.drawCircle(
+                        Offset(cx, cy),
+                        size.width * 0.55f,
+                        paint,
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(HomeTheme.ctaHeight / 2),
+                color = HomeTheme.ctaGradientBottom,
+                shadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = brightness }
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    HomeTheme.ctaGradientTop,
+                                    HomeTheme.ctaGradientMid,
+                                    HomeTheme.ctaGradientBottom,
+                                ),
+                            ),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    ) {
+                        HomeIcon(
+                            kind = HomeIconKind.PLAY,
+                            tint = HomeTheme.textPrimary,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = if (state.hasProgress) "CONTINUE" else "START YOUR JOURNEY",
+                            style = HomeTheme.ctaLabel,
+                            color = HomeTheme.textPrimary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            // Subtle top highlight line.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 12.dp)
+                    .background(HomeTheme.ctaHighlight.copy(alpha = 0.30f)),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(HomeTheme.progressTopSpacing))
+        ProgressSummary(state = state)
+    }
 }
 
+@Composable
+private fun ProgressSummary(state: HomeUiState) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (state.hasProgress) {
+            Text(
+                text = "LEVEL %02d · %s".format(state.currentLevelNumber, state.currentWorldName),
+                style = HomeTheme.progressPrimary,
+                color = HomeTheme.textSecondary,
+                textAlign = TextAlign.Center,
+            )
+            CampaignMeter(state = state)
+        } else {
+            Text(
+                text = "BEGIN YOUR JOURNEY",
+                style = HomeTheme.progressSecondary,
+                color = HomeTheme.textMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CampaignMeter(state: HomeUiState) {
+    val progress = state.campaignProgress
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(120.dp)
+                .height(4.dp)
+                .background(HomeTheme.cardBorder, RoundedCornerShape(2.dp)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .height(4.dp)
+                    .background(HomeTheme.accent, RoundedCornerShape(2.dp)),
+            )
+        }
+        Text(
+            text = "${state.completedLevels}/${state.totalLevels}",
+            style = HomeTheme.progressSecondary,
+            color = HomeTheme.textMuted,
+        )
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DIVIDER
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun HomeDivider(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(1.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .height(1.dp)
+                .background(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            HomeTheme.cardBorder,
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// GAME MODE CARD
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun GameModeCard(
+    icon: HomeIconKind,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Color = HomeTheme.accent,
+) {
+    val interaction = rememberPressInteraction()
+    Surface(
+        shape = RoundedCornerShape(HomeTheme.cardCorner),
+        color = HomeTheme.cardSurface,
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .height(HomeTheme.cardHeight)
+            .pressScale(interaction, pressedScale = 0.98f)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(HomeTheme.cardInnerPadding)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            HomeIcon(
+                kind = icon,
+                tint = accent,
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.dp,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = HomeTheme.cardTitle,
+                    color = HomeTheme.textPrimary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = subtitle,
+                    style = HomeTheme.cardSubtitle,
+                    color = HomeTheme.textSecondary,
+                    maxLines = 2,
+                )
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SECONDARY ACTION
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun SecondaryAction(
+    icon: HomeIconKind,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = rememberPressInteraction()
+    Column(
+        modifier = modifier
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(HomeTheme.secondarySpacing),
+    ) {
+        HomeIcon(
+            kind = icon,
+            tint = HomeTheme.textSecondary,
+            modifier = Modifier.size(HomeTheme.secondaryIconSize),
+            strokeWidth = 2.dp,
+        )
+        Text(
+            text = label,
+            style = HomeTheme.secondaryLabel,
+            color = HomeTheme.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}

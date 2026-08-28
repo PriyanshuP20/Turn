@@ -63,6 +63,13 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
+    /** Sum of best star ratings across every completed level (doc §38). */
+    val totalStars: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs.asMap().entries.sumOf { (key, value) ->
+            if (key.name.endsWith("_stars") && value is Int) value else 0
+        }
+    }
+
     fun getLevelProgress(levelId: String): Flow<LevelProgress> {
         return context.dataStore.data.map { prefs ->
             LevelProgress(
