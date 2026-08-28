@@ -190,6 +190,10 @@ fun GameScreen(
         // the drag gesture and the rotate buttons.
         if (awaitingSettle) return
 
+        // Clear any stale drag preview from a cancelled drag.
+        predictedGhosts = emptyList()
+        ghostAlpha = 0f
+
         // Audio + haptic start WITH the motion, not at commit — the board
         // resists for a beat first (doc storyboard: "100 ms — board begins
         // rotating. A subtle mechanical sound starts.").
@@ -614,6 +618,12 @@ fun GameScreen(
                                 },
                                 predictedGhosts = predictedGhosts,
                                 ghostAlpha = ghostAlpha,
+                                dragPreview = predictedGhosts.associate { (id, pos) ->
+                                    id to androidx.compose.ui.geometry.Offset(
+                                        pos.column.toFloat(),
+                                        pos.row.toFloat(),
+                                    )
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -656,12 +666,12 @@ fun GameScreen(
                                             },
                                             onDragEnd = {
                                                 grabbed = false
-                                                predictedGhosts = emptyList()
                                                 ghostAlpha = 0f
                                                 // If a rotation already committed during
                                                 // the drag (auto-commit), do NOT commit
                                                 // again on lift — one swipe = one rotation.
                                                 if (committedDuringDrag) {
+                                                    predictedGhosts = emptyList()
                                                     springDragBack()
                                                     return@detectDragGestures
                                                 }
@@ -669,15 +679,21 @@ fun GameScreen(
                                                 val isFlick = velocity >= flickVelocityPxMs &&
                                                     progress >= GameMotion.FLICK_MIN_PROGRESS
                                                 if (axis != 0 && (progress >= 1f || isFlick)) {
+                                                    predictedGhosts = emptyList()
                                                     commitTurn(clockwiseFor())
                                                 } else {
+                                                    // Cancelled: keep predictedGhosts
+                                                    // populated so balls spring back
+                                                    // smoothly via smoothDrag → 0
+                                                    // (doc #20: graceful return).
                                                     springDragBack()
                                                 }
                                             },
                                             onDragCancel = {
                                                 grabbed = false
-                                                predictedGhosts = emptyList()
                                                 ghostAlpha = 0f
+                                                // Keep predictedGhosts populated so
+                                                // balls spring back smoothly.
                                                 springDragBack()
                                             },
                                         ) { change, dragAmount ->

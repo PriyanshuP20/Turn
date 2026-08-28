@@ -6,6 +6,7 @@ import com.littlebridge.turn.domain.model.GameSnapshot
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.PhysicsMode
+import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
 
 data class SimulationResult(
@@ -81,6 +82,42 @@ class GameEngine(
                     (obj.color == target.color ||
                         obj.color == BallColor.NEUTRAL ||
                         target.color == BallColor.NEUTRAL)
+            }
+        }
+    }
+
+    /**
+     * Predict where every ball would end up after a rotation, including
+     * balls that would fall into holes (doc #20: "make the drag true").
+     * Surviving balls get their accurate settled position from [rotate];
+     * doomed balls get their hole destination from [PhysicsEngine.ballDestination].
+     * Returns ball-id → predicted position for ALL current balls.
+     */
+    fun previewAllDestinations(
+        state: GameState,
+        rotation: Rotation,
+    ): List<Pair<String, Position>> {
+        if (state.status != GameStatus.PLAYING) return emptyList()
+
+        val newRotation = when (rotation) {
+            Rotation.CLOCKWISE -> state.rotation.rotateClockwise()
+            Rotation.COUNTER_CLOCKWISE -> state.rotation.rotateCounterClockwise()
+        }
+        val rotatedState = state.copy(rotation = newRotation)
+
+        val result = rotate(state, rotation)
+        val survivingBalls = result.state.objects.filterIsInstance<Ball>()
+        val survivingIds = survivingBalls.map { it.id }.toSet()
+
+        val currentBalls = state.objects.filterIsInstance<Ball>()
+        return currentBalls.map { ball ->
+            if (ball.id in survivingIds) {
+                val settled = survivingBalls.first { it.id == ball.id }
+                ball.id to settled.position
+            } else {
+                // Doomed ball: compute where it would slide under the new
+                // gravity — typically a hole position.
+                ball.id to physicsEngine.ballDestination(ball, rotatedState)
             }
         }
     }

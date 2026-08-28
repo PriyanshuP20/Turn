@@ -53,6 +53,25 @@ class PhysicsEngine {
         }
     }
 
+    /**
+     * Destination for a single ball under the current gravity (doc #20:
+     * "make the drag true").  Used to predict where doomed balls (which
+     * are removed during settle) would have landed — typically a hole.
+     * The returned position may be a HOLE tile.
+     */
+    fun ballDestination(ball: Ball, state: GameState): Position {
+        val gravity = state.rotation.toGravity()
+        val balls = state.objects.filterIsInstance<Ball>()
+        val switchesActive = balls.any { b ->
+            state.board.tileAt(b.position)?.type == TileType.SWITCH
+        }
+        return calculateNextPosition(
+            ball, gravity, state.board, state.objects,
+            state.rotation, state.physicsMode == PhysicsMode.BOUNCE,
+            switchesActive,
+        )
+    }
+
     private fun step(state: GameState): StepResult {
         if (state.status == GameStatus.FAILED) {
             return StepResult(state = state, changed = false)

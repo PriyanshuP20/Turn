@@ -156,6 +156,12 @@ fun PuzzleBoard(
     predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
     /** 0–1 fade-in for ghosts, driven by drag progress. */
     ghostAlpha: Float = 0f,
+    /** Drag preview positions (doc #20: "make the drag true"): ball-id →
+     *  predicted grid position.  When non-empty and the board is grabbed,
+     *  balls slide toward these positions in real-time, proportional to
+     *  drag progress.  This makes the drag the *input*, not decoration —
+     *  balls creep while you tilt, you commit when you release. */
+    dragPreview: Map<String, Offset> = emptyMap(),
 ) {
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
@@ -651,6 +657,17 @@ fun PuzzleBoard(
             val drawAmbient = ((idle - GameMotion.IDLE_AMBIENT_S) /
                 (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)).coerceIn(0f, 1f)
             translate(impactShift.value * size.width * 0.0012f, settleDrop.value) {
+                // Drag progress for live ball sliding (doc #20: "make the
+                // drag true").  When we have predicted positions and the
+                // board is tilted (grabbed or springing back from a
+                // cancelled drag), balls slide toward their destinations
+                // in real-time.  As smoothDrag springs to 0 on cancel,
+                // balls gracefully return to their original positions.
+                val dragProgress = if (dragPreview.isNotEmpty()) {
+                    kotlin.math.abs(smoothDrag.value).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
                 drawWorld(
                     board = board,
                     targets = targets,
@@ -684,6 +701,8 @@ fun PuzzleBoard(
                     character = character,
                     predictedGhosts = predictedGhosts,
                     ghostAlpha = ghostAlpha,
+                    dragPreview = dragPreview,
+                    dragProgress = dragProgress,
                 )
             }
         }
@@ -761,6 +780,8 @@ private fun DrawScope.drawWorld(
     character: CharacterId,
     predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
     ghostAlpha: Float = 0f,
+    dragPreview: Map<String, Offset> = emptyMap(),
+    dragProgress: Float = 0f,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -986,51 +1007,70 @@ private fun DrawScope.drawWorld(
                 }
             }
 
-            // Live prediction ghosts (doc #1/#20: "predict what happens"):
-            // translucent balls at where they'll settle after the pending
-            // rotation.  Fades in as the drag crosses the threshold so the
-            // player can see the outcome *before* committing — the drag
-            // becomes predictive, not decorative.
+            // Live prediction target rings (doc #1/#20: "predict what
+            // happens"): a pulsing ring at where each ball will settle after
+            // the pending rotation.  The real ball slides toward this ring
+            // in real-time (dragPreview), so we no longer render a ghost
+            // ball — just the destination marker.  Fades in as the drag
+            // crosses the threshold.
             if (ghostAlpha > 0.01f && predictedGhosts.isNotEmpty()) {
                 val ballsList = balls
                 for ((ballId, predPos) in predictedGhosts) {
                     val ball = ballsList.firstOrNull { it.id == ballId } ?: continue
-                    // Skip ghost if the ball isn't actually moving (no point
-                    // showing a ghost on top of the real ball).
+                    // Skip if the ball isn't actually moving.
                     if (ball.position == predPos) continue
-                    val ghostCenter = Offset(
+                    val targetCenter = Offset(
                         predPos.column.toFloat() * cell + cell / 2,
                         predPos.row.toFloat() * cell + cell / 2,
                     )
                     // Pulsing ring at the predicted landing spot.
                     val pulse = 0.5f + 0.5f * pulsePhase
                     drawCircle(
-                        color = ballColor(ball.color).copy(alpha = 0.25f * ghostAlpha),
-                        radius = cell * (0.36f + 0.03f * pulse),
-                        center = ghostCenter,
-                    )
-                    // Dashed-style inner ghost ball.
-                    drawCircle(
-                        color = ballColor(ball.color).copy(alpha = 0.15f * ghostAlpha),
-                        radius = cell * 0.28f,
-                        center = ghostCenter,
-                        style = Stroke(width = cell * 0.05f),
+                        color = ballColor(ball.color).copy(alpha = 0.3f * ghostAlpha),
+                        radius = cell * (0.38f + 0.03f * pulse),
+                        center = targetCenter,
+                        style = Stroke(width = cell * 0.06f),
                     )
                 }
             }
 
             // Balls last: they are the brightest interactive elements.
             val eased = FastOutSlowInEasing.transform(travel)
+            val dragEased = FastOutSlowInEasing.transform(dragProgress)
             for (ball in balls) {
                 val end = ballEnds[ball.id]
                     ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
                 val start = ballStarts[ball.id] ?: end
-                val pos = Offset(
-                    start.x + (end.x - start.x) * eased,
-                    start.y + (end.y - start.y) * eased,
-                )
+                // During drag: balls slide toward their predicted positions
+                // in real-time (doc #20: "make the drag true").  The drag
+                // IS the input — balls creep while you tilt, you commit
+                // when you release.  When not dragging, the normal
+                // start→end travel animation runs.
+                val dragTarget = dragPreview[ball.id]
+                val pos = if (dragTarget != null && dragProgress > 0.01f) {
+                    Offset(
+                        end.x + (dragTarget.x - end.x) * dragEased,
+                        end.y + (dragTarget.y - end.y) * dragEased,
+                    )
+                } else {
+                    Offset(
+                        start.x + (end.x - start.x) * eased,
+                        start.y + (end.y - start.y) * eased,
+                    )
+                }
                 val bounce = bounceDirs[ball.id] ?: Offset.Zero
                 val bouncePx = GameMotion.BALL_BOUNCE_FRACTION * bounceT
+                // If the ball is sliding toward a hole during drag, shrink
+                // it as it approaches — the ball is being "swallowed."
+                val headingToHole = dragTarget != null && dragProgress > 0.01f &&
+                    board.tileAt(com.littlebridge.turn.domain.model.Position(
+                        dragTarget.y.toInt(), dragTarget.x.toInt()
+                    ))?.type == TileType.HOLE
+                val dragAppear = if (headingToHole) {
+                    appear * (1f - dragProgress * 0.65f)
+                } else {
+                    appear
+                }
                 if (character == CharacterId.MILO) {
                     // Milo (doc: "Character PRD 2"): same physics, expressive
                     // renderer. One large eye tracks the matching target —
@@ -1063,7 +1103,7 @@ private fun DrawScope.drawWorld(
                         cellPos = pos + bounce * bouncePx,
                         color = ball.color,
                         cell = cell,
-                        appear = appear,
+                        appear = dragAppear,
                         highContrast = highContrast,
                         squash = ballSquash,
                         look = look,
@@ -1077,7 +1117,7 @@ private fun DrawScope.drawWorld(
                         pos + bounce * bouncePx,
                         ball.color,
                         cell,
-                        appear,
+                        dragAppear,
                         highContrast,
                         ballSquash,
                     )
@@ -1121,9 +1161,21 @@ private fun DrawScope.drawWorld(
                 balls.forEach { ball ->
                     val end = ballEnds[ball.id]
                         ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                    // During drag, the ball is between 'end' and its
+                    // predicted position — clear fog around the visual spot.
+                    val dragTarget = dragPreview[ball.id]
+                    val visualPos = if (dragTarget != null && dragProgress > 0.01f) {
+                        val de = FastOutSlowInEasing.transform(dragProgress)
+                        Offset(
+                            end.x + (dragTarget.x - end.x) * de,
+                            end.y + (dragTarget.y - end.y) * de,
+                        )
+                    } else {
+                        end
+                    }
                     canvas.nativeCanvas.drawCircle(
-                        end.x * cellW + cellW / 2,
-                        end.y * cellH + cellH / 2,
+                        visualPos.x * cellW + cellW / 2,
+                        visualPos.y * cellH + cellH / 2,
                         cellW * 1.9f,
                         clear,
                     )

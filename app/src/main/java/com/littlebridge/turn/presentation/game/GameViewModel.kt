@@ -90,17 +90,17 @@ class GameViewModel(
     /**
      * Live prediction (doc #1/#20: "make the drag true"): compute where balls
      * would settle if the given rotation were applied right now, without
-     * actually mutating state.  Returns ball-id → predicted position.
-     * Called during drag to render ghost balls at their future homes.
+     * actually mutating state.  Returns ball-id → predicted position for
+     * ALL balls, including those that would fall into holes (doomed balls
+     * get the hole position as their destination so they slide toward it
+     * during drag).  Called during drag to render balls at their future
+     * homes — making the drag *predictive*, not decorative.
      */
     fun previewRotation(clockwise: Boolean): List<Pair<String, com.littlebridge.turn.domain.model.Position>> {
         val current = currentState ?: return emptyList()
         if (current.status != GameStatus.PLAYING) return emptyList()
         val rotation = if (clockwise) Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
-        val result = gameEngine.rotate(current, rotation)
-        return result.state.objects
-            .filterIsInstance<com.littlebridge.turn.domain.model.Ball>()
-            .map { it.id to it.position }
+        return gameEngine.previewAllDestinations(current, rotation)
     }
 
     fun loadLevel(levelNumber: Int, state: GameState) {
