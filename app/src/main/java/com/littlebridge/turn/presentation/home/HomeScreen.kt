@@ -54,7 +54,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -547,35 +549,43 @@ private fun PrimaryAction(
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            // Glow halo behind the button.
+            // Glow halo behind the button. Paint + shader are cached and
+            // rebuilt only when the canvas size changes (perf task 1.3) —
+            // previously allocated on every draw pass.
+            var glowSize by remember { mutableStateOf(android.util.Size(0, 0)) }
+            val glowPaint = remember(glowSize) {
+                if (glowSize.width == 0) {
+                    null
+                } else {
+                    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = android.graphics.RadialGradient(
+                            glowSize.width / 2f, glowSize.height / 2f, glowSize.width * 0.55f,
+                            intArrayOf(
+                                HomeTheme.ctaGlow.toArgb(),
+                                Color.Transparent.toArgb(),
+                            ),
+                            floatArrayOf(0f, 1f),
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                    }
+                }
+            }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HomeTheme.ctaHeight + 24.dp)
+                    .onSizeChanged { glowSize = android.util.Size(it.width, it.height) }
                     .graphicsLayer { alpha = glowAlpha },
             ) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                drawIntoCanvas { canvas ->
-                    val paint = androidx.compose.ui.graphics.Paint().apply {
-                        isAntiAlias = true
-                        this.asFrameworkPaint().apply {
-                            shader = android.graphics.RadialGradient(
-                                cx, cy, size.width * 0.55f,
-                                intArrayOf(
-                                    HomeTheme.ctaGlow.toArgb(),
-                                    Color.Transparent.toArgb(),
-                                ),
-                                floatArrayOf(0f, 1f),
-                                android.graphics.Shader.TileMode.CLAMP,
-                            )
-                        }
+                glowPaint?.let { paint ->
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.drawCircle(
+                            size.width / 2f,
+                            size.height / 2f,
+                            size.width * 0.55f,
+                            paint,
+                        )
                     }
-                    canvas.drawCircle(
-                        Offset(cx, cy),
-                        size.width * 0.55f,
-                        paint,
-                    )
                 }
             }
 

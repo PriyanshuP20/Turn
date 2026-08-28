@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.domain.engine.GameEngine
+import com.littlebridge.turn.domain.engine.PhysicsEngine
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Rotation
@@ -30,6 +31,8 @@ class GameViewModel(
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     private val gameEngine = GameEngine()
+    /** Shared engine (perf task 1.7) — was previously constructed per state emission. */
+    private val physicsEngine = PhysicsEngine()
     private var currentState: GameState? = null
     private var initialState: GameState? = null
     private var moveHistory: List<Rotation> = emptyList()
@@ -110,7 +113,7 @@ class GameViewModel(
         usedUndo = false
         maxTurns = -1
         solvedState = null
-        _uiState.value = state.toUiState(levelId = state.levelId, levelNumber = levelNumber)
+        _uiState.value = state.toUiState(levelId = state.levelId, levelNumber = levelNumber, physicsEngine = physicsEngine)
             .copy(optimalMoves = levelSolver.solve(state).optimalMoves)
     }
 
@@ -132,7 +135,7 @@ class GameViewModel(
                 currentState = restored
                 moveHistory = moveHistory.dropLast(1)
                 usedUndo = true
-                _uiState.value = restored.toUiState(ui.levelId, ui.levelNumber)
+                _uiState.value = restored.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                     .copy(
                         levelName = ui.levelName,
                         optimalMoves = ui.optimalMoves,
@@ -149,7 +152,7 @@ class GameViewModel(
                 val init = initialState ?: return
                 currentState = init
                 moveHistory = emptyList()
-                _uiState.value = init.toUiState(ui.levelId, ui.levelNumber)
+                _uiState.value = init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                     .copy(
                         levelName = ui.levelName,
                         optimalMoves = ui.optimalMoves,
@@ -244,7 +247,7 @@ class GameViewModel(
             val anchor = solvedState ?: initialState ?: return
             currentState = anchor
             moveHistory = if (sandbox) emptyList() else moveHistory
-            _uiState.value = anchor.toUiState(ui.levelId, ui.levelNumber)
+            _uiState.value = anchor.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                 .copy(
                     optimalMoves = ui.optimalMoves,
                     moveHistory = moveHistory,
@@ -261,7 +264,7 @@ class GameViewModel(
 
         currentState = state
         moveHistory = moveHistory + rotation
-        val newUi = state.toUiState(ui.levelId, ui.levelNumber)
+        val newUi = state.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
             .copy(
                 levelName = ui.levelName,
                 optimalMoves = ui.optimalMoves,
@@ -352,6 +355,7 @@ class GameViewModel(
 private fun GameState.toUiState(
     levelId: String,
     levelNumber: Int,
+    physicsEngine: PhysicsEngine,
 ): GameUiState = GameUiState(
     board = board,
     objects = objects,
@@ -364,6 +368,8 @@ private fun GameState.toUiState(
     isUndoAvailable = history.isNotEmpty(),
     collectedCoins = collectedCoins,
     totalCoins = board.tiles.count { it.type == com.littlebridge.turn.domain.model.TileType.COIN },
-    isStuck = com.littlebridge.turn.domain.engine.PhysicsEngine().isStuck(this),
+    // Stuck only matters while actively playing; skip the full ball-path
+    // simulation on WON/FAILED states (perf task 1.7/1.8).
+    isStuck = if (status == GameStatus.PLAYING) physicsEngine.isStuck(this) else false,
     bouncePaths = bouncePaths,
 )

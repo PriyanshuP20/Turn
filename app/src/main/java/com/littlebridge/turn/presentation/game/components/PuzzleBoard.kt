@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
@@ -393,6 +392,9 @@ fun PuzzleBoard(
     var pendingFx by remember { mutableStateOf(emptyList<BoardFx>()) }
     val bounceT = remember { Animatable(0f) }
     val fxProgress = remember { Animatable(1f) }
+    // Cached native paints for the board shadows — allocation-free drawing
+    // (perf task 1.1: Paint + BlurMaskFilter were previously created every frame).
+    val shadowPaints = remember { ShadowPaintCache() }
 
     LaunchedEffect(objects) {
         val balls = objects.filterIsInstance<Ball>()
@@ -805,6 +807,7 @@ fun PuzzleBoard(
                     ghostAlpha = ghostAlpha,
                     dragPreview = dragPreview,
                     dragProgress = dragProgress,
+                    shadowPaints = shadowPaints,
                 )
             }
         }
@@ -849,6 +852,67 @@ private fun buildDustMotes(count: Int): List<DustMote> {
     }
 }
 
+/**
+ * Cached native paints for the board's two soft shadows (ambient + contact).
+ *
+ * `Paint` + `BlurMaskFilter` construction is expensive and was previously
+ * repeated on every draw frame while the board animated (perf task 1.1).
+ * The paints live for the composable's lifetime; per frame only the color
+ * is updated in place and the `BlurMaskFilter` is rebuilt solely when the
+ * radius moves by more than half a pixel — so steady-state frames
+ * allocate nothing.
+ */
+private class ShadowPaintCache {
+    val ambient = android.graphics.Paint().apply { isAntiAlias = true }
+    val contact = android.graphics.Paint().apply { isAntiAlias = true }
+
+    private var ambientRadiusPx = Float.NaN
+    private var contactRadiusPx = Float.NaN
+
+    /**
+     * Refresh the paints for the current frame.
+     * [cell] board cell size in px; [lift] and [grab] are the 0..1
+     * grab/lift animation values that modulate alpha and blur.
+     */
+    fun update(cell: Float, lift: Float, grab: Float) {
+        // Ambient: large, soft, opposite the rotation. Alpha fades as the
+        // board lifts off the surface.
+        ambient.color = android.graphics.Color.argb(
+            ((0.42f - lift * 0.10f).coerceIn(0f, 1f) * 255f).toInt(),
+            0, 0, 0,
+        )
+        val ambientRadius = quantize(cell * (0.45f + lift * 0.10f))
+        if (ambientRadius != ambientRadiusPx) {
+            ambientRadiusPx = ambientRadius
+            ambient.maskFilter = android.graphics.BlurMaskFilter(
+                ambientRadius,
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+
+        // Contact: tight, dark, directly under the slab. Tightens while
+        // grabbed, softens while lifted (doc: "grab → shadow tightens").
+        val base = contactShadow
+        contact.color = android.graphics.Color.argb(
+            ((0.5f + grab * 0.08f - lift * 0.12f).coerceIn(0f, 1f) * 255f).toInt(),
+            (base.red * 255f).toInt(),
+            (base.green * 255f).toInt(),
+            (base.blue * 255f).toInt(),
+        )
+        val contactRadius = quantize(cell * (0.10f - grab * 0.02f + lift * 0.05f))
+        if (contactRadius != contactRadiusPx) {
+            contactRadiusPx = contactRadius
+            contact.maskFilter = android.graphics.BlurMaskFilter(
+                contactRadius,
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+    }
+
+    /** Quantize to half-pixel steps so tiny animation deltas don't rebuild the filter. */
+    private fun quantize(px: Float): Float = (px * 2f).toInt() / 2f
+}
+
 private fun DrawScope.drawWorld(
     board: Board,
     targets: List<Target>,
@@ -887,6 +951,7 @@ private fun DrawScope.drawWorld(
     ghostAlpha: Float = 0f,
     dragPreview: Map<String, Offset> = emptyMap(),
     dragProgress: Float = 0f,
+    shadowPaints: ShadowPaintCache,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -928,16 +993,10 @@ private fun DrawScope.drawWorld(
     }
 
     // Ambient shadow: large and soft, shifts opposite the rotation (parallax).
+    // Paints come from the cached pool (perf task 1.1) — no per-frame allocation.
     val ambientShift = -kotlin.math.sin(angleRad).toFloat() * cell * 0.22f
+    shadowPaints.update(cell = cell, lift = lift, grab = grab)
     drawIntoCanvas { canvas ->
-        val paint = Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = Color.Black.copy(alpha = 0.42f - lift * 0.10f).toArgb()
-            maskFilter = android.graphics.BlurMaskFilter(
-                cell * (0.45f + lift * 0.10f),
-                android.graphics.BlurMaskFilter.Blur.NORMAL,
-            )
-        }
         canvas.nativeCanvas.drawRoundRect(
             slabRect.left + cell * 0.25f + ambientShift,
             slabRect.top + cell * 0.7f + lift * cell * 0.12f,
@@ -945,21 +1004,13 @@ private fun DrawScope.drawWorld(
             slabRect.bottom + cell * 0.7f + lift * cell * 0.12f,
             slabRadius.x,
             slabRadius.y,
-            paint,
+            shadowPaints.ambient,
         )
     }
 
     // Contact shadow: tight and dark, directly under the board. Tightens
     // while grabbed/lifted (doc: "grab → shadow tightens").
     drawIntoCanvas { canvas ->
-        val paint = Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = contactShadow.copy(alpha = 0.5f + grab * 0.08f - lift * 0.12f).toArgb()
-            maskFilter = android.graphics.BlurMaskFilter(
-                cell * (0.10f - grab * 0.02f + lift * 0.05f),
-                android.graphics.BlurMaskFilter.Blur.NORMAL,
-            )
-        }
         canvas.nativeCanvas.drawRoundRect(
             slabRect.left + cell * 0.10f - ambientShift * 0.3f,
             slabRect.bottom - cell * 0.06f,
@@ -967,7 +1018,7 @@ private fun DrawScope.drawWorld(
             slabRect.bottom + cell * 0.22f + lift * cell * 0.05f,
             slabRadius.x,
             slabRadius.y,
-            paint,
+            shadowPaints.contact,
         )
     }
 

@@ -1,0 +1,90 @@
+package com.littlebridge.turn.data.progress
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.app.Challenge
+import com.littlebridge.turn.app.PendingGameSnapshot
+import com.littlebridge.turn.domain.model.Level
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+
+private val Context.pendingStore: DataStore<Preferences> by preferencesDataStore(name = "turn_pending")
+
+/**
+ * Persists the in-memory [PendingGame] payload so a process-death restore
+ * can rebuild the exact level the player was on (perf/stability task 1.9).
+ *
+ * Previously the daily/endless/sandbox level lived ONLY in the [PendingGame]
+ * singleton; if the OS killed the app while the game screen was in the back
+ * stack, restoring `game/daily` hit a null payload and showed "could not be
+ * loaded". This store snapshots that payload on load and clears it when the
+ * game screen is disposed normally (process death never dispatches dispose,
+ * so the payload survives exactly when it needs to).
+ */
+class PendingGameStore(private val context: Context) {
+
+    private object Keys {
+        val levelJson = stringPreferencesKey("level_json")
+        val challenge = stringPreferencesKey("challenge")
+        val difficulty = intPreferencesKey("endless_difficulty")
+        val seedCode = stringPreferencesKey("seed_code")
+        val sandbox = booleanPreferencesKey("sandbox")
+    }
+
+    /** The restored payload, or null if nothing was pending/saved. */
+    fun restore(): Flow<PendingGameSnapshot?> = context.pendingStore.data.map { prefs ->
+        val levelJson = prefs[Keys.levelJson] ?: return@map null
+        val level = runCatching { json.decodeFromString(Level.serializer(), levelJson) }.getOrNull()
+            ?: return@map null
+        PendingGameSnapshot(
+            level = level,
+            challenge = prefs[Keys.challenge]?.let { name ->
+                Challenge.entries.firstOrNull { it.name == name }
+            },
+            endlessDifficulty = prefs[Keys.difficulty] ?: 1,
+            seedCode = prefs[Keys.seedCode],
+            sandbox = prefs[Keys.sandbox] ?: false,
+        )
+    }
+
+    suspend fun save(snapshot: PendingGameSnapshot) {
+        context.pendingStore.edit { prefs ->
+            if (snapshot.level == null) {
+                prefs.remove(Keys.levelJson)
+            } else {
+                val encoded = runCatching {
+                    json.encodeToString(Level.serializer(), snapshot.level)
+                }.getOrNull()
+                if (encoded == null) prefs.remove(Keys.levelJson) else prefs[Keys.levelJson] = encoded
+            }
+            if (snapshot.challenge == null) {
+                prefs.remove(Keys.challenge)
+            } else {
+                prefs[Keys.challenge] = snapshot.challenge.name
+            }
+            prefs[Keys.difficulty] = snapshot.endlessDifficulty
+            if (snapshot.seedCode == null) {
+                prefs.remove(Keys.seedCode)
+            } else {
+                prefs[Keys.seedCode] = snapshot.seedCode
+            }
+            prefs[Keys.sandbox] = snapshot.sandbox
+        }
+    }
+
+    /** Called on normal exit (game screen disposed) — keeps the payload for process death only. */
+    suspend fun clear() {
+        context.pendingStore.edit { it.clear() }
+    }
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+    }
+}

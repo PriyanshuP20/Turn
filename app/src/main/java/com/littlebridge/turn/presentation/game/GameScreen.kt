@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
 import com.littlebridge.turn.data.level.LevelRepository
+import com.littlebridge.turn.data.progress.PendingGameStore
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.progress.StatsRepository
@@ -92,6 +94,7 @@ import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.abs
@@ -126,6 +129,7 @@ fun GameScreen(
     val endlessRepository = remember(context) { EndlessRepository(context) }
     val achievementRepository = remember(context) { AchievementRepository(context) }
     val customLevelRepository = remember(context) { CustomLevelRepository(context) }
+    val pendingGameStore = remember(context) { PendingGameStore(context) }
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
@@ -140,7 +144,10 @@ fun GameScreen(
         levelId.startsWith("custom") -> GameMode.CUSTOM
         else -> GameMode.CAMPAIGN
     }
-    val challenge = remember { PendingGame.challenge }
+    // State, not a one-shot remember: a process-death restore (task 1.9)
+    // hydrates PendingGame asynchronously from PendingGameStore and must
+    // recompose the whole screen with the recovered challenge.
+    var challenge by remember { mutableStateOf(PendingGame.challenge) }
     var endlessSolvedThisRun by remember { mutableStateOf(0) }
     var endlessSolvedTotal by remember { mutableStateOf(0) }
 
@@ -233,7 +240,7 @@ fun GameScreen(
         }
     }
 
-    LaunchedEffect(levelId) {
+    LaunchedEffect(levelId, challenge) {
         viewModel.setMirror(challenge == Challenge.MIRROR)
         viewModel.setSandbox(mode == GameMode.SANDBOX || PendingGame.sandbox)
     }
@@ -327,6 +334,7 @@ fun GameScreen(
     LaunchedEffect(levelId) {
         when (mode) {
             GameMode.CAMPAIGN -> {
+                pendingGameStore.clear()
                 val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
                 val level = levelRepository.getLevelById(levelId)
                 if (level != null) {
@@ -337,9 +345,23 @@ fun GameScreen(
             }
 
             GameMode.DAILY, GameMode.ENDLESS, GameMode.SANDBOX -> {
-                val level = PendingGame.level
+                var level = PendingGame.level
+                if (level == null) {
+                    // Process death (task 1.9): the in-memory payload is gone.
+                    // Rebuild it from the persisted snapshot so the game
+                    // resumes where the player left — not an error screen.
+                    val restored = pendingGameStore.restore().firstOrNull()
+                    if (restored?.level != null) {
+                        PendingGame.restore(restored)
+                        challenge = restored.challenge
+                        level = restored.level
+                    }
+                }
                 if (level != null) {
                     viewModel.loadLevel(0, level.toGameState())
+                    // Persist so a later process death can restore this screen.
+                    // Cleared on normal exit via the DisposableEffect below.
+                    pendingGameStore.save(PendingGame.snapshot())
                 } else {
                     viewModel.setLoadError("Puzzle could not be loaded")
                 }
@@ -353,6 +375,14 @@ fun GameScreen(
                     viewModel.setLoadError("Custom level not found")
                 }
             }
+        }
+    }
+
+    // Normal (non-process-death) exit clears the persisted payload; process
+    // death never disposes, so the snapshot survives exactly when needed.
+    DisposableEffect(Unit) {
+        onDispose {
+            scope.launch { pendingGameStore.clear() }
         }
     }
 
@@ -837,6 +867,18 @@ fun GameScreen(
                             // A soft mint halo grounds the arrow so it reads as
                             // part of the HUD, not a stray glyph.
                             if (grabbed && abs(fingerProgress) > 0.15f && !awaitingSettle) {
+                                // Cached full-alpha halo brush — the per-frame
+                                // alpha modulation is applied via the draw
+                                // `alpha` param instead of reallocating a
+                                // radial gradient (perf task 1.4).
+                                val haloBrush = remember {
+                                    androidx.compose.ui.graphics.Brush.radialGradient(
+                                        colors = listOf(
+                                            Mint,
+                                            androidx.compose.ui.graphics.Color.Transparent,
+                                        ),
+                                    )
+                                }
                                 val nextRotation = if (fingerProgress > 0f) {
                                     state.rotation.rotateClockwise()
                                 } else {
@@ -864,12 +906,8 @@ fun GameScreen(
                                         modifier = Modifier.matchParentSize(),
                                     ) {
                                         drawCircle(
-                                            brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                                                colors = listOf(
-                                                    Mint.copy(alpha = 0.22f * intensity),
-                                                    androidx.compose.ui.graphics.Color.Transparent,
-                                                ),
-                                            ),
+                                            brush = haloBrush,
+                                            alpha = 0.22f * intensity,
                                             radius = size.minDimension / 2f,
                                         )
                                     }
@@ -1050,6 +1088,7 @@ fun GameScreen(
                                 if (level != null) {
                                     PendingGame.level = level.copy(id = "endless")
                                     PendingGame.seedCode = SeedCodec.encode(seed)
+                                    scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
                                     awaitingSettle = false
                                     viewModel.loadLevel(0, level.toGameState())
                                 }
@@ -1123,6 +1162,7 @@ fun GameScreen(
                                 if (level != null) {
                                     PendingGame.level = level.copy(id = "endless")
                                     PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
+                                    scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
                                     awaitingSettle = false
                                     viewModel.loadLevel(0, level.toGameState())
                                 } else {
