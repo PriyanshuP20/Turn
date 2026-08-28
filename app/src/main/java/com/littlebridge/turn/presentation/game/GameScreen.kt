@@ -234,6 +234,16 @@ fun GameScreen(
                 }
                 delay(if (reducedMotion) 60L else SETTLE_DURATION_MS)
                 awaitingSettle = false
+                // Clean up gesture state after settle: the auto-commit
+                // during drag cancels pointerInput mid-gesture, so
+                // onDragEnd never fires.  Reset grabbed and fingerProgress
+                // here so the next drag starts from a clean state and
+                // the smoothDrag LaunchedEffect restarts properly.
+                grabbed = false
+                fingerProgress = 0f
+                if (releaseTilt.value != 0f) {
+                    scope.launch { releaseTilt.snapTo(0f) }
+                }
                 // Resolution lands here — after the world finishes moving
                 // (doc: "Board settles. Targets glow. Then: SOLVED.").
                 when (state.status) {
