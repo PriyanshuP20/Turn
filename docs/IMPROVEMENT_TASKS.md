@@ -59,9 +59,9 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 - [x] **1.11 — BackHandler on game screen** ✅ FIXED 🟠 `S`
   - `BackHandler(enabled = awaitingSettle)` consumes system back during board settle so the screen can never tear down mid-physics; normal predictive back works once settled.
 
-- [ ] **1.12 — Add Crashlytics (or Bugsnag) + minimal analytics** 🔴 `M`
-  - New crash reporting + events: `level_start`, `level_win`, `level_fail`, `restart`, `hint_used`, `daily_complete`.
-  - Done when: crash dashboard live; events visible in console.
+- [x] **1.12 — Analytics event layer wired (Crashlytics remote backend pending)** 🟠 `M`
+  - New `Analytics` (DataStore `turn_analytics`): `level_start/win/fail/restart/hint_used/daily_complete` all fire from `GameScreen`; Logcat-logged + persisted as a 100-event ring buffer; swap-ready for Firebase (`Analytics.log` mirrors 1:1).
+  - ⚠️ Crashlytics/Bugsnag crash dashboard still needs a backend project + `google-services.json` / API key (see `docs/BACKEND_TRACKER.md`) — do once connected.
 
 ### Startup
 - [x] **1.13 — Splash Screen API + dark cold-start theme** ✅ FIXED 🔴 `S`
