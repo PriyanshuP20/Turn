@@ -96,4 +96,9 @@ class DailyRepository(private val context: Context) {
         }
         best
     }
+
+    /** Erases all daily history and streaks (settings "Reset progress"). */
+    suspend fun reset() {
+        context.dailyStore.edit { it.clear() }
+    }
 }

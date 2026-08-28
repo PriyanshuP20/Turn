@@ -12,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.progress.ProgressRepository
+import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -29,9 +30,7 @@ class MainActivity : ComponentActivity() {
                 val savedTheme by settingsRepository.theme.collectAsState(initial = "midnight")
                 val progressRepository = remember { ProgressRepository(this) }
                 val completedLevels by progressRepository.completedLevelNumbers.collectAsState(initial = emptySet())
-                val worlds = completedLevels
-                    .groupBy { (it - 1) / 5 }
-                    .count { (_, levels) -> levels.size >= 5 }
+                val worlds = SettingsRepository.completedWorlds(completedLevels)
                 // Board collectibles (doc: "Board Collectibles"): worlds unlock worlds.
                 val unlockedTheme = when {
                     savedTheme == "sunset" && worlds >= 3 -> "sunset"

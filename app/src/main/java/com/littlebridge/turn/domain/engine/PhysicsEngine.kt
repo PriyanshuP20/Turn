@@ -1,6 +1,7 @@
 package com.littlebridge.turn.domain.engine
 
 import com.littlebridge.turn.domain.model.Ball
+import com.littlebridge.turn.domain.model.BallPath
 import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.Direction
@@ -89,13 +90,17 @@ class PhysicsEngine {
         }
 
         val desiredMovements = mutableMapOf<String, Position>()
+        val newBouncePaths = mutableMapOf<String, List<Position>>()
         for (ball in balls) {
-            val nextPos = calculateNextPosition(
+            val path = calculateBouncePath(
                 ball, gravity, state.board, state.objects,
                 state.rotation, bounce, switchesActive,
             )
-            if (nextPos != ball.position) {
-                desiredMovements[ball.id] = nextPos
+            if (path.finalPosition != ball.position) {
+                desiredMovements[ball.id] = path.finalPosition
+                if (path.waypoints.isNotEmpty()) {
+                    newBouncePaths[ball.id] = path.waypoints
+                }
             }
         }
 
@@ -135,6 +140,7 @@ class PhysicsEngine {
                 objects = newObjects,
                 status = if (fellIntoHole) GameStatus.FAILED else state.status,
                 collectedCoins = newCollected,
+                bouncePaths = newBouncePaths,
             ),
             changed = true,
         )
@@ -194,27 +200,43 @@ class PhysicsEngine {
         }
     }
 
-    private fun calculateNextPosition(
+    /**
+     * Computes the full bounce trajectory for a ball (doc #2: "Momentum +
+     * bounce").  Returns a [BallPath] with intermediate waypoints and the
+     * final resting position.
+     *
+     * Multi-bounce algorithm:
+     *  1. Slide in the gravity direction until blocked (distance d).
+     *  2. Bounce back with restitution ~0.5 → ceil(d * 0.5) cells reverse.
+     *  3. Bounce forward with ceil(d * 0.25) cells.
+     *  4. Continue until the bounce distance < 1 cell or [MAX_BOUNCES].
+     *
+     * Each waypoint is recorded so the renderer can animate the ball
+     * through every rebound.  Holes along any bounce segment are lethal.
+     */
+    private fun calculateBouncePath(
         ball: Ball,
         direction: Direction,
         board: Board,
         objects: List<GameObject>,
         rotation: BoardRotation,
-        bounce: Boolean = false,
-        switchesActive: Boolean = false,
-    ): Position {
+        bounce: Boolean,
+        switchesActive: Boolean,
+    ): BallPath {
         // Phase 1 — slide in the gravity direction until blocked.
         var pos = slideDirection(
             ball.position, direction, board, objects,
             ball.id, rotation, switchesActive,
         )
-        val distance = when (direction) {
+        val initialDistance = when (direction) {
             Direction.DOWN, Direction.UP -> kotlin.math.abs(pos.row - ball.position.row)
             Direction.LEFT, Direction.RIGHT -> kotlin.math.abs(pos.column - ball.position.column)
         }
 
         // Hole encountered during phase 1 — ball is gone.
-        if (board.tileAt(pos)?.type == TileType.HOLE) return pos
+        if (board.tileAt(pos)?.type == TileType.HOLE) {
+            return BallPath(ball.id, listOf(pos), pos)
+        }
 
         // Phase 2 — ICE slide (doc #3): a ball that ends its slide on an
         // ice tile cannot stop there.  It turns 90° clockwise and continues
@@ -226,34 +248,88 @@ class PhysicsEngine {
                 pos, iceDir, board, objects,
                 ball.id, rotation, switchesActive,
             )
-            if (board.tileAt(icePos)?.type == TileType.HOLE) return icePos
+            if (board.tileAt(icePos)?.type == TileType.HOLE) {
+                return BallPath(ball.id, listOf(icePos), icePos)
+            }
             pos = icePos
         }
 
         // Slide mode: ball stops where it is.
-        if (!bounce || distance == 0) return pos
-
-        // Phase 3 — bounce back with half the distance (restitution ~0.5).
-        // The ball rebounds off the wall it just hit, travelling ceil(d/2)
-        // cells in the reverse direction.  Holes along the bounce path are
-        // lethal — the ball can fall in on the rebound (doc #2: "predict
-        // what happens").
-        val bounceDistance = (distance + 1) / 2
-        val reverseDir = direction.reverse()
-        var bouncePos = pos
-        for (i in 0 until bounceDistance) {
-            val next = reverseDir.step(bouncePos)
-            when (isPassable(next, board, objects, ball.id, rotation, switchesActive)) {
-                PassableResult.OPEN -> bouncePos = next
-                PassableResult.HOLE -> return next
-                PassableResult.BLOCKED -> break
-            }
+        if (!bounce || initialDistance == 0) {
+            return BallPath(ball.id, emptyList(), pos)
         }
-        return bouncePos
+
+        // Phase 3 — multi-bounce with decaying restitution (doc #2).
+        // The ball rebounds off the wall it just hit, travelling back with
+        // ~half the distance, then forward with ~half of that, etc., until
+        // the bounce distance drops below 1 cell.  Holes along any bounce
+        // segment are lethal — the ball can fall in on any rebound.
+        //
+        // The first waypoint is the wall-impact position (end of Phase 1)
+        // so the renderer can animate: start → wall → bounce → bounce → settle.
+        val waypoints = mutableListOf<Position>(pos)
+        var currentPos = pos
+        var currentDir = direction.reverse()
+        var currentDistance = initialDistance
+        var bounces = 0
+
+        while (currentDistance >= 1 && bounces < MAX_BOUNCES) {
+            val bounceDistance = (currentDistance + 1) / 2  // ceil(d/2), restitution ~0.5
+            var bouncePos = currentPos
+            var hitHole = false
+            for (i in 0 until bounceDistance) {
+                val next = currentDir.step(bouncePos)
+                when (isPassable(next, board, objects, ball.id, rotation, switchesActive)) {
+                    PassableResult.OPEN -> bouncePos = next
+                    PassableResult.HOLE -> {
+                        bouncePos = next
+                        hitHole = true
+                        break
+                    }
+                    PassableResult.BLOCKED -> break
+                }
+            }
+            waypoints.add(bouncePos)
+            if (hitHole) {
+                // Ball fell into a hole during bounce — trajectory ends here.
+                return BallPath(ball.id, waypoints, bouncePos)
+            }
+            val actualBounceDistance = when (currentDir) {
+                Direction.DOWN, Direction.UP -> kotlin.math.abs(bouncePos.row - currentPos.row)
+                Direction.LEFT, Direction.RIGHT -> kotlin.math.abs(bouncePos.column - currentPos.column)
+            }
+            currentPos = bouncePos
+            currentDir = currentDir.reverse()
+            currentDistance = actualBounceDistance
+            bounces++
+        }
+
+        return BallPath(ball.id, waypoints, currentPos)
+    }
+
+    /**
+     * Legacy single-position calculation (used by isStuck / ballDestination
+     * where waypoints aren't needed).  Delegates to [calculateBouncePath]
+     * and returns only the final position.
+     */
+    private fun calculateNextPosition(
+        ball: Ball,
+        direction: Direction,
+        board: Board,
+        objects: List<GameObject>,
+        rotation: BoardRotation,
+        bounce: Boolean = false,
+        switchesActive: Boolean = false,
+    ): Position {
+        return calculateBouncePath(
+            ball, direction, board, objects,
+            rotation, bounce, switchesActive,
+        ).finalPosition
     }
 
     companion object {
         private const val MAX_SETTLE_STEPS = 512
+        private const val MAX_BOUNCES = 8
     }
 }
 

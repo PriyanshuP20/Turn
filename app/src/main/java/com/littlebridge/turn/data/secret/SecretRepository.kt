@@ -34,4 +34,9 @@ class SecretRepository(private val context: Context) {
         }
         return newly
     }
+
+    /** Re-hides the secret world (settings "Reset progress"). */
+    suspend fun reset() {
+        context.secretStore.edit { it.clear() }
+    }
 }

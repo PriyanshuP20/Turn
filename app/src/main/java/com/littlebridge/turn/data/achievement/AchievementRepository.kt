@@ -200,4 +200,9 @@ class AchievementRepository(private val context: Context) {
     }
 
     suspend fun isUnlocked(id: String): Boolean = unlocked.first().contains(id)
+
+    /** Erases every unlocked achievement and its counters (settings "Reset progress"). */
+    suspend fun reset() {
+        context.achievementStore.edit { it.clear() }
+    }
 }

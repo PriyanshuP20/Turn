@@ -56,7 +56,7 @@ object MapTheme {
     val pathGlowWidth: Dp = 8.dp
     val starSize: Dp = 13.dp
     val starSpacing: Dp = 18.dp
-    val touchTargetSize: Dp = 48.dp
+    val touchTargetSize: Dp = 56.dp
 
     // ── Typography ──────────────────────────────────────────────────
     val worldTitleSize: TextUnit = 22.sp
@@ -95,4 +95,5 @@ val worldThemes = listOf(
     WorldTheme(10, "SPECTRUM", "Every color has a home. Find them all.", Color(0xFF6A9ACA), Color(0xFF0E1C2A)),
     WorldTheme(11, "THE DEEP", "Frost, gates, springs, color — together.", Color(0xFF6A6A9A), Color(0xFF121230)),
     WorldTheme(12, "MASTERY", "You know the world. Now master it.", Color(0xFF8A6ACA), Color(0xFF1A0E2E)),
+    WorldTheme(13, "THE VOID", "Beyond the pattern. Only the devoted arrive.", Color(0xFF5A5A8A), Color(0xFF0A0A1A)),
 )

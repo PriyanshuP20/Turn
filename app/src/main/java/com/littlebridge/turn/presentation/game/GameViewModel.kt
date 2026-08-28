@@ -365,4 +365,5 @@ private fun GameState.toUiState(
     collectedCoins = collectedCoins,
     totalCoins = board.tiles.count { it.type == com.littlebridge.turn.domain.model.TileType.COIN },
     isStuck = com.littlebridge.turn.domain.engine.PhysicsEngine().isStuck(this),
+    bouncePaths = bouncePaths,
 )

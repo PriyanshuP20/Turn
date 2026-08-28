@@ -37,4 +37,9 @@ class StatsRepository(private val context: Context) {
             }
         }
     }
+
+    /** Erases all lifetime statistics (settings "Reset progress"). */
+    suspend fun reset() {
+        context.statsStore.edit { it.clear() }
+    }
 }

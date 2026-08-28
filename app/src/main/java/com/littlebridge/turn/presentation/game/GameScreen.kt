@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.abs
 
-private const val SWIPE_THRESHOLD_DP = 80
+private const val SWIPE_THRESHOLD_DP = 64
 
 /** Where the current level came from; drives win behavior (doc §product map). */
 private enum class GameMode { CAMPAIGN, DAILY, ENDLESS, CUSTOM, SANDBOX }
@@ -129,6 +129,7 @@ fun GameScreen(
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
+    val leftHanded by settingsRepository.leftHanded.collectAsState(initial = false)
     val character = com.littlebridge.turn.ui.character.CharacterId.from(selectedCharacterRaw)
     val scope = rememberCoroutineScope()
 
@@ -186,9 +187,9 @@ fun GameScreen(
 
     fun commitTurn(clockwise: Boolean) {
         // Guard: ignore input while the board is still settling from the
-        // previous rotation.  This prevents double rotations from both
-        // the drag gesture and the rotate buttons.
-        if (awaitingSettle) return
+        // previous rotation, or once the puzzle is decided.  Swipes that
+        // finish during the settle window are queued instead (pendingTurn).
+        if (awaitingSettle || state.status != GameStatus.PLAYING) return
 
         // Clear any stale drag preview from a cancelled drag.
         predictedGhosts = emptyList()
@@ -207,6 +208,19 @@ fun GameScreen(
             if (clockwise) GameAction.RotateClockwise else GameAction.RotateCounterClockwise,
         )
         awaitingSettle = true
+    }
+
+    // Queued swipe (doc: "input buffering"): a full swipe that lands while
+    // the world is still settling fires the moment it settles, so rapid
+    // swipe-swipe-swipe play never drops input.  The moveCount snapshot
+    // invalidates the queue if the player undoes / restarts instead.
+    var pendingTurn by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    LaunchedEffect(awaitingSettle, pendingTurn) {
+        val pending = pendingTurn ?: return@LaunchedEffect
+        if (!awaitingSettle && state.moveCount == pending.second) {
+            pendingTurn = null
+            commitTurn(pending.first)
+        }
     }
 
     // Memory challenge: 2s preview, then the board contents hide until settle.
@@ -234,16 +248,9 @@ fun GameScreen(
                 }
                 delay(if (reducedMotion) 60L else SETTLE_DURATION_MS)
                 awaitingSettle = false
-                // Clean up gesture state after settle: the auto-commit
-                // during drag cancels pointerInput mid-gesture, so
-                // onDragEnd never fires.  Reset grabbed and fingerProgress
-                // here so the next drag starts from a clean state and
-                // the smoothDrag LaunchedEffect restarts properly.
-                grabbed = false
-                fingerProgress = 0f
-                if (releaseTilt.value != 0f) {
-                    scope.launch { releaseTilt.snapTo(0f) }
-                }
+                // NOTE: the gesture detector is stable (pointerInput(Unit)) and
+                // re-arms itself when `awaitingSettle` clears — no gesture state
+                // resets needed here anymore.
                 // Resolution lands here — after the world finishes moving
                 // (doc: "Board settles. Targets glow. Then: SOLVED.").
                 when (state.status) {
@@ -586,8 +593,7 @@ fun GameScreen(
                                         GameMotion.FAIL_SHAKE_AMPLITUDE_DP.dp.toPx()
                                 },
                             contentAlignment = Alignment.Center,
-                        ) {
-                            PuzzleBoard(
+                        ) {                            PuzzleBoard(
                                 board = state.board!!,
                                 objects = state.objects,
                                 targets = state.targets,
@@ -634,20 +640,30 @@ fun GameScreen(
                                         pos.row.toFloat(),
                                     )
                                 },
+                                bouncePaths = state.bouncePaths,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
-                                    .pointerInput(awaitingSettle, replayMoves) {
-                                        if (awaitingSettle || replayMoves != null) return@pointerInput
+                                    .pointerInput(Unit) {
+                                        // STABLE detector for the screen's whole
+                                        // lifetime (doc: "fix the swipe issues").
+                                        // The old version keyed this block on
+                                        // `awaitingSettle`, which killed the
+                                        // detector mid-gesture on every commit —
+                                        // swipes started during the settle window
+                                        // were silently dropped and onDragEnd
+                                        // never fired. State is now read LIVE
+                                        // inside the handlers instead.
                                         var totalX = 0f
                                         var totalY = 0f
                                         var axis = 0 // 0 undecided · 1 horizontal · 2 vertical
                                         var lastTime = 0L
                                         var velocity = 0f
-                                        // Track whether a rotation already committed
-                                        // during this gesture so onDragEnd doesn't
-                                        // fire a second one (fixes double-swipe).
+                                        // One commit per gesture leg; re-arms when
+                                        // the settle completes so swipe-hold-swipe
+                                        // chains rotations without lifting.
                                         var committedDuringDrag = false
+                                        var wasSettling = false
                                         var lastPredictedCw = false
 
                                         fun clockwiseFor(): Boolean =
@@ -656,6 +672,13 @@ fun GameScreen(
                                         fun progressFor(): Float {
                                             val along = if (axis == 2) abs(totalY) else abs(totalX)
                                             return along / swipeThresholdPx
+                                        }
+
+                                        fun resetDragTotals() {
+                                            totalX = 0f
+                                            totalY = 0f
+                                            velocity = 0f
+                                            lastTime = 0L
                                         }
 
                                         detectDragGestures(
@@ -667,8 +690,11 @@ fun GameScreen(
                                                 velocity = 0f
                                                 lastTime = 0L
                                                 committedDuringDrag = false
+                                                wasSettling = awaitingSettle
                                                 predictedGhosts = emptyList()
                                                 ghostAlpha = 0f
+                                                // Fresh input supersedes a queued turn.
+                                                pendingTurn = null
                                                 if (releaseTilt.value != 0f) {
                                                     scope.launch { releaseTilt.snapTo(0f) }
                                                 }
@@ -685,19 +711,28 @@ fun GameScreen(
                                                     springDragBack()
                                                     return@detectDragGestures
                                                 }
-                                                val progress = abs(progressFor())
-                                                val isFlick = velocity >= flickVelocityPxMs &&
-                                                    progress >= GameMotion.FLICK_MIN_PROGRESS
-                                                if (axis != 0 && (progress >= 1f || isFlick)) {
-                                                    predictedGhosts = emptyList()
-                                                    commitTurn(clockwiseFor())
-                                                } else {
-                                                    // Cancelled: keep predictedGhosts
-                                                    // populated so balls spring back
-                                                    // smoothly via smoothDrag → 0
-                                                    // (doc #20: graceful return).
-                                                    springDragBack()
+                                                if (axis != 0 && replayMoves == null) {
+                                                    val progress = abs(progressFor())
+                                                    val isFlick = velocity >= flickVelocityPxMs &&
+                                                        progress >= GameMotion.FLICK_MIN_PROGRESS
+                                                    if (progress >= 1f || isFlick) {
+                                                        predictedGhosts = emptyList()
+                                                        val cw = clockwiseFor()
+                                                        if (awaitingSettle) {
+                                                            // World still turning — buffer the
+                                                            // swipe; it fires on settle.
+                                                            pendingTurn = cw to state.moveCount
+                                                        } else {
+                                                            commitTurn(cw)
+                                                        }
+                                                        return@detectDragGestures
+                                                    }
                                                 }
+                                                // Cancelled: keep predictedGhosts
+                                                // populated so balls spring back
+                                                // smoothly via smoothDrag → 0
+                                                // (doc #20: graceful return).
+                                                springDragBack()
                                             },
                                             onDragCancel = {
                                                 grabbed = false
@@ -742,6 +777,16 @@ fun GameScreen(
                                             }
                                             if (axis == 0) return@detectDragGestures
 
+                                            // Settle→re-arm: once the world finishes
+                                            // turning, the same gesture may chain the
+                                            // next rotation (swipe-hold-swipe).
+                                            if (wasSettling && !awaitingSettle) {
+                                                wasSettling = false
+                                                committedDuringDrag = false
+                                            } else if (awaitingSettle) {
+                                                wasSettling = true
+                                            }
+
                                             // Direction flip check: if the player drags
                                             // back past the start and crosses to the other
                                             // direction, recompute the prediction.
@@ -752,38 +797,34 @@ fun GameScreen(
                                             }
 
                                             // The world leans into the finger — the drag
-                                            // IS the input now (doc #1/#20: "make the drag
-                                            // true").  When the finger crosses the full
-                                            // rotation threshold, commit immediately
-                                            // without waiting for lift.  The world turns
-                                            // under the finger; after settle the player
-                                            // can keep dragging for the next rotation.
-                                            val sign =
-                                                if (clockwiseFor()) 1f else -1f
-                                            fingerProgress = sign * progressFor()
-                                                .coerceIn(0f, 1.15f)
+                                            // IS the input (doc #1/#20). Tilt is live
+                                            // whenever the world is free; during settle
+                                            // the drag is tracked but inert.
+                                            val canTilt = !awaitingSettle &&
+                                                !committedDuringDrag && replayMoves == null
+                                            if (canTilt) {
+                                                val sign = if (currentCw) 1f else -1f
+                                                fingerProgress = sign * progressFor()
+                                                    .coerceIn(0f, 1.15f)
 
-                                            // Ghost fade: appear as the drag gets serious
-                                            // (past 30% of threshold), full at 80%.
-                                            ghostAlpha = (abs(fingerProgress) - 0.3f)
-                                                .coerceIn(0f, 1f) / 0.5f
+                                                // Ghost fade: appear as the drag gets
+                                                // serious (past 30%), full at 80%.
+                                                ghostAlpha = (abs(fingerProgress) - 0.3f)
+                                                    .coerceIn(0f, 1f) / 0.5f
+                                            }
 
                                             // Auto-commit: continuous drag-rotate.
-                                            // Mark committed so onDragEnd won't double-fire.
                                             // NOTE: do NOT zero fingerProgress here — the
                                             // board's LaunchedEffect(rotation) reads it via
                                             // onDragConsumed to seamlessly hand off the tilt
-                                            // into the 90° spring.  Zeroing here would make
+                                            // into the 90° spring. Zeroing here would make
                                             // the board snap back before turning (jitter).
-                                            if (abs(fingerProgress) >= 1f && !awaitingSettle && !committedDuringDrag) {
-                                                val cw = clockwiseFor()
+                                            if (canTilt && abs(fingerProgress) >= 1f) {
                                                 committedDuringDrag = true
                                                 predictedGhosts = emptyList()
                                                 ghostAlpha = 0f
-                                                totalX = 0f
-                                                totalY = 0f
-                                                velocity = 0f
-                                                commitTurn(cw)
+                                                resetDragTotals()
+                                                commitTurn(currentCw)
                                             }
                                         }
                                     },
@@ -793,6 +834,8 @@ fun GameScreen(
                             // snap zones"): while the finger drags, show which
                             // way gravity will pull after the commit.  The drag
                             // is the input — this makes the cause-effect visible.
+                            // A soft mint halo grounds the arrow so it reads as
+                            // part of the HUD, not a stray glyph.
                             if (grabbed && abs(fingerProgress) > 0.15f && !awaitingSettle) {
                                 val nextRotation = if (fingerProgress > 0f) {
                                     state.rotation.rotateClockwise()
@@ -805,15 +848,37 @@ fun GameScreen(
                                     com.littlebridge.turn.domain.model.Direction.LEFT -> "←"
                                     com.littlebridge.turn.domain.model.Direction.RIGHT -> "→"
                                 }
-                                val intensity = (abs(fingerProgress) * 0.7f).coerceIn(0f, 0.7f)
-                                Text(
-                                    text = arrow,
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = Mint.copy(alpha = intensity),
+                                val intensity = (abs(fingerProgress) * 0.75f).coerceIn(0f, 0.75f)
+                                Box(
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
-                                        .padding(top = 4.dp),
-                                )
+                                        .padding(top = 2.dp)
+                                        .size(56.dp)
+                                        .graphicsLayer {
+                                            scaleX = 0.7f + 0.3f * intensity / 0.75f
+                                            scaleY = 0.7f + 0.3f * intensity / 0.75f
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    androidx.compose.foundation.Canvas(
+                                        modifier = Modifier.matchParentSize(),
+                                    ) {
+                                        drawCircle(
+                                            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                                                colors = listOf(
+                                                    Mint.copy(alpha = 0.22f * intensity),
+                                                    androidx.compose.ui.graphics.Color.Transparent,
+                                                ),
+                                            ),
+                                            radius = size.minDimension / 2f,
+                                        )
+                                    }
+                                    Text(
+                                        text = arrow,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = Mint.copy(alpha = intensity),
+                                    )
+                                }
                             }
 
                             // Blind challenge: the world hides itself mid-turn.
@@ -911,24 +976,42 @@ fun GameScreen(
                                 },
                                 onClick = {
                                     awaitingSettle = false
+                                    pendingTurn = null
                                     soundManager.undo()
                                     viewModel.onAction(GameAction.Undo)
                                 },
                             )
 
                             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                ControlButton(
-                                    label = "↺",
-                                    accent = true,
-                                    enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
-                                    onClick = { commitTurn(false) },
-                                )
-                                ControlButton(
-                                    label = "↻",
-                                    accent = true,
-                                    enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
-                                    onClick = { commitTurn(true) },
-                                )
+                                // Left-handed setting mirrors the rotate pair
+                                // so the primary direction sits under the thumb.
+                                if (leftHanded) {
+                                    ControlButton(
+                                        label = "↻",
+                                        accent = true,
+                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                        onClick = { commitTurn(true) },
+                                    )
+                                    ControlButton(
+                                        label = "↺",
+                                        accent = true,
+                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                        onClick = { commitTurn(false) },
+                                    )
+                                } else {
+                                    ControlButton(
+                                        label = "↺",
+                                        accent = true,
+                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                        onClick = { commitTurn(false) },
+                                    )
+                                    ControlButton(
+                                        label = "↻",
+                                        accent = true,
+                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                        onClick = { commitTurn(true) },
+                                    )
+                                }
                             }
                         }
                         }

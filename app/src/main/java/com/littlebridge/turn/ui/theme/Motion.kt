@@ -37,7 +37,7 @@ object GameMotion {
     const val ROTATE_STIFFNESS = 340f
     const val DRAG_MAX_DEGREES = 60f      // finger-follow range (doc: "75% → ~70°")
     const val COMMIT_THRESHOLD_DP = 72    // drag distance that commits a turn
-    const val FLICK_MIN_PROGRESS = 0.45f  // minimum drag fraction a flick can commit
+    const val FLICK_MIN_PROGRESS = 0.35f  // minimum drag fraction a flick can commit
     const val FLICK_VELOCITY_DP_MS = 1.1f // flick speed that overrides distance
 
     // Cinematic camera (doc: "Cinematic Camera"): zoom breathes with action.
@@ -55,7 +55,7 @@ object GameMotion {
 
     // Ball impact bounce (doc: "Let the ball have momentum").
     const val BALL_BOUNCE_FRACTION = 0.12f // overshoot as fraction of a cell
-    const val BALL_BOUNCE_MS = 110
+    const val BALL_BOUNCE_MS = 80
 
     // Absorb / hole effects (doc: "Target Design", "Hole Design").
     const val ABSORB_RIPPLE_MS = 320

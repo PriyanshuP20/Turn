@@ -162,6 +162,11 @@ fun PuzzleBoard(
      *  drag progress.  This makes the drag the *input*, not decoration —
      *  balls creep while you tilt, you commit when you release. */
     dragPreview: Map<String, Offset> = emptyMap(),
+    /** Bounce waypoints from the most recent physics step (doc #2):
+     *  ball-id → ordered intermediate positions for multi-bounce
+     *  animation.  When non-empty, balls animate through each waypoint
+     *  instead of a straight line from start to end. */
+    bouncePaths: Map<String, List<com.littlebridge.turn.domain.model.Position>> = emptyMap(),
 ) {
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
@@ -188,21 +193,22 @@ fun PuzzleBoard(
     // with a critically-damped spring.  This gives the board a tiny bit of
     // inertia that filters out hand tremor without feeling laggy.
     val smoothDrag = remember { androidx.compose.animation.core.Animatable(0f) }
-    // While grabbed, continuously chase the raw finger value with a fast
-    // spring — smooths jitter but stays responsive (no perceptible lag).
+    // While grabbed, chase the raw finger value with a fast spring —
+    // smooths jitter but stays responsive (no perceptible lag).
+    // snapshotFlow only emits when the provider's value actually changes,
+    // so a still finger costs nothing (the old while(true) loop spun hot).
     LaunchedEffect(grabbed) {
         if (grabbed) {
-            // High stiffness = near-instant tracking, dampingRatio > 1 = no overshoot.
-            while (true) {
-                val target = dragProgressProvider().coerceIn(-1.15f, 1.15f)
-                smoothDrag.animateTo(
-                    target,
-                    androidx.compose.animation.core.spring(
-                        dampingRatio = 1.2f,
-                        stiffness = 600f,
-                    ),
-                )
-            }
+            snapshotFlow { dragProgressProvider() }
+                .collect { target ->
+                    smoothDrag.animateTo(
+                        target.coerceIn(-1.15f, 1.15f),
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = 1.2f,
+                            stiffness = 600f,
+                        ),
+                    )
+                }
         } else {
             // When the finger lifts, let the spring settle to 0 naturally.
             smoothDrag.animateTo(0f, androidx.compose.animation.core.spring(
@@ -375,6 +381,15 @@ fun PuzzleBoard(
     var travelProgress by remember { mutableFloatStateOf(1f) }
     var appearProgress by remember { mutableFloatStateOf(1f) }
     var bounceDirs by remember { mutableStateOf(emptyMap<String, Offset>()) }
+    /** Bounce waypoints for the current animation (doc #2): ball-id →
+     *  ordered list of intermediate grid positions.  When non-empty,
+     *  [bounceSegment] selects which segment of the trajectory is active. */
+    var bounceWaypoints by remember { mutableStateOf(emptyMap<String, List<Offset>>()) }
+    var bounceSegment by remember { mutableFloatStateOf(0f) }
+    /** When bounce waypoints are active, this holds the wall-impact
+     *  positions (first waypoint per ball) so the initial slide animates
+     *  to the wall, not the final resting position. */
+    var slideEndPositions by remember { mutableStateOf(emptyMap<String, Offset>()) }
     var pendingFx by remember { mutableStateOf(emptyList<BoardFx>()) }
     val bounceT = remember { Animatable(0f) }
     val fxProgress = remember { Animatable(1f) }
@@ -428,7 +443,30 @@ fun PuzzleBoard(
         // snaps back, then animates — the exact glitch this prevents.
         travelProgress = 0f
         bounceDirs = emptyMap()
-        val maxDistance = endPositions.keys.maxOfOrNull { id ->
+        bounceWaypoints = emptyMap()
+        bounceSegment = 0f
+        slideEndPositions = emptyMap()
+
+        // Convert bounce paths to Offset coordinates for rendering.
+        val currentBounceWaypoints = bouncePaths.mapValues { (_, waypoints) ->
+            waypoints.map { wp -> Offset(wp.column.toFloat(), wp.row.toFloat()) }
+        }
+
+        // When bounce waypoints exist, the "end" of the initial slide is
+        // the first waypoint (wall impact), not the final resting position.
+        // We animate to the wall first, then through each bounce segment.
+        val slideEnds = if (currentBounceWaypoints.isNotEmpty()) {
+            endPositions.mapValues { (id, end) ->
+                currentBounceWaypoints[id]?.firstOrNull() ?: end
+            }
+        } else {
+            endPositions
+        }
+        if (currentBounceWaypoints.isNotEmpty()) {
+            slideEndPositions = slideEnds
+        }
+
+        val maxDistance = slideEnds.keys.maxOfOrNull { id ->
             val s = startPositions[id] ?: endPositions.getValue(id)
             val e = endPositions.getValue(id)
             maxOf(kotlin.math.abs(s.x - e.x), kotlin.math.abs(s.y - e.y))
@@ -491,9 +529,9 @@ fun PuzzleBoard(
         }
 
         var lastTick = 0
-        val mover = endPositions.keys.firstOrNull { id ->
+        val mover = slideEnds.keys.firstOrNull { id ->
             val s = startPositions[id] ?: Offset.Zero
-            val e = endPositions.getValue(id)
+            val e = slideEnds.getValue(id)
             s != e
         }
         animate(
@@ -507,7 +545,7 @@ fun PuzzleBoard(
                 val crossed = (value * maxDistance).toInt()
                 if (crossed > lastTick) {
                     lastTick = crossed
-                    val e = endPositions[mover] ?: return@animate
+                    val e = slideEnds[mover] ?: return@animate
                     onCellTick(e.x / board.columns.coerceAtLeast(1) * 2f - 1f)
                 }
             }
@@ -517,15 +555,76 @@ fun PuzzleBoard(
         // strength scaled by the fall, and a small end-of-travel bounce.
         if (maxDistance > 0.5f) {
             val strength = (maxDistance / 6f).coerceIn(0.25f, 1f)
-            val impactEnd = endPositions[mover]
+            val impactEnd = slideEnds[mover]
             if (impactEnd != null) {
                 onBallImpact(impactEnd.x / board.columns.coerceAtLeast(1) * 2f - 1f, strength)
             }
-            impactShift.animateTo(1f, tween(durationMillis = 40))
-            impactShift.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 600f))
-            // Momentum: overshoot along the fall direction, then pull back
-            // (doc: "fall → bounce → roll → stop").
-            if (!reducedMotion) {
+            // Run the board-impact reaction concurrently so it doesn't
+            // block the bounce animation — the ball should start rebounding
+            // immediately on wall contact, not wait for the shake to settle.
+            launch {
+                impactShift.animateTo(1f, tween(durationMillis = 40))
+                impactShift.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 600f))
+            }
+
+            // Multi-bounce waypoint animation (doc #2): if the physics
+            // engine provided bounce waypoints, animate through each
+            // segment in sequence — the ball rebounds back and forth
+            // with decreasing amplitude until it settles.
+            val hasWaypoints = currentBounceWaypoints.any { (_, wps) -> wps.size > 1 }
+            if (hasWaypoints && !reducedMotion) {
+                bounceWaypoints = currentBounceWaypoints
+                for (id in currentBounceWaypoints.keys) {
+                    val wps = currentBounceWaypoints[id] ?: continue
+                    if (wps.size < 2) continue
+                    // Animate through each bounce segment: wps[0]→wps[1],
+                    // wps[1]→wps[2], etc.  Each segment gets progressively
+                    // faster as the bounce decays.  Segments chain
+                    // seamlessly — no pause between rebounds.
+                    for (seg in 1 until wps.size) {
+                        val segLen = kotlin.math.max(
+                            kotlin.math.abs(wps[seg].x - wps[seg - 1].x),
+                            kotlin.math.abs(wps[seg].y - wps[seg - 1].y),
+                        )
+                        if (segLen < 0.5f) continue
+                        val segDuration = (GameMotion.BALL_BOUNCE_MS * segLen)
+                            .toInt()
+                            .coerceIn(40, GameMotion.MAX_BALL_TRAVEL_MS)
+                        // Set the segment index and snap progress to 0 so
+                        // the ball starts at the segment's beginning with
+                        // no visual gap or jump from the previous segment.
+                        bounceSegment = (seg - 1).toFloat()
+                        travelProgress = 0f
+                        animate(
+                            initialValue = 0f,
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = segDuration,
+                                easing = LinearEasing,
+                            ),
+                        ) { value, _ ->
+                            travelProgress = value
+                        }
+                        // Impact at each wall hit — fire-and-forget, don't
+                        // block the next bounce segment.
+                        val impactPos = wps[seg]
+                        onBallImpact(
+                            impactPos.x / board.columns.coerceAtLeast(1) * 2f - 1f,
+                            (segLen / 6f).coerceIn(0.15f, 0.7f),
+                        )
+                        launch {
+                            impactShift.snapTo(0f)
+                            impactShift.animateTo(1f, tween(durationMillis = 25))
+                            impactShift.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 800f))
+                        }
+                    }
+                }
+                bounceWaypoints = emptyMap()
+                slideEndPositions = emptyMap()
+                travelProgress = 1f
+            } else if (!reducedMotion) {
+                // No bounce waypoints: use the original visual overshoot
+                // (doc: "fall → bounce → roll → stop").
                 bounceDirs = endPositions.mapValues { (id, end) ->
                     val s = startPositions[id] ?: end
                     val d = end - s
@@ -674,6 +773,7 @@ fun PuzzleBoard(
                     balls = objects.filterIsInstance<Ball>(),
                     ballStarts = startPositions,
                     ballEnds = endPositions,
+                    slideEnds = slideEndPositions,
                     travel = travelProgress,
                     appear = appearProgress,
                     pulsePhase = pulsePhase,
@@ -696,6 +796,8 @@ fun PuzzleBoard(
                     flash = brightnessFlash.value,
                     bounceT = bounceT.value,
                     bounceDirs = bounceDirs,
+                    bounceWaypoints = bounceWaypoints,
+                    bounceSegment = bounceSegment,
                     fx = pendingFx,
                     fxT = fxProgress.value,
                     character = character,
@@ -753,6 +855,7 @@ private fun DrawScope.drawWorld(
     balls: List<Ball>,
     ballStarts: Map<String, Offset>,
     ballEnds: Map<String, Offset>,
+    slideEnds: Map<String, Offset>,
     travel: Float,
     appear: Float,
     pulsePhase: Float,
@@ -775,6 +878,8 @@ private fun DrawScope.drawWorld(
     flash: Float,
     bounceT: Float,
     bounceDirs: Map<String, Offset>,
+    bounceWaypoints: Map<String, List<Offset>>,
+    bounceSegment: Float,
     fx: List<BoardFx>,
     fxT: Float,
     character: CharacterId,
@@ -1041,21 +1146,38 @@ private fun DrawScope.drawWorld(
                 val end = ballEnds[ball.id]
                     ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
                 val start = ballStarts[ball.id] ?: end
+                // When bounce waypoints are active, the initial slide
+                // animates to the wall-impact position (first waypoint),
+                // not the final resting position.  The bounce segments
+                // then animate through the remaining waypoints.
+                val slideEnd = slideEnds[ball.id] ?: end
                 // During drag: balls slide toward their predicted positions
                 // in real-time (doc #20: "make the drag true").  The drag
                 // IS the input — balls creep while you tilt, you commit
                 // when you release.  When not dragging, the normal
                 // start→end travel animation runs.
                 val dragTarget = dragPreview[ball.id]
+                val wps = bounceWaypoints[ball.id]
                 val pos = if (dragTarget != null && dragProgress > 0.01f) {
                     Offset(
                         end.x + (dragTarget.x - end.x) * dragEased,
                         end.y + (dragTarget.y - end.y) * dragEased,
                     )
+                } else if (wps != null && wps.size >= 2) {
+                    // Multi-bounce animation (doc #2): interpolate within
+                    // the current bounce segment.  bounceSegment selects
+                    // which pair of waypoints to interpolate between.
+                    val seg = bounceSegment.toInt().coerceIn(0, wps.size - 2)
+                    val segStart = wps[seg]
+                    val segEnd = wps[seg + 1]
+                    Offset(
+                        segStart.x + (segEnd.x - segStart.x) * eased,
+                        segStart.y + (segEnd.y - segStart.y) * eased,
+                    )
                 } else {
                     Offset(
-                        start.x + (end.x - start.x) * eased,
-                        start.y + (end.y - start.y) * eased,
+                        start.x + (slideEnd.x - start.x) * eased,
+                        start.y + (slideEnd.y - start.y) * eased,
                     )
                 }
                 val bounce = bounceDirs[ball.id] ?: Offset.Zero

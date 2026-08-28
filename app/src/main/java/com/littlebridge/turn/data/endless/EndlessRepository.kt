@@ -28,4 +28,9 @@ class EndlessRepository(private val context: Context) {
             if (solved > best) prefs[bestRunKey] = solved
         }
     }
+
+    /** Erases the endless best-run record (settings "Reset progress"). */
+    suspend fun reset() {
+        context.endlessStore.edit { it.clear() }
+    }
 }
