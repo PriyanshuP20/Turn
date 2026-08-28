@@ -1,5 +1,6 @@
 package com.littlebridge.turn.presentation.game
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -160,6 +161,11 @@ fun GameScreen(
     var awaitingSettle by remember { mutableStateOf(false) }
     var lastMoveSeen by remember { mutableStateOf(-1) }
     val reducedMotion = LocalReducedMotion.current
+
+    // Back during a settle/animation is consumed so the screen never tears
+    // down mid-physics (task 1.11). Once settled, default predictive back
+    // pops the game normally.
+    BackHandler(enabled = awaitingSettle) { /* absorbed — finish the settle */ }
 
     // Finger-following rotation (doc: "Make the board react to the finger"):
     // touch → grab response → the board tilts with the finger → release

@@ -54,15 +54,10 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - `PendingGame` gained `snapshot()`/`restore()` + `PendingGameSnapshot`; `challenge` in `GameScreen` is now state so the whole screen recomposes with the recovered payload.
   - Coverage: `PendingGameStoreTest` (4 tests) — Level JSON round-trip, challenge name resolution, snapshot/restore round-trip.
 
-- [ ] **1.10 — Audio focus + background handling for `SoundManager`** 🟠 `M`
-  - File: `app/src/main/java/com/littlebridge/turn/ui/audio/SoundManager.kt`
-  - No `AudioFocusRequest` (music/podcast ducking wrong); sounds continue if app backgrounded; `release()` never called.
-  - Done when: focus acquired/paused properly; sounds muted on `ON_STOP`; `release()` wired to app termination.
-
-- [ ] **1.11 — BackHandler on game screen** 🟠 `S`
-  - File: `GameScreen.kt`
-  - System back during SIMULATING animation can exit mid-settle; no `BackHandler` exists app-wide.
-  - Done when: back during animation cancels gracefully or is deferred; predictive back works.
+- [x] **1.10 — Audio focus + background handling for `SoundManager`** ✅ FIXED 🟠 `M`
+  - Transient `AudioFocusRequest` acquired on init; focus loss → `autoPause`, gain → `autoResume`; `setBackgrounded()` driven by MainActivity ON_START/ON_STOP; `release()` abandons focus and frees the pool on activity destroy (guarded against lazy-allocation).
+- [x] **1.11 — BackHandler on game screen** ✅ FIXED 🟠 `S`
+  - `BackHandler(enabled = awaitingSettle)` consumes system back during board settle so the screen can never tear down mid-physics; normal predictive back works once settled.
 
 - [ ] **1.12 — Add Crashlytics (or Bugsnag) + minimal analytics** 🔴 `M`
   - New crash reporting + events: `level_start`, `level_win`, `level_fail`, `restart`, `hint_used`, `daily_complete`.

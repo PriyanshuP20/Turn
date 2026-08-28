@@ -2,6 +2,8 @@ package com.littlebridge.turn.ui.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.SoundPool
 import com.littlebridge.turn.R
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +28,13 @@ class SoundManager(
     @Volatile
     private var enabled: Boolean = true
 
+    /** True while the OS has taken audio focus or the app is backgrounded. */
+    @Volatile
+    private var paused: Boolean = false
+
     private val loaded = mutableSetOf<Int>()
+
+    private val applicationContext = context.applicationContext
 
     private val soundPool: SoundPool = SoundPool.Builder()
         .setMaxStreams(4)
@@ -38,6 +46,11 @@ class SoundManager(
         )
         .build()
 
+    // Transient game focus (task 1.10): our effects duck anything the user
+    // is already hearing instead of playing over it, and we go silent when
+    // the OS takes the focus away (phone call, voice assistant).
+    private var pendingFocusRequest: AudioFocusRequest? = null
+
     private var tapId: Int = 0
     private var backId: Int = 0
     private var rotateId: Int = 0
@@ -45,6 +58,28 @@ class SoundManager(
     private var winId: Int = 0
     private var failId: Int = 0
     private var toggleId: Int = 0
+
+    private val audioManager: AudioManager =
+        applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+            -> {
+                paused = true
+                soundPool.autoPause()
+            }
+
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                paused = false
+                soundPool.autoResume()
+            }
+
+            else -> Unit
+        }
+    }
 
     init {
         soundPool.setOnLoadCompleteListener { _, sampleId, status ->
@@ -61,6 +96,36 @@ class SoundManager(
         soundEnabled
             .onEach { enabled = it }
             .launchIn(scope)
+
+        requestFocus()
+    }
+
+    private fun requestFocus() {
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .setOnAudioFocusChangeListener(audioFocusListener)
+            .build()
+        pendingFocusRequest = request
+        runCatching { audioManager.requestAudioFocus(request) }
+    }
+
+    /**
+     * App went to the background/foreground (task 1.10): short effects are
+     * auto-paused so nothing bleeds into a call, podcast, or screen-off.
+     */
+    fun setBackgrounded(backgrounded: Boolean) {
+        if (backgrounded) {
+            paused = true
+            soundPool.autoPause()
+        } else {
+            paused = false
+            soundPool.autoResume()
+        }
     }
 
     /** Generic button press. */
@@ -108,7 +173,7 @@ class SoundManager(
     fun toggle() = play(toggleId, volume = 0.7f)
 
     private fun play(soundId: Int, volume: Float, rate: Float = 1f, panX: Float = 0f) {
-        if (!enabled) return
+        if (!enabled || paused) return
         val isLoaded = synchronized(loaded) { soundId in loaded }
         if (soundId == 0 || !isLoaded) return
         val pan = panX.coerceIn(-1f, 1f)
@@ -117,7 +182,15 @@ class SoundManager(
         soundPool.play(soundId, left, right, 1, 0, rate)
     }
 
+    /**
+     * Abandon audio focus and free the pool. Called once at app teardown
+     * (MainActivity.onDestroy) — task 1.10.
+     */
     fun release() {
+        pendingFocusRequest?.let { request ->
+            runCatching { audioManager.abandonAudioFocusRequest(request) }
+        }
+        pendingFocusRequest = null
         soundPool.release()
     }
 }

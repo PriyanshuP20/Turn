@@ -10,7 +10,13 @@ class TurnApplication : Application() {
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(this) }
 
+    /** Tracks whether [soundManager] was ever created, so teardown skips
+     *  lazy construction only to immediately release it (task 1.10). */
+    var soundManagerInitialized: Boolean = false
+        private set
+
     val soundManager: SoundManager by lazy {
+        soundManagerInitialized = true
         SoundManager(this, settingsRepository.soundEnabled)
     }
 

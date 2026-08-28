@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.rememberNavController
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
@@ -19,9 +21,34 @@ import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.TurnTheme
 
 class MainActivity : ComponentActivity() {
+    private var soundLifecycleObserver: LifecycleEventObserver? = null
+
+    override fun onDestroy() {
+        // Free the audio pool + abandon focus at teardown (task 1.10).
+        // Guarded so a never-touched SoundManager is not lazily built here.
+        if (turnApp.soundManagerInitialized) turnApp.soundManager.release()
+        soundLifecycleObserver?.let { lifecycle.removeObserver(it) }
+        soundLifecycleObserver = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Audio hygiene (task 1.10): pause our SoundPool effects when the
+        // app leaves the foreground; resume when it returns.
+        val soundManager = turnApp.soundManager
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> soundManager.setBackgrounded(false)
+                Lifecycle.Event.ON_STOP -> soundManager.setBackgrounded(true)
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        soundLifecycleObserver = observer
+
         setContent {
             TurnTheme {
                 val settingsRepository = turnApp.settingsRepository
