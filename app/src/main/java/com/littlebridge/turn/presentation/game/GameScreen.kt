@@ -66,6 +66,8 @@ import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
+import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
@@ -131,6 +133,7 @@ fun GameScreen(
     val achievementRepository = remember(context) { AchievementRepository(context) }
     val customLevelRepository = remember(context) { CustomLevelRepository(context) }
     val pendingGameStore = remember(context) { PendingGameStore(context) }
+    val analytics = remember(context) { Analytics(context) }
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
@@ -286,11 +289,16 @@ fun GameScreen(
     // Win bookkeeping per mode: daily result, replay recording, achievements.
     LaunchedEffect(state.isWon) {
         if (!state.isWon) return@LaunchedEffect
+        analytics.log(
+            AnalyticsEvents.LEVEL_WIN,
+            mapOf("mode" to mode.name, "level" to state.levelId, "moves" to state.moveCount, "stars" to state.earnedStars),
+        )
         when (mode) {
             GameMode.DAILY -> {
                 val epochDay = LocalDate.now().toEpochDay()
                 dailyRepository.recordResult(epochDay, state.moveCount, state.earnedStars)
                 val streak = dailyRepository.streakEndingAt(epochDay).first()
+                analytics.log(AnalyticsEvents.DAILY_COMPLETE, mapOf("streak" to streak))
                 achievementRepository.onDailyCompleted(streak)
             }
 
@@ -328,6 +336,15 @@ fun GameScreen(
         }
     }
 
+    LaunchedEffect(state.status) {
+        if (state.status == GameStatus.FAILED) {
+            analytics.log(
+                AnalyticsEvents.LEVEL_FAIL,
+                mapOf("mode" to mode.name, "level" to state.levelId, "moves" to state.moveCount),
+            )
+        }
+    }
+
     LaunchedEffect(state.status, hapticsEnabled) {
         if (!hapticsEnabled) return@LaunchedEffect
         when (state.status) {
@@ -345,6 +362,7 @@ fun GameScreen(
                 val level = levelRepository.getLevelById(levelId)
                 if (level != null) {
                     viewModel.loadLevel(levelNumber, level.toGameState())
+                    analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "campaign", "level" to levelId, "number" to levelNumber))
                 } else {
                     viewModel.setLoadError("Level $levelId could not be loaded")
                 }
@@ -365,6 +383,7 @@ fun GameScreen(
                 }
                 if (level != null) {
                     viewModel.loadLevel(0, level.toGameState())
+                    analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to mode.name, "level" to levelId))
                     // Persist so a later process death can restore this screen.
                     // Cleared on normal exit via the DisposableEffect below.
                     pendingGameStore.save(PendingGame.snapshot())
@@ -377,6 +396,7 @@ fun GameScreen(
                 val level = customLevelRepository.load(levelId)
                 if (level != null) {
                     viewModel.loadLevel(0, level.toGameState())
+                    analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "custom", "level" to levelId))
                 } else {
                     viewModel.setLoadError("Custom level not found")
                 }
@@ -497,6 +517,7 @@ fun GameScreen(
                             enabled = state.status == GameStatus.PLAYING,
                             onClick = {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.HINT_USED, mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel))
                                 viewModel.onHint()
                             },
                         )
@@ -1105,6 +1126,7 @@ fun GameScreen(
                     },
                     onReplay = {
                         soundManager.tap()
+                        analytics.log(AnalyticsEvents.LEVEL_RESTART, mapOf("mode" to mode.name, "level" to state.levelId))
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },
@@ -1177,6 +1199,7 @@ fun GameScreen(
                             }
 
                             else -> {
+                                analytics.log(AnalyticsEvents.LEVEL_RESTART, mapOf("mode" to mode.name, "level" to state.levelId))
                                 awaitingSettle = false
                                 viewModel.onAction(GameAction.Restart)
                             }

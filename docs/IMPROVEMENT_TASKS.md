@@ -64,10 +64,8 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Done when: crash dashboard live; events visible in console.
 
 ### Startup
-- [ ] **1.13 — Splash Screen API + dark cold-start theme** 🔴 `S`
-  - Files: `app/build.gradle.kts`, `AndroidManifest.xml`, `res/values/themes.xml`
-  - Currently `Theme.Material.Light.NoActionBar` → white flash before dark app on every launch.
-  - Done when: `core-splashscreen` integrated; splash background matches `Night` color; no flash.
+- [x] **1.13 — Splash Screen API + dark cold-start theme** ✅ FIXED 🔴 `S`
+  - `core-splashscreen:1.0.1`; `Theme.Turn.Splash` (dark `#101426` background + app mark) on MainActivity, `installSplashScreen()` before `super.onCreate`; app theme switched from `Theme.Material.Light.NoActionBar` (white flash) to dark parent.
 
 ## Phase 2 — Premium Feel & Polish  🟠
 *Goal: the invisible luxury layer — typography, launch, system integration.*
@@ -78,9 +76,8 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Currently default Roboto everywhere. Add a distinctive display face (level counter, win screen, home title) + refined body face.
   - Done when: font files committed; `Type.kt` uses them; screens updated.
 
-- [ ] **2.2 — Themed (monochrome) app icon layer** 🟡 `S`
-  - File: `res/mipmap-anydpi-v26/ic_launcher.xml`
-  - No `<monochrome>` layer → no themed icons on Android 13+ launchers.
+- [x] **2.2 — Themed (monochrome) app icon layer** ✅ FIXED 🟡 `S`
+  - `<monochrome>` layer added to the adaptive icon → themed icons on Android 13+ launchers.
 
 - [ ] **2.3 — Sweep hardcoded colors into theme** 🟡 `S`
   - e.g. `TurnBackground.kt:37-39`, `GameScreen.kt` drag preview, `BoardImageRenderer.kt`
