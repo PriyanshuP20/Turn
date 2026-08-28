@@ -102,7 +102,7 @@ fun CharactersScreen(
                     color = NightElevated.copy(alpha = 0.85f),
                     shadowElevation = 4.dp,
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(48.dp)
                         .pressScale(backInteraction),
                 ) {
                     Icon(

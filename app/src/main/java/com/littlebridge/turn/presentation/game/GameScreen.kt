@@ -58,6 +58,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -96,6 +102,7 @@ import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
+import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -598,6 +605,10 @@ fun GameScreen(
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = Violet,
+                            modifier = Modifier.semantics {
+                                // Announce move counts as the board settles (task 3.4).
+                                liveRegion = LiveRegionMode.Polite
+                            },
                         )
 
                         if (mode == GameMode.ENDLESS && PendingGame.seedCode != null) {
@@ -1087,6 +1098,7 @@ fun GameScreen(
                         ) {
                             ControlButton(
                                 label = "↶",
+                                description = "Undo last turn. Hold to rewind through history",
                                 enabled = state.isUndoAvailable &&
                                     state.status == GameStatus.PLAYING &&
                                     challenge != Challenge.NO_UNDO,
@@ -1111,12 +1123,14 @@ fun GameScreen(
                                 if (leftHanded) {
                                     ControlButton(
                                         label = "↻",
+                                        description = "Rotate the world clockwise",
                                         accent = true,
                                         enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
                                         onClick = { commitTurn(true) },
                                     )
                                     ControlButton(
                                         label = "↺",
+                                        description = "Rotate the world counterclockwise",
                                         accent = true,
                                         enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
                                         onClick = { commitTurn(false) },
@@ -1124,12 +1138,14 @@ fun GameScreen(
                                 } else {
                                     ControlButton(
                                         label = "↺",
+                                        description = "Rotate the world counterclockwise",
                                         accent = true,
                                         enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
                                         onClick = { commitTurn(false) },
                                     )
                                     ControlButton(
                                         label = "↻",
+                                        description = "Rotate the world clockwise",
                                         accent = true,
                                         enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
                                         onClick = { commitTurn(true) },
@@ -1361,20 +1377,27 @@ private fun HintButton(
         color = NightElevated.copy(alpha = if (enabled) 0.85f else 0.45f),
         shadowElevation = if (enabled) 4.dp else 0.dp,
         modifier = Modifier
-            .size(46.dp)
+            .size(48.dp)
+            .semantics {
+                contentDescription = "Show a hint"
+                role = Role.Button
+            }
             .pressScale(interaction),
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
                 text = "💡",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        enabled = enabled,
-                        onClick = onClick,
-                    ),
             )
         }
     }
@@ -1424,12 +1447,16 @@ private fun OverlayAnimated(
     visible: Boolean,
     content: @Composable () -> Unit,
 ) {
+    // Win/fail/hint transitions snap instead of sliding under reduced
+    // motion (task 3.6).
+    val reducedMotion = LocalReducedMotion.current
+    val duration = motionMillis(GameMotion.SCREEN_TRANSITION_MS, reducedMotion)
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(GameMotion.SCREEN_TRANSITION_MS)) +
-            slideInVertically(animationSpec = androidx.compose.animation.core.tween(GameMotion.SCREEN_TRANSITION_MS)) { it / 4 },
-        exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(GameMotion.SCREEN_TRANSITION_MS)) +
-            slideOutVertically(animationSpec = androidx.compose.animation.core.tween(GameMotion.SCREEN_TRANSITION_MS)) { it / 4 },
+        enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(duration)) +
+            slideInVertically(animationSpec = androidx.compose.animation.core.tween(duration)) { it / 4 },
+        exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(duration)) +
+            slideOutVertically(animationSpec = androidx.compose.animation.core.tween(duration)) { it / 4 },
     ) {
         Box(
             modifier = Modifier
@@ -1473,6 +1500,10 @@ private fun WinOverlay(
                 text = "SOLVED",
                 style = MaterialTheme.typography.headlineLarge,
                 color = Snow,
+                modifier = Modifier.semantics {
+                    // Announce the outcome without requiring focus (task 3.4).
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -1717,6 +1748,9 @@ private fun FailOverlay(
                 text = if (turnLimit) "OUT OF TURNS" else "FELL",
                 style = MaterialTheme.typography.headlineLarge,
                 color = Coral,
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1756,7 +1790,7 @@ private fun CircleIconButton(
         color = NightElevated.copy(alpha = 0.85f),
         shadowElevation = 4.dp,
         modifier = Modifier
-            .size(46.dp)
+            .size(48.dp)
             .pressScale(interaction),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1779,6 +1813,7 @@ private fun CircleIconButton(
 @Composable
 private fun ControlButton(
     label: String,
+    description: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
     accent: Boolean = false,
@@ -1807,6 +1842,12 @@ private fun ControlButton(
         shadowElevation = if (enabled) 6.dp else 0.dp,
         modifier = Modifier
             .size(64.dp)
+            .semantics {
+                // The glyphs (↻ ↺ ↶) are read poorly by TalkBack; give the
+                // action a real name (task 3.4).
+                contentDescription = description
+                role = Role.Button
+            }
             .pressScale(interaction)
             .clickable(
                 interactionSource = interaction,

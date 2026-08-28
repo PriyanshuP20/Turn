@@ -1,6 +1,7 @@
 package com.littlebridge.turn
 
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -56,7 +57,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             TurnTheme {
                 val settingsRepository = turnApp.settingsRepository
-                val reducedMotion by settingsRepository.reducedMotion.collectAsState(initial = false)
+                // Reduced motion (task 3.6): honor both the in-app setting
+                // AND the system "remove animations" accessibility toggles
+                // (animator duration scale 0 → no motion, full stop).
+                val reducedMotionSetting by settingsRepository.reducedMotion.collectAsState(initial = false)
+                val systemAnimationsOff = remember {
+                    Settings.Global.getFloat(
+                        contentResolver,
+                        Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f,
+                    ) == 0f
+                }
+                val reducedMotion = reducedMotionSetting || systemAnimationsOff
                 val highContrast by settingsRepository.highContrast.collectAsState(initial = false)
                 val savedTheme by settingsRepository.theme.collectAsState(initial = "midnight")
                 val progressRepository = remember { ProgressRepository(this) }

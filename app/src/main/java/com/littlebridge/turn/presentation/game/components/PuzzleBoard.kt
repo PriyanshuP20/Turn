@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
@@ -52,6 +54,7 @@ import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.Target
 import com.littlebridge.turn.domain.model.TileType
 import com.littlebridge.turn.ui.theme.BlueBall
+import com.littlebridge.turn.ui.theme.BoardCell
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
@@ -61,6 +64,7 @@ import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.NeutralBall
 import com.littlebridge.turn.ui.theme.RedBall
+import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.motionMillis
@@ -70,9 +74,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val wallFill = Color(0xFF4B5274)
+// Board surface tokens (task 2.3): shared with Color.kt where exact matches
+// exist; tonal variants stay local so the board keeps its depth palette.
+private val wallFill = WallBase
 private val wallEdgeDark = Color.Black.copy(alpha = 0.22f)
-private val cellFill = Color(0xFF2B3150)
+private val cellFill = BoardCell
 private val sideDepthFill = Color(0xFF161A2E)
 private val contactShadow = Color.Black.copy(alpha = 0.55f)
 
@@ -732,7 +738,17 @@ fun PuzzleBoard(
     ).value
 
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                // Board state for TalkBack (task 3.4): the drag/rotate gesture
+                // is visual, so the alternative is rotate buttons plus this
+                // always-current description of what remains to solve.
+                val ballsLeft = objects.count { it is Ball }
+                contentDescription =
+                    "Puzzle board. $ballsLeft ball${if (ballsLeft == 1) "" else "s"} to guide home. " +
+                        "Use the rotate buttons below the board to turn the world."
+            },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(

@@ -43,6 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -76,6 +80,7 @@ import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import com.littlebridge.turn.ui.theme.worldThemeColors
 
 /** Privacy policy shipped with the repo (GitHub Pages / repo blob). */
 private const val PRIVACY_POLICY_URL =
@@ -344,7 +349,7 @@ fun SettingsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 ThemeChip(
                                     label = "MIDNIGHT",
-                                    gradient = listOf(Color(0xFF171C32), Color(0xFF101426)),
+                                    gradient = listOf(worldThemeColors("midnight").top, worldThemeColors("midnight").bottom),
                                     selected = state.theme == "midnight",
                                     locked = false,
                                     onClick = {
@@ -355,7 +360,7 @@ fun SettingsScreen(
                                 )
                                 ThemeChip(
                                     label = "AURORA",
-                                    gradient = listOf(Color(0xFF0B2230), Color(0xFF0A1A26)),
+                                    gradient = listOf(worldThemeColors("aurora").top, worldThemeColors("aurora").bottom),
                                     selected = state.theme == "aurora",
                                     locked = state.completedWorlds < 1,
                                     onClick = {
@@ -366,7 +371,7 @@ fun SettingsScreen(
                                 )
                                 ThemeChip(
                                     label = "SUNSET",
-                                    gradient = listOf(Color(0xFF2B1533), Color(0xFF1E0E24)),
+                                    gradient = listOf(worldThemeColors("sunset").top, worldThemeColors("sunset").bottom),
                                     selected = state.theme == "sunset",
                                     locked = state.completedWorlds < 3,
                                     onClick = {
@@ -518,7 +523,12 @@ private fun SettingsBackButton(onBack: () -> Unit) {
         color = NightElevated.copy(alpha = 0.72f),
         border = BorderStroke(1.dp, OutlineSoft),
         modifier = Modifier
-            .size(42.dp)
+            .size(48.dp)
+            .semantics {
+                // Custom-drawn chevron — give the action a name (task 3.4).
+                contentDescription = "Back"
+                role = Role.Button
+            }
             .pressScale(interaction, pressedScale = 0.9f),
     ) {
         Box(

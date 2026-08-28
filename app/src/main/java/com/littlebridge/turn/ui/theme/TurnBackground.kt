@@ -44,21 +44,12 @@ fun TurnBackground(
     content: @Composable () -> Unit,
 ) {
     val theme = LocalBackgroundTheme.current
-    val topColor = when (theme) {
-        "aurora" -> Color(0xFF0B2230)
-        "sunset" -> Color(0xFF2B1533)
-        else -> Color(0xFF171C32)
-    }
-    val glowA = when (theme) {
-        "aurora" -> Mint.copy(alpha = 0.10f)
-        "sunset" -> Color(0xFFFF8A65).copy(alpha = 0.10f)
-        else -> Violet.copy(alpha = 0.10f)
-    }
-    val glowB = when (theme) {
-        "aurora" -> Violet.copy(alpha = 0.08f)
-        "sunset" -> Gold.copy(alpha = 0.08f)
-        else -> Cyan.copy(alpha = 0.07f)
-    }
+    // World-theme tokens (task 2.3) — midnight/aurora/sunset all read from
+    // the single source of truth in Color.kt.
+    val colors = worldThemeColors(theme)
+    val topColor = colors.top
+    val glowA = colors.glowA
+    val glowB = colors.glowB
 
     val reducedMotion = LocalReducedMotion.current
 
@@ -84,8 +75,8 @@ fun TurnBackground(
     )
 
     // One-time cached draw resources — rebuilt only on theme or size change.
-    val backgroundBrush = remember(topColor) {
-        Brush.verticalGradient(colors = listOf(topColor, Night))
+    val backgroundBrush = remember(topColor, colors.bottom) {
+        Brush.verticalGradient(colors = listOf(topColor, colors.bottom))
     }
     val glowPaint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {

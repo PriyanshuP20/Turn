@@ -5,17 +5,29 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.ui.graphics.toArgb
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.domain.model.Target
 import com.littlebridge.turn.domain.model.TileType
+import com.littlebridge.turn.ui.theme.BoardSurface
+import com.littlebridge.turn.ui.theme.BlueBall
+import com.littlebridge.turn.ui.theme.GreenBall
+import com.littlebridge.turn.ui.theme.Mist
+import com.littlebridge.turn.ui.theme.NeutralBall
+import com.littlebridge.turn.ui.theme.NightElevated
+import com.littlebridge.turn.ui.theme.RedBall
+import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.WallBase
+import com.littlebridge.turn.ui.theme.YellowBall
 import java.io.File
 
 /**
  * Puzzle Photography (doc: "Puzzle Photography"): renders the solved board
- * plus its solution sequence into a clean shareable image.
+ * plus its solution sequence into a clean shareable image. Colors come from
+ * the theme tokens (task 2.3) so shares always match the in-game look.
  */
 object BoardImageRenderer {
 
@@ -31,12 +43,12 @@ object BoardImageRenderer {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        val bg = Paint().apply { color = 0xFF171C32.toInt() }
+        val bg = Paint().apply { color = NightElevated.toArgb() }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bg)
 
         // Title.
         val textPaint = Paint().apply {
-            color = 0xFFF5F3FF.toInt()
+            color = Snow.toArgb()
             textSize = 54f
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
@@ -49,18 +61,18 @@ object BoardImageRenderer {
         val top = 200f
         val cell = boardSize / maxOf(board.columns, board.rows).coerceAtLeast(1)
 
-        val slab = Paint().apply { color = 0xFF232945.toInt() }
+        val slab = Paint().apply { color = BoardSurface.toArgb() }
         canvas.drawRoundRect(RectF(left, top, left + boardSize, top + boardSize), 48f, 48f, slab)
 
-        val block = Paint().apply { color = 0xFF4B5274.toInt() }
+        val block = Paint().apply { color = WallBase.toArgb() }
 
         fun paintFor(color: BallColor, stroke: Boolean = false): Paint {
             val argb = when (color) {
-                BallColor.RED -> 0xFFF45B69.toInt()
-                BallColor.BLUE -> 0xFF4DD9FF.toInt()
-                BallColor.GREEN -> 0xFF48E0A4.toInt()
-                BallColor.YELLOW -> 0xFFFFD166.toInt()
-                BallColor.NEUTRAL -> 0xFFF5F7FF.toInt()
+                BallColor.RED -> RedBall.toArgb()
+                BallColor.BLUE -> BlueBall.toArgb()
+                BallColor.GREEN -> GreenBall.toArgb()
+                BallColor.YELLOW -> YellowBall.toArgb()
+                BallColor.NEUTRAL -> NeutralBall.toArgb()
             }
             return Paint().apply {
                 this.color = argb
@@ -117,7 +129,7 @@ object BoardImageRenderer {
         )
 
         textPaint.textSize = 40f
-        textPaint.color = 0xFF9BA3C7.toInt()
+        textPaint.color = Mist.toArgb()
         canvas.drawText("TURN — rotate the world", width / 2f, height - 70f, textPaint)
 
         return bitmap

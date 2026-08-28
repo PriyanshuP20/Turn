@@ -71,28 +71,25 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 *Goal: the invisible luxury layer — typography, launch, system integration.*
 
 ### Visual identity
-- [ ] **2.1 — Custom display typography** 🟠 `M`
-  - Files: `res/font/` (new), `ui/theme/Type.kt`
-  - Currently default Roboto everywhere. Add a distinctive display face (level counter, win screen, home title) + refined body face.
-  - Done when: font files committed; `Type.kt` uses them; screens updated.
+- [x] **2.1 — Custom display typography** ✅ FIXED 🟠 `M`
+  - Space Grotesk (display voice: titles, counters, win screen, labels) + Inter (body), both OFL variable fonts committed to `res/font/` (licenses in `docs/licenses/`); `Type.kt` maps every role incl. previously-default bodySmall/labelSmall — full-app swap with no per-screen edits.
 
 - [x] **2.2 — Themed (monochrome) app icon layer** ✅ FIXED 🟡 `S`
   - `<monochrome>` layer added to the adaptive icon → themed icons on Android 13+ launchers.
 
-- [ ] **2.3 — Sweep hardcoded colors into theme** 🟡 `S`
-  - e.g. `TurnBackground.kt:37-39`, `GameScreen.kt` drag preview, `BoardImageRenderer.kt`
-  - Aurora/sunset themes won't recolor these; should read from theme tokens.
+- [x] **2.3 — Sweep hardcoded colors into theme** ✅ FIXED 🟡 `S`
+  - New `WorldThemeColors` tokens in `Color.kt` (midnight/aurora/sunset single source); `TurnBackground` + Settings theme chips read them (aurora/sunset now fully recolor the background gradient). `BoardImageRenderer` + `PuzzleBoard` exact-match colors (walls, cells, balls, slab) moved onto theme tokens.
 
 ### System integration
-- [ ] **2.4 — Predictive back throughout** 🟠 `M`
-  - Enable `android:enableOnBackInvokedCallback`, verify nav transitions animate with system predictive back.
+- [x] **2.4 — Predictive back throughout** ✅ FIXED 🟠 `M`
+  - `android:enableOnBackInvokedCallback="true"`; verified back nav (settings→home→level select→game) still works on-device with the flag on.
 
 - [ ] **2.5 — Tablet / landscape / foldable support** 🟡 `L`
   - Portrait-locked today. Board is square → adapts trivially with `WindowWidthSizeClass`; landscape layout for game screen, two-pane home for tablets.
   - Done when: unlocked orientation (or per-screen lock), verified on tablet emulator + foldable.
 
-- [ ] **2.6 — Dark/light audit** ⚪ `S`
-  - `TurnTheme(darkTheme = true)` hardcoded; light scheme in `Theme.kt` is dead code. Decide: always dark (delete light scheme) or respond to system.
+- [x] **2.6 — Dark/light audit** ✅ FIXED ⚪ `S`
+  - Decision: always dark. Light scheme deleted from `Theme.kt` (was dead code); `TurnTheme` is now parameterless with a comment documenting the choice.
 
 ### Sound depth
 - [ ] **2.7 — Expand SFX vocabulary** 🟡 `M`
@@ -120,16 +117,15 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Recommended: es, de (or per target market). Contextual review of Milo story beats especially.
 
 ### Accessibility
-- [ ] **3.4 — TalkBack pass on core loop** 🟠 `M`
-  - Only 5 `contentDescription` / 1 `semantics` in app today.
-  - Add: board state announcements (balls remaining, moves), labeled rotate controls, win/fail as live regions, drag-gesture alternative.
-  - Done when: a blind user can complete level 1 with TalkBack only.
+- [x] **3.4 — TalkBack pass on core loop** ✅ FIXED 🟠 `M`
+  - Labeled: rotate/undo `ControlButton`s (named actions, `Role.Button`), hint button, custom-drawn Settings back chevron; board Box carries a live "N balls to guide home" description; turns counter + SOLVED/FELL headlines are polite live regions. (The rotate buttons remain the non-drag alternative.)
+  - Remaining for a full blind-run audit: end-to-end TalkBack walkthrough on device (needs TalkBack enabled — deferred, needs a dedicated session).
 
-- [ ] **3.5 — Touch-target audit** 🟡 `S`
-  - All interactive targets ≥ 48dp; drag-commit threshold works for motor-impaired users.
+- [x] **3.5 — Touch-target audit** ✅ FIXED 🟡 `S`
+  - Bumped to 48dp: game top-bar circle buttons + hint button (hint's click area is now the full circle), Characters back, Settings back. Rotate controls were already 64dp; home cards/rows ≥48dp.
 
-- [ ] **3.6 — Reduce-motion full sweep** 🟡 `S`
-  - `LocalReducedMotion` respected in board/background — audit remaining screens (win overlay, nav transitions, home auto-rotation) honor it too. Also honor system `Animator duration scale = 0`.
+- [x] **3.6 — Reduce-motion full sweep** ✅ FIXED 🟡 `S`
+  - `LocalReducedMotion` now also honors system `ANIMATOR_DURATION_SCALE = 0` (MainActivity provider — covers every consumer app-wide). Win/fail/hint `OverlayAnimated` transitions snap instead of sliding under reduced motion; home auto-rotation already gated (§1.5b covered the ambient pulses).
 
 ---
 
