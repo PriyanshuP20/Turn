@@ -3,7 +3,6 @@ package com.littlebridge.turn.presentation.characters
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,11 +52,13 @@ import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.Cyan
+import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -261,7 +262,9 @@ private fun CollectionCard(
 
 /**
  * A living portrait: the classic glossy ball, or Milo blinking and
- * glancing around (doc: "idle → blink → look around").
+ * glancing around (doc: "idle → blink → look around"). The animation
+ * clock is torn down while the app is not RESUMED or reduced motion is
+ * on (perf task 1.5b) — static characters never request frames.
  */
 @Composable
 fun CharacterPortrait(
@@ -269,8 +272,9 @@ fun CharacterPortrait(
     animate: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "portrait")
-    val cycle by transition.animateFloat(
+    val reducedMotion = LocalReducedMotion.current
+    val transition = rememberAmbientTransition(enabled = animate && !reducedMotion, label = "portrait")
+    val cycleState = transition?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -278,7 +282,7 @@ fun CharacterPortrait(
         ),
         label = "cycle",
     )
-    val sway by transition.animateFloat(
+    val swayState = transition?.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -289,6 +293,10 @@ fun CharacterPortrait(
     )
 
     Canvas(modifier = modifier) {
+        // Rest at cycle=0.5: outside the blink window (a frozen Milo must
+        // hold an open eye) and at the neutral sin() glance position.
+        val cycle = cycleState?.value ?: 0.5f
+        val sway = swayState?.value ?: 0f
         val r = size.minDimension * 0.26f
         val cx = size.width / 2
         val cy = size.height / 2 + r * 0.08f

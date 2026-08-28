@@ -9,7 +9,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -65,6 +64,7 @@ import com.littlebridge.turn.ui.theme.RedBall
 import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.motionMillis
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.character.CharacterId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -348,12 +348,17 @@ fun PuzzleBoard(
         hintAlpha.animateTo(0f, tween(durationMillis = GameMotion.GRAVITY_HINT_MS - 120))
     }
 
-    val pulse = rememberInfiniteTransition(label = "targetPulse")
-    val pulsePhase by pulse.animateFloat(
+    // Target halo pulse + dust-mote clock. Torn down while the app is not
+    // RESUMED and under reduced motion (perf task 1.5b) — an idle board
+    // requests zero frames in the background. Rest values freeze a calm
+    // frame: mid halo, neutral sway, and a dust phase outside the blink
+    // window so Milo never holds a closed-eye frame.
+    val pulse = rememberAmbientTransition(enabled = !reducedMotion, label = "targetPulse")
+    val pulsePhaseState = pulse?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = motionMillis(GameMotion.TARGET_PULSE_MS * 2, reducedMotion)),
+            animation = tween(durationMillis = GameMotion.TARGET_PULSE_MS * 2),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "pulsePhase",
@@ -363,7 +368,7 @@ fun PuzzleBoard(
     val dust = remember(board.columns, board.rows) {
         buildDustMotes(GameMotion.DUST_MOTES)
     }
-    val dustPhase by pulse.animateFloat(
+    val dustPhaseState = pulse?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -778,7 +783,7 @@ fun PuzzleBoard(
                     slideEnds = slideEndPositions,
                     travel = travelProgress,
                     appear = appearProgress,
-                    pulsePhase = pulsePhase,
+                    pulsePhase = pulsePhaseState?.value ?: 0f,
                     highlightBallId = highlightBallId,
                     highContrast = highContrast,
                     wallsHidden = wallsHidden && rotation == BoardRotation.DEG_0,
@@ -791,7 +796,7 @@ fun PuzzleBoard(
                     trailStrength = trailStrength.value,
                     trailDirection = trailDirection,
                     dust = dust,
-                    dustPhase = dustPhase,
+                    dustPhase = dustPhaseState?.value ?: 0.03f,
                     showDust = !reducedMotion,
                     calm = drawCalm,
                     ambient = drawAmbient,

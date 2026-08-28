@@ -7,7 +7,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -82,6 +81,7 @@ import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.VioletDeep
 import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -525,9 +525,12 @@ private fun PrimaryAction(
         label = "ctaBrightness",
     )
 
-    // Subtle glow breathing — draws the eye to the primary action.
-    val glowTransition = rememberInfiniteTransition(label = "ctaGlow")
-    val glowAlpha by glowTransition.animateFloat(
+    // Subtle glow breathing — draws the eye to the primary action. Paused
+    // entirely while the app is not RESUMED (perf task 1.5b); reduced motion
+    // holds a calm static halo instead of pulsing.
+    val reducedMotion = LocalReducedMotion.current
+    val glowTransition = rememberAmbientTransition(enabled = !reducedMotion, label = "ctaGlow")
+    val glowAlphaState = glowTransition?.animateFloat(
         initialValue = 0.18f,
         targetValue = 0.42f,
         animationSpec = infiniteRepeatable(
@@ -575,7 +578,7 @@ private fun PrimaryAction(
                     .fillMaxWidth()
                     .height(HomeTheme.ctaHeight + 24.dp)
                     .onSizeChanged { glowSize = android.util.Size(it.width, it.height) }
-                    .graphicsLayer { alpha = glowAlpha },
+                    .graphicsLayer { alpha = glowAlphaState?.value ?: 0.30f },
             ) {
                 glowPaint?.let { paint ->
                     drawIntoCanvas { canvas ->

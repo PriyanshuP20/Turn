@@ -8,7 +8,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -85,6 +84,7 @@ import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlin.math.PI
 import kotlin.math.cos
@@ -573,22 +573,23 @@ private fun WorldMapSection(
 
     // Ambient motion exists ONLY where the current level lives. The
     // animated values are passed as State and read during the draw
-    // phase, so ambient breathing never triggers recomposition.
-    var breathState: State<Float>? = null
-    var swayState: State<Float>? = null
-    if (containsCurrent && !reducedMotion) {
-        val transition = rememberInfiniteTransition(label = "mapSection")
-        breathState = transition.animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
-            label = "breath",
-        )
-        swayState = transition.animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
-            label = "sway",
-        )
-    }
+    // phase, so ambient breathing never triggers recomposition. The
+    // transition is also torn down while the app is not RESUMED
+    // (perf task 1.5b) — no frame requests in the background.
+    val transition = rememberAmbientTransition(
+        enabled = containsCurrent && !reducedMotion,
+        label = "mapSection",
+    )
+    val breathState = transition?.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "breath",
+    )
+    val swayState = transition?.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
+        label = "sway",
+    )
 
     BoxWithConstraints(
         modifier = modifier

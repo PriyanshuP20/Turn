@@ -34,9 +34,10 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - `TurnBackground` now drives its glow drift with a lifecycle-aware frame loop (`rememberDrift`) that requested-suspends entirely while the app is not RESUMED — zero animation work/redraws when backgrounded (was: `rememberInfiniteTransition` ticking full-screen on every screen at 60/120Hz forever).
   - Done when: infinite transitions stop when lifecycle < RESUMED; measurable battery drop in Profiler.
 
-- [ ] **1.5b — Pause remaining small infinite animations** 🟠 `S`
-  - Still using `rememberInfiniteTransition`: `HomeScreen` (CTA pulse + illustration), `GameScreen`, `PuzzleBoard` (dust motes, target pulse), `LevelSelectScreen`, `CharactersScreen`.
-  - Apply the same gate as `rememberDrift` (or course-grain: skip the block when not RESUMED). Small canvases, lower cost than 1.5, but every frame counts on 120Hz devices.
+- [x] **1.5b — Pause remaining small infinite animations** ✅ FIXED 🟠 `S`
+  - New `ui/theme/AmbientMotion.kt`: `rememberAppResumed()` (lifecycle observer) + `rememberAmbientTransition(enabled, label)` — returns null while gated so the call site reads a static rest value during draw (`state?.value ?: rest`); zero frame requests when backgrounded, covered by another nav destination, or under reduced motion.
+  - Applied to all remaining `rememberInfiniteTransition` sites: `HomeScreen` CTA glow (also now reduced-motion aware, static 0.30 alpha), `GameScreen` hand hint (neutral pose), `LevelSelectScreen` map section (replaces the manual conditional), `CharactersScreen.CharacterPortrait` (also gated on `animate`/reduced motion — static characters no longer invalidate every frame; rest `cycle=0.5` so a frozen Milo holds an open eye, caught on-device), `PuzzleBoard` target pulse + dust motes (rest phase chosen outside the Milo blink window so frozen frames never hold a closed eye).
+  - `TurnBackground` now sources its `resumed` flag from the shared helper (was an inline observer).
 
 - [ ] **1.6 — Consider `graphicsLayer`-based glow instead of Canvas redraw** ⚪ `M`
   - Static bitmap + animated `graphicsLayer` transform so the drift costs no re-draw.

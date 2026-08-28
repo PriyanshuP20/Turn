@@ -6,7 +6,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -94,6 +93,7 @@ import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -981,10 +981,14 @@ fun GameScreen(
 
                         // Teach through play: hint only until first rotation ever
                         // (doc: "Tutorial Interaction" — a tiny animated hand).
+                        // Gated to RESUMED + full-motion (perf task 1.5b): the
+                        // hand holds a neutral pose instead of ticking forever.
                         AnimatedVisibility(visible = showRotateHint(state, rotateHintSeen)) {
-                            val handTransition =
-                                androidx.compose.animation.core.rememberInfiniteTransition(label = "handHint")
-                            val handPhase by handTransition.animateFloat(
+                            val handTransition = rememberAmbientTransition(
+                                enabled = !reducedMotion,
+                                label = "handHint",
+                            )
+                            val handPhaseState = handTransition?.animateFloat(
                                 initialValue = 0f,
                                 targetValue = 1f,
                                 animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -1004,6 +1008,7 @@ fun GameScreen(
                                     text = "👆",
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.graphicsLayer {
+                                        val handPhase = handPhaseState?.value ?: 0.5f
                                         translationX = (handPhase - 0.5f) * 26.dp.toPx()
                                         alpha = 0.5f + 0.5f * handPhase
                                     },
