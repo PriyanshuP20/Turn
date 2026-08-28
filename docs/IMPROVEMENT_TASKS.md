@@ -225,6 +225,12 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - New `StatsViewModel` (one-shot fold of all 7 repos) + pure `StatsMath.kt` (rank ladder 🌱→🌌, thinking-style personas, rotation balance, daily sassy insight) with 17 unit tests.
   - Screen: animated journey ring + count-ups (reduced-motion aware), rank badge, 7-day daily streak strip, per-world progress bars with star tallies, signature stat tiles (turns, endless best, perfect rate, avg turns), rotation-balance bar, achievement medal strip → trophy case, seed-of-week card.
 
+- [x] **6.9 — Character roster: 12 new characters with animation + physics** ✅ FIXED 🟡 `M`
+  - Full 14-character roster (Wisp + Sprout promoted from locked placeholders, +10 new: Bo, Magma, Frost, Gloop, Nova, Umbra, Bit, Bumble, Bubbles, Astra) — all unlocked, cosmetics-only.
+  - `ui/character/CharacterRenderer.kt`: persona registry (body shape, face style, accessory, trail, identity color) + one parameterized creature renderer consuming shared motion signals — impact squash with personality gain + volume preservation, idle jelly wobble, idle float bob for ghosts/bubbles, per-persona blink clocks, movement trails (embers/sparkle/smoke/glitter/bubbles), target-aware pupil tracking, happy mouth on match.
+  - Signatures: Wisp translucent teardrop + smoke tail; Sprout wind-swayed leaf; Bo spring squash ×1.4; Magma pulsing cracks + ember trail; Frost facet lines + crown + glitter; Gloop jelly wobble + drip; Nova crown + sparkle trail + count-up twinkle; Umbra smoke + dark body; Bit rounded-square + pixel face; Bumble fluttering wings; Bubbles soap film + bubble trail; Astra orbiting moon.
+  - Characters screen: 2×7 collection grid with live portraits through the same renderer. In-game ball-color coding always wins so target matching stays readable. 8 catalog unit tests (roster size, distinct colors/physics, unlock state, fallback).
+
 ---
 
 ## Quick-Win Batch (one sitting, ~half a day)

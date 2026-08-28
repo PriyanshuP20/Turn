@@ -70,6 +70,7 @@ import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.character.CharacterId
+import com.littlebridge.turn.ui.character.drawCharacterCreature
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -1305,6 +1306,42 @@ private fun DrawScope.drawWorld(
                         blink = blink,
                         ribbonDir = ribbonDir,
                         sway = pulsePhase,
+                    )
+                } else if (character != CharacterId.CLASSIC_BALL) {
+                    // The extended roster (task: 12 new characters): each a
+                    // persona with its own body, face, accessory, trail and
+                    // squash/wobble/bob physics — same engine ball, though.
+                    val match = targets.firstOrNull { it.color == ball.color }
+                    val onTarget = match != null && ball.position == match.position
+                    val moveDir = bounceDirs[ball.id] ?: Offset.Zero
+                    val look = when {
+                        moveDir != Offset.Zero -> moveDir
+                        match != null -> {
+                            val d = Offset(
+                                match.position.column.toFloat() - ball.position.column.toFloat(),
+                                match.position.row.toFloat() - ball.position.row.toFloat(),
+                            )
+                            val len = d.getDistance()
+                            if (len > 0.01f) d / len else Offset.Zero
+                        }
+                        else -> Offset.Zero
+                    }
+                    val moving = start != slideEnd ||
+                        (wps != null && wps.size >= 2) ||
+                        (dragTarget != null && dragProgress > 0.01f && dragTarget != end)
+                    drawCharacterCreature(
+                        id = character,
+                        cellPos = pos + bounce * bouncePx,
+                        base = ballColor(ball.color),
+                        cell = cell,
+                        appear = dragAppear,
+                        highContrast = highContrast,
+                        squash = ballSquash,
+                        look = look,
+                        onTarget = onTarget,
+                        moving = moving,
+                        phase = dustPhase,
+                        ballHash = ball.id.hashCode(),
                     )
                 } else {
                     drawBall(

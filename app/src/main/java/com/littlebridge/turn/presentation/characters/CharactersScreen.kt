@@ -49,6 +49,7 @@ import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
 import com.littlebridge.turn.ui.character.CharacterId
+import com.littlebridge.turn.ui.character.drawCharacterPortrait
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.Cyan
@@ -163,25 +164,32 @@ fun CharactersScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                CharacterId.entries.forEach { character ->
-                    val owned = character.unlocked
-                    val equipped = character == selected
-                    CollectionCard(
-                        character = character,
-                        owned = owned,
-                        equipped = equipped,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (!owned) return@CollectionCard
-                            soundManager.toggle()
-                            haptics.target()
-                            scope.launch {
-                                settingsRepository.setSelectedCharacter(character.name)
-                            }
-                        },
-                    )
+            // Two rows of seven: the full roster fits without a scroller.
+            CharacterId.entries.chunked(7).forEach { row ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    row.forEach { character ->
+                        val owned = character.unlocked
+                        val equipped = character == selected
+                        CollectionCard(
+                            character = character,
+                            owned = owned,
+                            equipped = equipped,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (!owned) return@CollectionCard
+                                soundManager.toggle()
+                                haptics.target()
+                                scope.launch {
+                                    settingsRepository.setSelectedCharacter(character.name)
+                                }
+                            },
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -406,10 +414,17 @@ fun CharacterPortrait(
                 )
             }
 
-            // Locked mysteries stay silhouettes (doc: locked slots).
-            CharacterId.WISP, CharacterId.SPROUT -> {
-                drawCircle(color = OutlineSoft.copy(alpha = 0.8f), radius = r, center = Offset(cx, cy))
-            }
+            // The extended roster (task: 12 new characters) renders through
+            // the shared creature renderer — the collection looks exactly
+            // like the in-game companions, each with its own idle life.
+            else -> drawCharacterPortrait(
+                id = character,
+                cx = cx,
+                cy = cy,
+                r = r,
+                cycle = cycle,
+                sway = sway,
+            )
         }
     }
 }
