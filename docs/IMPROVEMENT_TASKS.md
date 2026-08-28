@@ -23,9 +23,8 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - New `Paint` + shader allocated every frame on **every screen**.
   - Done when: paint/shader cached per (size, color) pair.
 
-- [ ] **1.3 — Cache Paint in `HomeScreen` illustration glow** 🟠 `S`
-  - File: `app/src/main/java/com/littlebridge/turn/presentation/home/HomeScreen.kt:560`
-  - Same pattern as 1.1/1.2.
+- [x] **1.3 — Cache Paint in `HomeScreen` illustration glow** ✅ FIXED 🟠 `S`
+  - CTA halo glow now remembers its `Paint` + `RadialGradient` shader, rebuilt only on canvas-size change (was: allocated every draw pass).
 
 - [x] **1.4 — Cache drag-preview gradient brush in `GameScreen`** ✅ FIXED 🟡 `S`
   - File: `app/src/main/java/com/littlebridge/turn/presentation/game/GameScreen.kt:852-881`
