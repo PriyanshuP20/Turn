@@ -24,29 +24,32 @@ This document is the **Phase 1 (Audit) + Phase 2 (Design)** deliverable mandated
 ### A.2 Key dependencies (relevant to ads work)
 - Compose BOM `2025.08.01`, Material3, activity-compose, lifecycle-runtime-compose/viewmodel-compose `2.9.2`, navigation-compose `2.9.2`.
 - DataStore Preferences `1.1.1` (all local persistence).
-- Firebase BOM `33.7.0`: **Auth + Firestore only**. **No Firebase Remote Config, no Crashlytics, no Firebase Analytics** yet.
+- Firebase BOM `33.7.0`: **Auth + Firestore + Analytics + Crashlytics** (all wired as of commit `3645d82`). **Only Firebase Remote Config is missing** — it must be added for ads (B.8).
 - WorkManager `2.10.0` (daily reminder notifications).
 - kotlinx-serialization-json `1.7.3`, kotlinx-coroutines-play-services `1.9.0`.
 - **No ad SDK, no Google Play Billing, no mediation SDK present.**
+- **No version catalog** (`libs.versions.toml`) — all dependencies are declared directly in `app/build.gradle.kts`. New ad dependencies follow the same pattern.
 
 ### A.3 Application entry & lifecycle
-- `TurnApplication` (`app/TurnApplication.kt`): owns `applicationScope` (SupervisorJob + IO), lazy repositories (`settings`, `auth`, `cloudSync`, `leaderboard`, `community`), `SoundManager`, `HapticsManager`. `onCreate` does: device motion calibration → notification channel → anonymous sign-in (best-effort) → registers `ProcessLifecycleOwner` observer for cloud sync on background. Exposes `Context.turnApp`.
+- `TurnApplication` (`app/TurnApplication.kt`): owns `applicationScope` (SupervisorJob + IO), lazy singletons: `settingsRepository`, `authRepository`, `analytics`, `cloudSyncRepository`, `leaderboardRepository`, `communityRepository` (dead code — see A.4), `SoundManager`, `HapticsManager`. `onCreate` does: device motion calibration → notification channel → anonymous sign-in (best-effort) → registers `ProcessLifecycleOwner` observer for cloud sync on background. Exposes `Context.turnApp`. **`AdsManager` will be added here as `val adsManager: AdsManager by lazy { ... }` — same pattern.**
 - `MainActivity` (`MainActivity.kt`): `ComponentActivity`, `installSplashScreen()`, `enableEdgeToEdge()`, `singleTask`, `configChanges` handles orientation itself. `setContent` → `TurnTheme` → `CompositionLocalProvider` (reduced motion, high contrast, background theme) → `rememberNavController()` → `TurnNavGraph`. Has a `LifecycleEventObserver` for sound pause/resume; deep-links the daily notification.
 
 ### A.4 Navigation & screens (`app/Navigation.kt`, `Routes`)
-Single-activity, Nav-Compose graph. Routes:
-`HOME`, `LEVELS`, `GAME/{levelId}`, `SETTINGS`, `STATS`, `ACHIEVEMENTS`, `DAILY`, `ENDLESS`, `CUSTOM`, `EDITOR`, `CHARACTERS`, `COMMUNITY`.
+Single-activity, Nav-Compose graph. Routes (as of 1.0.1 compliance commit):
+`HOME`, `LEVELS`, `GAME/{levelId}`, `SETTINGS`, `STATS`, `ACHIEVEMENTS`, `DAILY`, `ENDLESS`, `CUSTOM`, `EDITOR`, `CHARACTERS`.
+
+> **Note:** `COMMUNITY` route was **removed** in the 1.0.1 compliance commit (no UGC moderation yet; ships in 1.0.2). `CommunityScreen.kt` still exists on disk but is **dead code** — not wired into navigation. Do not place ads on it. When community ships in 1.0.2, ad placements for it should be designed at that time (with UGC moderation considerations).
 
 Screens (all Compose, all `presentation/<feature>/`):
 - `HomeScreen` — hero board, PLAY CTA, mode cards (Levels/Daily/Endless), secondary actions (Characters/Create/Stats/Settings). Vertical scroll column.
-- `LevelSelectScreen` — campaign level grid.
+- `LevelSelectScreen` — campaign level grid (100 levels across worlds).
 - `GameScreen` — the core play surface; renders `PuzzleBoard`, win/fail overlays, experiment bar. **This is where natural ad transition points live.**
-- `DailyScreen`, `EndlessScreen`, `CustomLevelsScreen`, `EditorScreen`, `CharactersScreen`, `CommunityScreen`, `SettingsScreen`, `StatsScreen`, `AchievementsScreen`.
+- `DailyScreen`, `EndlessScreen`, `CustomLevelsScreen`, `EditorScreen`, `CharactersScreen`, `SettingsScreen`, `StatsScreen`, `AchievementsScreen`.
 
 ### A.5 Game flow & natural ad transition points (critical for placements)
 `GameViewModel` emits `GameUiState` with `status: GameStatus { PLAYING, WON, FAILED }`. `GameScreen` reacts:
 - **WON** → `WinOverlay` (`OverlayAnimated(visible = state.isWon && !experimental && !awaitingSettle)`): shows stars, coins, perfect-run, "Next Level / Next Puzzle / Done", Replay, Experiment, Watch Replay, Share. `onNextLevel` either pops (Daily/Custom), regenerates (Endless), or navigates to next campaign level.
-- **FAILED** → `FailOverlay` (`OverlayAnimated(visible = state.isFailed && !awaitingSettle)`): "Try Again" pill. Endless resets the run on retry; other modes call `GameAction.Restart`.
+- **FAILED** → `FailOverlay` (`OverlayAnimated(visible = state.isFailed && !awaitingSettle)`): currently shows only a "Try Again" pill — **no extra-life/continue button exists yet**. Endless resets the run on retry (difficulty → 1, modifiers cleared); other modes call `GameAction.Restart`. The `EXTRA_LIFE` rewarded placement requires **adding a new button** to `FailOverlay` for Endless mode (not wiring into an existing button).
 - A settle delay (`SETTLE_DURATION_MS`) elapses between the rotation resolving and the overlay appearing — **the overlay appearance is the cleanest "natural transition" hook for an interstitial.**
 - Modes: `CAMPAIGN`, `DAILY`, `ENDLESS`, `CUSTOM`, plus sandbox/LAB. Endless is a roguelike run (one fall ends the run) — strong rewarded-ad candidate (continue/extra-life).
 
@@ -54,7 +57,7 @@ Screens (all Compose, all `presentation/<feature>/`):
 Feature-scoped repositories, each backed by DataStore or Firebase:
 `auth`, `progress` (`ProgressRepository`, `SettingsRepository`, `StatsRepository`, `PendingGameStore`), `level`, `daily`, `endless`, `custom`, `community`, `achievement`, `secret`, `sync`, `notifications`, `analytics`.
 
-- **`Analytics`** (`data/analytics/Analytics.kt`): minimal sink — `log(event, params)` → Logcat + bounded DataStore ring buffer (cap 100). `AnalyticsEvents` constants: `LEVEL_START/WIN/FAIL/RESTART`, `HINT_USED`, `DAILY_COMPLETE`. Comment explicitly says "swap-ready for Firebase Analytics". **This is the integration point for ad-funnel events.**
+- **`Analytics`** (`data/analytics/Analytics.kt`): tri-modal sink — `log(event, params)` → (1) Logcat, (2) bounded DataStore ring buffer (cap 100), (3) **mirrored to Firebase Analytics** (already wired as of commit `3645d82`). Also exposes `recordException(throwable, key)` → Firebase Crashlytics, and `setCrashlyticsUserId(userId)`. `AnalyticsEvents` constants (20+): `LEVEL_START`, `LEVEL_WIN`, `LEVEL_FAIL`, `LEVEL_RESTART`, `HINT_USED`, `DAILY_COMPLETE`, `CLOUD_SYNC_RESTORE`, `CLOUD_SYNC_PUSH`, `GOOGLE_SIGN_IN`, `SIGN_OUT`, `ACHIEVEMENT_UNLOCKED`, `COMMUNITY_UPLOAD`, `COMMUNITY_LIKE`, `COMMUNITY_RATE`, `LEADERBOARD_SCORE`, `CUSTOM_LEVEL_CREATED`, `CUSTOM_LEVEL_DELETED`, `CUSTOM_LEVEL_IMPORTED`, `SETTINGS_CHANGE`, `CHARACTER_SELECTED`, `RESET_PROGRESS`, `ACCOUNT_DELETION_REQUESTED`, `NOTIFICATION_SHOWN`. **Ad-funnel events will be added to this same `AnalyticsEvents` object and routed through the same `Analytics.log()` — no new analytics infrastructure needed.**
 - **`SettingsRepository`**: DataStore-backed user prefs (sound, haptics, reduced motion, high contrast, theme, selected character, left-handed, sign-in prompt, daily reminders). **No premium/ad-free/entitlement flag exists.** This is where an `adsRemoved`/`isPremium` entitlement would live once billing is added.
 - **`AuthRepository`**: `AuthState { Guest, Google }` — no entitlement surface.
 
@@ -75,7 +78,7 @@ Feature-scoped repositories, each backed by DataStore or Firebase:
 4. **No entitlement system** — PRD §19 (premium/ad-free) has nothing to hook into yet. Spec must define an `EntitlementRepository` stub that returns "free" today, ready to back a future billing integration. Rewarded-ad gameplay benefits for premium users must be defined.
 5. **Compose-only** — banner/native containers must be `AndroidView` + `DisposableEffect` lifecycle-safe (PRD §31). No XML layouts.
 6. **Single Activity, configChanges** — simplifies rotation handling; ad orchestration keyed off `ProcessLifecycleOwner` + `Lifecycle.Event.ON_RESUME`/`ON_STOP`.
-7. **Analytics is a thin swap-ready sink** — ad events route through the same `Analytics.log()` (and a new dedicated `AdAnalytics` that delegates to it), so call sites never change when Firebase Analytics is later enabled.
+7. **Analytics is already wired to Firebase** — ad events route through the same `Analytics.log()` (and a new dedicated `AdAnalytics` that delegates to it), which already mirrors to Firebase Analytics + Crashlytics. No analytics infrastructure to add.
 
 ---
 
@@ -149,6 +152,24 @@ app/src/main/java/com/littlebridge/turn/data/ads/
 - **Future providers** (added later, no app rewrite): e.g. Unity Ads, Meta Audience Network, AppLovin, ironSource — each implements `AdProvider` and registers in `AdProviderRegistry`. The architecture must not assume a single provider.
 - **No questionable/unofficial SDKs.**
 
+#### B.4.1 Provider selection criteria (PRD §55)
+| Criterion | AdMob | Unity Ads | Meta AN | AppLovin |
+|---|---|---|---|---|
+| Official Android SDK | ✅ | ✅ | ✅ | ✅ |
+| Google Play compatible | ✅ | ✅ | ✅ | ✅ |
+| Mediation/bidding | ✅ (AdMob mediation) | via mediation | via mediation | via mediation |
+| Privacy/consent (UMP) | ✅ native | partial | partial | partial |
+| Banner/interstitial/rewarded/native/app-open | ✅ all | interstitial/rewarded | banner/interstitial/rewarded/native | all |
+| Geographic coverage | global | global | global | global |
+| SDK size impact | ~700 KB | ~2 MB | ~1.5 MB | ~1.5 MB |
+| Startup impact | low | medium | medium | medium |
+| Stability | high | high | high | high |
+| Documentation quality | excellent | good | good | good |
+| Revenue potential | high | high (games) | medium | medium-high |
+| Reporting quality | excellent (AdMob console) | good | good | good |
+
+**Decision: AdMob as initial provider** — best Play/UMP integration, all formats, smallest SDK, established. Other providers added later via `AdProviderRegistry` when fill-rate analysis justifies.
+
 ### B.5 Ad placement enum — Turn-specific (PRD §16)
 Derived from the actual screens and transitions audited in Part A. Every placement answers the PRD's "why here / natural interruption / acceptable / continue-on-fail / revenue>UX cost" test (§60).
 
@@ -175,6 +196,103 @@ enum class AdPlacement {
 }
 ```
 **Not placed (PRD §42):** during active gameplay, onboarding, editor, login/sign-in prompt, permission dialogs, error recovery, the win/fail overlay *while it is the active modal* (interstitial fires *after* dismissal / before navigation, never on top of it).
+
+### B.5.1 Turn-specific ad exclusion list (PRD §42 mapped to actual screens)
+| Screen / context | Why no ads |
+|---|---|
+| `GameScreen` during active play (PLAYING) | PRD §42: never during gameplay |
+| `EditorScreen` | creative tool; ads would interrupt level design |
+| `CharactersScreen` | collection browser; low-value ad surface |
+| Sign-in prompt dialog | PRD §42: never during authentication |
+| Notification disclosure dialog | PRD §42: never during permission requests |
+| Account deletion dialog | PRD §42: never during account/destructive actions |
+| `WinOverlay` / `FailOverlay` while modal | interstitial fires *after* dismissal, before navigation |
+| Onboarding / first launch | PRD §22: first-session grace |
+| `CustomLevelsScreen` | user's own content; low-value; avoid UGC-adjacent surfaces |
+| `AchievementsScreen` | celebratory; low-value |
+| Splash screen | PRD §42: never during app loading |
+
+### B.5.2 Recommended user journey mapped to Turn (PRD §41)
+```
+APP OPEN
+   │
+   ├── No immediate ad (first-session grace, B.7)
+   │
+   ▼
+HOME (HomeScreen)
+   │
+   └── HOME_BOTTOM banner (non-intrusive)
+   │
+   ▼
+LEVEL SELECT (LevelSelectScreen)
+   │
+   └── LEVEL_SELECT_BOTTOM banner
+   │
+   ▼
+GAMEPLAY (GameScreen)
+   │
+   └── NO ADS (PRD §42)
+   │
+   ▼
+LEVEL COMPLETE (WinOverlay)
+   │
+   ├── DOUBLE_REWARD rewarded: "Double your coins" (opt-in)
+   │
+   └── LEVEL_COMPLETE interstitial: fires AFTER overlay dismissal,
+       BEFORE onNextLevel() navigation (subject to frequency rules)
+   │
+   ▼
+NEXT LEVEL
+
+Game Over (Endless):
+ENDLESS RUN END (FailOverlay)
+   │
+   ├── EXTRA_LIFE rewarded: "Watch ad to continue run" (opt-in, new button)
+   │
+   └── ENDLESS_RUN_END interstitial: fires AFTER overlay dismissal,
+       BEFORE run reset (subject to frequency rules)
+   │
+   ▼
+RETRY / EXIT
+
+Daily:
+DAILY COMPLETE (WinOverlay)
+   │
+   ├── DOUBLE_REWARD rewarded: "Double your coins" (opt-in)
+   │
+   └── DAILY_COMPLETE interstitial: fires AFTER overlay dismissal,
+       BEFORE onBackClick() to home (subject to frequency rules)
+```
+
+### B.5.3 Concrete Kotlin API for the application layer (PRD §53)
+Screens interact with ads through this minimal API — no SDK types leak:
+```kotlin
+// Interstitial — fire-and-forget, never blocks navigation
+adsManager.showInterstitial(
+    placement = AdPlacement.LEVEL_COMPLETE,
+    onShown = { /* optional analytics hook */ },
+    onDismissed = { /* proceed with navigation */ },
+    onFailed = { /* proceed with navigation — never block */ },
+)
+
+// Rewarded — user-initiated, reward only on validated callback
+adsManager.showRewarded(
+    placement = AdPlacement.EXTRA_LIFE,
+    onReward = { gameViewModel.grantExtraLife() },
+    onDismissed = { /* user closed without completing */ },
+    onFailed = { /* no ad available — hide the button or show fallback */ },
+)
+
+// Banner — Composable, lifecycle-safe
+AdsBanner(placement = AdPlacement.HOME_BOTTOM)
+
+// Native — Composable, lifecycle-safe
+AdNativeCard(placement = AdPlacement.LEVEL_SELECT_NATIVE)
+
+// Eligibility check (for showing/hiding rewarded buttons)
+val canShowRewarded by adsManager.canShow(AdPlacement.EXTRA_LIFE).collectAsState(initial = false)
+```
+All calls are **non-blocking**. `onFailed` / `onDismissed` always allow the user flow to continue. Rewarded `onReward` fires **only** after the provider's validated reward callback (B.16).
 
 ### B.6 Placement configuration matrix (PRD §17) — defaults
 | Placement | Type | enabled | cooldown_s | max/session | max/day | requiresUserAction | free | premium |
@@ -257,7 +375,7 @@ Not enabled in v1 (caution per PRD). Architecture supports it: `APP_FOREGROUND` 
 - On ad closed/cancelled/error → no reward.
 
 ### B.17 Analytics & revenue (PRD §34, §35, §36)
-`AdAnalytics` delegates to existing `Analytics.log()` (swap-ready for Firebase Analytics). New canonical events (added to `AnalyticsEvents`):
+`AdAnalytics` delegates to existing `Analytics.log()` (which already mirrors to Firebase Analytics + Crashlytics). New canonical events (added to `AnalyticsEvents`):
 `ad_request, ad_load_started, ad_loaded, ad_load_failed, ad_impression, ad_clicked, ad_closed, ad_reward_earned, ad_show_failed, ad_skipped, ad_blocked, ad_frequency_blocked, ad_consent_blocked, ad_provider_fallback`.
 Metadata: `provider, ad_type, placement, session_id, screen, app_version` (+ country/region only if privacy-compliant). No PII.
 `AdRevenueTracker`: on paid-event callback → `ad_revenue` event with `currency, provider, ad_format, placement, value`. Keep request/fill/impression/click/revenue **separate** (PRD §36) — never conflate impression with revenue.
@@ -282,6 +400,100 @@ Ad unit IDs are not secrets → may live in build config. Backend/provider crede
 ### B.23 Performance (PRD §49)
 No ANRs, no startup delay (async init), no main-thread network, no memory leaks (`DisposableEffect` cleanup, no Activity/View/AdView leaks), no frame drops. All SDK async behavior respects Android lifecycle. Preloading bounded.
 
+### B.24 AdMob SDK integration requirements (PRD §56, build-specific)
+
+#### B.24.1 Gradle dependencies (in `app/build.gradle.kts` — no version catalog exists)
+```kotlin
+// Google Mobile Ads SDK
+implementation("com.google.android.gms:play-services-ads:23.3.0")
+
+// Firebase Remote Config (for B.8 — not yet in the project)
+implementation("com.google.firebase:firebase-config")
+
+// User Messaging Platform (UMP) consent SDK (B.11)
+implementation("com.google.android.ump:user-messaging-platform:3.0.0")
+```
+Pin to versions published ≥7 days before integration. The Firebase BOM (`33.7.0`) already manages Firebase Analytics/Crashlytics/Auth/Firestore versions.
+
+#### B.24.2 AndroidManifest — AdMob App ID (required)
+Add inside `<application>`:
+```xml
+<meta-data
+    android:name="com.google.android.gms.ads.APPLICATION_ID"
+    android:value="ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY" />
+```
+Use a **separate App ID per build variant** (debug/staging use Google's test App ID `ca-app-pub-3940256099942544~3347511713`; release uses the real AdMob App ID). Inject via `manifestPlaceholders` in `build.gradle.kts` per `buildType`:
+```kotlin
+buildTypes {
+    debug {
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+    }
+    release {
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY"
+    }
+}
+```
+Manifest placeholder: `android:value="${admobAppId}"`.
+
+#### B.24.3 ProGuard / R8 rules (release uses `isMinifyEnabled = true`)
+The release build shrinks and minifies. AdMob SDK ships its own consumer ProGuard rules, but **add explicit keep rules** for safety:
+```proguard
+# Google Mobile Ads SDK
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.gms.common.GooglePlayServicesUtil { *; }
+-dontwarn com.google.android.gms.ads.**
+
+# UMP consent SDK
+-keep class com.google.android.ump.** { *; }
+```
+Add to `app/proguard-rules.pro`. Verify the release build still serves ads (test with a release build on a device, not just debug).
+
+#### B.24.4 Google test ad unit IDs (debug/staging only — PRD §45)
+| Format | Test ad unit ID |
+|---|---|
+| Banner | `ca-app-pub-3940256099942544/6300978111` |
+| Interstitial | `ca-app-pub-3940256099942544/1033173712` |
+| Rewarded | `ca-app-pub-3940256099942544/5224354917` |
+| Rewarded interstitial | `ca-app-pub-3940256099942544/5354046379` |
+| Native advanced | `ca-app-pub-3940256099942544/2247696110` |
+| App open | `ca-app-pub-3940256099942544/9257395921` |
+
+**Never use production ad unit IDs in debug builds.** Centralize in `AdUnitProviderConfig` per build variant. Add your device as a test device in AdMob to avoid invalid-traffic flags during development.
+
+### B.25 Play Console & privacy policy compliance (critical — not in PRD but required)
+
+Adding ads introduces new data collection that **must** be reflected in the Play Console Data Safety form and the privacy policy before shipping:
+
+#### B.25.1 Data Safety form updates
+AdMob collects/transmits:
+| Data type | Collected | Shared | Purpose | Encrypted in transit | Required |
+|---|---|---|---|---|---|
+| **Device identifiers** (advertising ID, device ID) | Yes | Yes (Google AdMob) | Advertising / analytics | Yes | Optional (no ads if consent denied) |
+| **Approximate location** (country-level, via IP) | Yes | Yes (AdMob) | Ad targeting | Yes | Optional |
+| **App activity** (ad impressions, clicks) | Yes | Yes (AdMob) | Analytics | Yes | Optional |
+
+Update the Data Safety form:
+- "App activity" — collected, shared, encrypted in transit, optional
+- "Device or other identifiers" — collected, shared, encrypted in transit, optional
+- Confirm: advertising data is shared with Google AdMob
+- Answer "Yes" to "Does your app use advertising ID?"
+
+#### B.25.2 Privacy policy updates (`privacy-policy.html`)
+Before shipping ads, update the privacy policy to add:
+1. **New section: "Advertising"** — disclose AdMob as the ad provider, link to [Google's advertising privacy policy](https://policies.google.com/technologies/ads), explain that ads may use the advertising ID and coarse location for ad targeting (subject to consent).
+2. **Update §1.3 (Analytics)** — note that ad events (impressions, clicks, revenue) are logged via Firebase Analytics.
+3. **Update §3 (Permissions)** — note `ACCESS_NETWORK_STATE` (if added by AdMob SDK) is used to determine ad availability.
+4. **Update consent section** — reference the UMP consent flow and the in-app "Privacy choices" option in Settings.
+5. **Update §4 (Data sharing)** — add Google AdMob as a processor for advertising.
+
+The in-app privacy policy URL (`https://priyanshup20.github.io/privacy-policies/policies/turn.html`) must be updated and live **before** the ads-enabled build ships.
+
+#### B.25.3 Content rating (IARC)
+Re-run the IARC questionnaire — the app now has advertising. This may affect the rating (still likely "Everyone" but the "does your app contain ads?" question changes).
+
+#### B.25.4 Target audience
+If the app is determined to target children, AdMob must use the child-directed treatment flag (`tagForChildDirectedTreatment(true)`) and TFCD-compliant ad units. This is a **blocking product decision** (D.3 #4) — resolve before Phase 3.
+
 ---
 
 ## PART C — IMPLEMENTATION PLAN (PRD §59, phased)
@@ -293,13 +505,15 @@ No code changes.
 Validate against existing architecture: confirmed — fits `turnApp` lazy-singleton pattern, Compose-only, DataStore, Firebase stack, manual DI. **No new architecture introduced.**
 
 ### Phase 3 — Core implementation
-1. Add dependencies: Google Mobile Ads SDK, Firebase Remote Config, UMP consent SDK. Update `app/build.gradle.kts` + version catalog if present.
-2. `core/`: `AdType`, `AdPlacement` (B.5), `AdRequest`, `AdResult`, `AdLoadResult`, `AdConfiguration`, `AdFailureReason`, `AdEligibilityReason`, `AdProvider` interface (B.3/PRD §5).
-3. `registry/AdProviderRegistry`, `orchestrator/AdOrchestrator`, `placement/AdPlacementResolver`, `eligibility/AdEligibilityChecker`, `frequency/AdFrequencyController`, `session/AdSessionManager`, `preload/AdPreloadManager`, `cache/AdCache`, `reward/RewardTransactionManager`.
-4. `remoteconfig/AdRemoteConfig` + `DefaultAdConfig` (B.8).
-5. `entitlement/EntitlementRepository` stub (B.9).
-6. `AdsManager` facade; wire onto `TurnApplication.adsManager` (lazy).
-7. Async init from `TurnApplication.onCreate` via `applicationScope` (B.12).
+1. Add dependencies (B.24.1): Google Mobile Ads SDK, Firebase Remote Config, UMP consent SDK — directly in `app/build.gradle.kts` (no version catalog exists).
+2. Add AdMob App ID to manifest via `manifestPlaceholders` per build type (B.24.2).
+3. Add ProGuard/R8 keep rules to `app/proguard-rules.pro` (B.24.3).
+4. `core/`: `AdType`, `AdPlacement` (B.5), `AdRequest`, `AdResult`, `AdLoadResult`, `AdConfiguration`, `AdFailureReason`, `AdEligibilityReason`, `AdProvider` interface (B.3/PRD §5).
+5. `registry/AdProviderRegistry`, `orchestrator/AdOrchestrator`, `placement/AdPlacementResolver`, `eligibility/AdEligibilityChecker`, `frequency/AdFrequencyController`, `session/AdSessionManager`, `preload/AdPreloadManager`, `cache/AdCache`, `reward/RewardTransactionManager`.
+6. `remoteconfig/AdRemoteConfig` + `DefaultAdConfig` (B.8).
+7. `entitlement/EntitlementRepository` stub (B.9).
+8. `AdsManager` facade; wire onto `TurnApplication.adsManager` (lazy).
+9. Async init from `TurnApplication.onCreate` via `applicationScope` (B.12).
 
 ### Phase 4 — Providers
 1. `providers/admob/AdMobProvider` implementing `AdProvider` (banner/interstitial/rewarded/native/app-open).
@@ -333,7 +547,35 @@ Priority order: **Rewarded → Interstitial at natural breaks → non-intrusive 
 - Run: `./gradlew test`, `./gradlew connectedCheck` (where available), `./gradlew detekt ktlintCheck`, `./gradlew assembleDebug`, `./gradlew assembleRelease`.
 
 ### Phase 10 — Final audit (PRD §60 checklist)
-Verify every box: multi-provider support, provider abstraction, no scattered SDK calls, rewarded opt-in, idempotent rewards, interstitial frequency capped, cooldowns, premium protected, consent handled, graceful failure, offline behavior, lifecycle handled, no leaks, test IDs, analytics, revenue tracking, remote config, kill switch, debug diagnostics, documentation, unit tests pass, UI tests pass, release build succeeds.
+Verify every box:
+- [ ] Multiple providers supported
+- [ ] Provider abstraction exists
+- [ ] No SDK calls scattered across app
+- [ ] Rewarded ads are opt-in
+- [ ] Rewards are idempotent
+- [ ] Interstitial frequency capped
+- [ ] Cooldowns implemented
+- [ ] Premium users protected
+- [ ] Consent handled (UMP)
+- [ ] Ads fail gracefully
+- [ ] Offline behavior works
+- [ ] Lifecycle handled
+- [ ] No memory leaks
+- [ ] Test IDs configured (B.24.4)
+- [ ] Analytics implemented
+- [ ] Revenue tracking implemented
+- [ ] Remote configuration supported
+- [ ] Global kill switch supported
+- [ ] Debug diagnostics available
+- [ ] Documentation written (D.4)
+- [ ] Unit tests pass
+- [ ] UI tests pass
+- [ ] Release build succeeds (with ProGuard/R8 rules, B.24.3)
+- [ ] AdMob App ID in manifest (B.24.2)
+- [ ] Play Console Data Safety form updated (B.25.1)
+- [ ] Privacy policy updated and live (B.25.2)
+- [ ] IARC content rating re-run (B.25.3)
+- [ ] Child-directed treatment decision made (D.3 #4)
 
 ---
 
@@ -365,3 +607,42 @@ Verify every box: multi-provider support, provider abstraction, no scattered SDK
 ### D.4 Documentation to ship with the code (PRD §57)
 - `docs/ADS_ARCHITECTURE.md`: how to add a provider (implement `AdProvider` → register → config → test IDs → analytics mapping → test fallback), how to add a placement, where frequency config lives.
 - Update `docs/BACKEND_TRACKER.md` with Firebase Remote Config + UMP tasks.
+- Update `privacy-policy.html` with advertising section (B.25.2).
+
+### D.5 Implementation rules compliance checklist (PRD §58)
+**MUST:**
+- [x] Inspect before modifying (Part A audit complete)
+- [x] Preserve existing architecture (`turnApp` lazy singletons, Compose-only, DataStore, manual DI)
+- [ ] Use Kotlin best practices (coroutines, Flow, sealed classes)
+- [ ] Respect Android lifecycle (ProcessLifecycleOwner, DisposableEffect)
+- [ ] Avoid memory leaks (no Activity/View/AdView leaks)
+- [ ] Avoid blocking the UI thread (all SDK calls async)
+- [ ] Isolate SDK dependencies (AdMob code stays in `providers/admob/`)
+- [ ] Centralize ad logic (single `AdsManager` facade)
+- [ ] Provide graceful fallback (never-block, B.14)
+- [ ] Provide test configurations (B.24.4 test ad unit IDs)
+- [ ] Add meaningful tests (Phase 9)
+- [ ] Document architectural decisions (D.4)
+
+**MUST NOT:**
+- [ ] Scatter ad SDK calls throughout the app
+- [ ] Hard-code frequency logic inside screens
+- [ ] Block navigation waiting for ads
+- [ ] Show ads during gameplay
+- [ ] Grant rewards before validated callbacks
+- [ ] Use production ad IDs in debug builds
+- [ ] Crash on provider failure
+- [ ] Assume network availability
+- [ ] Create fake mediation
+- [ ] Duplicate provider initialization
+- [ ] Create unnecessary abstractions
+- [ ] Rewrite unrelated parts of the application
+
+### D.6 Rewarded interstitial & future formats (PRD §13)
+`AdType.REWARDED_INTERSTITIAL` is included in the `AdType` enum (B.3) for architectural forward-compatibility. It is **not placed** in v1 — the PRD says "do not implement every format just because it exists." If a future placement uses it (e.g. an unskippable rewarded ad at a natural break), it flows through the same `AdsManager.showRewarded(...)` API with a different `AdPlacement`. No architecture change needed.
+
+### D.7 Endless mode coin economy — open question (affects D.3 #2)
+The audit found that `WinOverlay` displays `coinsCollected`/`totalCoins` for **all** modes including Endless (each Endless puzzle has collectible coins). The doc's claim that "Endless has no coin economy mid-run" (D.3 #2) needs verification:
+- If Endless coins accumulate across the run → `DOUBLE_REWARD` may apply to Endless too.
+- If Endless coins are per-puzzle-only (reset each puzzle) → `DOUBLE_REWARD` still makes sense per-puzzle.
+- **Recommendation:** allow `DOUBLE_REWARD` on Endless wins (per-puzzle coin doubling), since the WinOverlay already shows coins. Confirm with product before Phase 6.
