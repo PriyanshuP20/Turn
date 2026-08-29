@@ -28,8 +28,8 @@ android {
         //
         // To release: bump versionCode and versionName together.
         // Play staged rollout: 10% → 50% → 100%, crash-free gate at each stage.
-        versionCode = 1_01_00
-        versionName = "1.1.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     signingConfigs {
