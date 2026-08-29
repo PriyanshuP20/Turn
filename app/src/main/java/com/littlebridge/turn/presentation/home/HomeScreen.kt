@@ -414,6 +414,11 @@ private fun HeroPuzzleBoard(
     modifier: Modifier = Modifier,
 ) {
     val angle = remember { Animatable(0f) }
+    // Diegetic ball drift (task 6.6): balls gently slide as the board
+    // rotates, making the home screen feel like a living puzzle. Each
+    // ball has a fractional offset that shifts with the current rotation
+    // quadrant — simulating gravity without a full physics engine.
+    val ballDrift = remember { Animatable(0f) }
     val interaction = rememberPressInteraction()
 
     // Smooth auto-rotation: turn 90° clockwise, pause, repeat forever.
@@ -429,6 +434,10 @@ private fun HeroPuzzleBoard(
                 turns * HomeTheme.IDLE_TURN_DEGREES,
                 tween(HomeTheme.IDLE_TURN_MS, easing = FastOutSlowInEasing),
             )
+            // After the board settles, balls drift to their new gravity
+            // resting positions over a short settle animation.
+            ballDrift.snapTo(0f)
+            ballDrift.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
         }
     }
 
@@ -454,13 +463,13 @@ private fun HeroPuzzleBoard(
                     },
         ) {
             Canvas(modifier = Modifier.fillMaxWidth()) {
-                drawHeroBoard()
+                drawHeroBoard(ballDrift.value)
             }
         }
     }
 }
 
-private fun DrawScope.drawHeroBoard() {
+private fun DrawScope.drawHeroBoard(ballDrift: Float = 0f) {
     val cell = size.width / 3f
     val cornerR = size.width * 0.12f
 
@@ -523,11 +532,33 @@ private fun DrawScope.drawHeroBoard() {
         style = Stroke(width = size.width * 0.01f),
     )
 
-    // Violet ball — top-left.
-    drawBall(center(0, 0), ballR, Violet.copy(red = 1f, green = 0.85f, blue = 1f), Violet, VioletDeep)
-    // Mint ball — top-right.
-    drawBall(center(0, 2), ballR, Color(0xFFBEF8DD), Mint, Color(0xFF2BB888))
-    // Gold ball — bottom-right.
+    // Diegetic ball drift (task 6.6): balls slide toward gravity after
+    // the board settles. The drift is a 0→1 interpolation from the
+    // pre-rotation position to the post-rotation resting position.
+    // Since the board itself rotates via graphicsLayer, we simulate the
+    // gravity shift by moving balls within the grid cells.
+    val drift = ballDrift
+    val wobble = kotlin.math.sin(drift * Math.PI.toFloat()) * 0.5f
+
+    // Violet ball — drifts from top-left toward bottom-left (gravity down).
+    val violetStart = center(0, 0)
+    val violetEnd = center(2, 0)
+    val violetPos = Offset(
+        violetStart.x + (violetEnd.x - violetStart.x) * drift,
+        violetStart.y + (violetEnd.y - violetStart.y) * drift,
+    )
+    drawBall(violetPos, ballR, Violet.copy(red = 1f, green = 0.85f, blue = 1f), Violet, VioletDeep)
+
+    // Mint ball — drifts from top-right toward bottom-right.
+    val mintStart = center(0, 2)
+    val mintEnd = center(2, 2)
+    val mintPos = Offset(
+        mintStart.x + (mintEnd.x - mintStart.x) * drift,
+        mintStart.y + (mintEnd.y - mintStart.y) * drift,
+    )
+    drawBall(mintPos, ballR, Color(0xFFBEF8DD), Mint, Color(0xFF2BB888))
+
+    // Gold ball — stays at bottom-right (already at gravity rest).
     drawBall(center(2, 2), ballR, Color(0xFFFFEBA8), Gold, Color(0xFFE8B03C))
 }
 

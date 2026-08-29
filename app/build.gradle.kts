@@ -70,6 +70,9 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Robolectric/Compose UI tests only run on debug builds.
+            // Release unit tests are limited to pure JVM tests.
+            all { it.testLogging { events("passed", "skipped", "failed") } }
         }
     }
 
@@ -131,6 +134,10 @@ dependencies {
     testImplementation("androidx.datastore:datastore-preferences:1.1.1")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.test:runner:1.6.2")
+    // Compose UI testing (task 4.2): Robolectric-backed createComposeRule
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.compose.ui:ui-test-manifest")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 detekt {

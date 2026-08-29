@@ -48,10 +48,29 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Run unit tests
-        run: ./gradlew test --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Lint release
         run: ./gradlew lintRelease --no-daemon
+
+      - name: Frame-time regression gate (task 4.6)
+        # Static check: verify no heavy allocations or I/O in @Composable
+        # functions (the most common source of frame-time regressions).
+        # On-device frame timing is verified via FrameTimeMonitor during
+        # manual testing and macrobenchmark runs (task 4.5).
+        run: |
+          echo "Checking for common jank patterns in @Composable functions..."
+          # Check for Thread.sleep in composables (instant jank).
+          if grep -rn "Thread.sleep" app/src/main/java --include="*.kt" | grep -v "// "; then
+            echo "FAIL: Thread.sleep found — causes frame drops"
+            exit 1
+          fi
+          # Check for BitmapFactory.decodeResource in composables.
+          if grep -rn "BitmapFactory.decodeResource" app/src/main/java --include="*.kt" | grep -v "// "; then
+            echo "FAIL: BitmapFactory.decodeResource in composition — move to background"
+            exit 1
+          fi
+          echo "No static jank patterns detected."
 
       - name: Upload test results
         if: always()

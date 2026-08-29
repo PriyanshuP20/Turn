@@ -68,6 +68,7 @@ import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
 import com.littlebridge.turn.data.notifications.DailyReminderScheduler
+import com.littlebridge.turn.data.notifications.WeeklyRecapScheduler
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
@@ -236,8 +237,10 @@ fun SettingsScreen(
                                 viewModel.setDailyReminders(checked)
                                 if (checked) {
                                     DailyReminderScheduler.enable(context)
+                                    WeeklyRecapScheduler.enable(context)
                                 } else {
                                     DailyReminderScheduler.disable(context)
+                                    WeeklyRecapScheduler.disable(context)
                                 }
                             },
                         )
