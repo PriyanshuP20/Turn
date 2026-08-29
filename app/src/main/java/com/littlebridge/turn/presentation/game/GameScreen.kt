@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -299,6 +300,18 @@ fun GameScreen(
                 when (state.status) {
                     GameStatus.WON -> {
                         soundManager.win()
+                        // Task 2.7: star + perfect sounds layered on win.
+                        if (state.isPerfectRun) {
+                            scope.launch {
+                                delay(300)
+                                soundManager.perfect()
+                            }
+                        } else if (state.earnedStars > 0) {
+                            scope.launch {
+                                delay(200)
+                                soundManager.star()
+                            }
+                        }
                         if (hapticsEnabled) gameHaptics.success()
                     }
                     GameStatus.FAILED -> {
@@ -530,6 +543,14 @@ fun GameScreen(
         }
     }
 
+    // Task 2.7: coin collection SFX — fires when collectedCoins grows.
+    var lastCoinCount by remember { mutableStateOf(0) }
+    LaunchedEffect(state.collectedCoins) {
+        val count = state.collectedCoins.size
+        if (count > lastCoinCount) soundManager.coin()
+        lastCoinCount = count
+    }
+
     // Replay player: reset then apply each recorded turn with settle pauses.
     LaunchedEffect(replayMoves) {
         val moves = replayMoves ?: return@LaunchedEffect
@@ -589,6 +610,7 @@ fun GameScreen(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .widthIn(max = 600.dp)
                                 .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -824,7 +846,13 @@ fun GameScreen(
                                     if (hapticsEnabled) gameHaptics.lock()
                                 },
                                 onBallImpact = { panX, strength ->
-                                    soundManager.collision(panX, strength)
+                                    // Task 2.7: play bounce SFX for bounce waypoints,
+                                    // collision SFX for normal impacts.
+                                    if (state.bouncePaths.isNotEmpty()) {
+                                        soundManager.bounce(panX, strength)
+                                    } else {
+                                        soundManager.collision(panX, strength)
+                                    }
                                     if (hapticsEnabled) gameHaptics.collision(strength)
                                 },
                                 onCellTick = { panX -> soundManager.rollTick(panX) },
@@ -858,6 +886,7 @@ fun GameScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
+                                        .widthIn(max = 600.dp)
                                         .padding(horizontal = 20.dp)
                                         .pointerInput(Unit) {
                                             // STABLE detector for the screen's whole
@@ -1207,6 +1236,7 @@ fun GameScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
+                                        .widthIn(max = 600.dp)
                                         .padding(horizontal = 28.dp)
                                         .padding(bottom = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1508,10 +1538,11 @@ fun GameScreen(
 // gravity wake + the longest possible ball travel + bounce. Win/fail
 // overlays stay hidden until this clears so the animation is never
 // interrupted mid-flight (doc: "Let the player see their success").
-private const val SETTLE_DURATION_MS =
-    GameMotion.ROTATE_RESISTANCE_MS + GameMotion.BOARD_ROTATION_MS +
-        GameMotion.GRAVITY_WAKE_PAUSE_MS + GameMotion.MAX_BALL_TRAVEL_MS +
-        GameMotion.BALL_BOUNCE_MS + 120L
+private val SETTLE_DURATION_MS: Long
+    get() =
+        GameMotion.ROTATE_RESISTANCE_MS + GameMotion.BOARD_ROTATION_MS +
+            GameMotion.GRAVITY_WAKE_PAUSE_MS + GameMotion.MAX_BALL_TRAVEL_MS +
+            GameMotion.BALL_BOUNCE_MS + 120L
 
 private fun showRotateHint(
     state: GameUiState,

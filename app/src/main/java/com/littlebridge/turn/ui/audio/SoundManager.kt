@@ -58,6 +58,15 @@ class SoundManager(
     private var winId: Int = 0
     private var failId: Int = 0
     private var toggleId: Int = 0
+    // Expanded vocabulary (task 2.7): coin, door, switch, ice, bounce,
+    // star, perfect — 7 new samples for richer gameplay feedback.
+    private var coinId: Int = 0
+    private var doorId: Int = 0
+    private var switchId: Int = 0
+    private var iceId: Int = 0
+    private var bounceId: Int = 0
+    private var starId: Int = 0
+    private var perfectId: Int = 0
 
     private val audioManager: AudioManager =
         applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -93,6 +102,14 @@ class SoundManager(
         winId = soundPool.load(context, R.raw.snd_win, 1)
         failId = soundPool.load(context, R.raw.snd_fail, 1)
         toggleId = soundPool.load(context, R.raw.snd_toggle, 1)
+        // Task 2.7 — expanded SFX vocabulary.
+        coinId = soundPool.load(context, R.raw.snd_coin, 1)
+        doorId = soundPool.load(context, R.raw.snd_door, 1)
+        switchId = soundPool.load(context, R.raw.snd_switch, 1)
+        iceId = soundPool.load(context, R.raw.snd_ice, 1)
+        bounceId = soundPool.load(context, R.raw.snd_bounce, 1)
+        starId = soundPool.load(context, R.raw.snd_star, 1)
+        perfectId = soundPool.load(context, R.raw.snd_perfect, 1)
 
         soundEnabled
             .onEach { enabled = it }
@@ -173,6 +190,32 @@ class SoundManager(
 
     /** Settings switch flipped on. */
     fun toggle() = play(toggleId, volume = 0.7f)
+
+    // ── Task 2.7: expanded SFX vocabulary ──────────────────────────
+
+    /** Coin collected (doc #6: collectibles). */
+    fun coin(panX: Float = 0f) = play(coinId, volume = 0.6f, panX = panX)
+
+    /** Door opened by a switch (doc: "Switches & Doors"). */
+    fun door(panX: Float = 0f) = play(doorId, volume = 0.7f, panX = panX)
+
+    /** Switch tile activated/deactivated. */
+    fun switchActivate(panX: Float = 0f) = play(switchId, volume = 0.6f, panX = panX)
+
+    /** Ball sliding on ice (doc: "Ice"). */
+    fun iceSlide(panX: Float = 0f) = play(iceId, volume = 0.4f, panX = panX)
+
+    /** Ball bouncing off a wall (doc #2: bounce). */
+    fun bounce(panX: Float = 0f, strength: Float = 0.5f) {
+        val v = (0.3f + 0.4f * strength.coerceIn(0f, 1f))
+        play(bounceId, volume = v, rate = 0.9f + 0.2f * strength, panX = panX)
+    }
+
+    /** Star earned on level complete (1-3 stars). */
+    fun star() = play(starId, volume = 0.7f)
+
+    /** Perfect run — all stars + all coins + no undo. */
+    fun perfect() = play(perfectId, volume = 0.85f)
 
     private fun play(
         soundId: Int,

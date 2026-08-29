@@ -1,9 +1,11 @@
 package com.littlebridge.turn.ui.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -18,25 +20,31 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 
 /**
  * Deep midnight-indigo backdrop with two almost imperceptible ambient glows
  * drifting over 15-20s (doc §42 "Background"). Every screen composes this.
  * Unlockable world themes recolor the gradient (doc: "Board Collectibles").
  *
- * Perf (task 1.2): the glows are pre-rendered once into small bitmaps and
- * translated per frame. Previously a Paint and two RadialGradient shaders
- * were allocated on EVERY frame of EVERY screen; now steady-state drawing
- * allocates nothing — only two cached-RectF bitmap blits.
+ * Perf (task 1.2): the glows are pre-rendered once into small bitmaps.
+ * Previously a Paint and two RadialGradient shaders were allocated on EVERY
+ * frame of EVERY screen.
  *
  * Perf (task 1.5): the drift is driven by a manual frame loop that request-
  * suspends entirely while the app is not RESUMED — zero animation work or
- * redraws when backgrounded (the old rememberInfiniteTransition kept ticking
- * at 60/120Hz forever).
+ * redraws when backgrounded.
+ *
+ * Perf (task 1.6): the glows are rendered as static `Image` composables with
+ * `graphicsLayer` translation. The drift values are read inside the
+ * `graphicsLayer` block (draw-phase), so the GPU moves the compositing layer
+ * without any Canvas redraw — the background Canvas draws the gradient once
+ * and never invalidates again.
  */
 @Composable
 fun TurnBackground(
@@ -44,18 +52,14 @@ fun TurnBackground(
     content: @Composable () -> Unit,
 ) {
     val theme = LocalBackgroundTheme.current
-    // World-theme tokens (task 2.3) — midnight/aurora/sunset all read from
-    // the single source of truth in Color.kt.
     val colors = worldThemeColors(theme)
     val topColor = colors.top
     val glowA = colors.glowA
     val glowB = colors.glowB
 
     val reducedMotion = LocalReducedMotion.current
-
-    // Lifecycle-aware drift (perf task 1.5): when the app leaves RESUMED the
-    // driver loop suspends, so the background stops requesting frames.
     val resumed = rememberAppResumed()
+    val density = LocalDensity.current
 
     val driftA =
         rememberDrift(
@@ -76,56 +80,83 @@ fun TurnBackground(
             resumed = resumed,
         )
 
-    // One-time cached draw resources — rebuilt only on theme or size change.
+    // One-time cached gradient — rebuilt only on theme change.
     val backgroundBrush =
         remember(topColor, colors.bottom) {
             Brush.verticalGradient(colors = listOf(topColor, colors.bottom))
         }
-    val glowPaint =
-        remember {
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                isFilterBitmap = true
-            }
-        }
-    val dstA = remember { android.graphics.RectF() }
-    val dstB = remember { android.graphics.RectF() }
+
+    // Track canvas size for glow positioning.
     var canvasWidth by remember { mutableIntStateOf(0) }
+    var canvasHeight by remember { mutableIntStateOf(0) }
+
     // Glows rendered at 1/4 resolution — a soft blur upscales losslessly,
     // and quarter-res bitmaps cost ~16x less memory than full-res.
     val glowABitmap = remember(canvasWidth, glowA) { buildGlowBitmap(canvasWidth, glowA) }
     val glowBBitmap = remember(canvasWidth, glowB) { buildGlowBitmap(canvasWidth, glowB) }
 
+    // Pre-compute glow display sizes in dp for the Image composables.
+    val glowASizeDp = remember(canvasWidth, density) {
+        if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.5f).toDp() }
+    }
+    val glowBSizeDp = remember(canvasWidth, density) {
+        if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.3f).toDp() }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
+        // Background gradient — static Canvas, draws once and never
+        // redraws for drift (no drift state reads inside it).
         Canvas(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .onSizeChanged { canvasWidth = it.width },
+                    .onSizeChanged {
+                        canvasWidth = it.width
+                        canvasHeight = it.height
+                    },
         ) {
             drawRect(brush = backgroundBrush)
-
-            drawIntoCanvas { canvas ->
-                val native = canvas.nativeCanvas
-                val w = size.width
-                val h = size.height
-                // Soft glow, upper area.
-                glowABitmap?.let { bmp ->
-                    val r = w * 0.75f
-                    val cx = w * (0.28f + driftA)
-                    val cy = h * 0.18f
-                    dstA.set(cx - r, cy - r, cx + r, cy + r)
-                    native.drawBitmap(bmp, null, dstA, glowPaint)
-                }
-                // Soft glow, lower area.
-                glowBBitmap?.let { bmp ->
-                    val r = w * 0.65f
-                    val cx = w * (0.78f + (driftB - 1f))
-                    val cy = h * 0.86f
-                    dstB.set(cx - r, cy - r, cx + r, cy + r)
-                    native.drawBitmap(bmp, null, dstB, glowPaint)
-                }
-            }
         }
+
+        // Glow A — static bitmap, GPU-translated via graphicsLayer.
+        // The drift read inside graphicsLayer is a draw-phase operation:
+        // the compositing layer moves on the GPU without invalidating
+        // the background Canvas.
+        if (glowABitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+            val glowSizePx = canvasWidth * 1.5f
+            Image(
+                bitmap = glowABitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(glowASizeDp)
+                        .graphicsLayer {
+                            val cx = canvasWidth * (0.28f + driftA)
+                            val cy = canvasHeight * 0.18f
+                            translationX = cx - glowSizePx / 2f
+                            translationY = cy - glowSizePx / 2f
+                        },
+            )
+        }
+
+        // Glow B — static bitmap, GPU-translated via graphicsLayer.
+        if (glowBBitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+            val glowSizePx = canvasWidth * 1.3f
+            Image(
+                bitmap = glowBBitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(glowBSizeDp)
+                        .graphicsLayer {
+                            val cx = canvasWidth * (0.78f + (driftB - 1f))
+                            val cy = canvasHeight * 0.86f
+                            translationX = cx - glowSizePx / 2f
+                            translationY = cy - glowSizePx / 2f
+                        },
+            )
+        }
+
         Box(
             modifier =
                 Modifier

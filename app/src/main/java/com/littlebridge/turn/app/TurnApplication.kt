@@ -13,6 +13,7 @@ import com.littlebridge.turn.data.daily.LeaderboardRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.sync.CloudSyncRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
+import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.audio.SoundManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,16 @@ class TurnApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Per-device animation calibration (task 2.8): scale animation
+        // durations based on display refresh rate and device capability.
+        @Suppress("DEPRECATION")
+        val refreshRate =
+            (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
+                .defaultDisplay?.refreshRate ?: 60f
+        val isLowEnd =
+            (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
+        GameMotion.configureForDevice(refreshRate = refreshRate, isLowEnd = isLowEnd)
 
         // Notification channel for daily reminders (task 5.1).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
