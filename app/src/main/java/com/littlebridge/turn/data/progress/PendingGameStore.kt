@@ -35,6 +35,7 @@ class PendingGameStore(private val context: Context) {
         val difficulty = intPreferencesKey("endless_difficulty")
         val seedCode = stringPreferencesKey("seed_code")
         val sandbox = booleanPreferencesKey("sandbox")
+        val stackedChallenges = stringPreferencesKey("stacked_challenges")
     }
 
     /** The restored payload, or null if nothing was pending/saved. */
@@ -53,6 +54,12 @@ class PendingGameStore(private val context: Context) {
                 endlessDifficulty = prefs[Keys.difficulty] ?: 1,
                 seedCode = prefs[Keys.seedCode],
                 sandbox = prefs[Keys.sandbox] ?: false,
+                stackedChallenges =
+                    prefs[Keys.stackedChallenges]?.split(",")
+                        ?.mapNotNull { name ->
+                            Challenge.entries.firstOrNull { it.name == name }
+                        }
+                        ?: emptyList(),
             )
         }
 
@@ -79,6 +86,12 @@ class PendingGameStore(private val context: Context) {
                 prefs[Keys.seedCode] = snapshot.seedCode
             }
             prefs[Keys.sandbox] = snapshot.sandbox
+            // Task 6.4: persist stacked challenges for endless mode.
+            if (snapshot.stackedChallenges.isEmpty()) {
+                prefs.remove(Keys.stackedChallenges)
+            } else {
+                prefs[Keys.stackedChallenges] = snapshot.stackedChallenges.joinToString(",") { it.name }
+            }
         }
     }
 

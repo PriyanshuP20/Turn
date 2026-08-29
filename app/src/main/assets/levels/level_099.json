@@ -1,0 +1,23 @@
+{
+  "id": "level_099",
+  "version": 1,
+  "name": "Nexus III",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.S.D.#",
+    "#.....#",
+    "#.....#",
+    "#.D.S.#",
+    "#...Rr#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 8,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

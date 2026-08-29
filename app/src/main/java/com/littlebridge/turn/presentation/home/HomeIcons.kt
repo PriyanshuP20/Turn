@@ -29,6 +29,7 @@ enum class HomeIconKind {
     SETTINGS,
     STAR,
     ARROW,
+    COMMUNITY,
 }
 
 @Composable
@@ -53,6 +54,7 @@ fun HomeIcon(
             HomeIconKind.SETTINGS -> drawSettings(s, tint, stroke)
             HomeIconKind.STAR -> drawStar(s, tint, stroke)
             HomeIconKind.ARROW -> drawArrow(s, tint, stroke)
+            HomeIconKind.COMMUNITY -> drawStar(s, tint, stroke) // reuse star for community
         }
     }
 }

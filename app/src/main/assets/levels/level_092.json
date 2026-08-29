@@ -1,0 +1,25 @@
+{
+  "id": "level_092",
+  "version": 1,
+  "name": "Echo I",
+  "rows": 9,
+  "columns": 9,
+  "tiles": [
+    "#########",
+    "#.IOI.#",
+    "#.S.D.S.#",
+    "#.O...O.#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.....Rr#",
+    "#########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 15,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

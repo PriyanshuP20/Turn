@@ -49,9 +49,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Endless mode intro (doc: "Endless / Infinite Mode"): generated puzzles
- * that get harder the longer the run lasts.
+ * Stacking modifiers for endless mode (task 6.4): modifiers accumulate
+ * as the run progresses. Every 3rd level adds a new modifier on top of
+ * the existing ones — by level 15, all 5 modifiers are active at once.
  */
+fun endlessStackedModifiers(level: Int): List<Challenge> {
+    val mods = mutableListOf<Challenge>()
+    if (level >= 3) mods.add(Challenge.FOG)
+    if (level >= 6) mods.add(Challenge.BLIND)
+    if (level >= 9) mods.add(Challenge.MIRROR)
+    if (level >= 12) mods.add(Challenge.HIDDEN_WALLS)
+    if (level >= 15) mods.add(Challenge.MEMORY)
+    return mods
+}
+
+/** Primary modifier (first in the stack) for display purposes. */
+fun endlessModifierFor(level: Int): Challenge? = endlessStackedModifiers(level).firstOrNull()
 @Composable
 fun EndlessScreen(
     onPlayClick: () -> Unit,
@@ -81,9 +94,11 @@ fun EndlessScreen(
                 }
             if (level != null) {
                 PendingGame.level = level.copy(id = "endless")
-                // Stacking modifiers + biome progression (doc #11):
-                // every 3rd level adds a modifier; biome name changes by tier.
-                PendingGame.challenge = endlessModifierFor(difficulty)
+                // Stacking modifiers + biome progression (task 6.4):
+                // modifiers accumulate every 3rd level; biome changes by tier.
+                val stacked = endlessStackedModifiers(difficulty)
+                PendingGame.challenge = stacked.firstOrNull()
+                PendingGame.stackedChallenges = stacked
                 PendingGame.seedCode = SeedCodec.encode(seed)
                 onPlayClick()
             } else {
@@ -159,12 +174,12 @@ fun EndlessScreen(
                 textAlign = TextAlign.Center,
             )
 
-            // Show active modifier for the next level (doc #11).
-            val nextMod = endlessModifierFor(bestRun + 1)
-            if (nextMod != null) {
+            // Show all active stacked modifiers for the next level (task 6.4).
+            val stackedMods = endlessStackedModifiers(bestRun + 1)
+            if (stackedMods.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.endless_next_modifier, nextMod.label),
+                    text = stringResource(R.string.endless_next_modifier, stackedMods.joinToString(" + ") { it.label }),
                     style = MaterialTheme.typography.labelMedium,
                     color = Coral,
                 )
@@ -284,17 +299,6 @@ fun EndlessScreen(
         }
     }
 }
-
-/** Stacking modifiers for endless mode (doc #11): every 3rd level adds one. */
-private fun endlessModifierFor(level: Int): Challenge? =
-    when {
-        level >= 15 -> Challenge.MEMORY
-        level >= 12 -> Challenge.HIDDEN_WALLS
-        level >= 9 -> Challenge.MIRROR
-        level >= 6 -> Challenge.BLIND
-        level >= 3 -> Challenge.FOG
-        else -> null
-    }
 
 /** Biome progression names (doc #11): themed tiers as the run continues. */
 private fun endlessBiomeName(level: Int): Int? =

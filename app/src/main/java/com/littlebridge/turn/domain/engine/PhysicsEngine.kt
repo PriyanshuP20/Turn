@@ -135,12 +135,36 @@ class PhysicsEngine {
                 state.board.tileAt(ball.position)?.type == TileType.SWITCH
             }
 
+        // Task 6.7: MAGNET — pull each ball one cell toward the nearest
+        // magnet before gravity acts.  Only one cell per step so the pull
+        // is gentle and doesn't override gravity entirely.
+        val magnetPositions = findAllTiles(state.board, TileType.MAGNET)
+        val magnetAdjustedBalls =
+            if (magnetPositions.isNotEmpty()) {
+                balls.associate { ball ->
+                    val nearest = magnetPositions.minBy { it.distanceTo(ball.position) }
+                    val pulled = pullToward(ball.position, nearest)
+                    // Only pull if the destination is passable and unoccupied.
+                    if (pulled != ball.position &&
+                        isPassable(pulled, state.board, state.objects, ball.id, state.rotation, switchesActive) == PassableResult.OPEN
+                    ) {
+                        ball.id to pulled
+                    } else {
+                        ball.id to ball.position
+                    }
+                }
+            } else {
+                balls.associate { it.id to it.position }
+            }
+
         val desiredMovements = mutableMapOf<String, Position>()
         val newBouncePaths = mutableMapOf<String, List<Position>>()
         for (ball in balls) {
+            // Use the magnet-adjusted position as the starting point for gravity.
+            val adjustedBall = ball.copy(position = magnetAdjustedBalls[ball.id] ?: ball.position)
             val path =
                 calculateBouncePath(
-                    ball,
+                    adjustedBall,
                     gravity,
                     state.board,
                     state.objects,
@@ -170,7 +194,18 @@ class PhysicsEngine {
         val newObjects =
             state.objects.mapNotNull { obj ->
                 if (obj is Ball && obj.id in desiredMovements) {
-                    val newPos = desiredMovements.getValue(obj.id)
+                    var newPos = desiredMovements.getValue(obj.id)
+                    // Task 6.7: PORTAL — if the ball lands on a portal tile,
+                    // teleport it to the matching portal exit (the other
+                    // portal tile on the board).
+                    val tileAtNew = state.board.tileAt(newPos)?.type
+                    if (tileAtNew == TileType.PORTAL) {
+                        val portals = findAllTiles(state.board, TileType.PORTAL)
+                        val exit = portals.firstOrNull { it != newPos }
+                        if (exit != null) {
+                            newPos = exit
+                        }
+                    }
                     if (state.board.tileAt(newPos)?.type == TileType.HOLE) {
                         fellIntoHole = true
                         null
@@ -226,6 +261,10 @@ class PhysicsEngine {
             TileType.HOLE -> PassableResult.HOLE
             // Coins are passable — balls collect them by passing through (doc #6).
             TileType.COIN -> PassableResult.OPEN
+            // Task 6.7: portals, magnets, and wind are passable terrain.
+            TileType.PORTAL -> PassableResult.OPEN
+            TileType.MAGNET -> PassableResult.OPEN
+            TileType.WIND -> PassableResult.OPEN
             else -> {
                 val blockedByObject = objects.any { it.position == next && it.id != ballId }
                 if (blockedByObject) PassableResult.BLOCKED else PassableResult.OPEN
@@ -399,6 +438,32 @@ class PhysicsEngine {
             bounce,
             switchesActive,
         ).finalPosition
+    }
+
+    /** Task 6.7: Find all tiles of a given type on the board. */
+    private fun findAllTiles(board: Board, type: TileType): List<Position> {
+        val result = mutableListOf<Position>()
+        for (row in 0 until board.rows) {
+            for (col in 0 until board.columns) {
+                val tile = board.tileAt(Position(row, col))
+                if (tile?.type == type) {
+                    result.add(Position(row, col))
+                }
+            }
+        }
+        return result
+    }
+
+    /** Task 6.7: Pull a position one cell toward a target position. */
+    private fun pullToward(from: Position, to: Position): Position {
+        val dRow = (to.row - from.row).coerceIn(-1, 1)
+        val dCol = (to.column - from.column).coerceIn(-1, 1)
+        // Prefer the axis with the larger distance.
+        return if (kotlin.math.abs(to.row - from.row) >= kotlin.math.abs(to.column - from.column)) {
+            Position(from.row + dRow, from.column)
+        } else {
+            Position(from.row, from.column + dCol)
+        }
     }
 
     companion object {

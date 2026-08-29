@@ -65,6 +65,25 @@ class LevelParserTest {
     }
 
     @Test
+    fun `parses portal magnet and wind tiles`() {
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#######",
+                    "#R.P.#",
+                    "#.M.W#",
+                    "#.r..#",
+                    "#######",
+                ),
+            )
+
+        val board = parsed.board
+        assertEquals(TileType.PORTAL, board.tileAt(1, 3)?.type)
+        assertEquals(TileType.MAGNET, board.tileAt(2, 2)?.type)
+        assertEquals(TileType.WIND, board.tileAt(2, 4)?.type)
+    }
+
+    @Test
     fun `parseToGameState starts at rotation zero and playing`() {
         val state = LevelParser.parseToGameState("level_001", listOf("#R#", "#r#"))
 

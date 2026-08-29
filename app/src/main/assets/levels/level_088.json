@@ -1,0 +1,25 @@
+{
+  "id": "level_088",
+  "version": 1,
+  "name": "Prism II",
+  "rows": 9,
+  "columns": 9,
+  "tiles": [
+    "#########",
+    "#.IIIII.#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.....Rr#",
+    "#########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

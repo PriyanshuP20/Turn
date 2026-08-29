@@ -1,0 +1,23 @@
+{
+  "id": "level_078",
+  "version": 1,
+  "name": "Inferno II",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.III.#",
+    "#.....#",
+    "#.....#",
+    "#.....#",
+    "#...Rr#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

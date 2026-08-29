@@ -77,6 +77,7 @@
     <string name="win_perfect_run">SIN ERRORES</string>
     <string name="win_perfect">PERFECTO</string>
     <string name="win_new_best">NUEVO RÉCORD</string>
+    <string name="rate_difficulty">¿Qué tan difícil fue este nivel?</string>
     <string name="win_next_done">HECHO</string>
     <string name="win_next_puzzle">SIGUIENTE PUZZLE</string>
     <string name="win_next_level">SIGUIENTE NIVEL</string>

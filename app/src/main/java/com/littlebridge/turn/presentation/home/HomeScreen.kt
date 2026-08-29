@@ -107,6 +107,7 @@ fun HomeScreen(
     onEndlessClick: () -> Unit = {},
     onCreateClick: () -> Unit = {},
     onCharactersClick: () -> Unit = {},
+    onCommunityClick: () -> Unit = {},
     viewModel: HomeViewModel =
         viewModel(
             factory =
@@ -196,13 +197,12 @@ fun HomeScreen(
                 val boardSize =
                     (maxWidth * HomeTheme.heroBoardWidthFraction)
                         .coerceIn(HomeTheme.heroBoardMin, HomeTheme.heroBoardMax)
-                HeroPuzzleBoard(
+                HomeBoard(
                     size = boardSize,
                     onClick = {
                         soundManager.tap()
                         onPlayClick()
                     },
-                    reducedMotion = reducedMotion,
                     modifier =
                         Modifier.graphicsLayer {
                             alpha = boardAnim.value
@@ -406,193 +406,6 @@ private fun GameLogo(
  * then turns again in a continuous loop. This communicates "this world
  * rotates" without any separate icon or arrow.
  */
-@Composable
-private fun HeroPuzzleBoard(
-    size: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit,
-    reducedMotion: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val angle = remember { Animatable(0f) }
-    // Diegetic ball drift (task 6.6): balls gently slide as the board
-    // rotates, making the home screen feel like a living puzzle. Each
-    // ball has a fractional offset that shifts with the current rotation
-    // quadrant — simulating gravity without a full physics engine.
-    val ballDrift = remember { Animatable(0f) }
-    val interaction = rememberPressInteraction()
-
-    // Smooth auto-rotation: turn 90° clockwise, pause, repeat forever.
-    // The angle accumulates so the motion is always forward and fluid —
-    // no snap-back, no direction reversal, no jitter.
-    LaunchedEffect(Unit) {
-        if (reducedMotion) return@LaunchedEffect
-        var turns = 0
-        while (true) {
-            delay(HomeTheme.IDLE_PAUSE_MS)
-            turns++
-            angle.animateTo(
-                turns * HomeTheme.IDLE_TURN_DEGREES,
-                tween(HomeTheme.IDLE_TURN_MS, easing = FastOutSlowInEasing),
-            )
-            // After the board settles, balls drift to their new gravity
-            // resting positions over a short settle animation.
-            ballDrift.snapTo(0f)
-            ballDrift.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
-        }
-    }
-
-    Box(
-        modifier =
-            modifier
-                .size(size)
-                .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Rotating board (mirrors the app icon illustration).
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            shadowElevation = 12.dp,
-            modifier =
-                Modifier
-                    .fillMaxWidth(0.72f)
-                    .aspectRatio(1f)
-                    .graphicsLayer {
-                        rotationZ = angle.value
-                        cameraDistance = 14f * density
-                    },
-        ) {
-            Canvas(modifier = Modifier.fillMaxWidth()) {
-                drawHeroBoard(ballDrift.value)
-            }
-        }
-    }
-}
-
-private fun DrawScope.drawHeroBoard(ballDrift: Float = 0f) {
-    val cell = size.width / 3f
-    val cornerR = size.width * 0.12f
-
-    // Board body.
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                colors = listOf(BoardSurface, Color(0xFF20253F)),
-            ),
-        cornerRadius = CornerRadius(cornerR),
-    )
-    // Board outline.
-    drawRoundRect(
-        color = WallBase,
-        cornerRadius = CornerRadius(cornerR),
-        style = Stroke(width = size.width * 0.018f),
-    )
-
-    // 3×3 grid lines.
-    for (i in 1..2) {
-        val pos = cell * i
-        drawLine(
-            color = OutlineSoft,
-            start = Offset(pos, cornerR * 0.6f),
-            end = Offset(pos, size.width - cornerR * 0.6f),
-            strokeWidth = size.width * 0.012f,
-        )
-        drawLine(
-            color = OutlineSoft,
-            start = Offset(cornerR * 0.6f, pos),
-            end = Offset(size.width - cornerR * 0.6f, pos),
-            strokeWidth = size.width * 0.012f,
-        )
-    }
-
-    val ballR = cell * 0.30f
-    val holeR = cell * 0.28f
-
-    fun center(
-        row: Int,
-        col: Int,
-    ) = Offset(cell * (col + 0.5f), cell * (row + 0.5f))
-
-    // Dark hole — bottom-left (row 2, col 0).
-    val holeC = center(2, 0)
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(Color(0xFF02030C), HoleVoid, Color(0xFF10173A)),
-                center = Offset(holeC.x, holeC.y - holeR * 0.15f),
-                radius = holeR * 1.2f,
-            ),
-        radius = holeR,
-        center = holeC,
-    )
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.5f),
-        radius = holeR,
-        center = holeC,
-        style = Stroke(width = size.width * 0.01f),
-    )
-
-    // Diegetic ball drift (task 6.6): balls slide toward gravity after
-    // the board settles. The drift is a 0→1 interpolation from the
-    // pre-rotation position to the post-rotation resting position.
-    // Since the board itself rotates via graphicsLayer, we simulate the
-    // gravity shift by moving balls within the grid cells.
-    val drift = ballDrift
-    val wobble = kotlin.math.sin(drift * Math.PI.toFloat()) * 0.5f
-
-    // Violet ball — drifts from top-left toward bottom-left (gravity down).
-    val violetStart = center(0, 0)
-    val violetEnd = center(2, 0)
-    val violetPos = Offset(
-        violetStart.x + (violetEnd.x - violetStart.x) * drift,
-        violetStart.y + (violetEnd.y - violetStart.y) * drift,
-    )
-    drawBall(violetPos, ballR, Violet.copy(red = 1f, green = 0.85f, blue = 1f), Violet, VioletDeep)
-
-    // Mint ball — drifts from top-right toward bottom-right.
-    val mintStart = center(0, 2)
-    val mintEnd = center(2, 2)
-    val mintPos = Offset(
-        mintStart.x + (mintEnd.x - mintStart.x) * drift,
-        mintStart.y + (mintEnd.y - mintStart.y) * drift,
-    )
-    drawBall(mintPos, ballR, Color(0xFFBEF8DD), Mint, Color(0xFF2BB888))
-
-    // Gold ball — stays at bottom-right (already at gravity rest).
-    drawBall(center(2, 2), ballR, Color(0xFFFFEBA8), Gold, Color(0xFFE8B03C))
-}
-
-/** Glossy ball with radial gradient + specular highlight (matches app icon). */
-private fun DrawScope.drawBall(
-    center: Offset,
-    radius: Float,
-    highlight: Color,
-    mid: Color,
-    deep: Color,
-) {
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(highlight, mid, deep),
-                center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
-                radius = radius * 1.35f,
-            ),
-        radius = radius,
-        center = center,
-    )
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.25f),
-        radius = radius,
-        center = center,
-        style = Stroke(width = radius * 0.06f),
-    )
-    drawCircle(
-        color = Snow.copy(alpha = 0.55f),
-        radius = radius * 0.22f,
-        center = Offset(center.x - radius * 0.38f, center.y - radius * 0.38f),
-    )
-}
-
 // ═══════════════════════════════════════════════════════════════════
 // PRIMARY ACTION + PROGRESS
 // ═══════════════════════════════════════════════════════════════════

@@ -1,0 +1,23 @@
+{
+  "id": "level_072",
+  "version": 1,
+  "name": "Shadow I",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.I.I.#",
+    "#.....#",
+    "#.....#",
+    "#.....#",
+    "#...Rr#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

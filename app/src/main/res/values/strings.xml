@@ -77,6 +77,7 @@
     <string name="win_perfect_run">PERFECT RUN</string>
     <string name="win_perfect">PERFECT</string>
     <string name="win_new_best">NEW BEST</string>
+    <string name="rate_difficulty">How difficult was this level?</string>
     <string name="win_next_done">DONE</string>
     <string name="win_next_puzzle">NEXT PUZZLE</string>
     <string name="win_next_level">NEXT LEVEL</string>

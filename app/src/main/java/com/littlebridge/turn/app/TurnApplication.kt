@@ -39,6 +39,11 @@ class TurnApplication : Application() {
         LeaderboardRepository(authRepository)
     }
 
+    /** Community levels: upload, browse, like (task 5.7). */
+    val communityRepository: com.littlebridge.turn.data.community.CommunityRepository by lazy {
+        com.littlebridge.turn.data.community.CommunityRepository(authRepository)
+    }
+
     /** Tracks whether [soundManager] was ever created, so teardown skips
      *  lazy construction only to immediately release it (task 1.10). */
     var soundManagerInitialized: Boolean = false

@@ -83,6 +83,7 @@ import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
+import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.PendingGameStore
 import com.littlebridge.turn.data.progress.ProgressRepository
@@ -1337,6 +1338,7 @@ fun GameScreen(
                     coinsCollected = state.collectedCoins.size,
                     totalCoins = state.totalCoins,
                     isPerfectRun = state.isPerfectRun,
+                    levelId = state.levelId,
                     nextLabel =
                         when (mode) {
                             GameMode.DAILY -> stringResource(R.string.win_next_done)
@@ -1349,12 +1351,20 @@ fun GameScreen(
                             GameMode.DAILY, GameMode.CUSTOM -> onBackClick()
 
                             GameMode.ENDLESS -> {
-                                PendingGame.endlessDifficulty =
-                                    (PendingGame.endlessDifficulty + 1).coerceAtMost(5)
+                                // Task 6.4: difficulty scales with run count,
+                                // and stacked modifiers accumulate every 3rd level.
+                                val nextRun = endlessSolvedThisRun + 1
+                                val difficulty = (1 + nextRun / 3).coerceAtMost(5)
+                                PendingGame.endlessDifficulty = difficulty
                                 val seed = System.currentTimeMillis()
-                                val level = LevelGenerator().generate(seed, PendingGame.endlessDifficulty)
+                                val level = LevelGenerator().generate(seed, difficulty)
                                 if (level != null) {
                                     PendingGame.level = level.copy(id = "endless")
+                                    // Stack modifiers based on total run count.
+                                    val stacked = endlessStackedModifiers(nextRun)
+                                    PendingGame.challenge = stacked.firstOrNull()
+                                    PendingGame.stackedChallenges = stacked
+                                    challenge = stacked.firstOrNull()
                                     PendingGame.seedCode = SeedCodec.encode(seed)
                                     scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
                                     awaitingSettle = false
@@ -1465,6 +1475,9 @@ fun GameScreen(
                             GameMode.ENDLESS -> {
                                 endlessSolvedThisRun = 0
                                 PendingGame.endlessDifficulty = 1
+                                PendingGame.stackedChallenges = emptyList()
+                                PendingGame.challenge = null
+                                challenge = null
                                 val level =
                                     LevelGenerator().generate(
                                         seed = System.currentTimeMillis(),
@@ -1700,6 +1713,7 @@ private fun WinOverlay(
     totalCoins: Int = 0,
     isPerfectRun: Boolean = false,
     nextLabel: String = stringResource(R.string.win_next_level),
+    levelId: String? = null,
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
     onExperiment: (() -> Unit)? = null,
@@ -1809,6 +1823,12 @@ private fun WinOverlay(
                 }
             }
 
+            // Difficulty rating (task 5.8): let players rate the level.
+            if (levelId != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                LevelDifficultyRating(levelId = levelId)
+            }
+
             Spacer(modifier = Modifier.height(26.dp))
 
             PillButton(
@@ -1840,6 +1860,55 @@ private fun WinOverlay(
                     OverlayLink(stringResource(R.string.win_link_share), onShare)
                 }
             }
+        }
+    }
+}
+
+/**
+ * Difficulty rating widget (task 5.8): 5-dot scale letting players
+ * rate how hard they found the level. Stored locally via
+ * [LevelRatingRepository] and sync-ready for aggregate difficulty.
+ */
+@Composable
+private fun LevelDifficultyRating(levelId: String) {
+    val context = LocalContext.current
+    val ratingRepo = remember { com.littlebridge.turn.data.level.LevelRatingRepository(context) }
+    val currentRating by ratingRepo.getRating(levelId).collectAsState(initial = 0)
+    val scope = rememberCoroutineScope()
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = stringResource(R.string.rate_difficulty),
+            style = MaterialTheme.typography.labelMedium,
+            color = Mist,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (i in 1..5) {
+                val interaction = rememberPressInteraction()
+                val isSelected = i <= currentRating
+                Text(
+                    text = "●",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (isSelected) Violet else Mist.copy(alpha = 0.25f),
+                    modifier =
+                        Modifier
+                            .pressScale(interaction)
+                            .clickable(interactionSource = interaction, indication = null) {
+                                scope.launch {
+                                    ratingRepo.setRating(levelId, i)
+                                }
+                            },
+                )
+            }
+        }
+        if (currentRating > 0) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = com.littlebridge.turn.data.level.difficultyLabel(currentRating),
+                style = MaterialTheme.typography.labelSmall,
+                color = Mist.copy(alpha = 0.7f),
+            )
         }
     }
 }

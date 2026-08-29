@@ -1,0 +1,21 @@
+{
+  "id": "level_062",
+  "version": 1,
+  "name": "Frost I",
+  "rows": 5,
+  "columns": 5,
+  "tiles": [
+    "#####",
+    "#...#",
+    "#...#",
+    "#.Rr#",
+    "#####"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

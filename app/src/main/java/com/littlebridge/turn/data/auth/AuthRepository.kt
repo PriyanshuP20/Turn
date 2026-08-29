@@ -193,4 +193,12 @@ class AuthRepository(private val context: Context) {
             is AuthState.Google -> s.uid
             AuthState.SignedOut -> null
         }
+
+    /** Current display name when signed in, else null. */
+    fun currentDisplayName(): String? =
+        when (val s = _state.value) {
+            is AuthState.Anonymous -> "Player"
+            is AuthState.Google -> s.displayName
+            AuthState.SignedOut -> null
+        }
 }

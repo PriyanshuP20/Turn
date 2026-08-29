@@ -1,0 +1,25 @@
+{
+  "id": "level_089",
+  "version": 1,
+  "name": "Prism III",
+  "rows": 9,
+  "columns": 9,
+  "tiles": [
+    "#########",
+    "#.OOOOO.#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.....Rr#",
+    "#########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 12,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

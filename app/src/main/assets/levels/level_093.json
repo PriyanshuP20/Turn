@@ -1,0 +1,25 @@
+{
+  "id": "level_093",
+  "version": 1,
+  "name": "Echo II",
+  "rows": 9,
+  "columns": 9,
+  "tiles": [
+    "#########",
+    "#.OSO.#",
+    "#.D.I.D.#",
+    "#.O.C.O.#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.....Rr#",
+    "#########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 16,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "level_070",
+  "version": 1,
+  "name": "Crystal IV",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.SSS.#",
+    "#.DDD.#",
+    "#.....#",
+    "#.....#",
+    "#...Rr#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 7,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

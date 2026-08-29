@@ -25,6 +25,10 @@ enum class Challenge(
  * The payload is also snapshotted into [PendingGameStore] on game load so
  * a process-death restore can rebuild it (task 1.9). See [snapshot] /
  * [restore].
+ *
+ * Task 6.4: [stackedChallenges] supports multiple simultaneous modifiers
+ * in endless mode. [challenge] remains the primary (first) modifier for
+ * backward compatibility with daily/custom levels.
  */
 object PendingGame {
     var level: Level? = null
@@ -37,6 +41,9 @@ object PendingGame {
     /** Sandbox/LAB free-play: no win/fail transitions, no recording. */
     var sandbox: Boolean = false
 
+    /** Stacked challenge modifiers (task 6.4): all active simultaneously. */
+    var stackedChallenges: List<Challenge> = emptyList()
+
     fun snapshot(): PendingGameSnapshot =
         PendingGameSnapshot(
             level = level,
@@ -44,6 +51,7 @@ object PendingGame {
             endlessDifficulty = endlessDifficulty,
             seedCode = seedCode,
             sandbox = sandbox,
+            stackedChallenges = stackedChallenges,
         )
 
     /** Re-apply a persisted payload after process death. */
@@ -53,6 +61,7 @@ object PendingGame {
         endlessDifficulty = snapshot.endlessDifficulty
         seedCode = snapshot.seedCode
         sandbox = snapshot.sandbox
+        stackedChallenges = snapshot.stackedChallenges
     }
 }
 
@@ -63,4 +72,5 @@ data class PendingGameSnapshot(
     val endlessDifficulty: Int,
     val seedCode: String?,
     val sandbox: Boolean,
+    val stackedChallenges: List<Challenge> = emptyList(),
 )
