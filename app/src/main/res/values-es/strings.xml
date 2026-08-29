@@ -95,6 +95,11 @@
     <string name="fail_fell_body">La bola cayó en un agujero</string>
     <string name="fail_try_again">INTENTAR DE NUEVO</string>
 
+    <!-- Ads -->
+    <string name="ad_watch_extra_life">VER ANUNCIO PARA VIDA EXTRA</string>
+    <string name="ad_watch_double_coins">Ver anuncio para duplicar monedas</string>
+    <string name="ad_privacy_choices">Opciones de privacidad</string>
+
     <!-- Game: errors -->
     <string name="error_level_load">No se pudo cargar el nivel %1$d</string>
     <string name="error_puzzle_load">No se pudo cargar el puzzle</string>

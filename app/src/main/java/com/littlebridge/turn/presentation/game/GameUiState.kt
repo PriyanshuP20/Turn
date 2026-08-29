@@ -47,6 +47,10 @@ data class GameUiState(
      * animation.  Consumed by the PuzzleBoard renderer.
      */
     val bouncePaths: Map<String, List<Position>> = emptyMap(),
+    /** Whether coins were doubled via rewarded ad (ads feature). */
+    val coinsDoubled: Boolean = false,
+    /** Coins display count (may differ from collectedCoins.size if doubled). */
+    val coinsDisplay: Int = 0,
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

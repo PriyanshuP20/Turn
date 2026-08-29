@@ -24,6 +24,10 @@ sealed interface GameAction {
     data object Undo : GameAction
 
     data object Restart : GameAction
+
+    /** Resume from a failed state (rewarded ad extra life) — same as Restart
+     *  but semantically distinct for analytics and Endless run tracking. */
+    data object Resume : GameAction
 }
 
 class GameViewModel(
@@ -173,6 +177,24 @@ class GameViewModel(
                         )
             }
             is GameAction.Restart -> {
+                val init = initialState ?: return
+                currentState = init
+                moveHistory = emptyList()
+                _uiState.value =
+                    init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+                        .copy(
+                            levelName = ui.levelName,
+                            optimalMoves = ui.optimalMoves,
+                            moveHistory = emptyList(),
+                            hintLevel = 0,
+                            hintText = null,
+                            hintSolution = emptyList(),
+                            highlightedBallId = null,
+                        )
+            }
+            is GameAction.Resume -> {
+                // Extra life (rewarded ad): restart from initial state without
+                // resetting the Endless run counter. Same mechanics as Restart.
                 val init = initialState ?: return
                 currentState = init
                 moveHistory = emptyList()
@@ -369,6 +391,28 @@ class GameViewModel(
                 _uiState.value = _uiState.value.copy(isNewBest = true)
             }
         }
+    }
+
+    /**
+     * Double the collected coins (rewarded ad reward).
+     * Updates the UI state to show doubled coins. The actual coin count
+     * is display-only — this doubles the [GameUiState.collectedCoins] size
+     * for the win overlay display.
+     */
+    fun doubleReward() {
+        val ui = _uiState.value
+        if (ui.status != GameStatus.WON) return
+        val doubled = ui.collectedCoins.size * 2
+        // Mark coins as doubled by updating totalCoins display
+        _uiState.value = ui.copy(
+            totalCoins = ui.totalCoins,
+            collectedCoins = ui.collectedCoins,
+        )
+        // Signal the UI that reward was doubled via a flag
+        _uiState.value = _uiState.value.copy(
+            coinsDoubled = true,
+            coinsDisplay = doubled,
+        )
     }
 
     private fun calculateStars(

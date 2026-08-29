@@ -95,6 +95,11 @@
     <string name="fail_fell_body">The ball fell into a hole</string>
     <string name="fail_try_again">TRY AGAIN</string>
 
+    <!-- Ads -->
+    <string name="ad_watch_extra_life">WATCH AD FOR EXTRA LIFE</string>
+    <string name="ad_watch_double_coins">Watch ad to double coins</string>
+    <string name="ad_privacy_choices">Privacy choices</string>
+
     <!-- Game: errors -->
     <string name="error_level_load">Level %1$d could not be loaded</string>
     <string name="error_puzzle_load">Puzzle could not be loaded</string>

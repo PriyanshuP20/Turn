@@ -56,6 +56,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.ui.AdsBanner
 import com.littlebridge.turn.data.achievement.Achievements
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
@@ -96,6 +98,7 @@ fun StatsScreen(
 ) {
     val context = LocalContext.current
     val soundManager = remember { context.turnApp.soundManager }
+    val adsManager = remember { context.turnApp.adsManager }
     val viewModel: StatsViewModel =
         viewModel(
             factory = rememberStatsViewModelFactory(),
@@ -582,6 +585,10 @@ fun StatsScreen(
             }
 
             Spacer(modifier = Modifier.height(28.dp))
+
+            if (adsManager.canShow(AdPlacement.STATS_BOTTOM)) {
+                AdsBanner(placement = AdPlacement.STATS_BOTTOM)
+            }
         }
     }
 }

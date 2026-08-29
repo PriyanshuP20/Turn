@@ -48,6 +48,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -56,6 +59,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY"
         }
     }
 
@@ -128,6 +132,11 @@ dependencies {
 
     // WorkManager — daily reminder notifications (task 5.1)
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+
+    // Ads — Google Mobile Ads SDK, Firebase Remote Config, UMP consent (ADS_SPEC_PLAN Task 1)
+    implementation("com.google.android.gms:play-services-ads:23.3.0")
+    implementation("com.google.firebase:firebase-config")
+    implementation("com.google.android.ump:user-messaging-platform:3.0.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

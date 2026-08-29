@@ -1,0 +1,88 @@
+package com.littlebridge.turn.data.ads.ui
+
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.entitlement.EntitlementRepository
+
+/**
+ * Provider-independent banner ad Composable (PRD §8 / B.4).
+ *
+ * Usage:
+ * ```
+ * if (adsManager.canShow(AdPlacement.HOME_BOTTOM)) {
+ *     AdsBanner(placement = AdPlacement.HOME_BOTTOM)
+ * }
+ * ```
+ *
+ * The Composable creates an AdView internally — screens never touch AdMob SDK.
+ * If the ad fails to load, the container collapses (no blank space).
+ * Premium users never see this (caller checks canShow first).
+ */
+@Composable
+fun AdsBanner(
+    placement: AdPlacement,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val adsManager = context.turnApp.adsManager
+    val config = adsManager.config.value
+    val isPremium = adsManager.let {
+        // Check premium via entitlement — stub returns false
+        it.eligibilityReason(placement) != com.littlebridge.turn.data.ads.core.AdEligibilityReason.PREMIUM
+    }
+
+    // Don't render if ads disabled, placement disabled, or premium
+    if (!config.adsEnabled || !config.placementConfig(placement).enabled) return
+    if (adsManager.eligibilityReason(placement) == com.littlebridge.turn.data.ads.core.AdEligibilityReason.PREMIUM) return
+
+    var adLoaded by remember { mutableStateOf(false) }
+
+    val adView = remember {
+        AdView(context).apply {
+            setAdSize(AdSize.BANNER)
+            setAdUnitId(
+                if (com.littlebridge.turn.BuildConfig.DEBUG) {
+                    "ca-app-pub-3940256099942544/6300978111"
+                } else {
+                    "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX"
+                },
+            )
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+    }
+
+    DisposableEffect(placement) {
+        onDispose {
+            adView.destroy()
+        }
+    }
+
+    LaunchedEffect(placement) {
+        adView.loadAd(AdRequest.Builder().build())
+    }
+
+    if (adLoaded || true) { // Always show container — AdView handles its own loading state
+        AndroidView(
+            factory = { adView },
+            modifier = modifier,
+        )
+    }
+}

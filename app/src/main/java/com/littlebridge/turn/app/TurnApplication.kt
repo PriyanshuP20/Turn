@@ -1,6 +1,7 @@
 package com.littlebridge.turn.app
 
 import android.app.Application
+import com.littlebridge.turn.BuildConfig
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -8,6 +9,22 @@ import android.os.Build
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.littlebridge.turn.data.ads.analytics.AdAnalytics
+import com.littlebridge.turn.data.ads.analytics.FirebaseAdEventLogger
+import com.littlebridge.turn.data.ads.cache.AdCache
+import com.littlebridge.turn.data.ads.consent.AdConsentManager
+import com.littlebridge.turn.data.ads.core.AdsManager
+import com.littlebridge.turn.data.ads.diagnostics.AdDiagnostics
+import com.littlebridge.turn.data.ads.eligibility.AdEligibilityChecker
+import com.littlebridge.turn.data.ads.entitlement.EntitlementRepository
+import com.littlebridge.turn.data.ads.frequency.AdFrequencyTracker
+import com.littlebridge.turn.data.ads.orchestrator.AdOrchestrator
+import com.littlebridge.turn.data.ads.preload.AdPreloader
+import com.littlebridge.turn.data.ads.providers.admob.AdMobProvider
+import com.littlebridge.turn.data.ads.registry.AdProviderRegistry
+import com.littlebridge.turn.data.ads.remoteconfig.AdRemoteConfig
+import com.littlebridge.turn.data.ads.reward.RewardTransactionManager
+import com.littlebridge.turn.data.ads.session.AdSessionTracker
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.auth.AuthRepository
 import com.littlebridge.turn.data.auth.AuthState
@@ -61,6 +78,48 @@ class TurnApplication : Application() {
 
     val hapticsManager: HapticsManager by lazy { HapticsManager(this) }
 
+    // Ads infrastructure (ADS_SPEC_PLAN — single release)
+    // All wired via manual DI following the existing TurnApplication pattern.
+    val adsManager: AdsManager by lazy {
+        val remoteConfig = AdRemoteConfig(this)
+        val consentManager = AdConsentManager(this)
+        val entitlementRepository = EntitlementRepository()
+        val sessionTracker = AdSessionTracker()
+        val frequencyTracker = AdFrequencyTracker()
+        val eligibilityChecker = AdEligibilityChecker(sessionTracker, frequencyTracker)
+        val cache = AdCache()
+        val analytics = AdAnalytics(FirebaseAdEventLogger(this))
+        val diagnostics = AdDiagnostics()
+        val preloader = AdPreloader(cache)
+
+        // Provider registry — register all compiled-in providers
+        val registry = AdProviderRegistry()
+        val admobProvider = AdMobProvider(
+            context = this,
+            consentManager = consentManager,
+            isDebug = BuildConfig.DEBUG,
+        )
+        admobProvider.initialize(this)
+        registry.register(admobProvider)
+
+        val orchestrator = AdOrchestrator(registry, cache, preloader, analytics)
+        val rewardTransactionManager = RewardTransactionManager()
+
+        AdsManager(
+            remoteConfig = remoteConfig,
+            consentManager = consentManager,
+            entitlementRepository = entitlementRepository,
+            sessionTracker = sessionTracker,
+            frequencyTracker = frequencyTracker,
+            eligibilityChecker = eligibilityChecker,
+            orchestrator = orchestrator,
+            cache = cache,
+            rewardTransactionManager = rewardTransactionManager,
+            analytics = analytics,
+            diagnostics = diagnostics,
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -91,6 +150,9 @@ class TurnApplication : Application() {
         // backend is unconfigured or offline — local play never depends on it.
         applicationScope.launch { authRepository.signInAnonymously() }
 
+        // Ads: fetch remote config on startup (best-effort, never blocks)
+        applicationScope.launch { adsManager.refreshConfig() }
+
         // Set Crashlytics user ID when auth state changes (not PII — just
         // the Firebase UID, so we can correlate crashes with a user).
         applicationScope.launch {
@@ -114,6 +176,9 @@ class TurnApplication : Application() {
                 }
             },
         )
+
+        // App-open ad lifecycle (disabled by default, PRD §14 / B.10)
+        com.littlebridge.turn.data.ads.core.AppOpenAdObserver(this).register()
     }
 }
 
