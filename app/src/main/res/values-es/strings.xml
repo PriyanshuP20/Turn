@@ -99,6 +99,7 @@
     <string name="ad_watch_extra_life">VER ANUNCIO PARA VIDA EXTRA</string>
     <string name="ad_watch_double_coins">Ver anuncio para duplicar monedas</string>
     <string name="ad_privacy_choices">Opciones de privacidad</string>
+    <string name="ad_watch_unlock">Ver anuncio para desbloquear</string>
 
     <!-- Game: errors -->
     <string name="error_level_load">No se pudo cargar el nivel %1$d</string>

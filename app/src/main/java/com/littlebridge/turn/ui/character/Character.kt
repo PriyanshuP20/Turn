@@ -21,13 +21,13 @@ enum class CharacterId(val displayName: String, val unlocked: Boolean) {
     BOUNCE("Bo", true),
     MAGMA("Magma", true),
     FROST("Frost", true),
-    GLOOP("Gloop", true),
-    NOVA("Nova", true),
-    UMBRA("Umbra", true),
-    BIT("Bit", true),
-    BUMBLE("Bumble", true),
-    BUBBLES("Bubbles", true),
-    ASTRA("Astra", true),
+    GLOOP("Gloop", false),
+    NOVA("Nova", false),
+    UMBRA("Umbra", false),
+    BIT("Bit", false),
+    BUMBLE("Bumble", false),
+    BUBBLES("Bubbles", false),
+    ASTRA("Astra", false),
     ;
 
     companion object {

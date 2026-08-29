@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.data.sync.SyncEntry
 import com.littlebridge.turn.data.sync.applySyncEntries
@@ -33,6 +34,9 @@ class SettingsRepository(private val context: Context) {
 
         // Daily reminder notifications (task 5.1) — default OFF.
         val dailyRemindersEnabled = booleanPreferencesKey("daily_reminders_enabled")
+
+        // Ad-unlocked characters with expiry timestamps (PRD §11 — rewarded unlock, 3h).
+        val adUnlockedCharacters = stringSetPreferencesKey("ad_unlocked_characters")
     }
 
     companion object {
@@ -119,6 +123,31 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDailyRemindersEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.dailyRemindersEnabled] = enabled }
+    }
+
+    /** Characters unlocked via rewarded ads, with 3-hour expiry (PRD §11).
+     *  Stored as "CharacterName:expiryEpochMs" entries.
+     *  Returns a map of CharacterName → expiry epoch millis. */
+    val adUnlockedCharacters: Flow<Map<String, Long>> =
+        context.settingsStore.data.map { prefs ->
+            val now = System.currentTimeMillis()
+            (prefs[Keys.adUnlockedCharacters] ?: emptySet())
+                .mapNotNull { entry ->
+                    val name = entry.substringBefore(':')
+                    val expiry = entry.substringAfter(':', "0").toLongOrNull() ?: 0L
+                    if (expiry > now) name to expiry else null
+                }
+                .toMap()
+        }
+
+    suspend fun unlockCharacterAd(name: String, durationHours: Int = 3) {
+        context.settingsStore.edit { prefs ->
+            val current = prefs[Keys.adUnlockedCharacters] ?: emptySet()
+            val expiry = System.currentTimeMillis() + durationHours * 60 * 60 * 1000L
+            // Remove any existing entry for this character, then add fresh
+            val filtered = current.filterNot { it.startsWith("$name:") }
+            prefs[Keys.adUnlockedCharacters] = (filtered + "$name:$expiry").toSet()
+        }
     }
 
     /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */

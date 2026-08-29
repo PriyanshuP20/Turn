@@ -29,6 +29,7 @@ enum class AdPlacement {
     EXTRA_LIFE,
     DOUBLE_REWARD,
     HINT_REFRESH,
+    CHARACTER_UNLOCK,
 
     // App-open (PRD §14) — disabled by default, see B.10
     APP_FOREGROUND,
@@ -51,6 +52,7 @@ val AdPlacement.adType: AdType
         AdPlacement.EXTRA_LIFE,
         AdPlacement.DOUBLE_REWARD,
         AdPlacement.HINT_REFRESH,
+        AdPlacement.CHARACTER_UNLOCK,
         -> AdType.REWARDED
 
         AdPlacement.APP_FOREGROUND -> AdType.APP_OPEN
@@ -62,6 +64,7 @@ val AdPlacement.requiresUserAction: Boolean
         AdPlacement.EXTRA_LIFE,
         AdPlacement.DOUBLE_REWARD,
         AdPlacement.HINT_REFRESH,
+        AdPlacement.CHARACTER_UNLOCK,
         -> true
 
         else -> false

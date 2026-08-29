@@ -61,6 +61,21 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(observer)
         soundLifecycleObserver = observer
 
+        // Track current Activity for ad display (full-screen ads need an Activity)
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> turnApp.currentAdActivity = this
+                    Lifecycle.Event.ON_PAUSE -> {
+                        if (turnApp.currentAdActivity === this) {
+                            turnApp.currentAdActivity = null
+                        }
+                    }
+                    else -> Unit
+                }
+            },
+        )
+
         setContent {
             TurnTheme {
                 val settingsRepository = turnApp.settingsRepository

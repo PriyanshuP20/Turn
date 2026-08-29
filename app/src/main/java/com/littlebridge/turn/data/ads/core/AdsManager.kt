@@ -13,6 +13,7 @@ import com.littlebridge.turn.data.ads.remoteconfig.AdRemoteConfig
 import com.littlebridge.turn.data.ads.reward.RewardTransactionManager
 import com.littlebridge.turn.data.ads.session.AdSessionTracker
 import kotlinx.coroutines.flow.StateFlow
+import java.lang.ref.WeakReference
 
 /**
  * The application-facing facade for all ads operations (PRD §5 / B.4).
@@ -61,6 +62,17 @@ class AdsManager(
 
     /** Whether the user is premium. */
     private val isPremium: Boolean get() = entitlementRepository.isPremium.value
+
+    /** Current Activity reference for showing full-screen ads. */
+    private var currentActivity: WeakReference<android.app.Activity> = WeakReference(null)
+
+    /** Set the current Activity — called from MainActivity.onResume(). */
+    fun setCurrentActivity(activity: android.app.Activity?) {
+        currentActivity = WeakReference(activity)
+    }
+
+    /** Get the current Activity (or null if none/destroyed). */
+    fun getCurrentActivity(): android.app.Activity? = currentActivity.get()
 
     /**
      * Check if an ad can be shown at a placement without actually showing it.

@@ -44,6 +44,7 @@ class AdMobProvider(
     private val context: Context,
     private val consentManager: AdConsentManager,
     private val isDebug: Boolean,
+    private val activityProvider: () -> android.app.Activity? = { null },
 ) : AdProvider {
 
     override val providerId: String = "admob"
@@ -69,8 +70,16 @@ class AdMobProvider(
         MobileAds.initialize(context) {
             initialized = true
         }
-        // Set TFCD/TFTA based on consent manager config
-        // (handled via RequestConfiguration in buildAdRequest)
+        // For debug builds, register this device as a test device so test ads
+        // always fill. AdMob logs the device ID on first run — look for:
+        // "Use RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList(\"...\"))"
+        if (isDebug) {
+            val config = com.google.android.gms.ads.RequestConfiguration.Builder()
+                .setTestDeviceIds(TEST_DEVICE_IDS)
+                .build()
+            MobileAds.setRequestConfiguration(config)
+            android.util.Log.d("AdMobProvider", "Registered ${TEST_DEVICE_IDS.size} test device(s)")
+        }
     }
 
     override fun isInitialized(): Boolean = initialized
@@ -253,8 +262,11 @@ class AdMobProvider(
         }
     }
 
-    /** Find the current Activity from a Context. */
+    /** Find the current Activity — uses activityProvider first, then context traversal. */
     private fun findActivity(context: Context): Activity? {
+        // Try the activity provider first (set from MainActivity.onResume)
+        activityProvider()?.let { return it }
+        // Fallback: traverse ContextWrapper chain
         var ctx = context
         while (ctx is android.content.ContextWrapper) {
             if (ctx is Activity) return ctx
@@ -283,5 +295,11 @@ class AdMobProvider(
         private const val ERROR_CODE_NETWORK_ERROR = 2
         private const val ERROR_CODE_NO_FILL = 3
         private const val ERROR_CODE_NOT_READY = 8
+
+        // Test device IDs (from logcat: "Use RequestConfiguration.Builder()...")
+        // Add more device IDs here as needed for testing on multiple devices.
+        private val TEST_DEVICE_IDS = listOf(
+            "6F9DA834B144BA7B216E6FFC2A7C549C", // Priyanshu's tablet
+        )
     }
 }

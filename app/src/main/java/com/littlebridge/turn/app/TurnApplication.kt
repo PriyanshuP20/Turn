@@ -80,6 +80,11 @@ class TurnApplication : Application() {
 
     // Ads infrastructure (ADS_SPEC_PLAN — single release)
     // All wired via manual DI following the existing TurnApplication pattern.
+
+    /** Current Activity for ad display — set from MainActivity.onResume/onPause */
+    @Volatile
+    var currentAdActivity: android.app.Activity? = null
+
     val adsManager: AdsManager by lazy {
         val remoteConfig = AdRemoteConfig(this)
         val consentManager = AdConsentManager(this)
@@ -98,6 +103,7 @@ class TurnApplication : Application() {
             context = this,
             consentManager = consentManager,
             isDebug = BuildConfig.DEBUG,
+            activityProvider = { currentAdActivity },
         )
         admobProvider.initialize(this)
         registry.register(admobProvider)

@@ -61,6 +61,7 @@ object DefaultAdConfig {
         AdPlacement.EXTRA_LIFE to rewardedConfig(cooldown = 60, maxSession = 2, maxDay = 6),
         AdPlacement.DOUBLE_REWARD to rewardedConfig(cooldown = 0, maxSession = 5, maxDay = 20),
         AdPlacement.HINT_REFRESH to rewardedConfig(enabled = false, cooldown = 0, maxSession = 0, maxDay = 0),
+        AdPlacement.CHARACTER_UNLOCK to rewardedConfig(cooldown = 0, maxSession = 3, maxDay = 10),
         AdPlacement.APP_FOREGROUND to appOpenConfig(),
     )
 
