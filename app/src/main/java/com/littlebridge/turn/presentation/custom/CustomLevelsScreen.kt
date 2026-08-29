@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.ui.theme.Mint
@@ -170,6 +171,7 @@ fun CustomLevelsScreen(
                                     LinkText(stringResource(R.string.custom_share), Mist) { share(level) }
                                     LinkText(stringResource(R.string.custom_delete), Mist) {
                                         repository.delete(level.id)
+                                        context.turnApp.analytics.log(AnalyticsEvents.CUSTOM_LEVEL_DELETED, mapOf("level_id" to level.id))
                                         levels = repository.list()
                                     }
                                 }
@@ -198,6 +200,7 @@ fun CustomLevelsScreen(
                 TextButton(onClick = {
                     val imported = repository.import(importText)
                     if (imported != null) {
+                        context.turnApp.analytics.log(AnalyticsEvents.CUSTOM_LEVEL_IMPORTED, mapOf("level_id" to imported.id))
                         levels = repository.list()
                         showImport = false
                         soundManager.win()

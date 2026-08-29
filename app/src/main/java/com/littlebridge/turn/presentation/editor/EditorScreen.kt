@@ -39,6 +39,7 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.domain.validator.LevelValidator
@@ -392,7 +393,8 @@ fun EditorScreen(
                     filled = true,
                     modifier = Modifier.weight(1f),
                 ) {
-                    customLevelRepository.save(buildLevel())
+                    val saved = customLevelRepository.save(buildLevel())
+                    context.turnApp.analytics.log(AnalyticsEvents.CUSTOM_LEVEL_CREATED, mapOf("level_id" to saved.id))
                     scope.launch { achievementRepository.onLevelCreated() }
                     soundManager.win()
                     onSaved()

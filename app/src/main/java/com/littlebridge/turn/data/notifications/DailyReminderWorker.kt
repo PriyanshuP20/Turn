@@ -16,6 +16,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.littlebridge.turn.MainActivity
 import com.littlebridge.turn.R
+import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import kotlinx.coroutines.flow.first
@@ -59,9 +61,11 @@ class DailyReminderWorker(
             if (streak >= 3 && hour >= 18) {
                 title = applicationContext.getString(R.string.notification_streak_saver_title, streak)
                 body = applicationContext.getString(R.string.notification_streak_saver_body)
+                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, mapOf("type" to "streak_saver", "streak" to streak))
             } else {
                 title = applicationContext.getString(R.string.notification_daily_title)
                 body = applicationContext.getString(R.string.notification_daily_body)
+                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, mapOf("type" to "daily"))
             }
             showNotification(applicationContext, title, body)
         }

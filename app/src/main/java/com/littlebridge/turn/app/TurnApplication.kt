@@ -8,7 +8,9 @@ import android.os.Build
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.auth.AuthRepository
+import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.daily.LeaderboardRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.sync.CloudSyncRepository
@@ -29,19 +31,22 @@ class TurnApplication : Application() {
     /** Guest/Google identity (BACKEND_TRACKER §7 Phase B). */
     val authRepository: AuthRepository by lazy { AuthRepository(this) }
 
+    /** Firebase Analytics + Crashlytics sink. */
+    val analytics: Analytics by lazy { Analytics(this) }
+
     /** Cloud save / restore of the local DataStores (BACKEND_TRACKER §7 Phase C). */
     val cloudSyncRepository: CloudSyncRepository by lazy {
-        CloudSyncRepository(this, authRepository, applicationScope)
+        CloudSyncRepository(this, authRepository, analytics, applicationScope)
     }
 
     /** Daily puzzle global leaderboard (task 5.5). */
     val leaderboardRepository: LeaderboardRepository by lazy {
-        LeaderboardRepository(authRepository)
+        LeaderboardRepository(authRepository, analytics)
     }
 
     /** Community levels: upload, browse, like (task 5.7). */
     val communityRepository: com.littlebridge.turn.data.community.CommunityRepository by lazy {
-        com.littlebridge.turn.data.community.CommunityRepository(authRepository)
+        com.littlebridge.turn.data.community.CommunityRepository(authRepository, analytics)
     }
 
     /** Tracks whether [soundManager] was ever created, so teardown skips
@@ -85,6 +90,21 @@ class TurnApplication : Application() {
         // Zero-friction guest session (§7 B.1): best-effort, silent when the
         // backend is unconfigured or offline — local play never depends on it.
         applicationScope.launch { authRepository.signInAnonymously() }
+
+        // Set Crashlytics user ID when auth state changes (not PII — just
+        // the Firebase UID, so we can correlate crashes with a user).
+        applicationScope.launch {
+            authRepository.state.collect { state ->
+                val uid = when (state) {
+                    is AuthState.Anonymous -> state.uid
+                    is AuthState.Google -> state.uid
+                    AuthState.SignedOut -> null
+                }
+                if (uid != null) {
+                    analytics.setCrashlyticsUserId(uid)
+                }
+            }
+        }
 
         // Cloud save on app background (§7 C.1, tracker #2 spec).
         ProcessLifecycleOwner.get().lifecycle.addObserver(

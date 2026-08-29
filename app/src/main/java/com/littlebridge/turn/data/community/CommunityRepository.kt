@@ -2,6 +2,8 @@ package com.littlebridge.turn.data.community
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
 import com.littlebridge.turn.domain.model.Level
 import kotlinx.coroutines.tasks.await
@@ -46,6 +48,7 @@ data class CommunityLevel(
 
 class CommunityRepository(
     private val authRepository: AuthRepository,
+    private val analytics: Analytics,
 ) {
     private val firestore by lazy {
         runCatching { FirebaseFirestore.getInstance() }.getOrNull()
@@ -77,6 +80,7 @@ class CommunityRepository(
                     "uploadedAt" to System.currentTimeMillis(),
                 ),
             ).await()
+            analytics.log(AnalyticsEvents.COMMUNITY_UPLOAD, mapOf("level_id" to docRef.id, "name" to name))
             true
         }.getOrDefault(false)
     }
@@ -139,14 +143,18 @@ class CommunityRepository(
         return runCatching {
             val batch = db.batch()
             val existing = likeRef.get().await()
+            val liked: Boolean
             if (existing.exists()) {
                 batch.delete(likeRef)
                 batch.update(levelRef, "likes", com.google.firebase.firestore.FieldValue.increment(-1))
+                liked = false
             } else {
                 batch.set(likeRef, mapOf("uid" to uid, "likedAt" to System.currentTimeMillis()))
                 batch.update(levelRef, "likes", com.google.firebase.firestore.FieldValue.increment(1))
+                liked = true
             }
             batch.commit().await()
+            analytics.log(AnalyticsEvents.COMMUNITY_LIKE, mapOf("level_id" to levelId, "liked" to liked))
             true
         }.getOrDefault(false)
     }
@@ -163,6 +171,7 @@ class CommunityRepository(
             levelRef.collection("ratings").document(uid).set(
                 mapOf("uid" to uid, "rating" to rating.coerceIn(1, 5)),
             ).await()
+            analytics.log(AnalyticsEvents.COMMUNITY_RATE, mapOf("level_id" to levelId, "rating" to rating.coerceIn(1, 5)))
         }
     }
 }

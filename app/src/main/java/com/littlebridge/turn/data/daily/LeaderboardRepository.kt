@@ -2,6 +2,8 @@ package com.littlebridge.turn.data.daily
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
 import kotlinx.coroutines.tasks.await
 
@@ -26,6 +28,7 @@ data class LeaderboardEntry(
  */
 class LeaderboardRepository(
     private val authRepository: AuthRepository,
+    private val analytics: Analytics,
 ) {
     private val firestore by lazy {
         runCatching { FirebaseFirestore.getInstance() }.getOrNull()
@@ -62,6 +65,7 @@ class LeaderboardRepository(
                     "submittedAt" to System.currentTimeMillis(),
                 ),
             ).await()
+            analytics.log(AnalyticsEvents.LEADERBOARD_SCORE, mapOf("moves" to moves, "stars" to stars, "is_best" to true))
         }
     }
 

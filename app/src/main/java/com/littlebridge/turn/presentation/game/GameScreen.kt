@@ -346,7 +346,9 @@ fun GameScreen(
                 val streak = dailyRepository.streakEndingAt(epochDay).first()
                 dailyStreak = streak
                 analytics.log(AnalyticsEvents.DAILY_COMPLETE, mapOf("streak" to streak))
-                achievementRepository.onDailyCompleted(streak)
+                achievementRepository.onDailyCompleted(streak).forEach { id ->
+                    analytics.log(AnalyticsEvents.ACHIEVEMENT_UNLOCKED, mapOf("achievement" to id))
+                }
 
                 // Submit to daily leaderboard (task 5.5) — best-effort.
                 val authState = context.turnApp.authRepository.state.value
@@ -386,7 +388,9 @@ fun GameScreen(
                     moves = state.moveCount,
                     optimalMoves = state.optimalMoves,
                     stars = state.earnedStars,
-                )
+                ).forEach { id ->
+                    analytics.log(AnalyticsEvents.ACHIEVEMENT_UNLOCKED, mapOf("achievement" to id))
+                }
 
                 // World Master: every level in this world at 3 stars.
                 val worldLevels = levelRepository.getLevelsByChapter()[worldOf(state.levelNumber)]
@@ -395,7 +399,9 @@ fun GameScreen(
                         worldLevels.all { level ->
                             progressRepository.getLevelProgress(level.id).first().stars == 3
                         }
-                    if (allPerfect) achievementRepository.unlock("world_master")
+                    if (allPerfect) achievementRepository.unlock("world_master").let { newly ->
+                        if (newly) analytics.log(AnalyticsEvents.ACHIEVEMENT_UNLOCKED, mapOf("achievement" to "world_master"))
+                    }
                 }
             }
 
@@ -403,7 +409,9 @@ fun GameScreen(
                 endlessSolvedThisRun += 1
                 endlessSolvedTotal += 1
                 endlessRepository.recordRun(endlessSolvedThisRun)
-                achievementRepository.onEndlessSolved(endlessSolvedThisRun)
+                achievementRepository.onEndlessSolved(endlessSolvedThisRun).forEach { id ->
+                    analytics.log(AnalyticsEvents.ACHIEVEMENT_UNLOCKED, mapOf("achievement" to id))
+                }
             }
 
             GameMode.CUSTOM, GameMode.SANDBOX -> Unit

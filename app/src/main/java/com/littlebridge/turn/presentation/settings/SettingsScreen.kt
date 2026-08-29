@@ -71,6 +71,7 @@ import com.littlebridge.turn.BuildConfig
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.daily.DailyRepository
@@ -244,6 +245,7 @@ fun SettingsScreen(
                             onCheckedChange = { checked ->
                                 if (checked) soundManager.toggle()
                                 viewModel.setSound(checked)
+                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "sound", "enabled" to checked))
                             },
                         )
                         SettingDivider()
@@ -257,6 +259,7 @@ fun SettingsScreen(
                                 // Feel what you just switched on.
                                 if (checked) hapticsManager.lock()
                                 viewModel.setHaptics(checked)
+                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "haptics", "enabled" to checked))
                             },
                         )
                         SettingDivider()
@@ -289,6 +292,7 @@ fun SettingsScreen(
                                     DailyReminderScheduler.disable(context)
                                     WeeklyRecapScheduler.disable(context)
                                 }
+                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "daily_reminders", "enabled" to checked))
                             },
                         )
                         if (showNotificationDisclosure) {
@@ -348,6 +352,7 @@ fun SettingsScreen(
                             onCheckedChange = { checked ->
                                 soundManager.toggle()
                                 viewModel.setLeftHanded(checked)
+                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "left_handed", "enabled" to checked))
                             },
                         )
                         SettingDivider()
@@ -374,6 +379,7 @@ fun SettingsScreen(
                             onCheckedChange = { checked ->
                                 soundManager.toggle()
                                 viewModel.setReducedMotion(checked)
+                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "reduced_motion", "enabled" to checked))
                             },
                         )
                         SettingDivider()
@@ -385,6 +391,7 @@ fun SettingsScreen(
                             onCheckedChange = { checked ->
                                 soundManager.toggle()
                                 viewModel.setHighContrast(checked)
+                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "high_contrast", "enabled" to checked))
                             },
                         )
                     }
@@ -454,6 +461,7 @@ fun SettingsScreen(
                                     actionLabel = stringResource(R.string.settings_action_sign_out),
                                     onClick = {
                                         soundManager.toggle()
+                                        app.analytics.log(AnalyticsEvents.SIGN_OUT)
                                         scope.launch { app.authRepository.signOut() }
                                     },
                                 )
@@ -485,6 +493,7 @@ fun SettingsScreen(
                                         confirmButton = {
                                             TextButton(onClick = {
                                                 showDeleteAccountDialog = false
+                                                app.analytics.log(AnalyticsEvents.ACCOUNT_DELETION_REQUESTED, mapOf("uid" to current.uid))
                                                 val email = current.email ?: ""
                                                 val subject = context.getString(R.string.delete_account_email_subject)
                                                 val body =
@@ -521,13 +530,20 @@ fun SettingsScreen(
                                         soundManager.toggle()
                                         scope.launch {
                                             when (val result = app.authRepository.signInWithGoogle(context)) {
-                                                is GoogleSignInResult.Success ->
+                                                is GoogleSignInResult.Success -> {
+                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "success"))
                                                     toast(context.getString(R.string.toast_sign_in_success))
-                                                GoogleSignInResult.Cancelled -> Unit
-                                                GoogleSignInResult.BackendNotConfigured ->
+                                                }
+                                                GoogleSignInResult.Cancelled ->
+                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "cancelled"))
+                                                GoogleSignInResult.BackendNotConfigured -> {
+                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "backend_not_configured"))
                                                     toast(context.getString(R.string.toast_cloud_not_configured))
-                                                is GoogleSignInResult.Error ->
+                                                }
+                                                is GoogleSignInResult.Error -> {
+                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "error", "message" to (result.message)))
                                                     toast(context.getString(R.string.toast_sign_in_failed, result.message))
+                                                }
                                             }
                                         }
                                     },
@@ -696,6 +712,7 @@ fun SettingsScreen(
                 showResetDialog = false
                 soundManager.fail()
                 viewModel.resetProgress()
+                app.analytics.log(AnalyticsEvents.RESET_PROGRESS)
             },
         )
     }
