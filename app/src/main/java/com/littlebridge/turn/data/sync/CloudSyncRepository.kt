@@ -1,9 +1,12 @@
 package com.littlebridge.turn.data.sync
 
 import android.content.Context
+import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.littlebridge.turn.data.achievement.AchievementRepository
+import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
 import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.daily.DailyRepository
@@ -52,6 +55,7 @@ sealed interface SyncStatus {
 class CloudSyncRepository(
     private val context: Context,
     private val authRepository: AuthRepository,
+    private val analytics: Analytics,
     private val scope: CoroutineScope,
 ) {
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -108,29 +112,51 @@ class CloudSyncRepository(
 
     /** Manual "Restore from cloud" (Settings ACCOUNT) and post-link restore. */
     suspend fun restoreFromCloud(thenPush: Boolean = false) {
+        Log.i(TAG, "restoreFromCloud: start (thenPush=$thenPush)")
         val db =
             firestore ?: run {
+                Log.w(TAG, "restoreFromCloud: firestore is null — Offline")
+                analytics.log(AnalyticsEvents.CLOUD_SYNC_RESTORE, mapOf("result" to "offline"))
                 _status.value = SyncStatus.Offline
                 return
             }
         val uid =
             authRepository.currentUid() ?: run {
+                Log.w(TAG, "restoreFromCloud: currentUid() is null — Offline")
+                analytics.log(AnalyticsEvents.CLOUD_SYNC_RESTORE, mapOf("result" to "no_uid"))
                 _status.value = SyncStatus.Offline
                 return
             }
+        Log.i(TAG, "restoreFromCloud: uid=$uid, stores=${MergeEngine.SYNCED_STORES.toList()}")
         _status.value = SyncStatus.Syncing
         runCatching {
+            var totalEntries = 0
             for (store in MergeEngine.SYNCED_STORES) {
                 val cloud = fetchStore(db, uid, store)
+                Log.i(TAG, "restoreFromCloud: store=$store cloudEntries=${cloud.size}")
                 if (cloud.isEmpty()) continue
                 val local = snapshotOf(store)
+                Log.i(TAG, "restoreFromCloud: store=$store localEntries=${local.size}")
                 val merged = MergeEngine.merge(store, local, cloud)
+                Log.i(TAG, "restoreFromCloud: store=$store mergedEntries=${merged.size}")
                 applyOf(store, merged)
                 if (thenPush) pushStore(db, uid, store, merged)
                 lastUploaded[store] = merged.hashCode()
+                totalEntries += merged.size
             }
             _status.value = SyncStatus.Synced(System.currentTimeMillis())
+            Log.i(TAG, "restoreFromCloud: done — Synced ($totalEntries entries)")
+            analytics.log(
+                AnalyticsEvents.CLOUD_SYNC_RESTORE,
+                mapOf("result" to "success", "entries" to totalEntries, "then_push" to thenPush),
+            )
         }.onFailure {
+            Log.e(TAG, "restoreFromCloud: FAILED", it)
+            analytics.recordException(it, "restoreFromCloud")
+            analytics.log(
+                AnalyticsEvents.CLOUD_SYNC_RESTORE,
+                mapOf("result" to "error", "message" to (it.message ?: "unknown")),
+            )
             _status.value = SyncStatus.Error(it.message ?: "Restore failed")
         }
     }
@@ -148,14 +174,22 @@ class CloudSyncRepository(
             }
         _status.value = SyncStatus.Syncing
         runCatching {
+            var pushed = 0
             for (store in MergeEngine.SYNCED_STORES) {
                 val snapshot = snapshotOf(store)
                 if (lastUploaded[store] == snapshot.hashCode()) continue
                 pushStore(db, uid, store, snapshot)
                 lastUploaded[store] = snapshot.hashCode()
+                pushed++
             }
             _status.value = SyncStatus.Synced(System.currentTimeMillis())
+            if (pushed > 0) {
+                analytics.log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "success", "stores" to pushed))
+            }
         }.onFailure {
+            Log.e(TAG, "pushAllStores: FAILED", it)
+            analytics.recordException(it, "pushAllStores")
+            analytics.log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "error", "message" to (it.message ?: "unknown")))
             _status.value = SyncStatus.Error(it.message ?: "Sync failed")
         }
     }
@@ -226,6 +260,7 @@ class CloudSyncRepository(
         }
 
     private companion object {
+        const val TAG = "CloudSync"
         const val USERS = "users"
         const val STORES = "stores"
         const val POST_WIN_DEBOUNCE_MS = 30_000L

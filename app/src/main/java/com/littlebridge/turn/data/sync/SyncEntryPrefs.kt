@@ -29,9 +29,9 @@ fun MutablePreferences.setEntry(
     entry: SyncEntry,
 ) {
     when (entry.type) {
-        "i" -> set(intPreferencesKey(name), entry.value as Int)
-        "l" -> set(longPreferencesKey(name), entry.value as Long)
-        "f" -> set(floatPreferencesKey(name), (entry.value as Double).toFloat())
+        "i" -> set(intPreferencesKey(name), (entry.value as Number).toInt())
+        "l" -> set(longPreferencesKey(name), (entry.value as Number).toLong())
+        "f" -> set(floatPreferencesKey(name), (entry.value as Number).toFloat())
         "b" -> set(booleanPreferencesKey(name), entry.value as Boolean)
         "s" -> set(stringPreferencesKey(name), entry.value as String)
         "ss" -> set(stringSetPreferencesKey(name), (entry.value as List<*>).map { it.toString() }.toSet())

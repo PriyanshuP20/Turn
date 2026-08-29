@@ -8,8 +8,7 @@ package com.littlebridge.turn.data.sync
 data class SyncEntry(val type: String, val value: Any) {
     fun asInt(): Int =
         when (type) {
-            "i" -> value as Int
-            "l" -> (value as Long).toInt()
+            "i", "l" -> (value as Number).toInt()
             else -> throw IllegalStateException("type $type is not numeric")
         }
 
