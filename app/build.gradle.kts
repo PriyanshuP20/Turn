@@ -19,7 +19,16 @@ android {
         applicationId = "com.littlebridge.turn"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+
+        // Versioning scheme (task 4.10):
+        // versionCode: monotonic integer = major * 10000 + minor * 100 + patch
+        //   - Each release bumps this so Play staged rollout can gate on it.
+        //   - Allows up to 100 patch releases per minor, 100 minor per major.
+        // versionName: semantic version "major.minor.patch" for display.
+        //
+        // To release: bump versionCode and versionName together.
+        // Play staged rollout: 10% → 50% → 100%, crash-free gate at each stage.
+        versionCode = 1_00_00
         versionName = "1.0.0"
     }
 
@@ -58,6 +67,12 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -65,8 +80,8 @@ android {
 }
 
 dependencies {
-    // Compose BOM
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    // Compose BOM (task 4.9: updated from 2024.12.01 → 2025.08.01)
+    val composeBom = platform("androidx.compose:compose-bom:2025.08.01")
     implementation(composeBom)
 
     // Compose
@@ -75,13 +90,13 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
 
-    // Activity & Lifecycle
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    // Activity & Lifecycle (task 4.9: updated)
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
 
-    // Navigation
-    implementation("androidx.navigation:navigation-compose:2.8.5")
+    // Navigation (task 4.9: updated)
+    implementation("androidx.navigation:navigation-compose:2.9.2")
 
     // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
@@ -98,11 +113,11 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
-    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-process:2.9.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
-    // Core
-    implementation("androidx.core:core-ktx:1.15.0")
+    // Core (task 4.9: updated)
+    implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
 
     // WorkManager — daily reminder notifications (task 5.1)
@@ -112,6 +127,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("androidx.arch.core:core-testing:2.2.0")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.datastore:datastore-preferences:1.1.1")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.test:runner:1.6.2")
 }
 
 detekt {

@@ -111,6 +111,63 @@ class LevelGenerator(
             grid[row][column] = 'O'
         }
 
+        // ICE tiles (task 6.1): balls slide until they hit a wall or hole.
+        // Introduced at difficulty 3+ — adds prediction depth without
+        // making early levels confusing.
+        val iceCount =
+            when {
+                difficulty >= 5 -> 3
+                difficulty >= 4 -> 2
+                difficulty >= 3 -> 1
+                else -> 0
+            }
+        repeat(min(iceCount, openCells.size)) {
+            if (openCells.isEmpty()) return@repeat
+            val (row, column) = openCells.removeAt(random.nextInt(openCells.size))
+            grid[row][column] = 'I'
+        }
+
+        // SWITCH + DOOR pairs (task 6.1): a switch opens a door tile.
+        // Introduced at difficulty 4+ — requires multi-step planning.
+        // The switch is placed on an open cell; the door replaces a wall
+        // so it creates a new passage when activated.
+        val switchCount =
+            when {
+                difficulty >= 5 -> 2
+                difficulty >= 4 -> 1
+                else -> 0
+            }
+        repeat(switchCount) {
+            if (openCells.size < 1) return@repeat
+            val (swRow, swCol) = openCells.removeAt(random.nextInt(openCells.size))
+            grid[swRow][swCol] = 'S'
+            // Place the door on a random interior wall cell.
+            val wallCells = mutableListOf<Pair<Int, Int>>()
+            for (row in 1 until size - 1) {
+                for (column in 1 until size - 1) {
+                    if (grid[row][column] == '#') wallCells.add(row to column)
+                }
+            }
+            if (wallCells.isNotEmpty()) {
+                val (dr, dc) = wallCells[random.nextInt(wallCells.size)]
+                grid[dr][dc] = 'D'
+            }
+        }
+
+        // COIN (task 6.1): collectible bonus, placed on an open cell.
+        // Introduced at difficulty 2+ — a light reward signal.
+        val coinCount =
+            when {
+                difficulty >= 4 -> 2
+                difficulty >= 2 -> 1
+                else -> 0
+            }
+        repeat(min(coinCount, openCells.size)) {
+            if (openCells.isEmpty()) return@repeat
+            val (row, column) = openCells.removeAt(random.nextInt(openCells.size))
+            grid[row][column] = 'C'
+        }
+
         val tiles = grid.map { String(it) }
         return Level(
             id = "generated",
