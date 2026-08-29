@@ -1,9 +1,12 @@
 package com.littlebridge.turn.domain.model
 
 /**
- * Mirror modifier (doc: "Mirror Mode"): the board reflects horizontally
- * after every rotation. Pure function so the modifier stays solver-safe
- * when applied post-settle.
+ * Mirror modifier (doc: "Mirror Mode"): balls and targets reflect
+ * horizontally after every rotation, but **walls stay static**. Pure
+ * function so the modifier stays solver-safe when applied post-settle.
+ *
+ * After mirroring, a ball may land on a wall tile — the caller must
+ * re-settle via [PhysicsEngine] so gravity slides it off.
  */
 fun GameState.mirroredHorizontally(): GameState {
     val mirrorColumn = board.columns - 1

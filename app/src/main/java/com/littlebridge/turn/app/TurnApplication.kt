@@ -1,11 +1,15 @@
 package com.littlebridge.turn.app
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.littlebridge.turn.data.auth.AuthRepository
+import com.littlebridge.turn.data.daily.LeaderboardRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.sync.CloudSyncRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
@@ -29,6 +33,11 @@ class TurnApplication : Application() {
         CloudSyncRepository(this, authRepository, applicationScope)
     }
 
+    /** Daily puzzle global leaderboard (task 5.5). */
+    val leaderboardRepository: LeaderboardRepository by lazy {
+        LeaderboardRepository(authRepository)
+    }
+
     /** Tracks whether [soundManager] was ever created, so teardown skips
      *  lazy construction only to immediately release it (task 1.10). */
     var soundManagerInitialized: Boolean = false
@@ -43,6 +52,19 @@ class TurnApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Notification channel for daily reminders (task 5.1).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel =
+                NotificationChannel(
+                    "turn_daily",
+                    "Daily Turn reminders",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = "Reminds you when today's daily puzzle is ready"
+                }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
 
         // Zero-friction guest session (§7 B.1): best-effort, silent when the
         // backend is unconfigured or offline — local play never depends on it.

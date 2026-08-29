@@ -67,6 +67,7 @@ import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
+import com.littlebridge.turn.data.notifications.DailyReminderScheduler
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
@@ -222,6 +223,22 @@ fun SettingsScreen(
                                 // Feel what you just switched on.
                                 if (checked) hapticsManager.lock()
                                 viewModel.setHaptics(checked)
+                            },
+                        )
+                        SettingDivider()
+                        SettingToggleRow(
+                            icon = "🔔",
+                            title = stringResource(R.string.settings_title_daily_reminders),
+                            description = stringResource(R.string.settings_desc_daily_reminders),
+                            checked = state.dailyRemindersEnabled,
+                            onCheckedChange = { checked ->
+                                soundManager.toggle()
+                                viewModel.setDailyReminders(checked)
+                                if (checked) {
+                                    DailyReminderScheduler.enable(context)
+                                } else {
+                                    DailyReminderScheduler.disable(context)
+                                }
                             },
                         )
                     }

@@ -152,6 +152,26 @@
     <string name="language_system_default">System default</string>
     <string name="language_dialog_title">APP LANGUAGE</string>
 
+    <!-- Settings: notifications -->
+    <string name="settings_title_daily_reminders">Daily reminders</string>
+    <string name="settings_desc_daily_reminders">A nudge when today\'s puzzle is ready</string>
+
+    <!-- Notifications -->
+    <string name="notification_daily_title">Today\'s TURN is waiting</string>
+    <string name="notification_daily_body">A new puzzle is here. Keep your streak alive!</string>
+    <string name="notification_streak_saver_title">Your %1$d-day streak is about to break!</string>
+    <string name="notification_streak_saver_body">Solve today\'s puzzle before midnight to keep your streak going.</string>
+
+    <!-- Daily leaderboard -->
+    <string name="leaderboard_title">TODAY\'S LEADERBOARD</string>
+    <string name="leaderboard_loading">Loading scores…</string>
+    <string name="leaderboard_empty">Be the first to solve today\'s puzzle!</string>
+    <string name="leaderboard_offline">Leaderboard needs a connection</string>
+    <string name="leaderboard_rank_format">#%1$d</string>
+    <string name="leaderboard_you">You</string>
+    <string name="leaderboard_anonymous">Player %1$d</string>
+    <string name="leaderboard_moves_format">%1$d turns · %2$d★</string>
+
     <!-- Settings: feedback -->
     <string name="settings_title_sound">Sound</string>
     <string name="settings_desc_sound">Mechanical clicks, rolls and win chimes</string>
@@ -291,6 +311,18 @@
     <string name="modifier_no_undo">MODIFIER: NO UNDO</string>
     <string name="modifier_limited_turns">MODIFIER: LIMITED TURNS</string>
     <string name="modifier_fragile">MODIFIER: FRAGILE</string>
+
+    <!-- Modifier descriptions (shown in the info popup) -->
+    <string name="modifier_desc_fog">Only the space around your balls is lit. The rest is darkness — plan from memory.</string>
+    <string name="modifier_desc_blind">The board hides itself while balls are settling. Watch carefully before you rotate.</string>
+    <string name="modifier_desc_mirror">The entire world flips horizontally after every rotation. Left becomes right.</string>
+    <string name="modifier_desc_memory">You get a 2-second preview, then the board hides until the balls settle.</string>
+    <string name="modifier_desc_hidden_walls">Walls are invisible — they only reveal themselves when a ball slides past them.</string>
+    <string name="modifier_desc_no_undo">No take-backs. Every rotation is final. Think before you turn.</string>
+    <string name="modifier_desc_limited_turns">Solve the puzzle within the optimal turn count + 2. No wasted moves.</string>
+    <string name="modifier_desc_fragile">Any ball hitting a wall shatters the run. Gentle landings only.</string>
+    <string name="modifier_info_title">CHALLENGE MODE</string>
+    <string name="modifier_info_got_it">GOT IT</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Stats screen

@@ -262,6 +262,9 @@ class GameViewModel(
         var state = result.state
         if (mirror && state.status != GameStatus.FAILED) {
             state = state.mirroredHorizontally()
+            // Walls are static — a flipped ball may land on a wall tile.
+            // Re-settle so gravity slides it off to a valid position.
+            state = gameEngine.resettle(state)
         }
 
         // Experiment/sandbox: falls snap back instead of ending the run.

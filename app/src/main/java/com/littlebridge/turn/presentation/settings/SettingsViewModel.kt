@@ -29,6 +29,7 @@ data class SettingsUiState(
     val reducedMotion: Boolean = false,
     val highContrast: Boolean = false,
     val leftHanded: Boolean = false,
+    val dailyRemindersEnabled: Boolean = false,
     val theme: String = "midnight",
     val selectedCharacter: String = "CLASSIC_BALL",
     val completedLevels: Int = 0,
@@ -73,16 +74,20 @@ class SettingsViewModel(
                 settingsRepository.leftHanded,
                 settingsRepository.theme,
                 settingsRepository.selectedCharacter,
-            ) { leftHanded, theme, character -> Triple(leftHanded, theme, character) },
+                settingsRepository.dailyRemindersEnabled,
+            ) { leftHanded, theme, character, dailyReminders ->
+                listOf(leftHanded, theme, character, dailyReminders)
+            },
         ) { feedback, rest ->
             PrefSnapshot(
                 sound = feedback[0],
                 haptics = feedback[1],
                 reducedMotion = feedback[2],
                 highContrast = feedback[3],
-                leftHanded = rest.first,
-                theme = rest.second,
-                character = rest.third,
+                leftHanded = rest[0] as Boolean,
+                theme = rest[1] as String,
+                character = rest[2] as String,
+                dailyReminders = rest[3] as Boolean,
             )
         }
 
@@ -111,6 +116,7 @@ class SettingsViewModel(
                 reducedMotion = prefs.reducedMotion,
                 highContrast = prefs.highContrast,
                 leftHanded = prefs.leftHanded,
+                dailyRemindersEnabled = prefs.dailyReminders,
                 theme = prefs.theme,
                 selectedCharacter = prefs.character,
                 completedLevels = progress.completedLevels.size,
@@ -145,6 +151,11 @@ class SettingsViewModel(
     fun setLeftHanded(enabled: Boolean) =
         viewModelScope.launch {
             settingsRepository.setLeftHanded(enabled)
+        }
+
+    fun setDailyReminders(enabled: Boolean) =
+        viewModelScope.launch {
+            settingsRepository.setDailyRemindersEnabled(enabled)
         }
 
     fun setTheme(theme: String) =
@@ -182,6 +193,7 @@ class SettingsViewModel(
         val reducedMotion: Boolean,
         val highContrast: Boolean,
         val leftHanded: Boolean,
+        val dailyReminders: Boolean,
         val theme: String,
         val character: String,
     )

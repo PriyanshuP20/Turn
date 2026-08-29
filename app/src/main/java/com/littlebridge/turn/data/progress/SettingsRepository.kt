@@ -30,6 +30,9 @@ class SettingsRepository(private val context: Context) {
         // Cloud sync (BACKEND_TRACKER §7).
         val signInPromptShown = booleanPreferencesKey("sign_in_prompt_shown")
         val cloudSyncedUid = stringPreferencesKey("cloud_synced_uid")
+
+        // Daily reminder notifications (task 5.1) — default OFF.
+        val dailyRemindersEnabled = booleanPreferencesKey("daily_reminders_enabled")
     }
 
     companion object {
@@ -108,6 +111,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCloudSyncedUid(uid: String) {
         context.settingsStore.edit { it[Keys.cloudSyncedUid] = uid }
+    }
+
+    /** Daily reminder notifications toggle (task 5.1) — default OFF. */
+    val dailyRemindersEnabled: Flow<Boolean> =
+        context.settingsStore.data.map { it[Keys.dailyRemindersEnabled] ?: false }
+
+    suspend fun setDailyRemindersEnabled(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.dailyRemindersEnabled] = enabled }
     }
 
     /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */

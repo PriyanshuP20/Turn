@@ -79,6 +79,23 @@ class GameEngine(
         )
     }
 
+    /**
+     * Re-runs physics settle without incrementing the move count or
+     * adding history. Used by the mirror modifier (doc #12): after
+     * balls are flipped horizontally, some may land on wall tiles —
+     * this lets gravity slide them off to valid positions.
+     */
+    fun resettle(state: GameState): GameState {
+        if (state.status == GameStatus.FAILED || state.status == GameStatus.WON) {
+            return state
+        }
+        val settled = physicsEngine.settle(state.copy(status = GameStatus.SIMULATING))
+        return when (settled.status) {
+            GameStatus.FAILED -> settled
+            else -> if (isSolved(settled)) settled.copy(status = GameStatus.WON) else settled.copy(status = GameStatus.PLAYING)
+        }
+    }
+
     fun isSolved(state: GameState): Boolean {
         return state.targets.all { target ->
             state.objects.any { obj ->

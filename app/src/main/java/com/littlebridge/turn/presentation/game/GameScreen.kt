@@ -168,6 +168,7 @@ fun GameScreen(
     // hydrates PendingGame asynchronously from PendingGameStore and must
     // recompose the whole screen with the recovered challenge.
     var challenge by remember { mutableStateOf(PendingGame.challenge) }
+    var showModifierInfo by remember { mutableStateOf(false) }
     var endlessSolvedThisRun by remember { mutableStateOf(0) }
     var endlessSolvedTotal by remember { mutableStateOf(0) }
 
@@ -322,6 +323,21 @@ fun GameScreen(
                 analytics.log(AnalyticsEvents.DAILY_COMPLETE, mapOf("streak" to streak))
                 achievementRepository.onDailyCompleted(streak)
 
+                // Submit to daily leaderboard (task 5.5) — best-effort.
+                val authState = context.turnApp.authRepository.state.value
+                val playerName = when (authState) {
+                    is AuthState.Google -> authState.displayName ?: "Player"
+                    else -> "Player"
+                }
+                runCatching {
+                    context.turnApp.leaderboardRepository.submitScore(
+                        epochDay = epochDay,
+                        moves = state.moveCount,
+                        stars = state.earnedStars,
+                        displayName = playerName,
+                    )
+                }
+
                 // Value-before-ask (§7 B.4): after the first daily win, offer
                 // Google sign-in once — never again after dismissal.
                 if (!settingsRepository.signInPromptShown.first() &&
@@ -403,6 +419,14 @@ fun GameScreen(
             dismissButton = {
                 TextButton(onClick = { showSignInPrompt = false }) { Text(stringResource(R.string.not_now), color = Mist) }
             },
+        )
+    }
+
+    // Challenge modifier info popup (doc #12).
+    if (showModifierInfo && challenge != null) {
+        ModifierInfoDialog(
+            challenge = challenge!!,
+            onDismiss = { showModifierInfo = false },
         )
     }
 
@@ -649,6 +673,15 @@ fun GameScreen(
                                 text = stringResource(R.string.game_seed_format, seedCode),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Mist,
+                            )
+                        }
+
+                        // Challenge modifier badge with info icon (doc #12).
+                        if (challenge != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            ModifierBadge(
+                                challenge = challenge!!,
+                                onClick = { showModifierInfo = true },
                             )
                         }
 
@@ -2031,4 +2064,112 @@ private class GameViewModelFactory(
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
         return GameViewModel(progressRepository) as T
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CHALLENGE MODIFIER BADGE + INFO POPUP (doc #12)
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun ModifierBadge(
+    challenge: Challenge,
+    onClick: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Gold.copy(alpha = 0.15f),
+        modifier =
+            Modifier
+                .pressScale(interaction)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = challengeName(challenge),
+                style = MaterialTheme.typography.labelMedium,
+                color = Gold,
+            )
+            Text(
+                text = "ⓘ",
+                style = MaterialTheme.typography.labelMedium,
+                color = Gold.copy(alpha = 0.7f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun challengeName(challenge: Challenge): String =
+    when (challenge) {
+        Challenge.FOG -> stringResource(R.string.modifier_fog)
+        Challenge.BLIND -> stringResource(R.string.modifier_blind)
+        Challenge.MIRROR -> stringResource(R.string.modifier_mirror)
+        Challenge.MEMORY -> stringResource(R.string.modifier_memory)
+        Challenge.HIDDEN_WALLS -> stringResource(R.string.modifier_hidden_walls)
+        Challenge.NO_UNDO -> stringResource(R.string.modifier_no_undo)
+        Challenge.MAX_TURNS -> stringResource(R.string.modifier_limited_turns)
+        Challenge.FRAGILE -> stringResource(R.string.modifier_fragile)
+    }
+
+@Composable
+private fun challengeDescription(challenge: Challenge): String =
+    when (challenge) {
+        Challenge.FOG -> stringResource(R.string.modifier_desc_fog)
+        Challenge.BLIND -> stringResource(R.string.modifier_desc_blind)
+        Challenge.MIRROR -> stringResource(R.string.modifier_desc_mirror)
+        Challenge.MEMORY -> stringResource(R.string.modifier_desc_memory)
+        Challenge.HIDDEN_WALLS -> stringResource(R.string.modifier_desc_hidden_walls)
+        Challenge.NO_UNDO -> stringResource(R.string.modifier_desc_no_undo)
+        Challenge.MAX_TURNS -> stringResource(R.string.modifier_desc_limited_turns)
+        Challenge.FRAGILE -> stringResource(R.string.modifier_desc_fragile)
+    }
+
+@Composable
+private fun ModifierInfoDialog(
+    challenge: Challenge,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NightElevated,
+        title = {
+            Column {
+                Text(
+                    text = stringResource(R.string.modifier_info_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mist,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = challengeName(challenge),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Gold,
+                )
+            }
+        },
+        text = {
+            Text(
+                text = challengeDescription(challenge),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Snow,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.modifier_info_got_it),
+                    color = Mint,
+                )
+            }
+        },
+    )
 }

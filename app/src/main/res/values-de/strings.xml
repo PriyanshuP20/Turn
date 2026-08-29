@@ -152,6 +152,26 @@
     <string name="language_system_default">Systemstandard</string>
     <string name="language_dialog_title">APP-SPRACHE</string>
 
+    <!-- Settings: notifications -->
+    <string name="settings_title_daily_reminders">Tägliche Erinnerungen</string>
+    <string name="settings_desc_daily_reminders">Eine Benachrichtigung, wenn das heutige Rätsel bereit ist</string>
+
+    <!-- Notifications -->
+    <string name="notification_daily_title">Dein heutiges TURN wartet</string>
+    <string name="notification_daily_body">Ein neues Rätsel ist da. Halte deine Serie am Leben!</string>
+    <string name="notification_streak_saver_title">Deine %1$d-Tage-Serie droht zu brechen!</string>
+    <string name="notification_streak_saver_body">Löse das heutige Rätsel vor Mitternacht, um deine Serie zu erhalten.</string>
+
+    <!-- Daily leaderboard -->
+    <string name="leaderboard_title">HEUTIGE BESTENLISTE</string>
+    <string name="leaderboard_loading">Punkte werden geladen…</string>
+    <string name="leaderboard_empty">Sei der Erste, der das heutige Rätsel löst!</string>
+    <string name="leaderboard_offline">Bestenliste benötigt eine Verbindung</string>
+    <string name="leaderboard_rank_format">#%1$d</string>
+    <string name="leaderboard_you">Du</string>
+    <string name="leaderboard_anonymous">Spieler %1$d</string>
+    <string name="leaderboard_moves_format">%1$d Drehungen · %2$d★</string>
+
     <!-- Settings: feedback -->
     <string name="settings_title_sound">Ton</string>
     <string name="settings_desc_sound">Mechanische Klicks, Rollgeräusche und Siegklänge</string>
@@ -291,6 +311,18 @@
     <string name="modifier_no_undo">MODIFIKATOR: KEIN RÜCKGÄNGIG</string>
     <string name="modifier_limited_turns">MODIFIKATOR: BEGRENZTE DREHUNGEN</string>
     <string name="modifier_fragile">MODIFIKATOR: ZERBRECHLICH</string>
+
+    <!-- Modifikator-Beschreibungen (Info-Popup) -->
+    <string name="modifier_desc_fog">Nur der Raum um deine Bälle ist erhellt. Der Rest ist Dunkelheit — plane aus dem Gedächtnis.</string>
+    <string name="modifier_desc_blind">Das Brett versteckt sich, während die Bälle rollen. Schau genau hin, bevor du drehst.</string>
+    <string name="modifier_desc_mirror">Die ganze Welt kippt nach jeder Drehung horizontal. Links wird zu rechts.</string>
+    <string name="modifier_desc_memory">Du bekommst 2 Sekunden Vorschau, dann versteckt sich das Brett bis die Bälle ruhen.</string>
+    <string name="modifier_desc_hidden_walls">Wände sind unsichtbar — sie zeigen sich nur, wenn ein Ball daran vorbeigleitet.</string>
+    <string name="modifier_desc_no_undo">Kein Zurück. Jede Drehung ist endgültig. Denk nach, bevor du drehst.</string>
+    <string name="modifier_desc_limited_turns">Löse das Rätsel in der optimalen Drehzahl + 2. Keine verschwendeten Züge.</string>
+    <string name="modifier_desc_fragile">Jeder Ball, der eine Wand trifft, zerbricht den Versuch. Nur sanfte Landungen.</string>
+    <string name="modifier_info_title">HERAUSFORDERUNGSMODUS</string>
+    <string name="modifier_info_got_it">VERSTANDEN</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Stats screen

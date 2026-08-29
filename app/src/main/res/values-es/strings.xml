@@ -152,6 +152,26 @@
     <string name="language_system_default">Predeterminado del sistema</string>
     <string name="language_dialog_title">IDIOMA DE LA APP</string>
 
+    <!-- Settings: notifications -->
+    <string name="settings_title_daily_reminders">Recordatorios diarios</string>
+    <string name="settings_desc_daily_reminders">Un aviso cuando el puzzle de hoy esté listo</string>
+
+    <!-- Notifications -->
+    <string name="notification_daily_title">El TURN de hoy te espera</string>
+    <string name="notification_daily_body">Hay un nuevo puzzle. ¡Mantén tu racha viva!</string>
+    <string name="notification_streak_saver_title">¡Tu racha de %1$d días está a punto de romperse!</string>
+    <string name="notification_streak_saver_body">Resuelve el puzzle de hoy antes de medianoche para mantener tu racha.</string>
+
+    <!-- Daily leaderboard -->
+    <string name="leaderboard_title">CLASIFICACIÓN DE HOY</string>
+    <string name="leaderboard_loading">Cargando puntuaciones…</string>
+    <string name="leaderboard_empty">¡Sé el primero en resolver el puzzle de hoy!</string>
+    <string name="leaderboard_offline">La clasificación necesita conexión</string>
+    <string name="leaderboard_rank_format">#%1$d</string>
+    <string name="leaderboard_you">Tú</string>
+    <string name="leaderboard_anonymous">Jugador %1$d</string>
+    <string name="leaderboard_moves_format">%1$d giros · %2$d★</string>
+
     <!-- Settings: feedback -->
     <string name="settings_title_sound">Sonido</string>
     <string name="settings_desc_sound">Clics mecánicos, rodillos y campanas de victoria</string>
@@ -291,6 +311,18 @@
     <string name="modifier_no_undo">MODIFICADOR: SIN DESHACER</string>
     <string name="modifier_limited_turns">MODIFICADOR: GIROS LIMITADOS</string>
     <string name="modifier_fragile">MODIFICADOR: FRÁGIL</string>
+
+    <!-- Descripciones de modificadores (popup de info) -->
+    <string name="modifier_desc_fog">Solo el espacio alrededor de tus bolas está iluminado. El resto es oscuridad — planifica de memoria.</string>
+    <string name="modifier_desc_blind">El tablero se oculta mientras las bolas se asientan. Observa con cuidado antes de rotar.</string>
+    <string name="modifier_desc_mirror">El mundo entero se voltea horizontalmente después de cada rotación. La izquierda se vuelve derecha.</string>
+    <string name="modifier_desc_memory">Tienes 2 segundos de vista previa, luego el tablero se oculta hasta que las bolas se asientan.</string>
+    <string name="modifier_desc_hidden_walls">Las paredes son invisibles — solo se revelan cuando una bola pasa junto a ellas.</string>
+    <string name="modifier_desc_no_undo">No hay marcha atrás. Cada rotación es definitiva. Piensa antes de girar.</string>
+    <string name="modifier_desc_limited_turns">Resuelve el puzzle en el número óptimo de giros + 2. Sin movimientos desperdiciados.</string>
+    <string name="modifier_desc_fragile">Cualquier bola que golpee una pared rompe la partida. Solo aterrizajes suaves.</string>
+    <string name="modifier_info_title">MODO DESAFÍO</string>
+    <string name="modifier_info_got_it">ENTENDIDO</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Stats screen

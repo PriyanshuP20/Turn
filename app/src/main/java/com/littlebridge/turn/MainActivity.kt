@@ -1,5 +1,6 @@
 package com.littlebridge.turn
 
+import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -13,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.rememberNavController
+import com.littlebridge.turn.app.Routes
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.progress.ProgressRepository
@@ -24,6 +26,7 @@ import com.littlebridge.turn.ui.theme.TurnTheme
 
 class MainActivity : ComponentActivity() {
     private var soundLifecycleObserver: LifecycleEventObserver? = null
+    private var pendingDailyNav = false
 
     override fun onDestroy() {
         // Free the audio pool + abandon focus at teardown (task 1.10).
@@ -40,6 +43,9 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Deep link from daily reminder notification (task 5.1).
+        checkDailyIntent(intent)
 
         // Audio hygiene (task 1.10): pause our SoundPool effects when the
         // app leaves the foreground; resume when it returns.
@@ -90,9 +96,26 @@ class MainActivity : ComponentActivity() {
                     LocalBackgroundTheme provides unlockedTheme,
                 ) {
                     val navController = rememberNavController()
+                    // Consume deep-link from notification (task 5.1).
+                    if (pendingDailyNav) {
+                        pendingDailyNav = false
+                        navController.navigate(Routes.DAILY)
+                    }
                     TurnNavGraph(navController = navController)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        checkDailyIntent(intent)
+    }
+
+    private fun checkDailyIntent(intent: Intent?) {
+        if (intent?.action == "com.littlebridge.turn.DAILY") {
+            pendingDailyNav = true
         }
     }
 }
