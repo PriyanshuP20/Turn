@@ -496,86 +496,268 @@ If the app is determined to target children, AdMob must use the child-directed t
 
 ---
 
-## PART C — IMPLEMENTATION PLAN (PRD §59, phased)
+## PART C — IMPLEMENTATION PLAN (single release, task-based)
 
-### Phase 1 — Audit ✅ (this document, Part A)
-No code changes.
+> **Ship strategy:** All ads functionality ships in **one release** (e.g. v1.1.0).
+> No phased rollout of ad features — the full system (core + provider + consent +
+> all placements + analytics + debug + tests + compliance) goes out together.
+> Tasks are ordered by dependency, not by ship priority — earlier tasks unblock
+> later ones. Tasks can be parallelized where dependencies allow (noted below).
 
-### Phase 2 — Design ✅ (this document, Part B)
-Validate against existing architecture: confirmed — fits `turnApp` lazy-singleton pattern, Compose-only, DataStore, Firebase stack, manual DI. **No new architecture introduced.**
+### Completed
+- [x] **Audit** (Part A) — codebase inspected, architecture mapped
+- [x] **Design** (Part B) — full architecture designed, validated against existing code
+- [x] **Remote Config** — 47 parameters published to Firebase `turn-b4f1c` (version 1)
 
-### Phase 3 — Core implementation
-1. Add dependencies (B.24.1): Google Mobile Ads SDK, Firebase Remote Config, UMP consent SDK — directly in `app/build.gradle.kts` (no version catalog exists).
-2. Add AdMob App ID to manifest via `manifestPlaceholders` per build type (B.24.2).
-3. Add ProGuard/R8 keep rules to `app/proguard-rules.pro` (B.24.3).
-4. `core/`: `AdType`, `AdPlacement` (B.5), `AdRequest`, `AdResult`, `AdLoadResult`, `AdConfiguration`, `AdFailureReason`, `AdEligibilityReason`, `AdProvider` interface (B.3/PRD §5).
-5. `registry/AdProviderRegistry`, `orchestrator/AdOrchestrator`, `placement/AdPlacementResolver`, `eligibility/AdEligibilityChecker`, `frequency/AdFrequencyController`, `session/AdSessionManager`, `preload/AdPreloadManager`, `cache/AdCache`, `reward/RewardTransactionManager`.
-6. `remoteconfig/AdRemoteConfig` + `DefaultAdConfig` (B.8).
-7. `entitlement/EntitlementRepository` stub (B.9).
-8. `AdsManager` facade; wire onto `TurnApplication.adsManager` (lazy).
-9. Async init from `TurnApplication.onCreate` via `applicationScope` (B.12).
+### Tasks
 
-### Phase 4 — Providers
-1. `providers/admob/AdMobProvider` implementing `AdProvider` (banner/interstitial/rewarded/native/app-open).
-2. Register in `AdProviderRegistry` with config (enabled, priority).
-3. Keep all AdMob-specific code inside this package; no imports leak to `presentation/`.
+#### Task 1 — Build setup (deps + manifest + ProGuard)
+**Files:** `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/proguard-rules.pro`
+- Add 3 Gradle deps: `play-services-ads:23.3.0`, `firebase-config`, `user-messaging-platform:3.0.0`
+- Add AdMob App ID `meta-data` to manifest via `manifestPlaceholders` (debug=test ID `ca-app-pub-3940256099942544~3347511713`, release=real ID)
+- Add ProGuard/R8 keep rules for AdMob + UMP SDKs
+- Verify: `./gradlew assembleDebug` and `./gradlew assembleRelease` both succeed
+- **Unblocks:** all tasks (everything depends on the SDK being available)
 
-### Phase 5 — Consent
-1. `consent/AdConsentManager` using UMP. Present flow when required, persist to DataStore, expose to `AdMobProvider` (personalized flags). Re-openable from Settings.
-2. Settings entry: "Privacy choices" → re-launch UMP options.
+#### Task 2 — Core types (no SDK dependency, pure Kotlin)
+**Files:** `data/ads/core/*.kt`
+- `AdType` enum: BANNER, INTERSTITIAL, REWARDED, NATIVE, APP_OPEN, REWARDED_INTERSTITIAL
+- `AdPlacement` enum: HOME_BOTTOM, LEVEL_SELECT_BOTTOM, SETTINGS_BOTTOM, STATS_BOTTOM, LEVEL_COMPLETE, DAILY_COMPLETE, ENDLESS_RUN_END, EXTRA_LIFE, DOUBLE_REWARD, HINT_REFRESH, APP_FOREGROUND
+- `AdRequest` data class: placement, adType, config, rewardId (for rewarded)
+- `AdResult` sealed: Shown, NotAvailable, NotEligible, Failed(reason)
+- `AdLoadResult` sealed: Loaded, NoFill, Error(reason)
+- `AdConfiguration` data class: cooldown, maxSession, maxDay, requiresUserAction, eligibleFree, eligiblePremium
+- `AdFailureReason` enum: NO_FILL, NETWORK_ERROR, INTERNAL_ERROR, AD_NOT_LOADED, INVALID_STATE, PROVIDER_ERROR
+- `AdEligibilityReason` enum: ALLOWED, DISABLED, PREMIUM, NO_CONSENT, PLACEMENT_DISABLED, COOLDOWN, SESSION_LIMIT, DAILY_LIMIT, NO_AD, INVALID_STATE, FIRST_SESSION_GRACE
+- `AdProvider` interface: providerId, initialize(), loadBanner/Interstitial/Rewarded/Native(), isInitialized(), isAvailable(), destroy()
+- **Unblocks:** Tasks 3–14 (all depend on core types)
+- **Parallelizable with:** Task 1 (no SDK needed for these types)
 
-### Phase 6 — Placements (highest-value first, PRD §40, §59 Phase 6)
-Priority order: **Rewarded → Interstitial at natural breaks → non-intrusive banner**.
-1. `EXTRA_LIFE` (Endless fail overlay — "Watch ad to continue run") + `DOUBLE_REWARD` (win overlay — "Double coins"). Wire into `GameScreen` `FailOverlay`/`WinOverlay` via `adsManager.showRewarded(...)`. Idempotent reward via `RewardTransactionManager`.
-2. `LEVEL_COMPLETE` interstitial: fire after `WinOverlay` "Next Level" tap, before `onNextLevel()` navigation — non-blocking (skip if not ready). `DAILY_COMPLETE`, `ENDLESS_RUN_END` similarly.
-3. Banners: `AdsBanner(placement)` Composable added to `HomeScreen`, `LevelSelectScreen`, `SettingsScreen`, `StatsScreen` footers. Hidden for premium.
-4. App-open: **off by default** (B.10); architecture ready.
+#### Task 3 — Remote config + defaults
+**Files:** `data/ads/remoteconfig/AdRemoteConfig.kt`, `data/ads/remoteconfig/DefaultAdConfig.kt`
+- `DefaultAdConfig`: in-code safe defaults matching the 47 Remote Config keys published
+- `AdRemoteConfig`: fetch from Firebase Remote Config (with timeout + cached fallback), merge over defaults, expose as `Flow<AdConfig>`
+- If fetch fails → local defaults. App never unusable.
+- **Unblocks:** Tasks 4, 5, 6, 9 (eligibility/frequency/placement/orchestrator read config)
+- **Parallelizable with:** Tasks 2, 4, 5 (only depends on Task 1 for the firebase-config dep)
 
-### Phase 7 — Analytics
-1. Add ad-funnel events to `AnalyticsEvents` + route through `AdAnalytics` → existing `Analytics.log()` (B.17).
-2. `AdRevenueTracker` on paid callbacks.
-3. Keep request/fill/impression/click/revenue distinct.
+#### Task 4 — Consent (UMP)
+**Files:** `data/ads/consent/AdConsentManager.kt`
+- Use Google UMP SDK — no custom consent UI
+- Determine if consent required, present UMP flow, persist to DataStore
+- Expose consent state to providers (personalized-ad flags)
+- Support re-opening privacy choices from Settings
+- **Unblocks:** Task 9 (orchestrator checks consent before showing), Task 16 (Settings entry)
+- **Parallelizable with:** Tasks 2, 3, 5, 6, 7 (only depends on Task 1 for UMP dep)
 
-### Phase 8 — Debugging
-1. `debug/AdsDebugPanel` (debug-build only). Surface from Settings (debug variant) or a hidden long-press.
+#### Task 5 — Session + frequency + eligibility
+**Files:** `data/ads/session/AdSessionManager.kt`, `data/ads/frequency/AdFrequencyController.kt`, `data/ads/eligibility/AdEligibilityChecker.kt`
+- `AdSessionManager`: track sessionId, sessionStart, adsShown, interstitialsShown, rewardedShown, timestamps. Persist to DataStore. Reset on new session via ProcessLifecycleOwner.
+- `AdFrequencyController`: canShow(placement, adType) → AdEligibilityReason. Implements: global kill switch, premium, consent, placement disabled, first-session grace, cooldown, session limit, daily limit, consecutive-ad protection.
+- `AdEligibilityChecker`: full PRD §18 decision tree — chains all checks in order, returns first blocking reason or ALLOWED.
+- **Unblocks:** Task 9 (orchestrator), Task 12 (AdsManager)
+- **Parallelizable with:** Tasks 3, 4, 6, 7 (depends on Task 2 for types, Task 3 for config)
 
-### Phase 9 — Testing (PRD §46, §47, §48)
-- **Unit tests:** `AdEligibilityChecker`, `AdFrequencyController`, `AdPlacementResolver`, `AdProviderRegistry`, `RewardTransactionManager`, `AdConfigurationParser`/`AdRemoteConfig` (defaults fallback). Scenarios (PRD §47): premium→no ads; cooldown→no interstitial; session limit→no interstitial; reward callback twice→reward once; provider A fails→B attempted; all fail→flow continues; remote config unavailable→defaults; consent unavailable→restricted behavior.
-- **UI tests (Robolectric/Compose):** game completion usable when ad fails; reward button works only when eligible; no duplicate ad after rotation; ad container disappears after navigation; premium users never see ad UI; no blank container after failed load.
-- **Test matrix (PRD §46):** network (wifi/mobile/offline/slow/lost-loading/lost-displaying); lifecycle (cold/warm/bg-fg/rotation/Activity recreation/process death); ads (available/no-fill/load-error/show-error/close/click/rewarded-complete/cancelled/duplicate-callback); users (free/premium/consent granted/denied/pending); frequency (cooldown/session-limit/daily-limit/placement-disabled).
-- **Test ads:** debug/staging use Google test ad unit IDs; release uses production IDs. Never mix.
-- Run: `./gradlew test`, `./gradlew connectedCheck` (where available), `./gradlew detekt ktlintCheck`, `./gradlew assembleDebug`, `./gradlew assembleRelease`.
+#### Task 6 — Placement resolver + preload + cache
+**Files:** `data/ads/placement/AdPlacementResolver.kt`, `data/ads/preload/AdPreloadManager.kt`, `data/ads/cache/AdCache.kt`
+- `AdPlacementResolver`: placement → AdConfiguration (remote config merged with defaults, per-placement overrides)
+- `AdCache`: in-memory store of loaded ads. Tracks loadedAt, expiresAt, provider, placement, adType. Expired → destroy + reload.
+- `AdPreloadManager`: preload interstitial after init + after each transition. Preload rewarded on entering Endless / win overlay. Banner/native loaded by Composable. Retry: exponential backoff, max 3.
+- **Unblocks:** Task 9 (orchestrator loads via preload), Task 12 (AdsManager)
+- **Parallelizable with:** Tasks 4, 5, 7 (depends on Tasks 2, 3)
 
-### Phase 10 — Final audit (PRD §60 checklist)
-Verify every box:
-- [ ] Multiple providers supported
-- [ ] Provider abstraction exists
-- [ ] No SDK calls scattered across app
-- [ ] Rewarded ads are opt-in
-- [ ] Rewards are idempotent
-- [ ] Interstitial frequency capped
-- [ ] Cooldowns implemented
-- [ ] Premium users protected
-- [ ] Consent handled (UMP)
-- [ ] Ads fail gracefully
-- [ ] Offline behavior works
-- [ ] Lifecycle handled
-- [ ] No memory leaks
-- [ ] Test IDs configured (B.24.4)
-- [ ] Analytics implemented
-- [ ] Revenue tracking implemented
-- [ ] Remote configuration supported
-- [ ] Global kill switch supported
-- [ ] Debug diagnostics available
-- [ ] Documentation written (D.4)
-- [ ] Unit tests pass
-- [ ] UI tests pass
-- [ ] Release build succeeds (with ProGuard/R8 rules, B.24.3)
-- [ ] AdMob App ID in manifest (B.24.2)
-- [ ] Play Console Data Safety form updated (B.25.1)
-- [ ] Privacy policy updated and live (B.25.2)
-- [ ] IARC content rating re-run (B.25.3)
-- [ ] Child-directed treatment decision made (D.3 #4)
+#### Task 7 — Reward transaction manager + entitlement stub
+**Files:** `data/ads/reward/RewardTransactionManager.kt`, `data/ads/entitlement/EntitlementRepository.kt`
+- `RewardTransactionManager`: idempotent rewards. Each reward has rewardId (placement + sessionId + nonce). Grant exactly once. Prevents duplicate callbacks, lifecycle duplication, replay. Reward only on validated completed-reward callback.
+- `EntitlementRepository`: `val isPremium: Flow<Boolean>` — returns `false` today. Stub for future Play Billing.
+- **Unblocks:** Task 12 (AdsManager), Task 15 (rewarded placements)
+- **Parallelizable with:** Tasks 3, 4, 5, 6 (depends on Task 2)
+
+#### Task 8 — Analytics + revenue + diagnostics
+**Files:** `data/ads/analytics/AdAnalytics.kt`, `data/ads/revenue/AdRevenueTracker.kt`, `data/ads/diagnostics/AdDiagnostics.kt`
+- Add ad-funnel events to `AnalyticsEvents`: ad_request, ad_load_started, ad_loaded, ad_load_failed, ad_impression, ad_clicked, ad_closed, ad_reward_earned, ad_show_failed, ad_skipped, ad_blocked, ad_frequency_blocked, ad_consent_blocked, ad_provider_fallback, ad_revenue
+- `AdAnalytics`: delegates to existing `Analytics.log()` (already mirrors to Firebase Analytics)
+- `AdRevenueTracker`: on paid-event callback → ad_revenue event with currency, provider, ad_format, placement, value. Keep request/fill/impression/click/revenue separate.
+- `AdDiagnostics`: exposes "why didn't an ad show" reasons for debug panel + revenue debugging.
+- **Unblocks:** Task 9 (orchestrator logs), Task 12 (AdsManager), Task 17 (debug panel)
+- **Parallelizable with:** Tasks 3–7 (depends on Task 2 + existing Analytics)
+
+#### Task 9 — Provider registry + orchestrator
+**Files:** `data/ads/registry/AdProviderRegistry.kt`, `data/ads/orchestrator/AdOrchestrator.kt`
+- `AdProviderRegistry`: register/initialize providers, expose available providers by priority, handle health, enable/disable via remote config, report errors.
+- `AdOrchestrator`: for a given ad request, try providers in priority order. Provider A → fail → Provider B → fail → No Ad. On no ad: continue user flow immediately. Never blank fullscreen, never frozen, never infinite spinner.
+- **Unblocks:** Task 12 (AdsManager delegates to orchestrator)
+- **Depends on:** Tasks 2, 3, 5, 6, 8 (types, config, eligibility, preload, analytics)
+
+#### Task 10 — AdMob provider
+**Files:** `data/ads/providers/admob/AdMobProvider.kt`, `data/ads/providers/admob/AdMobAdUnitConfig.kt`
+- Implement `AdProvider` interface for AdMob: banner, interstitial, rewarded, native, app-open
+- All AdMob SDK calls isolated here — no imports leak to `presentation/`
+- Ad unit IDs from `AdMobAdUnitConfig` (test IDs for debug, real IDs for release)
+- Set personalized-ad flags from consent state
+- Set TFCD/TFUA flags from remote config
+- Mute ad SDK sounds when `settingsRepository.soundEnabled == false`
+- Register in `AdProviderRegistry` with priority from remote config
+- **Unblocks:** Task 12 (AdsManager needs at least one provider), Tasks 14–16 (placements need a working provider)
+- **Depends on:** Tasks 1, 2, 4, 9 (build setup, types, consent, registry)
+
+#### Task 11 — UI containers
+**Files:** `data/ads/ui/AdsBanner.kt`, `data/ads/ui/AdNativeCard.kt`
+- `AdsBanner(placement)`: Composable wrapping `AdView` via `AndroidView`, `DisposableEffect` for cleanup, lifecycle-aware pause/resume, adaptive banner size, no clipping.
+- `AdNativeCard(placement)`: Compose surface rendering native ad assets with mandatory ad attribution. Never mimics a game level/button/notification.
+- Both idempotent across recomposition (rotation safe). Guard against duplicate ads.
+- **Unblocks:** Task 16 (banner placements use these)
+- **Depends on:** Tasks 2, 10 (types + AdMob provider for the actual ad rendering)
+
+#### Task 12 — AdsManager facade + TurnApplication wiring
+**Files:** `data/ads/core/AdsManager.kt`, `app/TurnApplication.kt`
+- `AdsManager`: the single facade screens talk to. Delegates to all subsystems.
+  - `showInterstitial(placement, onShown, onDismissed, onFailed)` — fire-and-forget, never blocks
+  - `showRewarded(placement, onReward, onDismissed, onFailed)` — user-initiated, reward only on validated callback
+  - `canShow(placement): Flow<Boolean>` — eligibility check for showing/hiding rewarded buttons
+  - `initialize()` — async, called from TurnApplication.onCreate
+- Wire onto `TurnApplication` as `val adsManager: AdsManager by lazy { ... }`
+- Async init from `onCreate` via `applicationScope` — never blocks startup
+- **Unblocks:** Tasks 13–16 (all placement wiring uses AdsManager)
+- **Depends on:** Tasks 2–10 (all subsystems must exist)
+
+#### Task 13 — App-open ad lifecycle (architecture ready, disabled by default)
+**Files:** `data/ads/core/AppOpenAdHandler.kt`, `app/TurnApplication.kt`
+- `APP_FOREGROUND` placement driven by `ProcessLifecycleOwner` ON_START
+- Eligibility gates: not first launch, not after onboarding, not after external flow, not premium, cooldown + session limits
+- **Disabled by default** (`placement_app_foreground_enabled=false` in Remote Config)
+- Architecture ready — enable later via Remote Config flip, no app release
+- **Unblocks:** nothing (optional, off by default)
+- **Depends on:** Task 12
+- **Parallelizable with:** Tasks 14–16
+
+#### Task 14 — Rewarded placements (EXTRA_LIFE + DOUBLE_REWARD)
+**Files:** `presentation/game/GameScreen.kt` (WinOverlay + FailOverlay)
+- `EXTRA_LIFE`: add "Watch ad to continue run" button to `FailOverlay` for Endless mode only. On reward → continue run (don't reset difficulty). On dismiss/fail → existing retry behavior.
+- `DOUBLE_REWARD`: add "Double your coins" button to `WinOverlay` for Campaign + Daily. On reward → double collectedCoins. On dismiss/fail → existing win flow.
+- Both use `adsManager.showRewarded(...)` with idempotent `RewardTransactionManager`
+- Show/hide buttons based on `adsManager.canShow(placement)` + ad loaded state
+- Premium users: auto-grant (button shows "Claim" instead of "Watch ad", grants without ad)
+- **Depends on:** Tasks 10, 12 (provider + AdsManager)
+- **Parallelizable with:** Task 15 (different screen areas)
+
+#### Task 15 — Interstitial placements (LEVEL_COMPLETE + DAILY_COMPLETE + ENDLESS_RUN_END)
+**Files:** `presentation/game/GameScreen.kt` (WinOverlay onNextLevel + FailOverlay onRetry)
+- `LEVEL_COMPLETE`: fire after WinOverlay "Next Level" tap, before `onNextLevel()` navigation. Non-blocking — skip if not ready in <1.5s. Navigation proceeds regardless.
+- `DAILY_COMPLETE`: fire after WinOverlay "Done" tap, before `onBackClick()`. Same non-blocking pattern.
+- `ENDLESS_RUN_END`: fire after FailOverlay "Try Again" tap (when run is resetting), before reset. Same pattern.
+- All subject to frequency rules (cooldown, session limit, daily limit, first-session grace, consecutive-ad protection)
+- Premium users: skipped entirely
+- **Depends on:** Tasks 10, 12 (provider + AdsManager)
+- **Parallelizable with:** Task 14 (different callbacks)
+
+#### Task 16 — Banner placements + Settings entry
+**Files:** `presentation/home/HomeScreen.kt`, `presentation/levels/LevelSelectScreen.kt`, `presentation/settings/SettingsScreen.kt`, `presentation/stats/StatsScreen.kt`
+- Add `AdsBanner(placement)` to footer of: HomeScreen, LevelSelectScreen, SettingsScreen, StatsScreen
+- Banners hidden for premium users
+- Add "Privacy choices" entry to SettingsScreen → re-launches UMP consent options (Task 4)
+- Verify banners don't clip content on small screens; adaptive banner size
+- **Depends on:** Tasks 4, 11, 12 (consent for Settings entry, UI containers, AdsManager)
+- **Parallelizable with:** Tasks 14, 15 (different screens)
+
+#### Task 17 — Debug panel
+**Files:** `data/ads/debug/AdsDebugPanel.kt`, `presentation/settings/SettingsScreen.kt`
+- Debug-build only (`BuildConfig.DEBUG` gated)
+- Shows: ads enabled, consent state, per-provider readiness, interstitial loaded/cooldown/session count, rewarded loaded, current placement, eligibility reason
+- No production secrets/IDs exposed
+- Surface from Settings (debug variant only) or hidden long-press
+- **Depends on:** Tasks 8, 12 (diagnostics + AdsManager)
+- **Parallelizable with:** Tasks 13–16
+
+#### Task 18 — Strings (en + es + de)
+**Files:** `app/src/main/res/values/strings.xml`, `app/src/main/res/values-es/strings.xml`, `app/src/main/res/values-de/strings.xml`
+- Ad UI strings: "Watch ad to continue", "Double your coins", "Claim reward" (premium), "Privacy choices", "Ad", debug panel labels
+- All 3 languages (en/es/de) — matches existing localization
+- **Depends on:** Tasks 14–16 (know what strings are needed from placement UI)
+- **Parallelizable with:** Task 17
+
+#### Task 19 — Privacy policy + Play Console compliance
+**Files:** `privacy-policy.html`, Play Console
+- Update privacy policy: add Advertising section (AdMob, advertising ID, coarse location, consent), update analytics section (ad events), update permissions (ACCESS_NETWORK_STATE), update data sharing (Google AdMob), add UMP consent reference
+- Update Play Console Data Safety form: app activity, device identifiers, advertising ID
+- Re-run IARC content rating questionnaire (now has ads)
+- Confirm child-directed treatment decision (D.3 #4) — update `tag_for_child_directed_treatment` in Remote Config if needed
+- Privacy policy URL must be live before release
+- **Depends on:** all placement tasks (need to know exactly what data ads collect)
+- **Parallelizable with:** Tasks 17, 18, 20, 21
+
+#### Task 20 — Unit tests
+**Files:** `app/src/test/java/com/littlebridge/turn/data/ads/**/*.kt`
+- `AdEligibilityCheckerTest`: premium→no ads; cooldown→no interstitial; session limit→no interstitial; first-session grace; consent denied→restricted; placement disabled
+- `AdFrequencyControllerTest`: cooldown active; session limit; daily limit; consecutive-ad protection; rewarded cooldown
+- `AdPlacementResolverTest`: remote config merged with defaults; per-placement overrides; fallback to defaults on fetch failure
+- `AdProviderRegistryTest`: register/enable/disable; priority ordering; health reporting
+- `RewardTransactionManagerTest`: reward callback twice→reward once; duplicate rewardId→rejected; lifecycle duplication→rejected
+- `AdOrchestratorTest`: provider A fails→B attempted; all fail→user flow continues; no ad→NotAvailable result
+- `AdRemoteConfigTest`: fetch fails→local defaults; partial fetch→merged; all keys present
+- Run: `./gradlew test`
+- **Depends on:** Tasks 2–12 (all core logic must exist)
+- **Parallelizable with:** Tasks 17, 18, 19, 21
+
+#### Task 21 — UI tests + build verification
+**Files:** `app/src/test/java/com/littlebridge/turn/presentation/ads/**/*.kt`
+- Game completion usable when ad fails (navigation proceeds)
+- Reward button works only when eligible
+- No duplicate ad after rotation
+- Ad container disappears after navigation
+- Premium users never see ad UI
+- No blank container after failed load
+- Run: `./gradlew test`, `./gradlew detekt ktlintCheck`, `./gradlew assembleDebug`, `./gradlew assembleRelease`
+- Verify release build serves ads (ProGuard rules work)
+- **Depends on:** Tasks 14–16 (placements wired), Task 20 (unit tests pass first)
+- **Parallelizable with:** Tasks 18, 19
+
+#### Task 22 — Final audit + documentation
+**Files:** `docs/ADS_ARCHITECTURE.md`, `docs/BACKEND_TRACKER.md`, `docs/ADS_SPEC_PLAN.md`
+- Write `ADS_ARCHITECTURE.md`: how to add a provider, how to add a placement, where frequency config lives
+- Update `BACKEND_TRACKER.md` with Remote Config + UMP tasks
+- Run through PRD §60 checklist (all 28 boxes)
+- Verify all tests pass, release build succeeds, no SDK calls in presentation layer
+- **Depends on:** all tasks complete
+
+### Dependency graph
+```
+Task 1 (build setup) ─────────────────────────────────────┐
+Task 2 (core types) ───────────────────────────┐          │
+                                               │          │
+Task 3 (remote config) ──────────┐             │          │
+Task 4 (consent) ────────────────┤             │          │
+Task 5 (session/freq/elig) ──────┤             │          │
+Task 6 (placement/preload/cache) ┼─────────────┤          │
+Task 7 (reward/entitlement) ─────┤             │          │
+Task 8 (analytics/revenue/diag) ─┘             │          │
+                                               │          │
+Task 9 (registry/orchestrator) ◄───────────────┘          │
+                                               │          │
+Task 10 (AdMob provider) ◄────────────────────────────────┘
+                                               │
+Task 11 (UI containers) ◄──────────────────────┤
+Task 12 (AdsManager + wiring) ◄────────────────┘
+                                               │
+                    ┌──────────────────────────┼──────────────┐
+                    │                          │              │
+Task 13 (app-open)  │  Task 14 (rewarded)      │              │
+                    │  Task 15 (interstitials) │              │
+                    │  Task 16 (banners+settings)             │
+                    │  Task 17 (debug panel)   │              │
+                    └──────────────────────────┴──────────────┘
+                                               │
+Task 18 (strings) ◄────────────────────────────┤
+Task 19 (privacy policy + Play Console) ◄──────┤
+Task 20 (unit tests) ◄─────────────────────────┤
+Task 21 (UI tests + build) ◄───────────────────┤
+Task 22 (final audit + docs) ◄─────────────────┘
+```
+
+### Parallelization opportunities
+- **Tasks 2–8** can mostly run in parallel (all depend only on Task 1 + Task 2 for types)
+- **Tasks 14, 15, 16** can run in parallel (different screens, all depend on Task 12)
+- **Tasks 18, 19, 20, 21** can run in parallel (all depend on placement tasks being done)
 
 ---
 
