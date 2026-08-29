@@ -205,6 +205,14 @@ fun GameScreen(
     }
     var ghostAlpha by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
 
+    // Full travel paths for drag preview (task 6.2: "continuous gravity
+    // during drag").  ball-id → ordered list of grid positions (start,
+    // waypoints, final) so balls follow their actual path during drag
+    // instead of a straight line.
+    var dragPaths by remember {
+        mutableStateOf<Map<String, List<com.littlebridge.turn.domain.model.Position>>>(emptyMap())
+    }
+
     fun springDragBack() {
         scope.launch {
             releaseTilt.snapTo(fingerProgress)
@@ -228,6 +236,7 @@ fun GameScreen(
         // Clear any stale drag preview from a cancelled drag.
         predictedGhosts = emptyList()
         ghostAlpha = 0f
+        dragPaths = emptyMap()
 
         // Audio + haptic start WITH the motion, not at commit — the board
         // resists for a beat first (doc storyboard: "100 ms — board begins
@@ -836,6 +845,15 @@ fun GameScreen(
                                                 pos.row.toFloat(),
                                             )
                                     },
+                                dragPaths =
+                                    dragPaths.mapValues { (_, path) ->
+                                        path.map { pos ->
+                                            androidx.compose.ui.geometry.Offset(
+                                                pos.column.toFloat(),
+                                                pos.row.toFloat(),
+                                            )
+                                        }
+                                    },
                                 bouncePaths = state.bouncePaths,
                                 modifier =
                                     Modifier
@@ -889,6 +907,7 @@ fun GameScreen(
                                                     wasSettling = awaitingSettle
                                                     predictedGhosts = emptyList()
                                                     ghostAlpha = 0f
+                                                    dragPaths = emptyMap()
                                                     // Fresh input supersedes a queued turn.
                                                     pendingTurn = null
                                                     if (releaseTilt.value != 0f) {
@@ -904,6 +923,7 @@ fun GameScreen(
                                                     // again on lift — one swipe = one rotation.
                                                     if (committedDuringDrag) {
                                                         predictedGhosts = emptyList()
+                                                        dragPaths = emptyMap()
                                                         springDragBack()
                                                         return@detectDragGestures
                                                     }
@@ -914,6 +934,7 @@ fun GameScreen(
                                                                 progress >= GameMotion.FLICK_MIN_PROGRESS
                                                         if (progress >= 1f || isFlick) {
                                                             predictedGhosts = emptyList()
+                                                            dragPaths = emptyMap()
                                                             val cw = clockwiseFor()
                                                             if (awaitingSettle) {
                                                                 // World still turning — buffer the
@@ -925,9 +946,9 @@ fun GameScreen(
                                                             return@detectDragGestures
                                                         }
                                                     }
-                                                    // Cancelled: keep predictedGhosts
-                                                    // populated so balls spring back
-                                                    // smoothly via smoothDrag → 0
+                                                    // Cancelled: keep predictedGhosts and
+                                                    // dragPaths populated so balls spring
+                                                    // back smoothly via smoothDrag → 0
                                                     // (doc #20: graceful return).
                                                     springDragBack()
                                                 },
@@ -966,12 +987,15 @@ fun GameScreen(
                                                 ) {
                                                     axis = if (abs(totalX) > abs(totalY)) 1 else 2
                                                     // Direction just locked — compute prediction
-                                                    // ghosts once so the player can see where
-                                                    // balls will land (doc #1: "predict what
-                                                    // happens").  Recompute if direction flips.
+                                                    // ghosts and full travel paths so balls
+                                                    // follow their actual path during drag
+                                                    // (doc #1 + task 6.2).  Recompute if
+                                                    // direction flips.
                                                     val cw = clockwiseFor()
                                                     lastPredictedCw = cw
-                                                    predictedGhosts = viewModel.previewRotation(cw)
+                                                    val paths = viewModel.previewRotationPaths(cw)
+                                                    dragPaths = paths.associate { (id, path) -> id to path }
+                                                    predictedGhosts = paths.map { (id, path) -> id to path.last() }
                                                 }
                                                 if (axis == 0) return@detectDragGestures
 
@@ -987,25 +1011,32 @@ fun GameScreen(
 
                                                 // Direction flip check: if the player drags
                                                 // back past the start and crosses to the other
-                                                // direction, recompute the prediction.
+                                                // direction, recompute the prediction and paths.
                                                 val currentCw = clockwiseFor()
                                                 if (currentCw != lastPredictedCw && progressFor() > 0.05f) {
                                                     lastPredictedCw = currentCw
-                                                    predictedGhosts = viewModel.previewRotation(currentCw)
+                                                    val paths = viewModel.previewRotationPaths(currentCw)
+                                                    dragPaths = paths.associate { (id, path) -> id to path }
+                                                    predictedGhosts = paths.map { (id, path) -> id to path.last() }
                                                 }
 
                                                 // The world leans into the finger — the drag
-                                                // IS the input (doc #1/#20). Tilt is live
-                                                // whenever the world is free; during settle
+                                                // IS the input (doc #1/#20, task 6.2). Tilt is
+                                                // live whenever the world is free; during settle
                                                 // the drag is tracked but inert.
                                                 val canTilt =
                                                     !awaitingSettle &&
                                                         !committedDuringDrag && replayMoves == null
                                                 if (canTilt) {
                                                     val sign = if (currentCw) 1f else -1f
+                                                    // Task 6.2: clamp at 1.0 — balls sit at
+                                                    // their destinations but the rotation does
+                                                    // NOT commit until the player releases.
+                                                    // This makes the drag a true "tilt and
+                                                    // release" interaction.
                                                     fingerProgress = sign *
                                                         progressFor()
-                                                            .coerceIn(0f, 1.15f)
+                                                            .coerceIn(0f, 1f)
 
                                                     // Ghost fade: appear as the drag gets
                                                     // serious (past 30%), full at 80%.
@@ -1013,19 +1044,13 @@ fun GameScreen(
                                                         .coerceIn(0f, 1f) / 0.5f
                                                 }
 
-                                                // Auto-commit: continuous drag-rotate.
-                                                // NOTE: do NOT zero fingerProgress here — the
-                                                // board's LaunchedEffect(rotation) reads it via
-                                                // onDragConsumed to seamlessly hand off the tilt
-                                                // into the 90° spring. Zeroing here would make
-                                                // the board snap back before turning (jitter).
-                                                if (canTilt && abs(fingerProgress) >= 1f) {
-                                                    committedDuringDrag = true
-                                                    predictedGhosts = emptyList()
-                                                    ghostAlpha = 0f
-                                                    resetDragTotals()
-                                                    commitTurn(currentCw)
-                                                }
+                                                // Settle→re-arm for chained swipes: once the
+                                                // world finishes turning, the same gesture may
+                                                // chain the next rotation. But we no longer
+                                                // auto-commit mid-drag — the player must
+                                                // release and re-swipe (task 6.2: commit on
+                                                // release). This gives the player full control
+                                                // to cancel by dragging back.
                                             }
                                         },
                             )

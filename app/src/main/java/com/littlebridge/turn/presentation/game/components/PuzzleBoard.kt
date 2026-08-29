@@ -168,6 +168,12 @@ fun PuzzleBoard(
      *  drag progress.  This makes the drag the *input*, not decoration —
      *  balls creep while you tilt, you commit when you release. */
     dragPreview: Map<String, Offset> = emptyMap(),
+    /** Full travel paths for drag preview (task 6.2: "continuous gravity
+     *  during drag"): ball-id → ordered list of grid positions (start,
+     *  waypoints, final).  When non-empty, balls follow their actual
+     *  path during drag instead of a straight line — showing bounces
+     *  and ice turns in real-time. */
+    dragPaths: Map<String, List<Offset>> = emptyMap(),
     /** Bounce waypoints from the most recent physics step (doc #2):
      *  ball-id → ordered intermediate positions for multi-bounce
      *  animation.  When non-empty, balls animate through each waypoint
@@ -864,6 +870,7 @@ fun PuzzleBoard(
                     predictedGhosts = predictedGhosts,
                     ghostAlpha = ghostAlpha,
                     dragPreview = dragPreview,
+                    dragPaths = dragPaths,
                     dragProgress = dragProgress,
                     shadowPaints = shadowPaints,
                 )
@@ -893,6 +900,29 @@ private fun shortestAngleDelta(
         raw < -180f -> raw + 360f
         else -> raw
     }
+}
+
+/**
+ * Interpolate along a multi-point path (task 6.2: "continuous gravity
+ * during drag").  [path] is an ordered list of grid positions (start,
+ * waypoints, final).  [t] is 0–1 progress along the ENTIRE path.
+ * Each segment gets equal time share so bounces are visible.
+ */
+private fun interpolatePath(
+    path: List<Offset>,
+    t: Float,
+): Offset {
+    if (path.size < 2) return path.firstOrNull() ?: Offset.Zero
+    val segments = path.size - 1
+    val scaled = t * segments
+    val seg = scaled.toInt().coerceIn(0, segments - 1)
+    val localT = (scaled - seg).coerceIn(0f, 1f)
+    val a = path[seg]
+    val b = path[seg + 1]
+    return Offset(
+        a.x + (b.x - a.x) * localT,
+        a.y + (b.y - a.y) * localT,
+    )
 }
 
 /** Deterministic pseudo-random dust layout — no allocation at draw time. */
@@ -1021,6 +1051,7 @@ private fun DrawScope.drawWorld(
     predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
     ghostAlpha: Float = 0f,
     dragPreview: Map<String, Offset> = emptyMap(),
+    dragPaths: Map<String, List<Offset>> = emptyMap(),
     dragProgress: Float = 0f,
     shadowPaints: ShadowPaintCache,
 ) {
@@ -1284,19 +1315,28 @@ private fun DrawScope.drawWorld(
                 // not the final resting position.  The bounce segments
                 // then animate through the remaining waypoints.
                 val slideEnd = slideEnds[ball.id] ?: end
-                // During drag: balls slide toward their predicted positions
-                // in real-time (doc #20: "make the drag true").  The drag
-                // IS the input — balls creep while you tilt, you commit
-                // when you release.  When not dragging, the normal
-                // start→end travel animation runs.
+                // During drag: balls follow their actual travel path in
+                // real-time (task 6.2: "continuous gravity during drag").
+                // The drag IS the input — balls creep along their path
+                // while you tilt, you commit when you release.  When not
+                // dragging, the normal start→end travel animation runs.
                 val dragTarget = dragPreview[ball.id]
+                val dragPath = dragPaths[ball.id]
                 val wps = bounceWaypoints[ball.id]
                 val pos =
                     if (dragTarget != null && dragProgress > 0.01f) {
-                        Offset(
-                            end.x + (dragTarget.x - end.x) * dragEased,
-                            end.y + (dragTarget.y - end.y) * dragEased,
-                        )
+                        if (dragPath != null && dragPath.size >= 2) {
+                            // Path-following: interpolate along the actual
+                            // travel path (start → waypoints → final) so
+                            // bounces and ice turns are visible during drag.
+                            interpolatePath(dragPath, dragEased)
+                        } else {
+                            // Fallback: straight-line to destination.
+                            Offset(
+                                end.x + (dragTarget.x - end.x) * dragEased,
+                                end.y + (dragTarget.y - end.y) * dragEased,
+                            )
+                        }
                     } else if (wps != null && wps.size >= 2) {
                         // Multi-bounce animation (doc #2): interpolate within
                         // the current bounce segment.  bounceSegment selects
@@ -1469,16 +1509,21 @@ private fun DrawScope.drawWorld(
                     val end =
                         ballEnds[ball.id]
                             ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
-                    // During drag, the ball is between 'end' and its
-                    // predicted position — clear fog around the visual spot.
+                    // During drag, the ball follows its travel path —
+                    // clear fog around the visual spot.
                     val dragTarget = dragPreview[ball.id]
+                    val dragPath = dragPaths[ball.id]
                     val visualPos =
                         if (dragTarget != null && dragProgress > 0.01f) {
                             val de = FastOutSlowInEasing.transform(dragProgress)
-                            Offset(
-                                end.x + (dragTarget.x - end.x) * de,
-                                end.y + (dragTarget.y - end.y) * de,
-                            )
+                            if (dragPath != null && dragPath.size >= 2) {
+                                interpolatePath(dragPath, de)
+                            } else {
+                                Offset(
+                                    end.x + (dragTarget.x - end.x) * de,
+                                    end.y + (dragTarget.y - end.y) * de,
+                                )
+                            }
                         } else {
                             end
                         }

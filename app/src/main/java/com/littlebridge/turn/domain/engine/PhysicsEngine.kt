@@ -81,6 +81,43 @@ class PhysicsEngine {
         )
     }
 
+    /**
+     * Full travel path for a ball under the current gravity (task 6.2:
+     * "continuous gravity during drag").  Returns the ordered list of
+     * positions the ball passes through, including the start position,
+     * any bounce/ice waypoints, and the final resting position.
+     * Used by the drag preview to interpolate balls along their actual
+     * path instead of a straight line.
+     */
+    fun ballPath(
+        ball: Ball,
+        state: GameState,
+    ): List<Position> {
+        val gravity = state.rotation.toGravity()
+        val balls = state.objects.filterIsInstance<Ball>()
+        val switchesActive =
+            balls.any { b ->
+                state.board.tileAt(b.position)?.type == TileType.SWITCH
+            }
+        val path =
+            calculateBouncePath(
+                ball,
+                gravity,
+                state.board,
+                state.objects,
+                state.rotation,
+                state.physicsMode == PhysicsMode.BOUNCE,
+                switchesActive,
+            )
+        return buildList {
+            add(ball.position)
+            addAll(path.waypoints)
+            if (path.waypoints.isEmpty() || path.finalPosition != path.waypoints.last()) {
+                add(path.finalPosition)
+            }
+        }
+    }
+
     private fun step(state: GameState): StepResult {
         if (state.status == GameStatus.FAILED) {
             return StepResult(state = state, changed = false)

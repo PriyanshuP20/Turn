@@ -146,4 +146,29 @@ class GameEngine(
             }
         }
     }
+
+    /**
+     * Predict the full travel path for every ball after a rotation (task 6.2:
+     * "continuous gravity during drag").  Returns ball-id → ordered list of
+     * positions (start, waypoints, final).  Used by the drag preview to
+     * interpolate balls along their actual path instead of a straight line.
+     */
+    fun previewAllPaths(
+        state: GameState,
+        rotation: Rotation,
+    ): List<Pair<String, List<Position>>> {
+        if (state.status != GameStatus.PLAYING) return emptyList()
+
+        val newRotation =
+            when (rotation) {
+                Rotation.CLOCKWISE -> state.rotation.rotateClockwise()
+                Rotation.COUNTER_CLOCKWISE -> state.rotation.rotateCounterClockwise()
+            }
+        val rotatedState = state.copy(rotation = newRotation)
+
+        val currentBalls = state.objects.filterIsInstance<Ball>()
+        return currentBalls.map { ball ->
+            ball.id to physicsEngine.ballPath(ball, rotatedState)
+        }
+    }
 }

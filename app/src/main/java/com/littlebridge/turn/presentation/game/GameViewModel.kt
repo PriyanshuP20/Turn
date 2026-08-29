@@ -112,6 +112,19 @@ class GameViewModel(
         return gameEngine.previewAllDestinations(current, rotation)
     }
 
+    /**
+     * Live prediction with full travel paths (task 6.2: "continuous gravity
+     * during drag").  Returns ball-id → ordered list of positions (start,
+     * waypoints, final) so the drag preview can interpolate balls along
+     * their actual path instead of a straight line.
+     */
+    fun previewRotationPaths(clockwise: Boolean): List<Pair<String, List<com.littlebridge.turn.domain.model.Position>>> {
+        val current = currentState ?: return emptyList()
+        if (current.status != GameStatus.PLAYING) return emptyList()
+        val rotation = if (clockwise) Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
+        return gameEngine.previewAllPaths(current, rotation)
+    }
+
     fun loadLevel(
         levelNumber: Int,
         state: GameState,
