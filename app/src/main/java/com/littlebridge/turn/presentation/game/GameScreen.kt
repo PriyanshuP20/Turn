@@ -169,6 +169,7 @@ fun GameScreen(
     // recompose the whole screen with the recovered challenge.
     var challenge by remember { mutableStateOf(PendingGame.challenge) }
     var showModifierInfo by remember { mutableStateOf(false) }
+    var dailyStreak by remember { mutableStateOf(0) }
     var endlessSolvedThisRun by remember { mutableStateOf(0) }
     var endlessSolvedTotal by remember { mutableStateOf(0) }
 
@@ -320,6 +321,7 @@ fun GameScreen(
                 val epochDay = LocalDate.now().toEpochDay()
                 dailyRepository.recordResult(epochDay, state.moveCount, state.earnedStars)
                 val streak = dailyRepository.streakEndingAt(epochDay).first()
+                dailyStreak = streak
                 analytics.log(AnalyticsEvents.DAILY_COMPLETE, mapOf("streak" to streak))
                 achievementRepository.onDailyCompleted(streak)
 
@@ -1376,7 +1378,24 @@ fun GameScreen(
                                 if (arrows.isNotEmpty()) appendLine(arrows)
                                 challengeLine?.let { appendLine(it) }
                             }
-                        shareResult(context, state, title, shareText, shareChooserTitle)
+                        // Daily share image (task 6.5): polished image with
+                        // puzzle number, stars, streak, and CTA.
+                        if (mode == GameMode.DAILY) {
+                            val epochDay = java.time.LocalDate.now().toEpochDay()
+                            val puzzleNum = epochDay - 19723L
+                            shareDailyResult(
+                                context = context,
+                                state = state,
+                                puzzleNumber = puzzleNum,
+                                stars = state.earnedStars,
+                                moves = state.moveCount,
+                                streak = dailyStreak,
+                                shareText = shareText,
+                                chooserTitle = shareChooserTitle,
+                            )
+                        } else {
+                            shareResult(context, state, title, shareText, shareChooserTitle)
+                        }
                     },
                 )
             }
@@ -1830,6 +1849,66 @@ private fun shareResult(
         }
     }
 
+    val intent =
+        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+        }
+    context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
+}
+
+/**
+ * Daily share card (task 6.5): polished image with puzzle number, stars,
+ * streak, solution arrows, and a "can you beat today's puzzle?" CTA.
+ */
+private fun shareDailyResult(
+    context: android.content.Context,
+    state: GameUiState,
+    puzzleNumber: Long,
+    stars: Int,
+    moves: Int,
+    streak: Int,
+    shareText: String,
+    chooserTitle: String,
+) {
+    val board = state.board
+    if (board != null) {
+        runCatching {
+            val bitmap =
+                com.littlebridge.turn.ui.share.BoardImageRenderer.renderDaily(
+                    board = board,
+                    balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
+                    targets = state.targets,
+                    solution = state.moveHistory,
+                    puzzleNumber = puzzleNumber,
+                    stars = stars,
+                    moves = moves,
+                    streak = streak,
+                )
+            val file =
+                com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
+                    context,
+                    bitmap,
+                    "turn_daily_share.png",
+                )
+            val uri =
+                androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+            val intent =
+                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
+            return
+        }
+    }
+    // Fallback: text-only share.
     val intent =
         android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"

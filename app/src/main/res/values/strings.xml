@@ -114,6 +114,8 @@
     <string name="share_seed_challenge">Can you beat this? Seed: %1$s</string>
     <string name="share_solved_body">Solved in %1$s %2$s</string>
     <string name="share_chooser_title">Share result</string>
+    <string name="share_daily_cta">Can you beat today\'s puzzle?</string>
+    <string name="share_daily_streak">🔥 %1$d day streak</string>
 
     <!-- Game: gravity arrows -->
     <string name="gravity_down">↓</string>
