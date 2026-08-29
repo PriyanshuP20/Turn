@@ -13,8 +13,8 @@ import com.littlebridge.turn.data.daily.LeaderboardRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.sync.CloudSyncRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
-import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.audio.SoundManager
+import com.littlebridge.turn.ui.theme.GameMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

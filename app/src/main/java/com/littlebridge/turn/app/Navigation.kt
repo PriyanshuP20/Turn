@@ -8,7 +8,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.littlebridge.turn.presentation.achievements.AchievementsScreen
 import com.littlebridge.turn.presentation.characters.CharactersScreen
-import com.littlebridge.turn.presentation.community.CommunityScreen
 import com.littlebridge.turn.presentation.custom.CustomLevelsScreen
 import com.littlebridge.turn.presentation.daily.DailyScreen
 import com.littlebridge.turn.presentation.editor.EditorScreen
@@ -31,7 +30,6 @@ object Routes {
     const val CUSTOM = "custom"
     const val EDITOR = "editor"
     const val CHARACTERS = "characters"
-    const val COMMUNITY = "community"
 
     fun game(levelId: String) = "game/$levelId"
 }
@@ -67,9 +65,6 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onCharactersClick = {
                     navController.navigate(Routes.CHARACTERS)
-                },
-                onCommunityClick = {
-                    navController.navigate(Routes.COMMUNITY)
                 },
             )
         }
@@ -190,17 +185,6 @@ fun TurnNavGraph(navController: NavHostController) {
 
         composable(Routes.CHARACTERS) {
             CharactersScreen(
-                onBackClick = {
-                    navController.popBackStack()
-                },
-            )
-        }
-
-        composable(Routes.COMMUNITY) {
-            CommunityScreen(
-                onPlayClick = {
-                    navController.navigate(Routes.game("custom"))
-                },
                 onBackClick = {
                     navController.popBackStack()
                 },

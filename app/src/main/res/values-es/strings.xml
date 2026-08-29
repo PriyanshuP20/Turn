@@ -165,11 +165,19 @@
     <string name="notification_streak_saver_title">¡Tu racha de %1$d días está a punto de romperse!</string>
     <string name="notification_streak_saver_body">Resuelve el puzzle de hoy antes de medianoche para mantener tu racha.</string>
 
+    <!-- Notification permission disclosure (Play policy) -->
+    <string name="notification_disclosure_title">Recordatorios diarios</string>
+    <string name="notification_disclosure_body">Turn puede enviarte un recordatorio a las 10:00 si aún no has resuelto el puzzle de hoy, además de un aviso nocturno si tu racha está en riesgo. Sin notificaciones promocionales. Puedes desactivarlas en cualquier momento en Ajustes.</string>
+    <string name="notification_disclosure_allow">Permitir notificaciones</string>
+    <string name="notification_disclosure_deny">Ahora no</string>
+    <string name="notification_blocked">Las notificaciones están desactivadas en los Ajustes de Android. Actívalas para recibir recordatorios diarios.</string>
+
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">CLASIFICACIÓN DE HOY</string>
     <string name="leaderboard_loading">Cargando puntuaciones…</string>
     <string name="leaderboard_empty">¡Sé el primero en resolver el puzzle de hoy!</string>
     <string name="leaderboard_offline">La clasificación necesita conexión</string>
+    <string name="leaderboard_sign_in_prompt">Inicia sesión con Google en Ajustes para publicar tu puntuación.</string>
     <string name="leaderboard_rank_format">#%1$d</string>
     <string name="leaderboard_you">Tú</string>
     <string name="leaderboard_anonymous">Jugador %1$d</string>
@@ -208,6 +216,16 @@
     <string name="toast_sign_in_success">El progreso ahora está guardado en tu cuenta de Google</string>
     <string name="toast_cloud_not_configured">El guardado en la nube necesita configurar Firebase — BACKEND_TRACKER §7 Fase A</string>
     <string name="toast_sign_in_failed">Error al iniciar sesión: %1$s</string>
+
+    <!-- Account deletion (Play policy: apps with sign-in must offer deletion) -->
+    <string name="settings_title_delete_account">Eliminar cuenta</string>
+    <string name="settings_desc_delete_account">Solicitar la eliminación de tus datos en la nube y tu cuenta</string>
+    <string name="delete_account_dialog_title">Eliminar cuenta</string>
+    <string name="delete_account_dialog_body">Eliminar tu cuenta borra tu guardado en la nube, entradas en la clasificación y niveles de la comunidad subidos. Esto abre un correo prellenado a nuestro soporte — envíalo y procesaremos la eliminación en 30 días. Después podrás seguir jugando como invitado.</string>
+    <string name="delete_account_dialog_email">Abrir solicitud por email</string>
+    <string name="delete_account_dialog_cancel">Cancelar</string>
+    <string name="delete_account_email_subject">Turn — Solicitud de eliminación de cuenta</string>
+    <string name="delete_account_email_body">Por favor, eliminad mi cuenta de Turn y todos los datos asociados en la nube.\n\nID de usuario: %1$s\nEmail: %2$s\n\nEntiendo que esto eliminará mi guardado en la nube, entradas en la clasificación y niveles de la comunidad subidos en 30 días.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">El progreso se almacena en este dispositivo.</string>

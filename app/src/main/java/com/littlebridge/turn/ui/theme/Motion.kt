@@ -77,6 +77,7 @@ object GameMotion {
 
     /** Scaled duration helpers. */
     private fun ms(base: Int): Int = (base * speedFactor).toInt().coerceAtLeast(1)
+
     private fun msL(base: Long): Long = (base * speedFactor).toLong().coerceAtLeast(1L)
 
     // Core animation durations (scaled by speedFactor).

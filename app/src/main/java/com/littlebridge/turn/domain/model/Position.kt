@@ -5,6 +5,5 @@ data class Position(
     val column: Int,
 ) {
     /** Manhattan distance to another position (task 6.7). */
-    fun distanceTo(other: Position): Int =
-        kotlin.math.abs(row - other.row) + kotlin.math.abs(column - other.column)
+    fun distanceTo(other: Position): Int = kotlin.math.abs(row - other.row) + kotlin.math.abs(column - other.column)
 }

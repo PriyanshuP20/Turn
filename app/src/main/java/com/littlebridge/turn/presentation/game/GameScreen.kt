@@ -83,7 +83,6 @@ import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
-import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.PendingGameStore
 import com.littlebridge.turn.data.progress.ProgressRepository
@@ -93,6 +92,7 @@ import com.littlebridge.turn.domain.generate.LevelGenerator
 import com.littlebridge.turn.domain.generate.SeedCodec
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Rotation
+import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.GameMotion
@@ -350,10 +350,11 @@ fun GameScreen(
 
                 // Submit to daily leaderboard (task 5.5) — best-effort.
                 val authState = context.turnApp.authRepository.state.value
-                val playerName = when (authState) {
-                    is AuthState.Google -> authState.displayName ?: "Player"
-                    else -> "Player"
-                }
+                val playerName =
+                    when (authState) {
+                        is AuthState.Google -> authState.displayName ?: "Player"
+                        else -> "Player"
+                    }
                 runCatching {
                     context.turnApp.leaderboardRepository.submitScore(
                         epochDay = epochDay,

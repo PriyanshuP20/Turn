@@ -64,259 +64,270 @@ class PendingGameStoreProcessDeathTest {
     }
 
     @After
-    fun teardown() = runTest {
-        store.clear()
-        // Reset the in-memory PendingGame singleton.
-        PendingGame.restore(
-            PendingGameSnapshot(
-                level = null,
-                challenge = null,
-                endlessDifficulty = 0,
-                seedCode = null,
-                sandbox = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `save then restore returns the same level`() = runTest {
-        val level = sampleLevel()
-        val snapshot =
-            PendingGameSnapshot(
-                level = level,
-                challenge = Challenge.MIRROR,
-                endlessDifficulty = 3,
-                seedCode = "ABC123",
-                sandbox = false,
-            )
-
-        store.save(snapshot)
-        val restored = store.restore().first()
-
-        assertNotNull(restored)
-        assertEquals(level, restored!!.level)
-        assertEquals(Challenge.MIRROR, restored.challenge)
-        assertEquals(3, restored.endlessDifficulty)
-        assertEquals("ABC123", restored.seedCode)
-        assertEquals(false, restored.sandbox)
-    }
-
-    @Test
-    fun `restore returns null when nothing was saved`() = runTest {
-        val restored = store.restore().first()
-        assertNull(restored)
-    }
-
-    @Test
-    fun `clear removes the saved payload`() = runTest {
-        val level = sampleLevel()
-        store.save(
-            PendingGameSnapshot(
-                level = level,
-                challenge = Challenge.BLIND,
-                endlessDifficulty = 1,
-                seedCode = "XYZ",
-                sandbox = true,
-            ),
-        )
-
-        // Verify it was saved.
-        assertNotNull(store.restore().first())
-
-        // Clear it (simulates normal game screen exit).
-        store.clear()
-
-        // Restore should now return null.
-        assertNull(store.restore().first())
-    }
-
-    @Test
-    fun `process death simulation - save then create new store instance`() = runTest {
-        // Simulate process death: save with one store instance, then
-        // create a brand new store (as a new process would).
-        val level = sampleLevel(id = "endless_42")
-        store.save(
-            PendingGameSnapshot(
-                level = level,
-                challenge = Challenge.MAX_TURNS,
-                endlessDifficulty = 5,
-                seedCode = "END42",
-                sandbox = false,
-            ),
-        )
-
-        // Simulate new process: new Context, new store instance.
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val newStore = PendingGameStore(context)
-        val restored = newStore.restore().first()
-
-        assertNotNull(restored)
-        assertEquals(level, restored!!.level)
-        assertEquals(Challenge.MAX_TURNS, restored.challenge)
-        assertEquals(5, restored.endlessDifficulty)
-        assertEquals("END42", restored.seedCode)
-    }
-
-    @Test
-    fun `save with null level clears the level key`() = runTest {
-        // First save a real level.
-        store.save(
-            PendingGameSnapshot(
-                level = sampleLevel(),
-                challenge = null,
-                endlessDifficulty = 0,
-                seedCode = null,
-                sandbox = false,
-            ),
-        )
-        assertNotNull(store.restore().first())
-
-        // Now save with null level — should clear.
-        store.save(
-            PendingGameSnapshot(
-                level = null,
-                challenge = null,
-                endlessDifficulty = 0,
-                seedCode = null,
-                sandbox = false,
-            ),
-        )
-        assertNull(store.restore().first())
-    }
-
-    @Test
-    fun `save with null challenge preserves other fields`() = runTest {
-        val level = sampleLevel()
-        store.save(
-            PendingGameSnapshot(
-                level = level,
-                challenge = null,
-                endlessDifficulty = 2,
-                seedCode = "SEED",
-                sandbox = true,
-            ),
-        )
-        val restored = store.restore().first()
-        assertNotNull(restored)
-        assertEquals(level, restored!!.level)
-        assertNull(restored.challenge)
-        assertEquals(2, restored.endlessDifficulty)
-        assertEquals("SEED", restored.seedCode)
-        assertTrue(restored.sandbox)
-    }
-
-    @Test
-    fun `overwrite - second save replaces first`() = runTest {
-        val level1 = sampleLevel(id = "daily_1")
-        store.save(
-            PendingGameSnapshot(
-                level = level1,
-                challenge = Challenge.NO_UNDO,
-                endlessDifficulty = 1,
-                seedCode = "FIRST",
-                sandbox = false,
-            ),
-        )
-
-        val level2 = sampleLevel(id = "daily_2")
-        store.save(
-            PendingGameSnapshot(
-                level = level2,
-                challenge = Challenge.FOG,
-                endlessDifficulty = 7,
-                seedCode = "SECOND",
-                sandbox = true,
-            ),
-        )
-
-        val restored = store.restore().first()
-        assertNotNull(restored)
-        assertEquals(level2, restored!!.level)
-        assertEquals(Challenge.FOG, restored.challenge)
-        assertEquals(7, restored.endlessDifficulty)
-        assertEquals("SECOND", restored.seedCode)
-        assertTrue(restored.sandbox)
-    }
-
-    @Test
-    fun `full process death cycle - save, simulate death, restore into PendingGame`() = runTest {
-        // 1. Player starts a daily puzzle — the launching screen saves
-        //    the payload.
-        val level = sampleLevel(id = "daily_2024_06_15")
-        val originalSnapshot =
-            PendingGameSnapshot(
-                level = level,
-                challenge = Challenge.MIRROR,
-                endlessDifficulty = 0,
-                seedCode = "DAILY0615",
-                sandbox = false,
-            )
-        store.save(originalSnapshot)
-
-        // 2. Process death: the in-memory PendingGame is wiped.
-        PendingGame.restore(
-            PendingGameSnapshot(
-                level = null,
-                challenge = null,
-                endlessDifficulty = 0,
-                seedCode = null,
-                sandbox = false,
-            ),
-        )
-        assertNull(PendingGame.snapshot().level)
-
-        // 3. App restarts — the game screen checks the store and restores.
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val newStore = PendingGameStore(context)
-        val restored = newStore.restore().first()
-        assertNotNull(restored)
-
-        // 4. Apply the restored snapshot to PendingGame.
-        PendingGame.restore(restored!!)
-        assertEquals(level, PendingGame.snapshot().level)
-        assertEquals(Challenge.MIRROR, PendingGame.snapshot().challenge)
-        assertEquals("DAILY0615", PendingGame.snapshot().seedCode)
-
-        // 5. Normal exit — clear the store.
-        newStore.clear()
-        assertNull(newStore.restore().first())
-    }
-
-    @Test
-    fun `all challenge types survive round trip`() = runTest {
-        val level = sampleLevel()
-        for (challenge in Challenge.entries) {
-            store.save(
+    fun teardown() =
+        runTest {
+            store.clear()
+            // Reset the in-memory PendingGame singleton.
+            PendingGame.restore(
                 PendingGameSnapshot(
-                    level = level,
-                    challenge = challenge,
-                    endlessDifficulty = 1,
+                    level = null,
+                    challenge = null,
+                    endlessDifficulty = 0,
                     seedCode = null,
                     sandbox = false,
                 ),
             )
-            val restored = store.restore().first()
-            assertNotNull(restored)
-            assertEquals(challenge, restored!!.challenge)
         }
-    }
 
     @Test
-    fun `sandbox flag survives round trip`() = runTest {
-        val level = sampleLevel()
-        for (sandbox in listOf(true, false)) {
+    fun `save then restore returns the same level`() =
+        runTest {
+            val level = sampleLevel()
+            val snapshot =
+                PendingGameSnapshot(
+                    level = level,
+                    challenge = Challenge.MIRROR,
+                    endlessDifficulty = 3,
+                    seedCode = "ABC123",
+                    sandbox = false,
+                )
+
+            store.save(snapshot)
+            val restored = store.restore().first()
+
+            assertNotNull(restored)
+            assertEquals(level, restored!!.level)
+            assertEquals(Challenge.MIRROR, restored.challenge)
+            assertEquals(3, restored.endlessDifficulty)
+            assertEquals("ABC123", restored.seedCode)
+            assertEquals(false, restored.sandbox)
+        }
+
+    @Test
+    fun `restore returns null when nothing was saved`() =
+        runTest {
+            val restored = store.restore().first()
+            assertNull(restored)
+        }
+
+    @Test
+    fun `clear removes the saved payload`() =
+        runTest {
+            val level = sampleLevel()
+            store.save(
+                PendingGameSnapshot(
+                    level = level,
+                    challenge = Challenge.BLIND,
+                    endlessDifficulty = 1,
+                    seedCode = "XYZ",
+                    sandbox = true,
+                ),
+            )
+
+            // Verify it was saved.
+            assertNotNull(store.restore().first())
+
+            // Clear it (simulates normal game screen exit).
+            store.clear()
+
+            // Restore should now return null.
+            assertNull(store.restore().first())
+        }
+
+    @Test
+    fun `process death simulation - save then create new store instance`() =
+        runTest {
+            // Simulate process death: save with one store instance, then
+            // create a brand new store (as a new process would).
+            val level = sampleLevel(id = "endless_42")
+            store.save(
+                PendingGameSnapshot(
+                    level = level,
+                    challenge = Challenge.MAX_TURNS,
+                    endlessDifficulty = 5,
+                    seedCode = "END42",
+                    sandbox = false,
+                ),
+            )
+
+            // Simulate new process: new Context, new store instance.
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val newStore = PendingGameStore(context)
+            val restored = newStore.restore().first()
+
+            assertNotNull(restored)
+            assertEquals(level, restored!!.level)
+            assertEquals(Challenge.MAX_TURNS, restored.challenge)
+            assertEquals(5, restored.endlessDifficulty)
+            assertEquals("END42", restored.seedCode)
+        }
+
+    @Test
+    fun `save with null level clears the level key`() =
+        runTest {
+            // First save a real level.
+            store.save(
+                PendingGameSnapshot(
+                    level = sampleLevel(),
+                    challenge = null,
+                    endlessDifficulty = 0,
+                    seedCode = null,
+                    sandbox = false,
+                ),
+            )
+            assertNotNull(store.restore().first())
+
+            // Now save with null level — should clear.
+            store.save(
+                PendingGameSnapshot(
+                    level = null,
+                    challenge = null,
+                    endlessDifficulty = 0,
+                    seedCode = null,
+                    sandbox = false,
+                ),
+            )
+            assertNull(store.restore().first())
+        }
+
+    @Test
+    fun `save with null challenge preserves other fields`() =
+        runTest {
+            val level = sampleLevel()
             store.save(
                 PendingGameSnapshot(
                     level = level,
                     challenge = null,
-                    endlessDifficulty = 0,
-                    seedCode = null,
-                    sandbox = sandbox,
+                    endlessDifficulty = 2,
+                    seedCode = "SEED",
+                    sandbox = true,
                 ),
             )
             val restored = store.restore().first()
             assertNotNull(restored)
-            assertEquals(sandbox, restored!!.sandbox)
+            assertEquals(level, restored!!.level)
+            assertNull(restored.challenge)
+            assertEquals(2, restored.endlessDifficulty)
+            assertEquals("SEED", restored.seedCode)
+            assertTrue(restored.sandbox)
         }
-    }
+
+    @Test
+    fun `overwrite - second save replaces first`() =
+        runTest {
+            val level1 = sampleLevel(id = "daily_1")
+            store.save(
+                PendingGameSnapshot(
+                    level = level1,
+                    challenge = Challenge.NO_UNDO,
+                    endlessDifficulty = 1,
+                    seedCode = "FIRST",
+                    sandbox = false,
+                ),
+            )
+
+            val level2 = sampleLevel(id = "daily_2")
+            store.save(
+                PendingGameSnapshot(
+                    level = level2,
+                    challenge = Challenge.FOG,
+                    endlessDifficulty = 7,
+                    seedCode = "SECOND",
+                    sandbox = true,
+                ),
+            )
+
+            val restored = store.restore().first()
+            assertNotNull(restored)
+            assertEquals(level2, restored!!.level)
+            assertEquals(Challenge.FOG, restored.challenge)
+            assertEquals(7, restored.endlessDifficulty)
+            assertEquals("SECOND", restored.seedCode)
+            assertTrue(restored.sandbox)
+        }
+
+    @Test
+    fun `full process death cycle - save, simulate death, restore into PendingGame`() =
+        runTest {
+            // 1. Player starts a daily puzzle — the launching screen saves
+            //    the payload.
+            val level = sampleLevel(id = "daily_2024_06_15")
+            val originalSnapshot =
+                PendingGameSnapshot(
+                    level = level,
+                    challenge = Challenge.MIRROR,
+                    endlessDifficulty = 0,
+                    seedCode = "DAILY0615",
+                    sandbox = false,
+                )
+            store.save(originalSnapshot)
+
+            // 2. Process death: the in-memory PendingGame is wiped.
+            PendingGame.restore(
+                PendingGameSnapshot(
+                    level = null,
+                    challenge = null,
+                    endlessDifficulty = 0,
+                    seedCode = null,
+                    sandbox = false,
+                ),
+            )
+            assertNull(PendingGame.snapshot().level)
+
+            // 3. App restarts — the game screen checks the store and restores.
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val newStore = PendingGameStore(context)
+            val restored = newStore.restore().first()
+            assertNotNull(restored)
+
+            // 4. Apply the restored snapshot to PendingGame.
+            PendingGame.restore(restored!!)
+            assertEquals(level, PendingGame.snapshot().level)
+            assertEquals(Challenge.MIRROR, PendingGame.snapshot().challenge)
+            assertEquals("DAILY0615", PendingGame.snapshot().seedCode)
+
+            // 5. Normal exit — clear the store.
+            newStore.clear()
+            assertNull(newStore.restore().first())
+        }
+
+    @Test
+    fun `all challenge types survive round trip`() =
+        runTest {
+            val level = sampleLevel()
+            for (challenge in Challenge.entries) {
+                store.save(
+                    PendingGameSnapshot(
+                        level = level,
+                        challenge = challenge,
+                        endlessDifficulty = 1,
+                        seedCode = null,
+                        sandbox = false,
+                    ),
+                )
+                val restored = store.restore().first()
+                assertNotNull(restored)
+                assertEquals(challenge, restored!!.challenge)
+            }
+        }
+
+    @Test
+    fun `sandbox flag survives round trip`() =
+        runTest {
+            val level = sampleLevel()
+            for (sandbox in listOf(true, false)) {
+                store.save(
+                    PendingGameSnapshot(
+                        level = level,
+                        challenge = null,
+                        endlessDifficulty = 0,
+                        seedCode = null,
+                        sandbox = sandbox,
+                    ),
+                )
+                val restored = store.restore().first()
+                assertNotNull(restored)
+                assertEquals(sandbox, restored!!.sandbox)
+            }
+        }
 }

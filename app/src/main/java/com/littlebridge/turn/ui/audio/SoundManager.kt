@@ -58,6 +58,7 @@ class SoundManager(
     private var winId: Int = 0
     private var failId: Int = 0
     private var toggleId: Int = 0
+
     // Expanded vocabulary (task 2.7): coin, door, switch, ice, bounce,
     // star, perfect — 7 new samples for richer gameplay feedback.
     private var coinId: Int = 0
@@ -206,7 +207,10 @@ class SoundManager(
     fun iceSlide(panX: Float = 0f) = play(iceId, volume = 0.4f, panX = panX)
 
     /** Ball bouncing off a wall (doc #2: bounce). */
-    fun bounce(panX: Float = 0f, strength: Float = 0.5f) {
+    fun bounce(
+        panX: Float = 0f,
+        strength: Float = 0.5f,
+    ) {
         val v = (0.3f + 0.4f * strength.coerceIn(0f, 1f))
         play(bounceId, volume = v, rate = 0.9f + 0.2f * strength, panX = panX)
     }

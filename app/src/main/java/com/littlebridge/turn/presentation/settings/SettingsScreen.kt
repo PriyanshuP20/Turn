@@ -2,11 +2,16 @@
 
 package com.littlebridge.turn.presentation.settings
 
+import android.Manifest
+import android.app.LocaleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.LocaleList
 import android.widget.Toast
-import android.app.LocaleManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,11 +32,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.BuildConfig
@@ -89,7 +97,11 @@ import kotlinx.coroutines.launch
 
 /** Privacy policy shipped with the repo (GitHub Pages / repo blob). */
 private const val PRIVACY_POLICY_URL =
-    "https://github.com/PriyanshuP20/Turn/blob/main/privacy-policy.html"
+    "https://priyanshup20.github.io/privacy-policies/policies/turn.html"
+
+/** Inbox monitored for account-deletion requests (Play policy: apps with
+ *  sign-in must offer account deletion; this build routes requests here). */
+private const val DELETION_REQUEST_EMAIL = "littlebridge.team@gmail.com"
 
 /** Sound credits (Kenney interface sounds, CC0). */
 private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds"
@@ -135,6 +147,27 @@ fun SettingsScreen(
     val hapticsManager = remember { app.hapticsManager }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showResetDialog by remember { mutableStateOf(false) }
+    var showNotificationDisclosure by remember { mutableStateOf(false) }
+
+    // Runtime POST_NOTIFICATIONS request (Android 13+). Launched only after
+    // the in-app disclosure dialog is accepted, per Play policy.
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) {
+                DailyReminderScheduler.enable(context)
+                WeeklyRecapScheduler.enable(context)
+                viewModel.setDailyReminders(true)
+            } else {
+                viewModel.setDailyReminders(false)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.notification_blocked),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
 
     // One-shot confirmations (tutorial replay, reset done).
     val tutorialResetToast = stringResource(R.string.toast_tutorial_reset)
@@ -234,16 +267,58 @@ fun SettingsScreen(
                             checked = state.dailyRemindersEnabled,
                             onCheckedChange = { checked ->
                                 soundManager.toggle()
-                                viewModel.setDailyReminders(checked)
                                 if (checked) {
-                                    DailyReminderScheduler.enable(context)
-                                    WeeklyRecapScheduler.enable(context)
+                                    // Android 13+ requires runtime POST_NOTIFICATIONS.
+                                    // Show a prominent in-app disclosure first, then
+                                    // the system prompt (Play policy compliance).
+                                    val needsPermission =
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS,
+                                            ) != PackageManager.PERMISSION_GRANTED
+                                    if (needsPermission) {
+                                        showNotificationDisclosure = true
+                                    } else {
+                                        viewModel.setDailyReminders(true)
+                                        DailyReminderScheduler.enable(context)
+                                        WeeklyRecapScheduler.enable(context)
+                                    }
                                 } else {
+                                    viewModel.setDailyReminders(false)
                                     DailyReminderScheduler.disable(context)
                                     WeeklyRecapScheduler.disable(context)
                                 }
                             },
                         )
+                        if (showNotificationDisclosure) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    showNotificationDisclosure = false
+                                    viewModel.setDailyReminders(false)
+                                },
+                                title = { Text(stringResource(R.string.notification_disclosure_title)) },
+                                text = { Text(stringResource(R.string.notification_disclosure_body)) },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showNotificationDisclosure = false
+                                        notificationPermissionLauncher.launch(
+                                            Manifest.permission.POST_NOTIFICATIONS,
+                                        )
+                                    }) {
+                                        Text(stringResource(R.string.notification_disclosure_allow))
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = {
+                                        showNotificationDisclosure = false
+                                        viewModel.setDailyReminders(false)
+                                    }) {
+                                        Text(stringResource(R.string.notification_disclosure_deny))
+                                    }
+                                },
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -365,6 +440,7 @@ fun SettingsScreen(
                         val authState by app.authRepository.state.collectAsStateWithLifecycle()
                         val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
                         val scope = rememberCoroutineScope()
+                        var showDeleteAccountDialog by remember { mutableStateOf(false) }
                         when (val current = authState) {
                             is AuthState.Google -> {
                                 SettingActionRow(
@@ -391,6 +467,49 @@ fun SettingsScreen(
                                         scope.launch { app.cloudSyncRepository.restoreFromCloud(thenPush = true) }
                                     },
                                 )
+                                SettingDivider()
+                                SettingActionRow(
+                                    icon = "🗑",
+                                    title = stringResource(R.string.settings_title_delete_account),
+                                    description = stringResource(R.string.settings_desc_delete_account),
+                                    onClick = {
+                                        soundManager.toggle()
+                                        showDeleteAccountDialog = true
+                                    },
+                                )
+                                if (showDeleteAccountDialog) {
+                                    AlertDialog(
+                                        onDismissRequest = { showDeleteAccountDialog = false },
+                                        title = { Text(stringResource(R.string.delete_account_dialog_title)) },
+                                        text = { Text(stringResource(R.string.delete_account_dialog_body)) },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                showDeleteAccountDialog = false
+                                                val email = current.email ?: ""
+                                                val subject = context.getString(R.string.delete_account_email_subject)
+                                                val body =
+                                                    context.getString(
+                                                        R.string.delete_account_email_body,
+                                                        current.uid,
+                                                        email,
+                                                    )
+                                                val mailto =
+                                                    "mailto:${DELETION_REQUEST_EMAIL}?subject=" +
+                                                        Uri.encode(subject) + "&body=" + Uri.encode(body)
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_SENDTO, Uri.parse(mailto)),
+                                                )
+                                            }) {
+                                                Text(stringResource(R.string.delete_account_dialog_email))
+                                            }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showDeleteAccountDialog = false }) {
+                                                Text(stringResource(R.string.delete_account_dialog_cancel))
+                                            }
+                                        },
+                                    )
+                                }
                             }
                             else -> {
                                 SettingActionRow(

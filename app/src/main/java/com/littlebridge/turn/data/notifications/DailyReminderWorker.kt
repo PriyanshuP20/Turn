@@ -19,10 +19,9 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import kotlinx.coroutines.flow.first
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 /**

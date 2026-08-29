@@ -30,12 +30,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
+import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.VioletDeep
-import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -64,19 +63,21 @@ private const val GRID = 5
 
 // Wall positions (row, col) — an asymmetric inner chamber so each
 // rotation produces a visibly different settle pattern.
-private val WALLS = setOf(
-    0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4,
-    1 to 0,                         1 to 4,
-    2 to 0,             2 to 2,     2 to 4,
-    3 to 0,                         3 to 4,
-    4 to 0, 4 to 1, 4 to 2, 4 to 3, 4 to 4,
-)
+private val WALLS =
+    setOf(
+        0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4,
+        1 to 0, 1 to 4,
+        2 to 0, 2 to 2, 2 to 4,
+        3 to 0, 3 to 4,
+        4 to 0, 4 to 1, 4 to 2, 4 to 3, 4 to 4,
+    )
 
 // Ball starting positions (row, col) — both in open cells.
-private val BALL_STARTS = listOf(
-    BallSpec(1 to 1, Violet, VioletDeep, Snow),
-    BallSpec(1 to 3, Mint, Color(0xFF2BB888), Color(0xFFBEF8DD)),
-)
+private val BALL_STARTS =
+    listOf(
+        BallSpec(1 to 1, Violet, VioletDeep, Snow),
+        BallSpec(1 to 3, Mint, Color(0xFF2BB888), Color(0xFFBEF8DD)),
+    )
 
 private data class BallSpec(
     val start: Pair<Int, Int>,
@@ -107,9 +108,10 @@ fun HomeBoard(
 
     // Compute ball positions for the current gravity direction.
     // Positions are recomposed when rotationStep changes.
-    val ballPositions = remember(rotationStep.intValue) {
-        computeSettledPositions(rotationStep.intValue)
-    }
+    val ballPositions =
+        remember(rotationStep.intValue) {
+            computeSettledPositions(rotationStep.intValue)
+        }
 
     LaunchedEffect(Unit) {
         if (reducedMotion) return@LaunchedEffect
@@ -132,22 +134,24 @@ fun HomeBoard(
     }
 
     Box(
-        modifier = modifier
-            .size(size)
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        modifier =
+            modifier
+                .size(size)
+                .pressScale(interaction)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             shadowElevation = if (pressed) 6.dp else 12.dp,
-            modifier = Modifier
-                .fillMaxWidth(0.72f)
-                .aspectRatio(1f)
-                .graphicsLayer {
-                    rotationZ = angle.value
-                    cameraDistance = 14f * density
-                },
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.72f)
+                    .aspectRatio(1f)
+                    .graphicsLayer {
+                        rotationZ = angle.value
+                        cameraDistance = 14f * density
+                    },
         ) {
             Canvas(modifier = Modifier.fillMaxWidth()) {
                 drawHomeBoard(
@@ -173,12 +177,13 @@ fun HomeBoard(
  * (stacking).  This mirrors the real PhysicsEngine behaviour.
  */
 private fun computeSettledPositions(rotationStep: Int): List<Pair<Int, Int>> {
-    val gravity = when (rotationStep) {
-        0 -> Direction.DOWN
-        1 -> Direction.LEFT
-        2 -> Direction.UP
-        else -> Direction.RIGHT
-    }
+    val gravity =
+        when (rotationStep) {
+            0 -> Direction.DOWN
+            1 -> Direction.LEFT
+            2 -> Direction.UP
+            else -> Direction.RIGHT
+        }
     val occupied = WALLS.toMutableSet()
     val results = mutableListOf<Pair<Int, Int>>()
     for (spec in BALL_STARTS) {
@@ -190,7 +195,10 @@ private fun computeSettledPositions(rotationStep: Int): List<Pair<Int, Int>> {
 }
 
 private enum class Direction(val dRow: Int, val dCol: Int) {
-    DOWN(1, 0), LEFT(0, -1), UP(-1, 0), RIGHT(0, 1),
+    DOWN(1, 0),
+    LEFT(0, -1),
+    UP(-1, 0),
+    RIGHT(0, 1),
 }
 
 private fun slideToRest(
@@ -222,9 +230,10 @@ private fun DrawScope.drawHomeBoard(
 
     // Board body — deep gradient.
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(BoardSurface, Color(0xFF1A1F38)),
-        ),
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(BoardSurface, Color(0xFF1A1F38)),
+            ),
         cornerRadius = CornerRadius(cornerR),
     )
 
@@ -258,14 +267,16 @@ private fun DrawScope.drawHomeBoard(
         val y = cell * row
         val inset = cell * 0.06f
         drawRoundRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xFF3A4170),
-                    Color(0xFF252B50),
+            brush =
+                Brush.verticalGradient(
+                    colors =
+                        listOf(
+                            Color(0xFF3A4170),
+                            Color(0xFF252B50),
+                        ),
+                    startY = y + inset,
+                    endY = y + cell - inset,
                 ),
-                startY = y + inset,
-                endY = y + cell - inset,
-            ),
             topLeft = Offset(x + inset, y + inset),
             size = Size(cell - inset * 2, cell - inset * 2),
             cornerRadius = CornerRadius(cell * 0.12f),
@@ -311,11 +322,12 @@ private fun DrawScope.drawGlossyBall(
     )
     // Ball body.
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(highlight, mid, deep),
-            center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
-            radius = radius * 1.35f,
-        ),
+        brush =
+            Brush.radialGradient(
+                colors = listOf(highlight, mid, deep),
+                center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
+                radius = radius * 1.35f,
+            ),
         radius = radius,
         center = center,
     )

@@ -441,7 +441,10 @@ class PhysicsEngine {
     }
 
     /** Task 6.7: Find all tiles of a given type on the board. */
-    private fun findAllTiles(board: Board, type: TileType): List<Position> {
+    private fun findAllTiles(
+        board: Board,
+        type: TileType,
+    ): List<Position> {
         val result = mutableListOf<Position>()
         for (row in 0 until board.rows) {
             for (col in 0 until board.columns) {
@@ -455,7 +458,10 @@ class PhysicsEngine {
     }
 
     /** Task 6.7: Pull a position one cell toward a target position. */
-    private fun pullToward(from: Position, to: Position): Position {
+    private fun pullToward(
+        from: Position,
+        to: Position,
+    ): Position {
         val dRow = (to.row - from.row).coerceIn(-1, 1)
         val dCol = (to.column - from.column).coerceIn(-1, 1)
         // Prefer the axis with the larger distance.

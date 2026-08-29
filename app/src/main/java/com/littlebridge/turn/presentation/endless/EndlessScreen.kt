@@ -65,6 +65,7 @@ fun endlessStackedModifiers(level: Int): List<Challenge> {
 
 /** Primary modifier (first in the stack) for display purposes. */
 fun endlessModifierFor(level: Int): Challenge? = endlessStackedModifiers(level).firstOrNull()
+
 @Composable
 fun EndlessScreen(
     onPlayClick: () -> Unit,

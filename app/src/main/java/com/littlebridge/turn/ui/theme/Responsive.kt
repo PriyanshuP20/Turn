@@ -26,9 +26,7 @@ private val MAX_BOARD_WIDTH = 600.dp
  * available space.  On phones this is a no-op (screen < max dp).
  * On tablets / foldables / landscape it prevents stretching.
  */
-fun Modifier.maxContentWidth(
-    max: androidx.compose.ui.unit.Dp = MAX_CONTENT_WIDTH,
-): Modifier = this.widthIn(max = max)
+fun Modifier.maxContentWidth(max: androidx.compose.ui.unit.Dp = MAX_CONTENT_WIDTH): Modifier = this.widthIn(max = max)
 
 /** Caps at the board-specific max width (slightly narrower than menus). */
 fun Modifier.maxBoardWidth(): Modifier = this.widthIn(max = MAX_BOARD_WIDTH)

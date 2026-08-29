@@ -1,14 +1,12 @@
 package com.littlebridge.turn.ui.perf
 
 import android.os.Build
-import android.view.Choreographer
 import android.view.FrameMetrics
 import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
 /**
@@ -156,9 +154,7 @@ class FrameTimeMonitor private constructor() {
  * Returns a state holding the latest stats. Uninstalls on dispose.
  */
 @Composable
-fun rememberFrameTimeStats(
-    onStats: (FrameTimeMonitor.Stats) -> Unit = {},
-): androidx.compose.runtime.State<FrameTimeMonitor.Stats> {
+fun rememberFrameTimeStats(onStats: (FrameTimeMonitor.Stats) -> Unit = {}): androidx.compose.runtime.State<FrameTimeMonitor.Stats> {
     val view = LocalView.current
     val stats = remember { mutableStateOf(FrameTimeMonitor.Stats()) }
     DisposableEffect(view) {

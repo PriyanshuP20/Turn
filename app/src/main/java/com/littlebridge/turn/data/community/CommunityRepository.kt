@@ -38,9 +38,10 @@ data class CommunityLevel(
     val likedByYou: Boolean,
 ) {
     /** Deserialize the embedded Level. */
-    fun toLevel(): Level? = runCatching {
-        Json { ignoreUnknownKeys = true }.decodeFromString(Level.serializer(), levelJson)
-    }.getOrNull()
+    fun toLevel(): Level? =
+        runCatching {
+            Json { ignoreUnknownKeys = true }.decodeFromString(Level.serializer(), levelJson)
+        }.getOrNull()
 }
 
 class CommunityRepository(
@@ -57,9 +58,10 @@ class CommunityRepository(
     ): Boolean {
         val db = firestore ?: return false
         val uid = authRepository.currentUid() ?: return false
-        val levelJson = runCatching {
-            Json.encodeToString(Level.serializer(), level)
-        }.getOrNull() ?: return false
+        val levelJson =
+            runCatching {
+                Json.encodeToString(Level.serializer(), level)
+            }.getOrNull() ?: return false
 
         val docRef = db.collection("community_levels").document()
         return runCatching {
@@ -87,27 +89,32 @@ class CommunityRepository(
         val db = firestore ?: return emptyList()
         val myUid = authRepository.currentUid()
         return runCatching {
-            val query = when (sort) {
-                SortOrder.TRENDING -> db.collection("community_levels")
-                    .orderBy("likes", Query.Direction.DESCENDING)
-                    .limit(limit.toLong())
-                SortOrder.NEWEST -> db.collection("community_levels")
-                    .orderBy("uploadedAt", Query.Direction.DESCENDING)
-                    .limit(limit.toLong())
-                SortOrder.BEST -> db.collection("community_levels")
-                    .orderBy("difficulty", Query.Direction.ASCENDING)
-                    .limit(limit.toLong())
-            }
+            val query =
+                when (sort) {
+                    SortOrder.TRENDING ->
+                        db.collection("community_levels")
+                            .orderBy("likes", Query.Direction.DESCENDING)
+                            .limit(limit.toLong())
+                    SortOrder.NEWEST ->
+                        db.collection("community_levels")
+                            .orderBy("uploadedAt", Query.Direction.DESCENDING)
+                            .limit(limit.toLong())
+                    SortOrder.BEST ->
+                        db.collection("community_levels")
+                            .orderBy("difficulty", Query.Direction.ASCENDING)
+                            .limit(limit.toLong())
+                }
             val snapshot = query.get().await()
             snapshot.documents.mapNotNull { doc ->
                 val levelId = doc.id
-                val likedByYou = if (myUid != null) {
-                    runCatching {
-                        doc.reference.collection("likes").document(myUid).get().await().exists()
-                    }.getOrDefault(false)
-                } else {
-                    false
-                }
+                val likedByYou =
+                    if (myUid != null) {
+                        runCatching {
+                            doc.reference.collection("likes").document(myUid).get().await().exists()
+                        }.getOrDefault(false)
+                    } else {
+                        false
+                    }
                 CommunityLevel(
                     id = levelId,
                     name = doc.getString("name") ?: "Untitled",
@@ -145,7 +152,10 @@ class CommunityRepository(
     }
 
     /** Rate a community level's difficulty (1-5). */
-    suspend fun rateDifficulty(levelId: String, rating: Int) {
+    suspend fun rateDifficulty(
+        levelId: String,
+        rating: Int,
+    ) {
         val db = firestore ?: return
         val uid = authRepository.currentUid() ?: return
         val levelRef = db.collection("community_levels").document(levelId)

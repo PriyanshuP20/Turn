@@ -165,11 +165,19 @@
     <string name="notification_streak_saver_title">Deine %1$d-Tage-Serie droht zu brechen!</string>
     <string name="notification_streak_saver_body">Löse das heutige Rätsel vor Mitternacht, um deine Serie zu erhalten.</string>
 
+    <!-- Notification permission disclosure (Play policy) -->
+    <string name="notification_disclosure_title">Tägliche Erinnerungen</string>
+    <string name="notification_disclosure_body">Turn kann dich einmal um 10:00 Uhr erinnern, wenn du das heutige Rätsel noch nicht gelöst hast, sowie abends, wenn deine Serie gefährdet ist. Keine Werbebenachrichtigungen. Du kannst sie jederzeit in den Einstellungen deaktivieren.</string>
+    <string name="notification_disclosure_allow">Benachrichtigungen zulassen</string>
+    <string name="notification_disclosure_deny">Nicht jetzt</string>
+    <string name="notification_blocked">Benachrichtigungen sind in den Android-Einstellungen deaktiviert. Aktiviere sie, um tägliche Erinnerungen zu erhalten.</string>
+
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">HEUTIGE BESTENLISTE</string>
     <string name="leaderboard_loading">Punkte werden geladen…</string>
     <string name="leaderboard_empty">Sei der Erste, der das heutige Rätsel löst!</string>
     <string name="leaderboard_offline">Bestenliste benötigt eine Verbindung</string>
+    <string name="leaderboard_sign_in_prompt">Melde dich in den Einstellungen mit Google an, um deine Punktzahl zu veröffentlichen.</string>
     <string name="leaderboard_rank_format">#%1$d</string>
     <string name="leaderboard_you">Du</string>
     <string name="leaderboard_anonymous">Spieler %1$d</string>
@@ -208,6 +216,16 @@
     <string name="toast_sign_in_success">Fortschritt ist jetzt auf deinem Google-Konto gespeichert</string>
     <string name="toast_cloud_not_configured">Cloud-Speicher benötigt Firebase-Einrichtung — BACKEND_TRACKER §7 Phase A</string>
     <string name="toast_sign_in_failed">Anmeldung fehlgeschlagen: %1$s</string>
+
+    <!-- Account deletion (Play policy: apps with sign-in must offer deletion) -->
+    <string name="settings_title_delete_account">Konto löschen</string>
+    <string name="settings_desc_delete_account">Entfernung deiner Cloud-Daten und deines Kontos anfordern</string>
+    <string name="delete_account_dialog_title">Konto löschen</string>
+    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
+    <string name="delete_account_dialog_email">E-Mail-Anfrage öffnen</string>
+    <string name="delete_account_dialog_cancel">Abbrechen</string>
+    <string name="delete_account_email_subject">Turn — Antrag auf Kontolöschung</string>
+    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level innerhalb von 30 Tagen entfernt.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Fortschritt ist auf diesem Gerät gespeichert.</string>

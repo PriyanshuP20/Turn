@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,10 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.daily.LeaderboardEntry
 import com.littlebridge.turn.domain.generate.LevelGenerator
@@ -47,7 +48,6 @@ import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NightElevated
-import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
@@ -313,11 +313,13 @@ private const val EPOCH_BASE = 19723L // 2024-01-01
 @Composable
 private fun DailyLeaderboardSection(epochDay: Long) {
     val context = LocalContext.current
+    val authState by context.turnApp.authRepository.state.collectAsStateWithLifecycle()
     var scores by remember { mutableStateOf<List<LeaderboardEntry>?>(null) }
     LaunchedEffect(epochDay) {
-        scores = withContext(Dispatchers.IO) {
-            context.turnApp.leaderboardRepository.getTopScores(epochDay)
-        }
+        scores =
+            withContext(Dispatchers.IO) {
+                context.turnApp.leaderboardRepository.getTopScores(epochDay)
+            }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -329,19 +331,31 @@ private fun DailyLeaderboardSection(epochDay: Long) {
             modifier = Modifier.padding(bottom = 10.dp),
         )
         when {
-            scores == null -> Text(
-                text = stringResource(R.string.leaderboard_loading),
-                style = MaterialTheme.typography.bodyMedium,
+            scores == null ->
+                Text(
+                    text = stringResource(R.string.leaderboard_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                )
+            scores!!.isEmpty() ->
+                Text(
+                    text = stringResource(R.string.leaderboard_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                )
+            else ->
+                scores!!.forEach { entry ->
+                    LeaderboardRow(entry)
+                }
+        }
+        // Sign-in nudge: guests can view the leaderboard but can't post.
+        if (authState !is AuthState.Google) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.leaderboard_sign_in_prompt),
+                style = MaterialTheme.typography.bodySmall,
                 color = Mist,
             )
-            scores!!.isEmpty() -> Text(
-                text = stringResource(R.string.leaderboard_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Mist,
-            )
-            else -> scores!!.forEach { entry ->
-                LeaderboardRow(entry)
-            }
         }
     }
 }

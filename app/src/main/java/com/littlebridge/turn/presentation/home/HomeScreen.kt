@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,13 +40,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -66,19 +61,10 @@ import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
-import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
-import com.littlebridge.turn.ui.theme.Gold
-import com.littlebridge.turn.ui.theme.HoleVoid
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.OutlineSoft
-import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
-import com.littlebridge.turn.ui.theme.Violet
-import com.littlebridge.turn.ui.theme.VioletDeep
-import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -107,7 +93,6 @@ fun HomeScreen(
     onEndlessClick: () -> Unit = {},
     onCreateClick: () -> Unit = {},
     onCharactersClick: () -> Unit = {},
-    onCommunityClick: () -> Unit = {},
     viewModel: HomeViewModel =
         viewModel(
             factory =

@@ -1,13 +1,9 @@
 package com.littlebridge.turn.presentation.game
 
 import com.littlebridge.turn.domain.model.Ball
-import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.LevelParser
-import com.littlebridge.turn.domain.model.Position
-import com.littlebridge.turn.domain.model.Rotation
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

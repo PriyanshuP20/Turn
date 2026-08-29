@@ -5,8 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -96,12 +96,14 @@ fun TurnBackground(
     val glowBBitmap = remember(canvasWidth, glowB) { buildGlowBitmap(canvasWidth, glowB) }
 
     // Pre-compute glow display sizes in dp for the Image composables.
-    val glowASizeDp = remember(canvasWidth, density) {
-        if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.5f).toDp() }
-    }
-    val glowBSizeDp = remember(canvasWidth, density) {
-        if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.3f).toDp() }
-    }
+    val glowASizeDp =
+        remember(canvasWidth, density) {
+            if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.5f).toDp() }
+        }
+    val glowBSizeDp =
+        remember(canvasWidth, density) {
+            if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.3f).toDp() }
+        }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Background gradient — static Canvas, draws once and never

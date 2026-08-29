@@ -165,11 +165,19 @@
     <string name="notification_streak_saver_title">Your %1$d-day streak is about to break!</string>
     <string name="notification_streak_saver_body">Solve today\'s puzzle before midnight to keep your streak going.</string>
 
+    <!-- Notification permission disclosure (Play policy) -->
+    <string name="notification_disclosure_title">Daily reminders</string>
+    <string name="notification_disclosure_body">Turn can send one reminder at 10:00 AM if you haven\'t solved today\'s puzzle, plus an evening streak-saver if your streak is at risk. No promotional notifications. You can turn them off anytime in Settings.</string>
+    <string name="notification_disclosure_allow">Allow notifications</string>
+    <string name="notification_disclosure_deny">Not now</string>
+    <string name="notification_blocked">Notifications are turned off in Android Settings. Enable them to receive daily reminders.</string>
+
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">TODAY\'S LEADERBOARD</string>
     <string name="leaderboard_loading">Loading scores…</string>
     <string name="leaderboard_empty">Be the first to solve today\'s puzzle!</string>
     <string name="leaderboard_offline">Leaderboard needs a connection</string>
+    <string name="leaderboard_sign_in_prompt">Sign in with Google in Settings to post your score to the leaderboard.</string>
     <string name="leaderboard_rank_format">#%1$d</string>
     <string name="leaderboard_you">You</string>
     <string name="leaderboard_anonymous">Player %1$d</string>
@@ -208,6 +216,16 @@
     <string name="toast_sign_in_success">Progress is now saved to your Google account</string>
     <string name="toast_cloud_not_configured">Cloud save needs Firebase setup — BACKEND_TRACKER §7 Phase A</string>
     <string name="toast_sign_in_failed">Sign-in failed: %1$s</string>
+
+    <!-- Account deletion (Play policy: apps with sign-in must offer deletion) -->
+    <string name="settings_title_delete_account">Delete account</string>
+    <string name="settings_desc_delete_account">Request removal of your cloud data and account</string>
+    <string name="delete_account_dialog_title">Delete account</string>
+    <string name="delete_account_dialog_body">Deleting your account removes your cloud save, leaderboard entries, and uploaded community levels. This opens a pre-filled email to our support inbox — send it and we\'ll process the deletion within 30 days. You can continue playing as a guest afterwards.</string>
+    <string name="delete_account_dialog_email">Open email request</string>
+    <string name="delete_account_dialog_cancel">Cancel</string>
+    <string name="delete_account_email_subject">Turn — Account deletion request</string>
+    <string name="delete_account_email_body">Please delete my Turn account and all associated cloud data.\n\nUser ID: %1$s\nEmail: %2$s\n\nI understand this will remove my cloud save, leaderboard entries, and uploaded community levels within 30 days.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Progress is stored on this device.</string>

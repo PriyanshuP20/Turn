@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +18,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +33,6 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.community.CommunityLevel
-import com.littlebridge.turn.data.community.CommunityRepository
 import com.littlebridge.turn.data.community.SortOrder
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.Mint
@@ -76,9 +73,10 @@ fun CommunityScreen(
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
         ) {
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -92,13 +90,14 @@ fun CommunityScreen(
                     text = stringResource(R.string.glyph_back),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .pressScale(backInteraction)
-                        .clickable(interactionSource = backInteraction, indication = null) {
-                            soundManager.back()
-                            onBackClick()
-                        },
+                    modifier =
+                        Modifier
+                            .padding(end = 16.dp)
+                            .pressScale(backInteraction)
+                            .clickable(interactionSource = backInteraction, indication = null) {
+                                soundManager.back()
+                                onBackClick()
+                            },
                 )
                 Text(
                     text = "COMMUNITY",
@@ -123,20 +122,22 @@ fun CommunityScreen(
                         modifier = Modifier.weight(1f).pressScale(tabInteraction),
                     ) {
                         Text(
-                            text = when (sort) {
-                                SortOrder.TRENDING -> "Trending"
-                                SortOrder.NEWEST -> "Newest"
-                                SortOrder.BEST -> "Best"
-                            },
+                            text =
+                                when (sort) {
+                                    SortOrder.TRENDING -> "Trending"
+                                    SortOrder.NEWEST -> "Newest"
+                                    SortOrder.BEST -> "Best"
+                                },
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isSelected) Snow else Mist,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .clickable(interactionSource = tabInteraction, indication = null) {
-                                    soundManager.tap()
-                                    sortMode = sort
-                                }
-                                .padding(vertical = 8.dp),
+                            modifier =
+                                Modifier
+                                    .clickable(interactionSource = tabInteraction, indication = null) {
+                                        soundManager.tap()
+                                        sortMode = sort
+                                    }
+                                    .padding(vertical = 8.dp),
                         )
                     }
                 }
@@ -192,9 +193,10 @@ fun CommunityScreen(
                                     withContext(Dispatchers.IO) {
                                         communityRepo.toggleLike(level.id)
                                     }
-                                    levels = withContext(Dispatchers.IO) {
-                                        communityRepo.browse(sortMode)
-                                    }
+                                    levels =
+                                        withContext(Dispatchers.IO) {
+                                            communityRepo.browse(sortMode)
+                                        }
                                 }
                             },
                         )
@@ -215,14 +217,16 @@ private fun CommunityLevelCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = NightElevated,
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressScale(interaction),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .pressScale(interaction),
     ) {
         Column(
-            modifier = Modifier
-                .clickable(interactionSource = interaction, indication = null, onClick = onPlay)
-                .padding(16.dp),
+            modifier =
+                Modifier
+                    .clickable(interactionSource = interaction, indication = null, onClick = onPlay)
+                    .padding(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -237,11 +241,12 @@ private fun CommunityLevelCard(
                 val likeInteraction = rememberPressInteraction()
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable(
-                        interactionSource = likeInteraction,
-                        indication = null,
-                        onClick = onLike,
-                    ),
+                    modifier =
+                        Modifier.clickable(
+                            interactionSource = likeInteraction,
+                            indication = null,
+                            onClick = onLike,
+                        ),
                 ) {
                     Text(
                         text = if (level.likedByYou) "♥" else "♡",

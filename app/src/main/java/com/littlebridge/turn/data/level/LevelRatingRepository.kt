@@ -25,11 +25,13 @@ class LevelRatingRepository(private val context: Context) {
     private fun key(levelId: String) = intPreferencesKey("rating_$levelId")
 
     /** Flow of the player's rating for a level (0 = unrated). */
-    fun getRating(levelId: String): Flow<Int> =
-        context.levelRatingStore.data.map { it[key(levelId)] ?: 0 }
+    fun getRating(levelId: String): Flow<Int> = context.levelRatingStore.data.map { it[key(levelId)] ?: 0 }
 
     /** Set the player's difficulty rating for a level (1-5). */
-    suspend fun setRating(levelId: String, rating: Int) {
+    suspend fun setRating(
+        levelId: String,
+        rating: Int,
+    ) {
         val clamped = rating.coerceIn(0, 5)
         context.levelRatingStore.edit { prefs ->
             prefs[key(levelId)] = clamped

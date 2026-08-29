@@ -4,7 +4,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.littlebridge.turn.data.auth.AuthRepository
 import kotlinx.coroutines.tasks.await
-import java.time.LocalDate
 
 /**
  * Single daily leaderboard entry stored at `daily_scores/{epochDay}/scores/{uid}`.
@@ -45,10 +44,11 @@ class LeaderboardRepository(
     ) {
         val db = firestore ?: return
         val uid = authRepository.currentUid() ?: return
-        val scoreRef = db.collection("daily_scores")
-            .document(epochDay.toString())
-            .collection("scores")
-            .document(uid)
+        val scoreRef =
+            db.collection("daily_scores")
+                .document(epochDay.toString())
+                .collection("scores")
+                .document(uid)
         val existing = runCatching { scoreRef.get().await() }.getOrNull()
         val existingMoves = existing?.getLong("moves")?.toInt() ?: Int.MAX_VALUE
         if (moves < existingMoves) {
@@ -70,7 +70,10 @@ class LeaderboardRepository(
      * moves ascending. Returns a list of [LeaderboardEntry] with ranks
      * and `isYou` flags.
      */
-    suspend fun getTopScores(epochDay: Long, limit: Int = 20): List<LeaderboardEntry> {
+    suspend fun getTopScores(
+        epochDay: Long,
+        limit: Int = 20,
+    ): List<LeaderboardEntry> {
         val db = firestore ?: return emptyList()
         val myUid = authRepository.currentUid()
         return runCatching {
