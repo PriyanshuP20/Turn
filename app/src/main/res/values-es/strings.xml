@@ -221,11 +221,11 @@
     <string name="settings_title_delete_account">Eliminar cuenta</string>
     <string name="settings_desc_delete_account">Solicitar la eliminación de tus datos en la nube y tu cuenta</string>
     <string name="delete_account_dialog_title">Eliminar cuenta</string>
-    <string name="delete_account_dialog_body">Eliminar tu cuenta borra tu guardado en la nube, entradas en la clasificación y niveles de la comunidad subidos. Esto abre un correo prellenado a nuestro soporte — envíalo y procesaremos la eliminación en 30 días. Después podrás seguir jugando como invitado.</string>
+    <string name="delete_account_dialog_body">Eliminar tu cuenta borra tu guardado en la nube y tus entradas en la clasificación. Esto abre un correo prellenado a nuestro soporte — envíalo y procesaremos la eliminación en 30 días. Después podrás seguir jugando como invitado.</string>
     <string name="delete_account_dialog_email">Abrir solicitud por email</string>
     <string name="delete_account_dialog_cancel">Cancelar</string>
     <string name="delete_account_email_subject">Turn — Solicitud de eliminación de cuenta</string>
-    <string name="delete_account_email_body">Por favor, eliminad mi cuenta de Turn y todos los datos asociados en la nube.\n\nID de usuario: %1$s\nEmail: %2$s\n\nEntiendo que esto eliminará mi guardado en la nube, entradas en la clasificación y niveles de la comunidad subidos en 30 días.</string>
+    <string name="delete_account_email_body">Por favor, eliminad mi cuenta de Turn y todos los datos asociados en la nube.\n\nID de usuario: %1$s\nEmail: %2$s\n\nEntiendo que esto eliminará mi guardado en la nube y mis entradas en la clasificación en 30 días.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">El progreso se almacena en este dispositivo.</string>

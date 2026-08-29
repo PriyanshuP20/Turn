@@ -84,8 +84,30 @@
         <p>This Privacy Policy describes how <strong>Turn</strong> ("the App", "we", "us") handles your information. The App is developed by <strong>Littlebridge</strong> and is available on the Google Play Store.</p>
 
         <div class="highlight">
-            <p><strong>The short version:</strong> Turn is designed to be playable without an account. All gameplay data is stored on your device first. If you choose to sign in with Google, your email address and display name are used to enable cloud save, daily leaderboards, and community levels. We use Firebase Analytics and Crashlytics to understand app usage and fix crashes. We do not sell your data and we do not show ads.</p>
+            <p><strong>The short version:</strong> Turn is designed to be playable without an account. All gameplay data is stored on your device first. If you choose to sign in with Google, your email address and display name are used to enable cloud save and daily leaderboards. We use Firebase Analytics and Crashlytics to understand app usage and fix crashes. We do not sell your data and we do not show ads.</p>
         </div>
+
+        <h2>How to Delete Your Account and Data</h2>
+        <p>If you have signed in with Google and want your cloud data deleted, you can request account deletion at any time:</p>
+        <ol>
+            <li>Open <strong>Turn</strong> and go to <strong>Settings</strong>.</li>
+            <li>Tap <strong>Delete account</strong> in the Account section.</li>
+            <li>Confirm — a pre-filled email to <a href="mailto:littlebridge.team@gmail.com">littlebridge.team@gmail.com</a> will open. Send it and we will process your deletion <strong>within 30 days</strong>.</li>
+        </ol>
+        <p>You can also email us directly at <a href="mailto:littlebridge.team@gmail.com">littlebridge.team@gmail.com</a> with the subject "Turn — Account deletion request."</p>
+        <p><strong>What gets deleted:</strong></p>
+        <ul>
+            <li>Your <strong>cloud save</strong> data stored in Firebase Firestore (game progress, settings, custom levels, statistics, achievements, daily puzzle results, endless mode state).</li>
+            <li>Your <strong>daily leaderboard</strong> entries (display name, move count, star rating).</li>
+            <li>Your <strong>Firebase Authentication</strong> account.</li>
+        </ul>
+        <p><strong>What is kept (and for how long):</strong></p>
+        <ul>
+            <li><strong>Analytics data</strong> retained by Firebase Analytics for up to 14 months (Google's standard retention). This data is not tied to your account after deletion.</li>
+            <li><strong>Crash reports</strong> retained by Firebase Crashlytics for up to 90 days. If your Firebase user ID was attached to a crash report, it can no longer be linked back to you once your account is deleted.</li>
+        </ul>
+        <p><strong>Delete on-device data without deleting your account:</strong> You can use <strong>Reset Progress</strong> in Settings at any time to permanently erase all gameplay data stored on your device, without affecting your cloud save or account. Uninstalling the App also removes all on-device data.</p>
+        <p>After account deletion you can continue playing Turn as a guest — all gameplay remains available offline without signing in.</p>
 
         <h2>1. Information We Collect</h2>
 
@@ -95,6 +117,7 @@
             <li><strong>Email address</strong> — associated with your Google account.</li>
             <li><strong>Display name</strong> — your public Google profile name.</li>
             <li><strong>A unique Google ID token</strong> — used only to authenticate you with Firebase; not stored beyond the authentication session.</li>
+            <li><strong>Firebase user ID</strong> — a stable, pseudonymous identifier created by Firebase Authentication when you sign in. It is used as the key for your cloud save data, to identify your daily-leaderboard entries, and (if you are signed in) to correlate crash reports. It is not your email address and does not by itself reveal your identity.</li>
         </ul>
         <p>Signing in is <strong>optional</strong>. You can play the entire game without ever signing in. When you do not sign in, no personal information is collected.</p>
 
@@ -114,20 +137,21 @@
         <h3>1.3 Analytics and crash reporting</h3>
         <p>The App uses <strong>Firebase Analytics</strong> to collect anonymous usage data such as app opens, level starts, wins, fails, and hint usage. This helps us understand how the App is used and improve it. Firebase Analytics may automatically collect device information (model, OS version, language) and approximate location (country-level) as part of its standard data collection. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</p>
         <p>The App uses <strong>Firebase Crashlytics</strong> to collect crash reports when the App unexpectedly stops or encounters an error. Crash reports include device information, app version, and a stack trace. If you are signed in, your Firebase user ID is attached to crash reports to help us diagnose issues. No email address or display name is included in crash reports.</p>
+        <p>Firebase Analytics and Crashlytics rely on <strong>Firebase Installations</strong>, which generates a per-installation identifier (the Firebase Installation ID) on your device. This identifier lets Firebase attribute analytics events and crash reports to a single app installation and manage SDK configuration. It is not tied to your Google account or email address, and it is reset when you clear the App's data or uninstall it. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</p>
         <p>A small, bounded log of gameplay events is also stored in an on-device ring buffer (capped at 100 entries) for development and debugging. This local log is not transmitted anywhere and is cleared when you reset progress or uninstall the App.</p>
 
-        <h2>2. Cloud Sync, Leaderboards, and Community Levels</h2>
-        <p>If you sigxn in with Google, the on-device data listed in section 1.2 is <strong>encrypted in transit</strong> and synced to Google Firebase Firestore so that your progress follows you across devices. The synced data is stored under a document path keyed to your authenticated user ID, and only you can read or write your own sync data.</p>
+        <h2>2. Cloud Sync and Leaderboards</h2>
+        <p>If you sign in with Google, the on-device data listed in section 1.2 is <strong>encrypted in transit</strong> and synced to Google Firebase Firestore so that your progress follows you across devices. The synced data is stored under a document path keyed to your authenticated Firebase user ID, and only you can read or write your own sync data.</p>
         <p>In addition, the following information is stored in Firestore and is visible to other signed-in players:</p>
         <ul>
             <li><strong>Daily leaderboard</strong> — your display name, move count, and star rating for each daily puzzle, shown on the daily leaderboard to other authenticated players.</li>
-            <li><strong>Community levels</strong> — if you choose to upload a custom level to the community, the level data, the name you give it, your display name, your user ID, the upload timestamp, the like count, and the average difficulty rating are visible to all players.</li>
         </ul>
+        <p>Community levels (sharing custom puzzles with other players) are <strong>not available</strong> in this version of the App. If community features are introduced in a future update, this Privacy Policy will be updated to describe them before they become available.</p>
 
         <h2>3. Permissions Used</h2>
         <p>The App requests the following Android permissions:</p>
         <ul>
-            <li><strong>INTERNET</strong> — required to reach Firebase for sign-in, cloud sync, leaderboards, community levels, analytics, and crash reporting.</li>
+            <li><strong>INTERNET</strong> — required to reach Firebase for sign-in, cloud sync, leaderboards, analytics, and crash reporting.</li>
             <li><strong>POST_NOTIFICATIONS</strong> — used, only if you enable daily reminders in Settings, to send a once-daily reminder notification and an optional streak-saver nudge. Notifications are never sent unless you turn this on.</li>
             <li><strong>VIBRATE</strong> — used to provide haptic feedback during gameplay. This does not involve any data collection or transmission.</li>
         </ul>
@@ -137,7 +161,7 @@
         <p>We do <strong>not</strong> sell, rent, or trade your personal data. The only situations in which your data is shared are:</p>
         <ul>
             <li><strong>With Google Firebase</strong> — to provide authentication, cloud storage, leaderboards, community features, analytics, and crash reporting. Firebase processes this data as a processor on our behalf under Google's terms. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</li>
-            <li><strong>With other players</strong> — your display name and daily-puzzle scores are visible on the daily leaderboard, and your display name and uploaded community levels are visible to other signed-in players, as described in section 2.</li>
+            <li><strong>With other players</strong> — your display name and daily-puzzle scores are visible on the daily leaderboard to other signed-in players, as described in section 2.</li>
         </ul>
         <p>We do not share data with any advertising networks, data brokers, or other third parties.</p>
 
@@ -145,9 +169,10 @@
         <p>The App uses the following third-party services, each of which has its own privacy policy:</p>
         <ul>
             <li><strong>Firebase Authentication</strong> — for Google Sign-In. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
-            <li><strong>Firebase Firestore</strong> — for cloud save, leaderboards, and community levels. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+            <li><strong>Firebase Firestore</strong> — for cloud save and leaderboards. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
             <li><strong>Firebase Analytics</strong> — for anonymous usage analytics. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
             <li><strong>Firebase Crashlytics</strong> — for crash reporting. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+            <li><strong>Firebase Installations</strong> — provides a per-installation identifier used by Firebase Analytics and Crashlytics. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
             <li><strong>Google Play services / Credential Manager</strong> — for the Google Sign-In button. <a href="https://policies.google.com/privacy">Privacy</a></li>
         </ul>
         <p>The App does <strong>not</strong> use:</p>
@@ -162,9 +187,8 @@
         <h2>7. Data Retention</h2>
         <ul>
             <li><strong>On-device data</strong> is retained only for as long as the App is installed. Uninstalling the App or using "Reset Progress" in Settings permanently removes it.</li>
-            <li><strong>Cloud sync data</strong> is retained for as long as your account exists. You can request deletion by contacting us or using the "Delete account" option in Settings.</li>
-            <li><strong>Leaderboard entries</strong> are retained per daily puzzle. You may request deletion by contacting us.</li>
-            <li><strong>Community levels</strong> you upload remain visible until you request their removal.</li>
+            <li><strong>Cloud sync data</strong> is retained for as long as your account exists. You can request deletion by contacting us or using the "Delete account" option in Settings, and we will process it within 30 days.</li>
+            <li><strong>Leaderboard entries</strong> are retained per daily puzzle. You may request deletion by contacting us, and we will process it within 30 days.</li>
             <li><strong>Analytics data</strong> is retained by Firebase Analytics for up to 14 months, per Google's standard retention policy.</li>
             <li><strong>Crash reports</strong> are retained by Firebase Crashlytics for up to 90 days.</li>
         </ul>
@@ -173,7 +197,7 @@
         <p>You have the following rights regarding your data:</p>
         <ul>
             <li><strong>Access</strong> — sign in to view your synced progress and leaderboard entries within the App.</li>
-            <li><strong>Delete</strong> — use "Reset Progress" in Settings to clear on-device data; use "Delete account" in Settings to request deletion of your cloud data; or contact us to delete your cloud sync data, leaderboard entries, and uploaded community levels.</li>
+            <li><strong>Delete</strong> — use "Reset Progress" in Settings to clear on-device data; use "Delete account" in Settings to request deletion of your cloud data (processed within 30 days); or contact us to delete your cloud sync data and leaderboard entries.</li>
             <li><strong>Withdraw consent</strong> — turn off daily reminders in Settings, or sign out of Google Sign-In at any time.</li>
             <li><strong>Uninstall</strong> — removing the App automatically deletes all on-device data.</li>
         </ul>
@@ -186,10 +210,10 @@
         <p>We may update this Privacy Policy from time to time. Any changes will be posted on this page with an updated revision date. We encourage you to review this page periodically.</p>
 
         <h2>11. International Users</h2>
-        <p>If you sign in or use the App online, your synced data, leaderboard entries, community levels, analytics, and crash reports are processed by Google Firebase, which may transfer and store data in regions outside your country of residence. By using the cloud features, you consent to this transfer. Firebase's data transfer practices are described in <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>. If you do not sign in, no personal data leaves your device.</p>
+        <p>If you sign in or use the App online, your synced data, leaderboard entries, analytics, and crash reports are processed by Google Firebase, which may transfer and store data in regions outside your country of residence. By using the cloud features, you consent to this transfer. Firebase's data transfer practices are described in <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>. If you do not sign in, no personal data leaves your device.</p>
 
         <h2>12. Contact Us</h2>
-        <p>If you have any questions, concerns, or requests regarding this Privacy Policy or your data — including requests to delete your cloud sync data, leaderboard entries, or uploaded community levels — please contact us at:</p>
+        <p>If you have any questions, concerns, or requests regarding this Privacy Policy or your data — including requests to delete your cloud sync data or leaderboard entries — please contact us at:</p>
         <ul>
             <li>Email: <a href="mailto:littlebridge.team@gmail.com">littlebridge.team@gmail.com</a></li>
         </ul>
