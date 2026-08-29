@@ -20,7 +20,6 @@ private val Context.statsStore: DataStore<Preferences> by preferencesDataStore(n
  * rotation; cheap because DataStore edits are async and batched on disk.
  */
 class StatsRepository(private val context: Context) {
-
     private object Keys {
         val totalTurns = intPreferencesKey("total_turns")
         val clockwiseCount = intPreferencesKey("clockwise_count")
@@ -54,6 +53,5 @@ class StatsRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) =
-        context.statsStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.statsStore.applySyncEntries(entries)
 }

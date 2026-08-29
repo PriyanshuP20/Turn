@@ -34,7 +34,6 @@ class LevelSelectViewModel(
     private val progressRepository: ProgressRepository,
     secretRepository: SecretRepository,
 ) : ViewModel() {
-
     private var allLevels: List<Level> = emptyList()
 
     /**
@@ -44,31 +43,33 @@ class LevelSelectViewModel(
      * the transform runs off the main thread's critical path in the
      * combine pipeline and updates propagate as one emission.
      */
-    private val nodeStatesFlow: Flow<Map<String, MapNodeState>> = flow {
-        if (allLevels.isEmpty()) {
-            allLevels = withContext(Dispatchers.IO) { levelRepository.getAllLevels() }
+    private val nodeStatesFlow: Flow<Map<String, MapNodeState>> =
+        flow {
+            if (allLevels.isEmpty()) {
+                allLevels = withContext(Dispatchers.IO) { levelRepository.getAllLevels() }
+            }
+            emitAll(
+                combine(
+                    allLevels.map { level ->
+                        combine(
+                            progressRepository.getLevelProgress(level.id),
+                            progressRepository.isLevelUnlocked(level.id),
+                        ) { progress, unlocked ->
+                            level.id to MapNodeState(unlocked, progress.stars)
+                        }
+                    },
+                ) { pairs -> pairs.toMap() },
+            )
         }
-        emitAll(
-            combine(
-                allLevels.map { level ->
-                    combine(
-                        progressRepository.getLevelProgress(level.id),
-                        progressRepository.isLevelUnlocked(level.id),
-                    ) { progress, unlocked ->
-                        level.id to MapNodeState(unlocked, progress.stars)
-                    }
-                },
-            ) { pairs -> pairs.toMap() },
-        )
-    }
 
-    val uiState: StateFlow<MapUiState> = combine(
-        secretRepository.secretWorldUnlocked,
-        progressRepository.skipTokens,
-        nodeStatesFlow,
-    ) { secretUnlocked, tokens, nodeStates ->
-        buildState(secretUnlocked, tokens, nodeStates)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapUiState(isLoading = true))
+    val uiState: StateFlow<MapUiState> =
+        combine(
+            secretRepository.secretWorldUnlocked,
+            progressRepository.skipTokens,
+            nodeStatesFlow,
+        ) { secretUnlocked, tokens, nodeStates ->
+            buildState(secretUnlocked, tokens, nodeStates)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapUiState(isLoading = true))
 
     private fun buildState(
         secretUnlocked: Boolean,
@@ -79,39 +80,44 @@ class LevelSelectViewModel(
         val visibleIds = visibleLevels.mapTo(HashSet()) { it.id }
         val states = nodeStates.filterKeys { it in visibleIds }
 
-        val sections = visibleLevels.chunked(LEVELS_PER_CHAPTER).mapIndexed { index, levels ->
-            val nodes = levels.mapIndexed { i, level ->
-                val globalIndex = index * LEVELS_PER_CHAPTER + i
-                val phase = globalIndex * 0.85f + index * 0.4f
-                val xRatio = sin(phase * PI / 3.2).toFloat() * 0.85f
-                MapNode(
-                    level = level,
-                    levelNumber = level.id.removePrefix("level_").toIntOrNull()
-                        ?: (globalIndex + 1),
-                    worldIndex = index,
-                    indexInWorld = i,
-                    xRatio = xRatio,
+        val sections =
+            visibleLevels.chunked(LEVELS_PER_CHAPTER).mapIndexed { index, levels ->
+                val nodes =
+                    levels.mapIndexed { i, level ->
+                        val globalIndex = index * LEVELS_PER_CHAPTER + i
+                        val phase = globalIndex * 0.85f + index * 0.4f
+                        val xRatio = sin(phase * PI / 3.2).toFloat() * 0.85f
+                        MapNode(
+                            level = level,
+                            levelNumber =
+                                level.id.removePrefix("level_").toIntOrNull()
+                                    ?: (globalIndex + 1),
+                            worldIndex = index,
+                            indexInWorld = i,
+                            xRatio = xRatio,
+                        )
+                    }
+                WorldSection(
+                    theme = worldThemes.getOrElse(index) { worldThemes.last() },
+                    index = index,
+                    nodes = nodes,
+                    completedCount = nodes.count { states[it.level.id]?.isCompleted == true },
+                    totalStars = nodes.sumOf { states[it.level.id]?.stars ?: 0 },
                 )
             }
-            WorldSection(
-                theme = worldThemes.getOrElse(index) { worldThemes.last() },
-                index = index,
-                nodes = nodes,
-                completedCount = nodes.count { states[it.level.id]?.isCompleted == true },
-                totalStars = nodes.sumOf { states[it.level.id]?.stars ?: 0 },
-            )
-        }
 
         // Current node = first unlocked level with no stars yet; when the
         // campaign is finished, stand on the last level.
-        val currentNode = visibleLevels.firstOrNull {
-            val s = states[it.id]
-            s?.isUnlocked == true && !s.isCompleted
-        } ?: visibleLevels.lastOrNull()
+        val currentNode =
+            visibleLevels.firstOrNull {
+                val s = states[it.id]
+                s?.isUnlocked == true && !s.isCompleted
+            } ?: visibleLevels.lastOrNull()
 
-        val currentWorldIndex = currentNode?.let { node ->
-            sections.indexOfFirst { sec -> sec.nodes.any { it.level.id == node.id } }
-        }?.takeIf { it >= 0 } ?: 0
+        val currentWorldIndex =
+            currentNode?.let { node ->
+                sections.indexOfFirst { sec -> sec.nodes.any { it.level.id == node.id } }
+            }?.takeIf { it >= 0 } ?: 0
 
         return MapUiState(
             sections = sections,
@@ -128,7 +134,10 @@ class LevelSelectViewModel(
     }
 
     /** Spend a skip token on a locked level (doc #9 branching progression). */
-    fun skipLevel(levelId: String, onResult: (Boolean) -> Unit) {
+    fun skipLevel(
+        levelId: String,
+        onResult: (Boolean) -> Unit,
+    ) {
         viewModelScope.launch {
             onResult(progressRepository.skipLevel(levelId))
         }

@@ -11,14 +11,14 @@ import java.io.File
  * between players without a server.
  */
 class CustomLevelRepository(context: Context) {
-
     private val dir: File = File(context.filesDir, "custom_levels").apply { mkdirs() }
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        prettyPrint = false
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            prettyPrint = false
+        }
 
     fun list(): List<Level> =
         dir.listFiles { file -> file.extension == "json" }
@@ -46,9 +46,10 @@ class CustomLevelRepository(context: Context) {
 
     fun export(level: Level): String = json.encodeToString(Level.serializer(), level)
 
-    fun import(payload: String): Level? = runCatching {
-        val level = json.decodeFromString<Level>(payload.trim())
-        require(level.id.startsWith("custom_") || level.id.isBlank()) { "Not a TURN custom level" }
-        save(level.copy(id = "custom_${System.currentTimeMillis()}"))
-    }.getOrNull()
+    fun import(payload: String): Level? =
+        runCatching {
+            val level = json.decodeFromString<Level>(payload.trim())
+            require(level.id.startsWith("custom_") || level.id.isBlank()) { "Not a TURN custom level" }
+            save(level.copy(id = "custom_${System.currentTimeMillis()}"))
+        }.getOrNull()
 }

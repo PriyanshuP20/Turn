@@ -17,11 +17,11 @@ import java.io.File
  * exists because unsolvable levels previously shipped unnoticed.
  */
 class LevelAssetsTest {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     private val levelsDir = File("src/main/assets/levels")
 

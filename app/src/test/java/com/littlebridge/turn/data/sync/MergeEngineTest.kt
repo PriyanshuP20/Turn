@@ -10,7 +10,6 @@ import org.junit.Test
  * ProgressRepository.saveLevelResult (stars max, moves min).
  */
 class MergeEngineTest {
-
     @Test
     fun `progress stars keep the maximum`() {
         val local = mapOf("level_007_stars" to SyncEntry.ofInt(2))
@@ -41,14 +40,16 @@ class MergeEngineTest {
 
     @Test
     fun `progress skipped and skip tokens merge with OR and max`() {
-        val local = mapOf(
-            "level_004_skipped" to SyncEntry.ofString("true"),
-            "skip_tokens" to SyncEntry.ofInt(1),
-        )
-        val cloud = mapOf(
-            "level_004_skipped" to SyncEntry.ofString("false"),
-            "skip_tokens" to SyncEntry.ofInt(2),
-        )
+        val local =
+            mapOf(
+                "level_004_skipped" to SyncEntry.ofString("true"),
+                "skip_tokens" to SyncEntry.ofInt(1),
+            )
+        val cloud =
+            mapOf(
+                "level_004_skipped" to SyncEntry.ofString("false"),
+                "skip_tokens" to SyncEntry.ofInt(2),
+            )
         val merged = MergeEngine.merge(MergeEngine.STORE_PROGRESS, local, cloud)
         assertEquals("true", merged["level_004_skipped"]!!.asString())
         assertEquals(2, merged["skip_tokens"]!!.asInt())
@@ -57,12 +58,13 @@ class MergeEngineTest {
     @Test
     fun `cloud-only level fills the local gap`() {
         val local = mapOf("level_001_stars" to SyncEntry.ofInt(3))
-        val cloud = mapOf(
-            "level_001_stars" to SyncEntry.ofInt(1),
-            "level_002_stars" to SyncEntry.ofInt(2),
-            "level_002_best_moves" to SyncEntry.ofInt(5),
-            "level_002_completed" to SyncEntry.ofString("true"),
-        )
+        val cloud =
+            mapOf(
+                "level_001_stars" to SyncEntry.ofInt(1),
+                "level_002_stars" to SyncEntry.ofInt(2),
+                "level_002_best_moves" to SyncEntry.ofInt(5),
+                "level_002_completed" to SyncEntry.ofString("true"),
+            )
         val merged = MergeEngine.merge(MergeEngine.STORE_PROGRESS, local, cloud)
         assertEquals(3, merged["level_001_stars"]!!.asInt())
         assertEquals(2, merged["level_002_stars"]!!.asInt())
@@ -82,16 +84,18 @@ class MergeEngineTest {
 
     @Test
     fun `daily done max moves min stars max`() {
-        val local = mapOf(
-            "daily_20000_done" to SyncEntry.ofInt(1),
-            "daily_20000_moves" to SyncEntry.ofInt(7),
-            "daily_20000_stars" to SyncEntry.ofInt(1),
-        )
-        val cloud = mapOf(
-            "daily_20000_done" to SyncEntry.ofInt(1),
-            "daily_20000_moves" to SyncEntry.ofInt(9),
-            "daily_20000_stars" to SyncEntry.ofInt(3),
-        )
+        val local =
+            mapOf(
+                "daily_20000_done" to SyncEntry.ofInt(1),
+                "daily_20000_moves" to SyncEntry.ofInt(7),
+                "daily_20000_stars" to SyncEntry.ofInt(1),
+            )
+        val cloud =
+            mapOf(
+                "daily_20000_done" to SyncEntry.ofInt(1),
+                "daily_20000_moves" to SyncEntry.ofInt(9),
+                "daily_20000_stars" to SyncEntry.ofInt(3),
+            )
         val merged = MergeEngine.merge(MergeEngine.STORE_DAILY, local, cloud)
         assertEquals(7, merged["daily_20000_moves"]!!.asInt())
         assertEquals(3, merged["daily_20000_stars"]!!.asInt())
@@ -108,14 +112,16 @@ class MergeEngineTest {
 
     @Test
     fun `achievements unlock sets union and counters max`() {
-        val local = mapOf(
-            "unlocked" to SyncEntry.ofStringSet(setOf("first_turn")),
-            "perfect_count" to SyncEntry.ofInt(3),
-        )
-        val cloud = mapOf(
-            "unlocked" to SyncEntry.ofStringSet(setOf("first_turn", "streak_7")),
-            "perfect_count" to SyncEntry.ofInt(6),
-        )
+        val local =
+            mapOf(
+                "unlocked" to SyncEntry.ofStringSet(setOf("first_turn")),
+                "perfect_count" to SyncEntry.ofInt(3),
+            )
+        val cloud =
+            mapOf(
+                "unlocked" to SyncEntry.ofStringSet(setOf("first_turn", "streak_7")),
+                "perfect_count" to SyncEntry.ofInt(6),
+            )
         val merged = MergeEngine.merge(MergeEngine.STORE_ACHIEVEMENTS, local, cloud)
         assertEquals(setOf("first_turn", "streak_7"), merged["unlocked"]!!.asStringSet())
         assertEquals(6, merged["perfect_count"]!!.asInt())
@@ -138,14 +144,16 @@ class MergeEngineTest {
 
     @Test
     fun `settings keep the device in hand but adopt unknown cloud keys`() {
-        val local = mapOf(
-            "theme" to SyncEntry.ofString("aurora"),
-            "sound_enabled" to SyncEntry.ofBoolean(true),
-        )
-        val cloud = mapOf(
-            "theme" to SyncEntry.ofString("sunset"),
-            "selected_character" to SyncEntry.ofString("MILO"),
-        )
+        val local =
+            mapOf(
+                "theme" to SyncEntry.ofString("aurora"),
+                "sound_enabled" to SyncEntry.ofBoolean(true),
+            )
+        val cloud =
+            mapOf(
+                "theme" to SyncEntry.ofString("sunset"),
+                "selected_character" to SyncEntry.ofString("MILO"),
+            )
         val merged = MergeEngine.merge(MergeEngine.STORE_SETTINGS, local, cloud)
         assertEquals("aurora", merged["theme"]!!.asString())
         assertEquals("MILO", merged["selected_character"]!!.asString())
@@ -154,11 +162,12 @@ class MergeEngineTest {
 
     @Test
     fun `empty local with full cloud is a clean restore`() {
-        val cloud = mapOf(
-            "level_001_completed" to SyncEntry.ofString("true"),
-            "level_001_stars" to SyncEntry.ofInt(3),
-            "level_001_best_moves" to SyncEntry.ofInt(2),
-        )
+        val cloud =
+            mapOf(
+                "level_001_completed" to SyncEntry.ofString("true"),
+                "level_001_stars" to SyncEntry.ofInt(3),
+                "level_001_best_moves" to SyncEntry.ofInt(2),
+            )
         val merged = MergeEngine.merge(MergeEngine.STORE_PROGRESS, emptyMap(), cloud)
         assertEquals(3, merged["level_001_stars"]!!.asInt())
         assertEquals(2, merged["level_001_best_moves"]!!.asInt())

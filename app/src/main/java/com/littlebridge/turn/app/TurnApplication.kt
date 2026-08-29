@@ -16,7 +16,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class TurnApplication : Application() {
-
     /** App-lifetime scope for fire-and-forget work (auth at launch, sync). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

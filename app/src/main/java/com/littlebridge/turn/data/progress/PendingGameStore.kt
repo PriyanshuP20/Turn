@@ -29,7 +29,6 @@ private val Context.pendingStore: DataStore<Preferences> by preferencesDataStore
  * so the payload survives exactly when it needs to).
  */
 class PendingGameStore(private val context: Context) {
-
     private object Keys {
         val levelJson = stringPreferencesKey("level_json")
         val challenge = stringPreferencesKey("challenge")
@@ -39,29 +38,33 @@ class PendingGameStore(private val context: Context) {
     }
 
     /** The restored payload, or null if nothing was pending/saved. */
-    fun restore(): Flow<PendingGameSnapshot?> = context.pendingStore.data.map { prefs ->
-        val levelJson = prefs[Keys.levelJson] ?: return@map null
-        val level = runCatching { json.decodeFromString(Level.serializer(), levelJson) }.getOrNull()
-            ?: return@map null
-        PendingGameSnapshot(
-            level = level,
-            challenge = prefs[Keys.challenge]?.let { name ->
-                Challenge.entries.firstOrNull { it.name == name }
-            },
-            endlessDifficulty = prefs[Keys.difficulty] ?: 1,
-            seedCode = prefs[Keys.seedCode],
-            sandbox = prefs[Keys.sandbox] ?: false,
-        )
-    }
+    fun restore(): Flow<PendingGameSnapshot?> =
+        context.pendingStore.data.map { prefs ->
+            val levelJson = prefs[Keys.levelJson] ?: return@map null
+            val level =
+                runCatching { json.decodeFromString(Level.serializer(), levelJson) }.getOrNull()
+                    ?: return@map null
+            PendingGameSnapshot(
+                level = level,
+                challenge =
+                    prefs[Keys.challenge]?.let { name ->
+                        Challenge.entries.firstOrNull { it.name == name }
+                    },
+                endlessDifficulty = prefs[Keys.difficulty] ?: 1,
+                seedCode = prefs[Keys.seedCode],
+                sandbox = prefs[Keys.sandbox] ?: false,
+            )
+        }
 
     suspend fun save(snapshot: PendingGameSnapshot) {
         context.pendingStore.edit { prefs ->
             if (snapshot.level == null) {
                 prefs.remove(Keys.levelJson)
             } else {
-                val encoded = runCatching {
-                    json.encodeToString(Level.serializer(), snapshot.level)
-                }.getOrNull()
+                val encoded =
+                    runCatching {
+                        json.encodeToString(Level.serializer(), snapshot.level)
+                    }.getOrNull()
                 if (encoded == null) prefs.remove(Keys.levelJson) else prefs[Keys.levelJson] = encoded
             }
             if (snapshot.challenge == null) {

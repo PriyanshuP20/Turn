@@ -71,62 +71,70 @@ object HomeTheme {
     val dividerAlpha: Float = 0.5f
 
     // ── Typography ─────────────────────────────────────────────────
-    val logo = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Black,
-        fontSize = 44.sp,
-        lineHeight = 48.sp,
-        letterSpacing = 8.sp,
-    )
-    val tagline = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 4.sp,
-    )
-    val ctaLabel = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 2.sp,
-    )
-    val progressPrimary = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 2.sp,
-    )
-    val progressSecondary = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 1.5.sp,
-    )
-    val cardTitle = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 1.sp,
-    )
-    val cardSubtitle = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        lineHeight = 13.sp,
-        letterSpacing = 0.3.sp,
-    )
-    val secondaryLabel = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 9.sp,
-        lineHeight = 12.sp,
-        letterSpacing = 1.sp,
-    )
+    val logo =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.Black,
+            fontSize = 44.sp,
+            lineHeight = 48.sp,
+            letterSpacing = 8.sp,
+        )
+    val tagline =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.Medium,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 4.sp,
+        )
+    val ctaLabel =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            letterSpacing = 2.sp,
+        )
+    val progressPrimary =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 2.sp,
+        )
+    val progressSecondary =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.Medium,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            letterSpacing = 1.5.sp,
+        )
+    val cardTitle =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            letterSpacing = 1.sp,
+        )
+    val cardSubtitle =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.Medium,
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            letterSpacing = 0.3.sp,
+        )
+    val secondaryLabel =
+        TextStyle(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 9.sp,
+            lineHeight = 12.sp,
+            letterSpacing = 1.sp,
+        )
     val starSize: TextUnit = 12.sp
 
     // ── Motion ─────────────────────────────────────────────────────
@@ -141,7 +149,7 @@ object HomeTheme {
     // mechanic), pauses, then turns again — a continuous, calm loop that
     // communicates "this world rotates" without feeling busy or jerky.
     const val IDLE_TURN_DEGREES = 90f
-    const val IDLE_TURN_MS = 1400          // smooth 90° turn
-    const val IDLE_PAUSE_MS = 2200L        // rest between turns
-    const val CTA_PULSE_MS = 2400          // subtle glow breathing
+    const val IDLE_TURN_MS = 1400 // smooth 90° turn
+    const val IDLE_PAUSE_MS = 2200L // rest between turns
+    const val CTA_PULSE_MS = 2400 // subtle glow breathing
 }

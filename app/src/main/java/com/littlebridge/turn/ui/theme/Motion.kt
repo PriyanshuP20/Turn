@@ -27,31 +27,31 @@ object GameMotion {
     const val SCREEN_TRANSITION_MS = 250
 
     // Physicality (doc: "board UX realism"):
-    const val BOARD_LIFT_MS = 80          // Phase 2 — lift off the surface
+    const val BOARD_LIFT_MS = 80 // Phase 2 — lift off the surface
     const val BOARD_DEPTH_FRACTION = 0.10f // side thickness as fraction of a cell
-    const val SETTLE_DROP_PX = 1.6f       // the settle thump (~1px)
-    const val GRAB_MS = 60                // grab response duration
-    const val GRAB_SCALE = 0.995f         // finger grabs the object
+    const val SETTLE_DROP_PX = 1.6f // the settle thump (~1px)
+    const val GRAB_MS = 60 // grab response duration
+    const val GRAB_SCALE = 0.995f // finger grabs the object
     const val BALL_ANTICIPATION_SCALE = 0.88f // squash before movement
-    const val ROTATE_DAMPING = 0.62f      // spring: slight overshoot
+    const val ROTATE_DAMPING = 0.62f // spring: slight overshoot
     const val ROTATE_STIFFNESS = 340f
-    const val DRAG_MAX_DEGREES = 60f      // finger-follow range (doc: "75% → ~70°")
-    const val COMMIT_THRESHOLD_DP = 72    // drag distance that commits a turn
-    const val FLICK_MIN_PROGRESS = 0.35f  // minimum drag fraction a flick can commit
+    const val DRAG_MAX_DEGREES = 60f // finger-follow range (doc: "75% → ~70°")
+    const val COMMIT_THRESHOLD_DP = 72 // drag distance that commits a turn
+    const val FLICK_MIN_PROGRESS = 0.35f // minimum drag fraction a flick can commit
     const val FLICK_VELOCITY_DP_MS = 1.1f // flick speed that overrides distance
 
     // Cinematic camera (doc: "Cinematic Camera"): zoom breathes with action.
     const val CAMERA_ROTATE_ZOOM = 1.035f // zoom while the board turns
-    const val CAMERA_TRAVEL_ZOOM = 1.02f  // extra zoom on long ball falls
-    const val CAMERA_EASE_MS = 140        // zoom in/out ease
+    const val CAMERA_TRAVEL_ZOOM = 1.02f // extra zoom on long ball falls
+    const val CAMERA_EASE_MS = 140 // zoom in/out ease
 
     // Rotation trail (doc: "Rotation Trails"): ghost slabs trail the turn.
-    const val TRAIL_GHOSTS = 3            // ghost copies behind the slab
-    const val TRAIL_ALPHA = 0.05f         // per-ghost alpha at peak activity
+    const val TRAIL_GHOSTS = 3 // ghost copies behind the slab
+    const val TRAIL_ALPHA = 0.05f // per-ghost alpha at peak activity
 
     // Living world (doc: "The 'Living World' Board"): idle dust motes.
-    const val DUST_MOTES = 9              // particles drifting inside the slab
-    const val DUST_CYCLE_MS = 9000        // one drift loop; nearly imperceptible
+    const val DUST_MOTES = 9 // particles drifting inside the slab
+    const val DUST_CYCLE_MS = 9000 // one drift loop; nearly imperceptible
 
     // Ball impact bounce (doc: "Let the ball have momentum").
     const val BALL_BOUNCE_FRACTION = 0.12f // overshoot as fraction of a cell
@@ -66,17 +66,17 @@ object GameMotion {
     const val GRAVITY_WAKE_PAUSE_MS = 70L
 
     // Ultra-premium foundation (doc: "Ultra premium feel").
-    const val ROTATE_RESISTANCE_MS = 60L   // §2: the board resists, then gives
-    const val TILT_MAX_DEGREES = 5f        // §3: perspective lean into the turn
-    const val TILT_IN_MS = 110             // tilt-in as rotation starts
-    const val SLAB_APPEAR_SCALE = 0.96f    // §10: the board arrives slightly small
-    const val PERFECT_FLASH_MS = 300       // §22: brightness flash on 3-star
-    const val WIN_ZOOM_OUT = 0.97f         // §4: cinematic settle on solve
-    const val IDLE_THINKING_S = 6f         // §8: thinking mode onset (seconds)
+    const val ROTATE_RESISTANCE_MS = 60L // §2: the board resists, then gives
+    const val TILT_MAX_DEGREES = 5f // §3: perspective lean into the turn
+    const val TILT_IN_MS = 110 // tilt-in as rotation starts
+    const val SLAB_APPEAR_SCALE = 0.96f // §10: the board arrives slightly small
+    const val PERFECT_FLASH_MS = 300 // §22: brightness flash on 3-star
+    const val WIN_ZOOM_OUT = 0.97f // §4: cinematic settle on solve
+    const val IDLE_THINKING_S = 6f // §8: thinking mode onset (seconds)
     const val IDLE_THINKING_FULL_S = 10f
-    const val IDLE_AMBIENT_S = 14f         // §9: ambient pause onset
+    const val IDLE_AMBIENT_S = 14f // §9: ambient pause onset
     const val IDLE_AMBIENT_FULL_S = 20f
-    const val UI_AMBIENT_ALPHA = 0.12f     // HUD fade during ambient pause
+    const val UI_AMBIENT_ALPHA = 0.12f // HUD fade during ambient pause
 
     // Fail shake (doc: "Hole Design": tiny restrained screen shake).
     const val FAIL_SHAKE_MS = 300
@@ -94,18 +94,19 @@ object GameMotion {
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = GameMotion.PRESS_SCALE,
-): Modifier = composed {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = tween(durationMillis = GameMotion.IMPACT_MS, easing = LinearEasing),
-        label = "pressScale",
-    )
-    graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+): Modifier =
+    composed {
+        val pressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) pressedScale else 1f,
+            animationSpec = tween(durationMillis = GameMotion.IMPACT_MS, easing = LinearEasing),
+            label = "pressScale",
+        )
+        graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
     }
-}
 
 @Composable
 fun rememberPressInteraction(): MutableInteractionSource = remember { MutableInteractionSource() }

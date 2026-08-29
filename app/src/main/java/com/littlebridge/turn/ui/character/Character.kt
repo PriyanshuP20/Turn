@@ -27,10 +27,10 @@ enum class CharacterId(val displayName: String, val unlocked: Boolean) {
     BIT("Bit", true),
     BUMBLE("Bumble", true),
     BUBBLES("Bubbles", true),
-    ASTRA("Astra", true);
+    ASTRA("Astra", true),
+    ;
 
     companion object {
-        fun from(raw: String?): CharacterId =
-            entries.firstOrNull { it.name == raw } ?: CLASSIC_BALL
+        fun from(raw: String?): CharacterId = entries.firstOrNull { it.name == raw } ?: CLASSIC_BALL
     }
 }

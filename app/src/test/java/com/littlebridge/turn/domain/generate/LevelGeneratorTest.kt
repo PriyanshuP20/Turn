@@ -1,6 +1,5 @@
 package com.littlebridge.turn.domain.generate
 
-import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.domain.validator.LevelValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -12,7 +11,6 @@ import org.junit.Test
  * the generator must reliably produce valid boards for all difficulties.
  */
 class LevelGeneratorTest {
-
     private val generator = LevelGenerator(LevelValidator())
 
     @Test

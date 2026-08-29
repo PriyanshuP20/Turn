@@ -9,30 +9,29 @@ import androidx.compose.runtime.Composable
  * world is the identity — there is no light scheme to maintain or drift
  * into broken states. The splash theme (Theme.Turn.Splash) matches this.
  */
-private val TurnColorScheme = darkColorScheme(
-    primary = Violet,
-    onPrimary = Snow,
-    primaryContainer = VioletDeep,
-    onPrimaryContainer = Snow,
-    secondary = Cyan,
-    onSecondary = Night,
-    tertiary = Mint,
-    onTertiary = Night,
-    background = Night,
-    onBackground = Snow,
-    surface = NightElevated,
-    onSurface = Snow,
-    surfaceVariant = BoardSurface,
-    onSurfaceVariant = Mist,
-    outline = OutlineSoft,
-    error = Coral,
-    onError = Snow,
-)
+private val TurnColorScheme =
+    darkColorScheme(
+        primary = Violet,
+        onPrimary = Snow,
+        primaryContainer = VioletDeep,
+        onPrimaryContainer = Snow,
+        secondary = Cyan,
+        onSecondary = Night,
+        tertiary = Mint,
+        onTertiary = Night,
+        background = Night,
+        onBackground = Snow,
+        surface = NightElevated,
+        onSurface = Snow,
+        surfaceVariant = BoardSurface,
+        onSurfaceVariant = Mist,
+        outline = OutlineSoft,
+        error = Coral,
+        onError = Snow,
+    )
 
 @Composable
-fun TurnTheme(
-    content: @Composable () -> Unit,
-) {
+fun TurnTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = TurnColorScheme,
         typography = Typography,

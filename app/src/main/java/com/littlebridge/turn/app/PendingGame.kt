@@ -37,13 +37,14 @@ object PendingGame {
     /** Sandbox/LAB free-play: no win/fail transitions, no recording. */
     var sandbox: Boolean = false
 
-    fun snapshot(): PendingGameSnapshot = PendingGameSnapshot(
-        level = level,
-        challenge = challenge,
-        endlessDifficulty = endlessDifficulty,
-        seedCode = seedCode,
-        sandbox = sandbox,
-    )
+    fun snapshot(): PendingGameSnapshot =
+        PendingGameSnapshot(
+            level = level,
+            challenge = challenge,
+            endlessDifficulty = endlessDifficulty,
+            seedCode = seedCode,
+            sandbox = sandbox,
+        )
 
     /** Re-apply a persisted payload after process death. */
     fun restore(snapshot: PendingGameSnapshot) {

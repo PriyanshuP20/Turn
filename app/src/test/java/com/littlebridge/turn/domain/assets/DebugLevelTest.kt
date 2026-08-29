@@ -8,11 +8,11 @@ import kotlinx.serialization.json.Json
 import org.junit.Test
 
 class DebugLevelTest {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     @Test
     fun `analyze all new levels`() {
@@ -23,12 +23,13 @@ class DebugLevelTest {
                 println("$id: MISSING")
                 continue
             }
-            val level = try {
-                json.decodeFromString<Level>(file.readText())
-            } catch (e: Exception) {
-                println("$id: PARSE ERROR ${e.message}")
-                continue
-            }
+            val level =
+                try {
+                    json.decodeFromString<Level>(file.readText())
+                } catch (e: Exception) {
+                    println("$id: PARSE ERROR ${e.message}")
+                    continue
+                }
             val state = level.toGameState()
             val solver = LevelSolver()
             val result = solver.solve(state, maxDepth = 12)
@@ -36,19 +37,20 @@ class DebugLevelTest {
             // Check settled
             val engine = GameEngine()
             val reSettled = engine.rotate(state, Rotation.CLOCKWISE).state
-            val settled = state.objects.all { obj ->
-                reSettled.objects.firstOrNull { it.id == obj.id }?.position == obj.position
-            }
+            val settled =
+                state.objects.all { obj ->
+                    reSettled.objects.firstOrNull { it.id == obj.id }?.position == obj.position
+                }
 
             println(
                 "$id [${level.name}]: " +
-                "balls=${state.objects.size}, " +
-                "targets=${state.targets.size}, " +
-                "settled=$settled, " +
-                "solvable=${result.solvable}, " +
-                "optimal=${result.optimalMoves}, " +
-                "maxMoves=${level.rules?.maxMoves}, " +
-                "solution=${result.solution.map { if (it == Rotation.CLOCKWISE) "CW" else "CCW" }}"
+                    "balls=${state.objects.size}, " +
+                    "targets=${state.targets.size}, " +
+                    "settled=$settled, " +
+                    "solvable=${result.solvable}, " +
+                    "optimal=${result.optimalMoves}, " +
+                    "maxMoves=${level.rules?.maxMoves}, " +
+                    "solution=${result.solution.map { if (it == Rotation.CLOCKWISE) "CW" else "CCW" }}",
             )
         }
     }

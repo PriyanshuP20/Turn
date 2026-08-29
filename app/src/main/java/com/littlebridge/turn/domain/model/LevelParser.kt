@@ -1,8 +1,10 @@
 package com.littlebridge.turn.domain.model
 
 object LevelParser {
-
-    fun parseToGameState(levelId: String, rows: List<String>): GameState {
+    fun parseToGameState(
+        levelId: String,
+        rows: List<String>,
+    ): GameState {
         val parsed = parse(rows)
         return GameState(
             levelId = levelId,
@@ -97,7 +99,7 @@ object LevelParser {
                     'D' -> tiles.add(Tile(position, TileType.DOOR))
                     'C' -> tiles.add(Tile(position, TileType.COIN))
                     else -> throw LevelParseException(
-                        "Unknown character '$char' at row $rowIndex, column $colIndex"
+                        "Unknown character '$char' at row $rowIndex, column $colIndex",
                     )
                 }
             }

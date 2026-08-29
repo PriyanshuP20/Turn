@@ -5,11 +5,11 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.rememberNavController
@@ -44,13 +44,14 @@ class MainActivity : ComponentActivity() {
         // Audio hygiene (task 1.10): pause our SoundPool effects when the
         // app leaves the foreground; resume when it returns.
         val soundManager = turnApp.soundManager
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> soundManager.setBackgrounded(false)
-                Lifecycle.Event.ON_STOP -> soundManager.setBackgrounded(true)
-                else -> Unit
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> soundManager.setBackgrounded(false)
+                    Lifecycle.Event.ON_STOP -> soundManager.setBackgrounded(true)
+                    else -> Unit
+                }
             }
-        }
         lifecycle.addObserver(observer)
         soundLifecycleObserver = observer
 
@@ -61,13 +62,14 @@ class MainActivity : ComponentActivity() {
                 // AND the system "remove animations" accessibility toggles
                 // (animator duration scale 0 → no motion, full stop).
                 val reducedMotionSetting by settingsRepository.reducedMotion.collectAsState(initial = false)
-                val systemAnimationsOff = remember {
-                    Settings.Global.getFloat(
-                        contentResolver,
-                        Settings.Global.ANIMATOR_DURATION_SCALE,
-                        1f,
-                    ) == 0f
-                }
+                val systemAnimationsOff =
+                    remember {
+                        Settings.Global.getFloat(
+                            contentResolver,
+                            Settings.Global.ANIMATOR_DURATION_SCALE,
+                            1f,
+                        ) == 0f
+                    }
                 val reducedMotion = reducedMotionSetting || systemAnimationsOff
                 val highContrast by settingsRepository.highContrast.collectAsState(initial = false)
                 val savedTheme by settingsRepository.theme.collectAsState(initial = "midnight")
@@ -75,11 +77,12 @@ class MainActivity : ComponentActivity() {
                 val completedLevels by progressRepository.completedLevelNumbers.collectAsState(initial = emptySet())
                 val worlds = SettingsRepository.completedWorlds(completedLevels)
                 // Board collectibles (doc: "Board Collectibles"): worlds unlock worlds.
-                val unlockedTheme = when {
-                    savedTheme == "sunset" && worlds >= 3 -> "sunset"
-                    savedTheme == "aurora" && worlds >= 1 -> "aurora"
-                    else -> "midnight"
-                }
+                val unlockedTheme =
+                    when {
+                        savedTheme == "sunset" && worlds >= 3 -> "sunset"
+                        savedTheme == "aurora" && worlds >= 1 -> "aurora"
+                        else -> "midnight"
+                    }
 
                 CompositionLocalProvider(
                     LocalReducedMotion provides reducedMotion,

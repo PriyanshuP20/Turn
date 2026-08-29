@@ -5,11 +5,11 @@ import com.littlebridge.turn.domain.model.Level
 import kotlinx.serialization.json.Json
 
 class LevelRepository(private val context: Context) {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     private var cachedLevels: List<Level>? = null
 

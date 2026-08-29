@@ -41,29 +41,33 @@ data class WorldThemeColors(
     val glowB: Color,
 )
 
-val MidnightTheme = WorldThemeColors(
-    top = NightElevated,
-    bottom = Night,
-    glowA = Violet.copy(alpha = 0.10f),
-    glowB = Cyan.copy(alpha = 0.07f),
-)
+val MidnightTheme =
+    WorldThemeColors(
+        top = NightElevated,
+        bottom = Night,
+        glowA = Violet.copy(alpha = 0.10f),
+        glowB = Cyan.copy(alpha = 0.07f),
+    )
 
-val AuroraTheme = WorldThemeColors(
-    top = Color(0xFF0B2230),
-    bottom = Color(0xFF0A1A26),
-    glowA = Mint.copy(alpha = 0.10f),
-    glowB = Violet.copy(alpha = 0.08f),
-)
+val AuroraTheme =
+    WorldThemeColors(
+        top = Color(0xFF0B2230),
+        bottom = Color(0xFF0A1A26),
+        glowA = Mint.copy(alpha = 0.10f),
+        glowB = Violet.copy(alpha = 0.08f),
+    )
 
-val SunsetTheme = WorldThemeColors(
-    top = Color(0xFF2B1533),
-    bottom = Color(0xFF1E0E24),
-    glowA = Color(0xFFFF8A65).copy(alpha = 0.10f),
-    glowB = Gold.copy(alpha = 0.08f),
-)
+val SunsetTheme =
+    WorldThemeColors(
+        top = Color(0xFF2B1533),
+        bottom = Color(0xFF1E0E24),
+        glowA = Color(0xFFFF8A65).copy(alpha = 0.10f),
+        glowB = Gold.copy(alpha = 0.08f),
+    )
 
-fun worldThemeColors(name: String): WorldThemeColors = when (name) {
-    "aurora" -> AuroraTheme
-    "sunset" -> SunsetTheme
-    else -> MidnightTheme
-}
+fun worldThemeColors(name: String): WorldThemeColors =
+    when (name) {
+        "aurora" -> AuroraTheme
+        "sunset" -> SunsetTheme
+        else -> MidnightTheme
+    }

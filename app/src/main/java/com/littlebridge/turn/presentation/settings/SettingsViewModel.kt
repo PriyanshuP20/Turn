@@ -42,6 +42,7 @@ data class SettingsUiState(
 /** One-shot messages the screen surfaces as a toast/snackbar. */
 sealed interface SettingsEvent {
     data object TutorialReset : SettingsEvent
+
     data object ProgressErased : SettingsEvent
 }
 
@@ -54,100 +55,109 @@ class SettingsViewModel(
     private val achievementRepository: AchievementRepository,
     private val secretRepository: SecretRepository,
 ) : ViewModel() {
-
     private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<SettingsEvent> = _events
 
     /** All preference flows folded into one snapshot (avoids deep nesting). */
-    private val preferences = combine(
+    private val preferences =
         combine(
-            settingsRepository.soundEnabled,
-            settingsRepository.hapticsEnabled,
-            settingsRepository.reducedMotion,
-            settingsRepository.highContrast,
-        ) { sound, haptics, reducedMotion, highContrast ->
-            listOf(sound, haptics, reducedMotion, highContrast)
-        },
-        combine(
-            settingsRepository.leftHanded,
-            settingsRepository.theme,
-            settingsRepository.selectedCharacter,
-        ) { leftHanded, theme, character -> Triple(leftHanded, theme, character) },
-    ) { feedback, rest ->
-        PrefSnapshot(
-            sound = feedback[0],
-            haptics = feedback[1],
-            reducedMotion = feedback[2],
-            highContrast = feedback[3],
-            leftHanded = rest.first,
-            theme = rest.second,
-            character = rest.third,
-        )
-    }
+            combine(
+                settingsRepository.soundEnabled,
+                settingsRepository.hapticsEnabled,
+                settingsRepository.reducedMotion,
+                settingsRepository.highContrast,
+            ) { sound, haptics, reducedMotion, highContrast ->
+                listOf(sound, haptics, reducedMotion, highContrast)
+            },
+            combine(
+                settingsRepository.leftHanded,
+                settingsRepository.theme,
+                settingsRepository.selectedCharacter,
+            ) { leftHanded, theme, character -> Triple(leftHanded, theme, character) },
+        ) { feedback, rest ->
+            PrefSnapshot(
+                sound = feedback[0],
+                haptics = feedback[1],
+                reducedMotion = feedback[2],
+                highContrast = feedback[3],
+                leftHanded = rest.first,
+                theme = rest.second,
+                character = rest.third,
+            )
+        }
 
     /** Progress summary: levels, stars, worlds, tokens, turns. */
-    private val progressSummary = combine(
-        progressRepository.completedLevelNumbers,
-        progressRepository.totalStars,
-        progressRepository.skipTokens,
-        statsRepository.totalTurns,
-    ) { completed, stars, tokens, turns ->
-        ProgressSummary(
-            completedLevels = completed,
-            totalStars = stars,
-            completedWorlds = SettingsRepository.completedWorlds(completed),
-            skipTokens = tokens,
-            totalTurns = turns,
-        )
-    }
+    private val progressSummary =
+        combine(
+            progressRepository.completedLevelNumbers,
+            progressRepository.totalStars,
+            progressRepository.skipTokens,
+            statsRepository.totalTurns,
+        ) { completed, stars, tokens, turns ->
+            ProgressSummary(
+                completedLevels = completed,
+                totalStars = stars,
+                completedWorlds = SettingsRepository.completedWorlds(completed),
+                skipTokens = tokens,
+                totalTurns = turns,
+            )
+        }
 
-    val uiState: StateFlow<SettingsUiState> = combine(preferences, progressSummary) { prefs, progress ->
-        SettingsUiState(
-            soundEnabled = prefs.sound,
-            hapticsEnabled = prefs.haptics,
-            reducedMotion = prefs.reducedMotion,
-            highContrast = prefs.highContrast,
-            leftHanded = prefs.leftHanded,
-            theme = prefs.theme,
-            selectedCharacter = prefs.character,
-            completedLevels = progress.completedLevels.size,
-            totalStars = progress.totalStars,
-            completedWorlds = progress.completedWorlds,
-            skipTokens = progress.skipTokens,
-            totalTurns = progress.totalTurns,
-            isLoading = false,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+    val uiState: StateFlow<SettingsUiState> =
+        combine(preferences, progressSummary) { prefs, progress ->
+            SettingsUiState(
+                soundEnabled = prefs.sound,
+                hapticsEnabled = prefs.haptics,
+                reducedMotion = prefs.reducedMotion,
+                highContrast = prefs.highContrast,
+                leftHanded = prefs.leftHanded,
+                theme = prefs.theme,
+                selectedCharacter = prefs.character,
+                completedLevels = progress.completedLevels.size,
+                totalStars = progress.totalStars,
+                completedWorlds = progress.completedWorlds,
+                skipTokens = progress.skipTokens,
+                totalTurns = progress.totalTurns,
+                isLoading = false,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
-    fun setSound(enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setSoundEnabled(enabled)
-    }
+    fun setSound(enabled: Boolean) =
+        viewModelScope.launch {
+            settingsRepository.setSoundEnabled(enabled)
+        }
 
-    fun setHaptics(enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setHapticsEnabled(enabled)
-    }
+    fun setHaptics(enabled: Boolean) =
+        viewModelScope.launch {
+            settingsRepository.setHapticsEnabled(enabled)
+        }
 
-    fun setReducedMotion(enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setReducedMotion(enabled)
-    }
+    fun setReducedMotion(enabled: Boolean) =
+        viewModelScope.launch {
+            settingsRepository.setReducedMotion(enabled)
+        }
 
-    fun setHighContrast(enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setHighContrast(enabled)
-    }
+    fun setHighContrast(enabled: Boolean) =
+        viewModelScope.launch {
+            settingsRepository.setHighContrast(enabled)
+        }
 
-    fun setLeftHanded(enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setLeftHanded(enabled)
-    }
+    fun setLeftHanded(enabled: Boolean) =
+        viewModelScope.launch {
+            settingsRepository.setLeftHanded(enabled)
+        }
 
-    fun setTheme(theme: String) = viewModelScope.launch {
-        settingsRepository.setTheme(theme)
-    }
+    fun setTheme(theme: String) =
+        viewModelScope.launch {
+            settingsRepository.setTheme(theme)
+        }
 
     /** Replay the swipe tutorial on the next level (doc §11 tutorial). */
-    fun resetTutorial() = viewModelScope.launch {
-        settingsRepository.setRotateHintSeen(false)
-        _events.tryEmit(SettingsEvent.TutorialReset)
-    }
+    fun resetTutorial() =
+        viewModelScope.launch {
+            settingsRepository.setRotateHintSeen(false)
+            _events.tryEmit(SettingsEvent.TutorialReset)
+        }
 
     /**
      * Erases ALL play data after confirmation: campaign levels, stars, skip
@@ -155,15 +165,16 @@ class SettingsViewModel(
      * achievements and the secret world. Settings and custom-created levels
      * are preserved.
      */
-    fun resetProgress() = viewModelScope.launch {
-        progressRepository.resetProgress()
-        statsRepository.reset()
-        dailyRepository.reset()
-        endlessRepository.reset()
-        achievementRepository.reset()
-        secretRepository.reset()
-        _events.tryEmit(SettingsEvent.ProgressErased)
-    }
+    fun resetProgress() =
+        viewModelScope.launch {
+            progressRepository.resetProgress()
+            statsRepository.reset()
+            dailyRepository.reset()
+            endlessRepository.reset()
+            achievementRepository.reset()
+            secretRepository.reset()
+            _events.tryEmit(SettingsEvent.ProgressErased)
+        }
 
     private data class PrefSnapshot(
         val sound: Boolean,

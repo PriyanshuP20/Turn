@@ -9,13 +9,12 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,6 +61,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
@@ -108,13 +110,15 @@ import kotlin.math.sin
 fun LevelSelectScreen(
     onLevelClick: (String) -> Unit,
     onBackClick: () -> Unit,
-    viewModel: LevelSelectViewModel = viewModel(
-        factory = LevelSelectViewModelFactory(
-            LevelRepository(LocalContext.current),
-            ProgressRepository(LocalContext.current),
-            SecretRepository(LocalContext.current),
+    viewModel: LevelSelectViewModel =
+        viewModel(
+            factory =
+                LevelSelectViewModelFactory(
+                    LevelRepository(LocalContext.current),
+                    ProgressRepository(LocalContext.current),
+                    SecretRepository(LocalContext.current),
+                ),
         ),
-    ),
 ) {
     val context = LocalContext.current
     val soundManager = remember { context.turnApp.soundManager }
@@ -152,7 +156,9 @@ fun LevelSelectScreen(
 
     LaunchedEffect(toast) {
         toast?.let { message ->
-            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast
+                .makeText(context, message, android.widget.Toast.LENGTH_SHORT)
+                .show()
             toast = null
         }
     }
@@ -174,7 +180,7 @@ fun LevelSelectScreen(
             else -> {
                 soundManager.tap()
                 hapticsManager.fail()
-                toast = "Complete level %02d to unlock".format(node.levelNumber - 1)
+                toast = context.getString(R.string.toast_level_locked, node.levelNumber - 1)
             }
         }
     }
@@ -182,9 +188,10 @@ fun LevelSelectScreen(
     TurnBackground {
         Scaffold(containerColor = Color.Transparent) { padding ->
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding),
             ) {
                 MapTopBar(
                     totalStars = state.totalStars,
@@ -192,28 +199,31 @@ fun LevelSelectScreen(
                         soundManager.back()
                         onBackClick()
                     },
-                    modifier = Modifier.graphicsLayer {
-                        alpha = entry.value
-                        translationY = (1f - entry.value) * -12f
-                    },
+                    modifier =
+                        Modifier.graphicsLayer {
+                            alpha = entry.value
+                            translationY = (1f - entry.value) * -12f
+                        },
                 )
 
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                 ) {
                     item(key = "summary") {
                         SummaryCard(
                             state = state,
-                            modifier = Modifier
-                                .padding(horizontal = 20.dp, vertical = 8.dp)
-                                .graphicsLayer {
-                                    alpha = entry.value
-                                    translationY = (1f - entry.value) * 14f
-                                },
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                                    .graphicsLayer {
+                                        alpha = entry.value
+                                        translationY = (1f - entry.value) * 14f
+                                    },
                         )
                     }
 
@@ -222,18 +232,19 @@ fun LevelSelectScreen(
                             WorldHeader(
                                 section = section,
                                 isCurrentWorld = index == state.currentWorldIndex,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                MapTheme.bgMid.copy(alpha = 0.95f),
-                                                MapTheme.bgMid.copy(alpha = 0.75f),
-                                                Color.Transparent,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors =
+                                                    listOf(
+                                                        MapTheme.bgMid.copy(alpha = 0.95f),
+                                                        MapTheme.bgMid.copy(alpha = 0.75f),
+                                                        Color.Transparent,
+                                                    ),
                                             ),
-                                        ),
-                                    )
-                                    .padding(top = 18.dp, bottom = 10.dp),
+                                        ).padding(top = 18.dp, bottom = 10.dp),
                             )
                         }
                         item(key = "map_$index") {
@@ -280,10 +291,10 @@ fun LevelSelectScreen(
                     if (success) {
                         soundManager.win()
                         hapticsManager.success()
-                        toast = "Level %02d unlocked".format(node.levelNumber)
+                        toast = context.getString(R.string.toast_level_unlocked, node.levelNumber)
                     } else {
                         hapticsManager.fail()
-                        toast = "No tokens left"
+                        toast = context.getString(R.string.toast_no_tokens)
                     }
                 }
             },
@@ -304,9 +315,10 @@ private fun MapTopBar(
 ) {
     val interaction = rememberPressInteraction()
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Back button.
@@ -314,35 +326,39 @@ private fun MapTopBar(
             shape = CircleShape,
             color = NightElevated.copy(alpha = 0.72f),
             border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft),
-            modifier = Modifier
-                .size(42.dp)
-                .pressScale(interaction, pressedScale = 0.9f),
+            modifier =
+                Modifier
+                    .size(42.dp)
+                    .pressScale(interaction, pressedScale = 0.9f),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .combinedClickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onBack,
-                    ),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .combinedClickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onBack,
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.size(16.dp)) {
                     val w = size.width
                     val h = size.height
                     drawPath(
-                        path = Path().apply {
-                            moveTo(w * 0.62f, h * 0.14f)
-                            lineTo(w * 0.26f, h * 0.5f)
-                            lineTo(w * 0.62f, h * 0.86f)
-                        },
+                        path =
+                            Path().apply {
+                                moveTo(w * 0.62f, h * 0.14f)
+                                lineTo(w * 0.26f, h * 0.5f)
+                                lineTo(w * 0.62f, h * 0.86f)
+                            },
                         color = MapTheme.textPrimary,
-                        style = Stroke(
-                            width = w * 0.14f,
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round,
-                        ),
+                        style =
+                            Stroke(
+                                width = w * 0.14f,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
                     )
                 }
             }
@@ -352,14 +368,14 @@ private fun MapTopBar(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "THE JOURNEY",
+                text = stringResource(R.string.level_select_title),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 4.sp,
                 color = MapTheme.textPrimary,
             )
             Text(
-                text = "Rotate the world. Guide them home.",
+                text = stringResource(R.string.level_select_subtitle),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.6.sp,
@@ -371,17 +387,18 @@ private fun MapTopBar(
         Surface(
             shape = RoundedCornerShape(50),
             color = NightElevated.copy(alpha = 0.72f),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MapTheme.starFilled.copy(alpha = 0.35f),
-            ),
+            border =
+                androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MapTheme.starFilled.copy(alpha = 0.35f),
+                ),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "★",
+                    text = stringResource(R.string.star_filled),
                     fontSize = 13.sp,
                     color = MapTheme.starFilled,
                 )
@@ -419,7 +436,7 @@ private fun SummaryCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "CAMPAIGN",
+                    text = stringResource(R.string.campaign_label),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.5.sp,
@@ -427,7 +444,7 @@ private fun SummaryCard(
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "${state.completedLevels} / ${state.totalLevels} LEVELS",
+                    text = stringResource(R.string.campaign_progress_levels, state.completedLevels, state.totalLevels),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -436,21 +453,23 @@ private fun SummaryCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 // Progress bar.
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .height(6.dp)
-                        .background(MapTheme.nodeLocked, RoundedCornerShape(50)),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(0.92f)
+                            .height(6.dp)
+                            .background(MapTheme.nodeLocked, RoundedCornerShape(50)),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(state.campaignProgress.coerceIn(0.02f, 1f))
-                            .height(6.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(MapTheme.nodeAvailable, MapTheme.nodeCompleted),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth(state.campaignProgress.coerceIn(0.02f, 1f))
+                                .height(6.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(MapTheme.nodeAvailable, MapTheme.nodeCompleted),
+                                    ),
+                                    RoundedCornerShape(50),
                                 ),
-                                RoundedCornerShape(50),
-                            ),
                     )
                 }
             }
@@ -459,13 +478,13 @@ private fun SummaryCard(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "★ ${state.totalStars}",
+                    text = stringResource(R.string.star_filled) + " ${state.totalStars}",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MapTheme.starFilled,
                 )
                 Text(
-                    text = "of ${state.maxStars}",
+                    text = stringResource(R.string.stars_of_max, state.maxStars),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     color = MapTheme.textMuted,
@@ -492,20 +511,32 @@ private fun WorldHeader(
         Surface(
             shape = RoundedCornerShape(50),
             color = section.theme.accent.copy(alpha = if (section.isComplete) 0.22f else 0.12f),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (section.isComplete) MapTheme.nodeCompleted.copy(alpha = 0.6f)
-                else section.theme.accent.copy(alpha = 0.45f),
-            ),
+            border =
+                androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (section.isComplete) {
+                        MapTheme.nodeCompleted.copy(alpha = 0.6f)
+                    } else {
+                        section.theme.accent.copy(alpha = 0.45f)
+                    },
+                ),
         ) {
             Text(
-                text = if (section.isComplete) "WORLD %02d · COMPLETE".format(section.theme.number)
-                else "WORLD %02d".format(section.theme.number),
+                text =
+                    if (section.isComplete) {
+                        stringResource(R.string.world_header_complete, section.theme.number)
+                    } else {
+                        stringResource(R.string.world_header, section.theme.number)
+                    },
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.5.sp,
-                color = if (section.isComplete) MapTheme.nodeCompleted
-                else section.theme.accent.copy(alpha = 0.95f),
+                color =
+                    if (section.isComplete) {
+                        MapTheme.nodeCompleted
+                    } else {
+                        section.theme.accent.copy(alpha = 0.95f)
+                    },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
@@ -532,17 +563,24 @@ private fun WorldHeader(
             repeat(section.levelCount) { i ->
                 val done = i < section.completedCount
                 Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .background(
-                            color = if (done) MapTheme.nodeCompleted
-                            else MapTheme.textMuted.copy(alpha = 0.25f),
-                            shape = CircleShape,
-                        )
-                        .let {
-                            if (done) it.border(1.dp, MapTheme.nodeCompleted.copy(alpha = 0.4f), CircleShape)
-                            else it
-                        },
+                    modifier =
+                        Modifier
+                            .size(7.dp)
+                            .background(
+                                color =
+                                    if (done) {
+                                        MapTheme.nodeCompleted
+                                    } else {
+                                        MapTheme.textMuted.copy(alpha = 0.25f)
+                                    },
+                                shape = CircleShape,
+                            ).let {
+                                if (done) {
+                                    it.border(1.dp, MapTheme.nodeCompleted.copy(alpha = 0.4f), CircleShape)
+                                } else {
+                                    it
+                                }
+                            },
                 )
             }
         }
@@ -576,33 +614,40 @@ private fun WorldMapSection(
     // phase, so ambient breathing never triggers recomposition. The
     // transition is also torn down while the app is not RESUMED
     // (perf task 1.5b) — no frame requests in the background.
-    val transition = rememberAmbientTransition(
-        enabled = containsCurrent && !reducedMotion,
-        label = "mapSection",
-    )
-    val breathState = transition?.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
-        label = "breath",
-    )
-    val swayState = transition?.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
-        label = "sway",
-    )
+    val transition =
+        rememberAmbientTransition(
+            enabled = containsCurrent && !reducedMotion,
+            label = "mapSection",
+        )
+    val breathState =
+        transition?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+            label = "breath",
+        )
+    val swayState =
+        transition?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
+            label = "sway",
+        )
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(canvasHeight),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(canvasHeight),
     ) {
         val halfWidth = maxWidth / 2
 
         // ── Static path + zone glow ─────────────────────────────────
         Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .alpha(0.9f),
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .alpha(0.9f),
         ) {
             val densityPx = MILO_HEADROOM.toPx()
             val spacingPx = nodeSpacing.toPx()
@@ -611,22 +656,25 @@ private fun WorldMapSection(
 
             // Ambient zone tint.
             drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        section.theme.ambientTint.copy(alpha = 0f),
-                        section.theme.ambientTint.copy(alpha = 0.14f),
-                        section.theme.ambientTint.copy(alpha = 0.10f),
-                        section.theme.ambientTint.copy(alpha = 0f),
+                brush =
+                    Brush.verticalGradient(
+                        colors =
+                            listOf(
+                                section.theme.ambientTint.copy(alpha = 0f),
+                                section.theme.ambientTint.copy(alpha = 0.14f),
+                                section.theme.ambientTint.copy(alpha = 0.10f),
+                                section.theme.ambientTint.copy(alpha = 0f),
+                            ),
                     ),
-                ),
             )
 
-            val points = section.nodes.map { node ->
-                Offset(
-                    cx + node.xRatio * amplitudePx,
-                    densityPx + spacingPx / 2f + node.indexInWorld * spacingPx,
-                )
-            }
+            val points =
+                section.nodes.map { node ->
+                    Offset(
+                        cx + node.xRatio * amplitudePx,
+                        densityPx + spacingPx / 2f + node.indexInWorld * spacingPx,
+                    )
+                }
             drawWindingPath(points)
         }
 
@@ -635,8 +683,9 @@ private fun WorldMapSection(
             val nodeState = state.nodeState(node.level.id)
             val isCurrent = state.currentNodeId == node.level.id
             val x = halfWidth + amplitude * node.xRatio - NODE_TOUCH / 2
-            val y = MILO_HEADROOM + nodeSpacing * node.indexInWorld + nodeSpacing / 2 -
-                NODE_TOUCH / 2
+            val y =
+                MILO_HEADROOM + nodeSpacing * node.indexInWorld + nodeSpacing / 2 -
+                    NODE_TOUCH / 2
 
             MapNodeButton(
                 node = node,
@@ -652,19 +701,22 @@ private fun WorldMapSection(
 
         // ── Milo stands at the current level ────────────────────────
         if (containsCurrent) {
-            val currentNode = section.nodes.firstOrNull {
-                it.level.id == state.currentNodeId
-            }
+            val currentNode =
+                section.nodes.firstOrNull {
+                    it.level.id == state.currentNodeId
+                }
             if (currentNode != null) {
                 val miloX = halfWidth + amplitude * currentNode.xRatio - 26.dp
-                val miloY = MILO_HEADROOM + nodeSpacing * currentNode.indexInWorld +
-                    nodeSpacing / 2 - NODE_TOUCH / 2 - 40.dp
+                val miloY =
+                    MILO_HEADROOM + nodeSpacing * currentNode.indexInWorld +
+                        nodeSpacing / 2 - NODE_TOUCH / 2 - 40.dp
                 MapMilo(
                     swayPhase = swayState,
                     breathPhase = breathState,
-                    modifier = Modifier
-                        .offset(x = miloX, y = miloY)
-                        .size(width = 52.dp, height = 46.dp),
+                    modifier =
+                        Modifier
+                            .offset(x = miloX, y = miloY)
+                            .size(width = 52.dp, height = 46.dp),
                 )
             }
         }
@@ -689,13 +741,14 @@ private fun MapNodeButton(
     modifier: Modifier = Modifier,
 ) {
     val interaction = rememberPressInteraction()
-    val visualState = when {
-        !nodeState.isUnlocked -> NodeVisualState.LOCKED
-        nodeState.isPerfect -> NodeVisualState.PERFECT
-        nodeState.isCompleted -> NodeVisualState.COMPLETED
-        isCurrent -> NodeVisualState.CURRENT
-        else -> NodeVisualState.AVAILABLE
-    }
+    val visualState =
+        when {
+            !nodeState.isUnlocked -> NodeVisualState.LOCKED
+            nodeState.isPerfect -> NodeVisualState.PERFECT
+            nodeState.isCompleted -> NodeVisualState.COMPLETED
+            isCurrent -> NodeVisualState.CURRENT
+            else -> NodeVisualState.AVAILABLE
+        }
 
     // Shake feedback when tapping a locked level.
     var shakeTrigger by remember { mutableIntStateOf(0) }
@@ -718,34 +771,41 @@ private fun MapNodeButton(
 
     val breath = breathPhase
     Column(
-        modifier = modifier
-            .width(NODE_TOUCH)
-            .graphicsLayer {
-                translationX = shakeX.value
-                // Deferred read: ambient pulse never recomposes the node.
-                val pulse = if (isCurrent && breath != null) {
-                    1f + 0.035f * sin(breath.value * PI.toFloat() * 2)
-                } else 1f
-                scaleX = pulse
-                scaleY = pulse
-            },
+        modifier =
+            modifier
+                .width(NODE_TOUCH)
+                .graphicsLayer {
+                    translationX = shakeX.value
+                    // Deferred read: ambient pulse never recomposes the node.
+                    val pulse =
+                        if (isCurrent && breath != null) {
+                            1f + 0.035f * sin(breath.value * PI.toFloat() * 2)
+                        } else {
+                            1f
+                        }
+                    scaleX = pulse
+                    scaleY = pulse
+                },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(NODE_TOUCH)
-                .pressScale(interaction, pressedScale = 0.88f)
-                .combinedClickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = {
-                        if (nodeState.isUnlocked) onUnlockedTap(node) else {
-                            shakeTrigger++
-                            onLockedTap(node)
-                        }
-                    },
-                    onLongClick = { onLongPress(node) },
-                ),
+            modifier =
+                Modifier
+                    .size(NODE_TOUCH)
+                    .pressScale(interaction, pressedScale = 0.88f)
+                    .combinedClickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = {
+                            if (nodeState.isUnlocked) {
+                                onUnlockedTap(node)
+                            } else {
+                                shakeTrigger++
+                                onLockedTap(node)
+                            }
+                        },
+                        onLongClick = { onLongPress(node) },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -758,8 +818,12 @@ private fun MapNodeButton(
                 text = "%02d".format(node.levelNumber),
                 fontSize = MapTheme.levelNumberSize,
                 fontWeight = MapTheme.levelNumberWeight,
-                color = if (visualState == NodeVisualState.LOCKED) MapTheme.textMuted.copy(alpha = 0.55f)
-                else MapTheme.textPrimary,
+                color =
+                    if (visualState == NodeVisualState.LOCKED) {
+                        MapTheme.textMuted.copy(alpha = 0.55f)
+                    } else {
+                        MapTheme.textPrimary
+                    },
                 modifier = Modifier.alpha(if (visualState == NodeVisualState.LOCKED) 0.5f else 1f),
             )
         }
@@ -767,9 +831,10 @@ private fun MapNodeButton(
         // Stars under completed nodes.
         if (nodeState.isCompleted) {
             Canvas(
-                modifier = Modifier
-                    .size(width = 52.dp, height = 14.dp)
-                    .padding(top = 1.dp),
+                modifier =
+                    Modifier
+                        .size(width = 52.dp, height = 14.dp)
+                        .padding(top = 1.dp),
             ) {
                 drawStarsRow(nodeState.stars, starRadius = size.height * 0.46f)
             }
@@ -785,8 +850,9 @@ private fun DrawScope.drawWindingPath(points: List<Offset>) {
     if (points.size < 2) return
     val path = Path()
     points.forEachIndexed { i, p ->
-        if (i == 0) path.moveTo(p.x, p.y)
-        else {
+        if (i == 0) {
+            path.moveTo(p.x, p.y)
+        } else {
             val prev = points[i - 1]
             val midY = (prev.y + p.y) / 2f
             path.cubicTo(prev.x, midY, p.x, midY, p.x, p.y)
@@ -800,13 +866,14 @@ private fun DrawScope.drawMapNode(
     radius: Float,
     state: NodeVisualState,
 ) {
-    val (mainColor, deepColor) = when (state) {
-        NodeVisualState.LOCKED -> MapTheme.nodeLocked to MapTheme.nodeLockedRing
-        NodeVisualState.AVAILABLE -> MapTheme.nodeAvailable to MapTheme.nodeAvailableDeep
-        NodeVisualState.CURRENT -> MapTheme.nodeCurrent to MapTheme.nodeCurrentDeep
-        NodeVisualState.COMPLETED -> MapTheme.nodeCompleted to MapTheme.nodeCompletedDeep
-        NodeVisualState.PERFECT -> MapTheme.nodePerfect to MapTheme.nodePerfectDeep
-    }
+    val (mainColor, deepColor) =
+        when (state) {
+            NodeVisualState.LOCKED -> MapTheme.nodeLocked to MapTheme.nodeLockedRing
+            NodeVisualState.AVAILABLE -> MapTheme.nodeAvailable to MapTheme.nodeAvailableDeep
+            NodeVisualState.CURRENT -> MapTheme.nodeCurrent to MapTheme.nodeCurrentDeep
+            NodeVisualState.COMPLETED -> MapTheme.nodeCompleted to MapTheme.nodeCompletedDeep
+            NodeVisualState.PERFECT -> MapTheme.nodePerfect to MapTheme.nodePerfectDeep
+        }
     val alpha = if (state == NodeVisualState.LOCKED) 0.55f else 1f
     val c = center
 
@@ -818,11 +885,12 @@ private fun DrawScope.drawMapNode(
     // Base + gradient face.
     drawCircle(deepColor.copy(alpha = alpha * 0.85f), radius, c)
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(mainColor.copy(alpha = alpha), deepColor.copy(alpha = alpha * 0.7f)),
-            center = c - Offset(radius * 0.3f, radius * 0.3f),
-            radius = radius * 1.4f,
-        ),
+        brush =
+            Brush.radialGradient(
+                colors = listOf(mainColor.copy(alpha = alpha), deepColor.copy(alpha = alpha * 0.7f)),
+                center = c - Offset(radius * 0.3f, radius * 0.3f),
+                radius = radius * 1.4f,
+            ),
         radius = radius - 2.dp.toPx(),
         center = c,
     )
@@ -838,7 +906,8 @@ private fun DrawScope.drawMapNode(
             val lockR = radius * 0.26f
             val lockY = c.y + radius * 0.06f
             drawCircle(
-                MapTheme.textMuted.copy(alpha = 0.6f), lockR * 0.62f,
+                MapTheme.textMuted.copy(alpha = 0.6f),
+                lockR * 0.62f,
                 Offset(c.x, lockY - lockR * 0.45f),
                 style = Stroke(width = radius * 0.07f),
             )
@@ -857,20 +926,25 @@ private fun DrawScope.drawMapNode(
                 checkColor,
                 Offset(c.x - checkR * 0.55f, c.y + checkR * 0.02f),
                 Offset(c.x - checkR * 0.12f, c.y + checkR * 0.42f),
-                sw, StrokeCap.Round,
+                sw,
+                StrokeCap.Round,
             )
             drawLine(
                 checkColor,
                 Offset(c.x - checkR * 0.12f, c.y + checkR * 0.42f),
                 Offset(c.x + checkR * 0.58f, c.y - checkR * 0.32f),
-                sw, StrokeCap.Round,
+                sw,
+                StrokeCap.Round,
             )
         }
         else -> Unit
     }
 }
 
-private fun DrawScope.drawStarsRow(stars: Int, starRadius: Float) {
+private fun DrawScope.drawStarsRow(
+    stars: Int,
+    starRadius: Float,
+) {
     val spacing = starRadius * 2.6f
     val c = center
     for (i in 0 until 3) {
@@ -883,7 +957,12 @@ private fun DrawScope.drawStarsRow(stars: Int, starRadius: Float) {
     }
 }
 
-private fun DrawScope.drawStarShape(center: Offset, radius: Float, color: Color, filled: Boolean) {
+private fun DrawScope.drawStarShape(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    filled: Boolean,
+) {
     val path = Path()
     val innerR = radius * 0.42f
     for (i in 0 until 10) {
@@ -944,8 +1023,9 @@ private fun MapMilo(
         val perp = Offset(-ribbonDir.y, ribbonDir.x)
         val ribbonBase = Offset(cx, cy - radius * 0.7f)
         val ribbonEnd = ribbonBase + ribbonDir * ribbonLen
-        val ribbonMid = ribbonBase + ribbonDir * (ribbonLen * 0.5f) +
-            perp * (radius * 0.45f * sway)
+        val ribbonMid =
+            ribbonBase + ribbonDir * (ribbonLen * 0.5f) +
+                perp * (radius * 0.45f * sway)
         drawPath(
             Path().apply {
                 moveTo(ribbonBase.x, ribbonBase.y)
@@ -957,11 +1037,12 @@ private fun MapMilo(
 
         // Body.
         drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(miloBody.copy(alpha = 0.9f), miloBody, miloBodyDeep),
-                center = Offset(cx - radius * 0.3f, cy - radius * 0.4f),
-                radius = radius * 1.6f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(miloBody.copy(alpha = 0.9f), miloBody, miloBodyDeep),
+                    center = Offset(cx - radius * 0.3f, cy - radius * 0.4f),
+                    radius = radius * 1.6f,
+                ),
             topLeft = Offset(cx - radius * 1.05f, cy - radius * 0.9f * breath),
             size = Size(radius * 2.1f, radius * 1.85f * breath),
         )
@@ -975,20 +1056,23 @@ private fun MapMilo(
                 miloPupil,
                 Offset(eyeCenter.x - eyeRadius * 0.6f, eyeCenter.y),
                 Offset(eyeCenter.x + eyeRadius * 0.6f, eyeCenter.y),
-                strokeWidth = radius * 0.09f, cap = StrokeCap.Round,
+                strokeWidth = radius * 0.09f,
+                cap = StrokeCap.Round,
             )
         } else {
             drawCircle(Snow, eyeRadius, eyeCenter)
             drawCircle(miloPupil, eyeRadius * 0.52f, eyeCenter)
             drawCircle(
-                Snow.copy(alpha = 0.9f), eyeRadius * 0.14f,
+                Snow.copy(alpha = 0.9f),
+                eyeRadius * 0.14f,
                 eyeCenter - Offset(eyeRadius * 0.16f, eyeRadius * 0.18f),
             )
         }
 
         // Specular highlight.
         drawCircle(
-            Snow.copy(alpha = 0.4f), radius * 0.12f,
+            Snow.copy(alpha = 0.4f),
+            radius * 0.12f,
             Offset(cx - radius * 0.4f, cy - radius * 0.5f),
         )
     }
@@ -1013,7 +1097,7 @@ private fun ChallengeDialog(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "CHALLENGE %02d".format(levelNumber),
+                    text = stringResource(R.string.challenge_dialog_title, levelNumber),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 3.sp,
@@ -1021,35 +1105,37 @@ private fun ChallengeDialog(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Solve %02d under a restriction — earn the bragging rights.".format(levelNumber),
+                    text = stringResource(R.string.challenge_dialog_body, levelNumber),
                     fontSize = 11.sp,
                     color = Mist,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Column(
-                    modifier = Modifier
-                        .height(330.dp)
-                        .verticalScroll(rememberScrollState()),
+                    modifier =
+                        Modifier
+                            .height(330.dp)
+                            .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Challenge.entries.forEach { challenge ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = Color.White.copy(alpha = 0.035f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                OutlineSoft.copy(alpha = 0.7f),
-                            ),
+                            border =
+                                androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    OutlineSoft.copy(alpha = 0.7f),
+                                ),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier
-                                    .combinedClickable(
-                                        interactionSource = rememberPressInteraction(),
-                                        indication = null,
-                                        onClick = { onChallenge(challenge) },
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier =
+                                    Modifier
+                                        .combinedClickable(
+                                            interactionSource = rememberPressInteraction(),
+                                            indication = null,
+                                            onClick = { onChallenge(challenge) },
+                                        ).padding(horizontal = 14.dp, vertical = 10.dp),
                             ) {
                                 Text(
                                     text = challenge.label,
@@ -1070,20 +1156,20 @@ private fun ChallengeDialog(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "CANCEL",
+                    text = stringResource(R.string.challenge_dialog_cancel),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp,
                     color = MapTheme.textMuted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(
-                            interactionSource = rememberPressInteraction(),
-                            indication = null,
-                            onClick = onDismiss,
-                        )
-                        .padding(vertical = 6.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .combinedClickable(
+                                interactionSource = rememberPressInteraction(),
+                                indication = null,
+                                onClick = onDismiss,
+                            ).padding(vertical = 6.dp),
                 )
             }
         }
@@ -1109,7 +1195,7 @@ private fun SkipTokenDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "LEVEL %02d IS LOCKED".format(levelNumber),
+                    text = stringResource(R.string.skip_token_title, levelNumber),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.5.sp,
@@ -1117,7 +1203,7 @@ private fun SkipTokenDialog(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Complete level %02d to open this path — or spend one skip token to pass the gate.".format(levelNumber - 1),
+                    text = stringResource(R.string.skip_token_body, levelNumber - 1),
                     fontSize = 12.sp,
                     color = Mist,
                     textAlign = TextAlign.Center,
@@ -1126,13 +1212,14 @@ private fun SkipTokenDialog(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MapTheme.starFilled.copy(alpha = 0.1f),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MapTheme.starFilled.copy(alpha = 0.35f),
-                    ),
+                    border =
+                        androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MapTheme.starFilled.copy(alpha = 0.35f),
+                        ),
                 ) {
                     Text(
-                        text = "✦  $tokensLeft TOKEN${if (tokensLeft == 1) "" else "S"} AVAILABLE",
+                        text = pluralStringResource(R.plurals.skip_tokens_available, tokensLeft, tokensLeft),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
@@ -1144,40 +1231,41 @@ private fun SkipTokenDialog(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MapTheme.starFilled,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pressScale(rememberPressInteraction(), pressedScale = 0.96f),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .pressScale(rememberPressInteraction(), pressedScale = 0.96f),
                 ) {
                     Text(
-                        text = "USE TOKEN",
+                        text = stringResource(R.string.skip_token_use),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.5.sp,
                         color = Color(0xFF1A1E38),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .combinedClickable(
-                                interactionSource = rememberPressInteraction(),
-                                indication = null,
-                                onClick = onUse,
-                            )
-                            .padding(vertical = 13.dp),
+                        modifier =
+                            Modifier
+                                .combinedClickable(
+                                    interactionSource = rememberPressInteraction(),
+                                    indication = null,
+                                    onClick = onUse,
+                                ).padding(vertical = 13.dp),
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "NOT YET",
+                    text = stringResource(R.string.skip_token_not_yet),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp,
                     color = MapTheme.textMuted,
-                    modifier = Modifier
-                        .combinedClickable(
-                            interactionSource = rememberPressInteraction(),
-                            indication = null,
-                            onClick = onDismiss,
-                        )
-                        .padding(vertical = 8.dp),
+                    modifier =
+                        Modifier
+                            .combinedClickable(
+                                interactionSource = rememberPressInteraction(),
+                                indication = null,
+                                onClick = onDismiss,
+                            ).padding(vertical = 8.dp),
                 )
             }
         }

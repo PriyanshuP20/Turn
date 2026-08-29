@@ -35,7 +35,6 @@ private val Context.analyticsStore: DataStore<Preferences> by preferencesDataSto
  * `google-services.json` / API key — tracked in [docs/BACKEND_TRACKER.md].
  */
 class Analytics(context: Context) {
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val applicationContext = context.applicationContext
 
@@ -46,27 +45,33 @@ class Analytics(context: Context) {
     /** Persisted ring buffer cap — events beyond this drop the oldest. */
     private val RING_CAP = 100
 
-    fun log(event: String, params: Map<String, Any> = emptyMap()) {
-        val detail = params.entries.joinToString(prefix = "[", postfix = "]") { (k, v) ->
-            "$k=$v"
-        }
+    fun log(
+        event: String,
+        params: Map<String, Any> = emptyMap(),
+    ) {
+        val detail =
+            params.entries.joinToString(prefix = "[", postfix = "]") { (k, v) ->
+                "$k=$v"
+            }
         Log.d(TAG, "$event $detail")
         scope.launch {
             val line = mapOf("t" to System.currentTimeMillis(), "e" to event) + params
             applicationContext.analyticsStore.edit { prefs ->
                 val current = prefs[Keys.ring] ?: ""
-                val appended = if (current.isBlank()) {
-                    jsonLine(line)
-                } else {
-                    current + "\n" + jsonLine(line)
-                }
+                val appended =
+                    if (current.isBlank()) {
+                        jsonLine(line)
+                    } else {
+                        current + "\n" + jsonLine(line)
+                    }
                 val lines = appended.split("\n")
                 // Bounded ring: keep the newest RING_CAP entries.
-                prefs[Keys.ring] = if (lines.size > RING_CAP) {
-                    lines.takeLast(RING_CAP).joinToString("\n")
-                } else {
-                    appended
-                }
+                prefs[Keys.ring] =
+                    if (lines.size > RING_CAP) {
+                        lines.takeLast(RING_CAP).joinToString("\n")
+                    } else {
+                        appended
+                    }
             }
         }
     }

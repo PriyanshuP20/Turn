@@ -20,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.achievement.Achievements
@@ -36,9 +38,7 @@ import com.littlebridge.turn.ui.theme.rememberPressInteraction
 
 /** Trophy case (doc: "Achievements"): puzzle-specific, no accounts. */
 @Composable
-fun AchievementsScreen(
-    onBackClick: () -> Unit,
-) {
+fun AchievementsScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val soundManager = remember { context.turnApp.soundManager }
     val repository = remember(context) { AchievementRepository(context) }
@@ -46,9 +46,10 @@ fun AchievementsScreen(
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
         ) {
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -58,23 +59,24 @@ fun AchievementsScreen(
             ) {
                 val backInteraction = rememberPressInteraction()
                 Text(
-                    text = "←",
+                    text = stringResource(R.string.glyph_back),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .pressScale(backInteraction)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = null,
-                        ) {
-                            soundManager.back()
-                            onBackClick()
-                        },
+                    modifier =
+                        Modifier
+                            .padding(end = 16.dp)
+                            .pressScale(backInteraction)
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null,
+                            ) {
+                                soundManager.back()
+                                onBackClick()
+                            },
                 )
                 Text(
-                    text = "ACHIEVEMENTS",
+                    text = stringResource(R.string.achievements_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                 )
@@ -83,7 +85,7 @@ fun AchievementsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "${unlocked.size} / ${Achievements.ALL.size} unlocked",
+                text = stringResource(R.string.achievements_count, unlocked.size, Achievements.ALL.size),
                 style = MaterialTheme.typography.labelLarge,
                 color = Mint,
                 modifier = Modifier.padding(start = 2.dp),
@@ -102,13 +104,21 @@ fun AchievementsScreen(
                         color = NightElevated.copy(alpha = if (isUnlocked) 0.9f else 0.5f),
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (isUnlocked) "🏆" else "🔒",
+                                    text =
+                                        if (isUnlocked) {
+                                            stringResource(
+                                                R.string.achievement_unlocked_emoji,
+                                            )
+                                        } else {
+                                            stringResource(R.string.achievement_locked_emoji)
+                                        },
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.padding(end = 10.dp),
                                 )

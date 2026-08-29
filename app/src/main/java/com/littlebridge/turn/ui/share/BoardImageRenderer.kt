@@ -12,8 +12,8 @@ import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.domain.model.Target
 import com.littlebridge.turn.domain.model.TileType
-import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.BlueBall
+import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GreenBall
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NeutralBall
@@ -30,7 +30,6 @@ import java.io.File
  * the theme tokens (task 2.3) so shares always match the in-game look.
  */
 object BoardImageRenderer {
-
     fun render(
         board: com.littlebridge.turn.domain.model.Board,
         balls: List<Ball>,
@@ -47,12 +46,13 @@ object BoardImageRenderer {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bg)
 
         // Title.
-        val textPaint = Paint().apply {
-            color = Snow.toArgb()
-            textSize = 54f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
+        val textPaint =
+            Paint().apply {
+                color = Snow.toArgb()
+                textSize = 54f
+                textAlign = Paint.Align.CENTER
+                isAntiAlias = true
+            }
         canvas.drawText(title, width / 2f, 110f, textPaint)
 
         // Board slab.
@@ -66,14 +66,18 @@ object BoardImageRenderer {
 
         val block = Paint().apply { color = WallBase.toArgb() }
 
-        fun paintFor(color: BallColor, stroke: Boolean = false): Paint {
-            val argb = when (color) {
-                BallColor.RED -> RedBall.toArgb()
-                BallColor.BLUE -> BlueBall.toArgb()
-                BallColor.GREEN -> GreenBall.toArgb()
-                BallColor.YELLOW -> YellowBall.toArgb()
-                BallColor.NEUTRAL -> NeutralBall.toArgb()
-            }
+        fun paintFor(
+            color: BallColor,
+            stroke: Boolean = false,
+        ): Paint {
+            val argb =
+                when (color) {
+                    BallColor.RED -> RedBall.toArgb()
+                    BallColor.BLUE -> BlueBall.toArgb()
+                    BallColor.GREEN -> GreenBall.toArgb()
+                    BallColor.YELLOW -> YellowBall.toArgb()
+                    BallColor.NEUTRAL -> NeutralBall.toArgb()
+                }
             return Paint().apply {
                 this.color = argb
                 isAntiAlias = true
@@ -93,7 +97,9 @@ object BoardImageRenderer {
                         left + (tile.position.column + 1) * cell - cell * 0.06f,
                         top + (tile.position.row + 1) * cell - cell * 0.06f,
                     ),
-                    24f, 24f, block,
+                    24f,
+                    24f,
+                    block,
                 )
             }
         }
@@ -117,9 +123,10 @@ object BoardImageRenderer {
         }
 
         // Solution sequence.
-        val arrows = solution
-            .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
-            .joinToString("   ")
+        val arrows =
+            solution
+                .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
+                .joinToString("   ")
         textPaint.textSize = 72f
         canvas.drawText(
             arrows.ifEmpty { "—" },
@@ -135,7 +142,11 @@ object BoardImageRenderer {
         return bitmap
     }
 
-    fun saveToCache(context: Context, bitmap: Bitmap, name: String): File {
+    fun saveToCache(
+        context: Context,
+        bitmap: Bitmap,
+        name: String,
+    ): File {
         val dir = File(context.cacheDir, "shares").apply { mkdirs() }
         val file = File(dir, name)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

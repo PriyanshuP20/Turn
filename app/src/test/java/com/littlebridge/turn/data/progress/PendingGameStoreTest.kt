@@ -18,25 +18,27 @@ import org.junit.Test
  * These tests mirror the store's exact JSON config (`ignoreUnknownKeys`).
  */
 class PendingGameStoreTest {
-
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun sampleLevel() = Level(
-        id = "endless",
-        version = 1,
-        name = "Test Puzzle",
-        rows = 5,
-        columns = 4,
-        tiles = listOf("....", ".#..", "..B.", ".T..", "...."),
-        objects = listOf(
-            LevelObject(id = "b1", type = "ball", color = "RED", row = 2, column = 2),
-            LevelObject(id = "b2", type = "ball", color = "BLUE", row = 4, column = 2),
-        ),
-        targets = listOf(
-            LevelTarget(id = "t1", color = "RED", row = 3, column = 1),
-        ),
-        rules = LevelRules(maxMoves = 5, allowUndo = true, bounce = true),
-    )
+    private fun sampleLevel() =
+        Level(
+            id = "endless",
+            version = 1,
+            name = "Test Puzzle",
+            rows = 5,
+            columns = 4,
+            tiles = listOf("....", ".#..", "..B.", ".T..", "...."),
+            objects =
+                listOf(
+                    LevelObject(id = "b1", type = "ball", color = "RED", row = 2, column = 2),
+                    LevelObject(id = "b2", type = "ball", color = "BLUE", row = 4, column = 2),
+                ),
+            targets =
+                listOf(
+                    LevelTarget(id = "t1", color = "RED", row = 3, column = 1),
+                ),
+            rules = LevelRules(maxMoves = 5, allowUndo = true, bounce = true),
+        )
 
     @Test
     fun levelJsonRoundTripsThroughTheStoresSerializer() {

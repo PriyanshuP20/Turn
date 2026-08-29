@@ -54,7 +54,6 @@ class HomeViewModel(
     private val settingsRepository: SettingsRepository,
     private val dailyRepository: DailyRepository,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -65,9 +64,10 @@ class HomeViewModel(
         // Load level count on a background thread — getAllLevels() reads
         // 61 JSON files from assets and must NOT block the main thread.
         viewModelScope.launch {
-            val totalLevels = withContext(Dispatchers.IO) {
-                levelRepository.getAllLevels().size
-            }
+            val totalLevels =
+                withContext(Dispatchers.IO) {
+                    levelRepository.getAllLevels().size
+                }
             val maxStars = totalLevels * 3
 
             combine(
@@ -81,8 +81,9 @@ class HomeViewModel(
 
                 // Current level = first incomplete level; if everything is
                 // done, point at the final level so CONTINUE still works.
-                val currentLevelNumber = (1..totalLevels).firstOrNull { it !in completed }
-                    ?: totalLevels
+                val currentLevelNumber =
+                    (1..totalLevels).firstOrNull { it !in completed }
+                        ?: totalLevels
                 val currentLevelId = "level_%03d".format(currentLevelNumber)
                 val worldIndex = (currentLevelNumber - 1) / 5
                 val world = worldThemes.getOrNull(worldIndex)
@@ -93,8 +94,9 @@ class HomeViewModel(
                     currentLevelId = currentLevelId,
                     currentWorldIndex = worldIndex,
                     currentWorldName = world?.name ?: "FIRST LIGHT",
-                    currentWorldSubtitle = world?.subtitle
-                        ?: "The world wakes. Gravity is yours.",
+                    currentWorldSubtitle =
+                        world?.subtitle
+                            ?: "The world wakes. Gravity is yours.",
                     totalLevels = totalLevels,
                     completedLevels = completedCount,
                     totalStars = totalStars,

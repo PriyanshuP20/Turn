@@ -24,8 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
@@ -65,14 +67,18 @@ fun EndlessScreen(
     var seedInput by remember { mutableStateOf("") }
     var seedError by remember { mutableStateOf(false) }
 
-    fun startRun(seed: Long, difficulty: Int) {
+    fun startRun(
+        seed: Long,
+        difficulty: Int,
+    ) {
         generating = true
         soundManager.tap()
         scope.launch {
             PendingGame.endlessDifficulty = difficulty
-            val level = withContext(Dispatchers.Default) {
-                LevelGenerator().generate(seed = seed, difficulty = difficulty)
-            }
+            val level =
+                withContext(Dispatchers.Default) {
+                    LevelGenerator().generate(seed = seed, difficulty = difficulty)
+                }
             if (level != null) {
                 PendingGame.level = level.copy(id = "endless")
                 // Stacking modifiers + biome progression (doc #11):
@@ -88,9 +94,10 @@ fun EndlessScreen(
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(18.dp))
@@ -101,23 +108,24 @@ fun EndlessScreen(
             ) {
                 val backInteraction = rememberPressInteraction()
                 Text(
-                    text = "←",
+                    text = stringResource(R.string.glyph_back),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .pressScale(backInteraction)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = null,
-                        ) {
-                            soundManager.back()
-                            onBackClick()
-                        },
+                    modifier =
+                        Modifier
+                            .padding(end = 16.dp)
+                            .pressScale(backInteraction)
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null,
+                            ) {
+                                soundManager.back()
+                                onBackClick()
+                            },
                 )
                 Text(
-                    text = "ENDLESS",
+                    text = stringResource(R.string.endless_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                 )
@@ -126,7 +134,7 @@ fun EndlessScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             Text(
-                text = "Generated worlds, forever harder.",
+                text = stringResource(R.string.endless_subtitle),
                 style = MaterialTheme.typography.titleMedium,
                 color = Snow,
             )
@@ -134,10 +142,10 @@ fun EndlessScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Biome progression display (doc #11).
-            val biomeName = endlessBiomeName(bestRun + 1)
-            if (biomeName != null) {
+            val biomeRes = endlessBiomeName(bestRun + 1)
+            if (biomeRes != null) {
                 Text(
-                    text = "BIOME: $biomeName",
+                    text = stringResource(R.string.endless_biome_format, stringResource(biomeRes)),
                     style = MaterialTheme.typography.labelLarge,
                     color = Gold,
                 )
@@ -145,7 +153,7 @@ fun EndlessScreen(
             }
 
             Text(
-                text = "Every solve raises the difficulty. One fall ends the run.",
+                text = stringResource(R.string.endless_description),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
                 textAlign = TextAlign.Center,
@@ -156,7 +164,7 @@ fun EndlessScreen(
             if (nextMod != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "NEXT MODIFIER: ${nextMod.label}",
+                    text = stringResource(R.string.endless_next_modifier, nextMod.label),
                     style = MaterialTheme.typography.labelMedium,
                     color = Coral,
                 )
@@ -166,7 +174,7 @@ fun EndlessScreen(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "BEST RUN",
+                    text = stringResource(R.string.endless_best_run),
                     style = MaterialTheme.typography.labelLarge,
                     color = Mist,
                     modifier = Modifier.padding(end = 12.dp),
@@ -184,24 +192,25 @@ fun EndlessScreen(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (generating) NightElevated.copy(alpha = 0.6f) else Violet,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressScale(startInteraction),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .pressScale(startInteraction),
             ) {
                 Text(
-                    text = if (generating) "GENERATING…" else "START",
+                    text = if (generating) stringResource(R.string.endless_generating) else stringResource(R.string.endless_start),
                     style = MaterialTheme.typography.titleMedium,
                     color = Snow,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = startInteraction,
-                            indication = null,
-                            enabled = !generating,
-                        ) {
-                            startRun(seed = System.currentTimeMillis(), difficulty = 1)
-                        }
-                        .padding(vertical = 16.dp),
+                    modifier =
+                        Modifier
+                            .clickable(
+                                interactionSource = startInteraction,
+                                indication = null,
+                                enabled = !generating,
+                            ) {
+                                startRun(seed = System.currentTimeMillis(), difficulty = 1)
+                            }.padding(vertical = 16.dp),
                 )
             }
 
@@ -218,15 +227,16 @@ fun EndlessScreen(
                 },
                 singleLine = true,
                 isError = seedError,
-                placeholder = { Text("ENTER SEED · e.g. 8F29K", color = Mist.copy(alpha = 0.6f)) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Violet,
-                    unfocusedBorderColor = Mist.copy(alpha = 0.4f),
-                    cursorColor = Violet,
-                    errorBorderColor = Coral,
-                    focusedTextColor = Snow,
-                    unfocusedTextColor = Snow,
-                ),
+                placeholder = { Text(stringResource(R.string.endless_seed_hint), color = Mist.copy(alpha = 0.6f)) },
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Violet,
+                        unfocusedBorderColor = Mist.copy(alpha = 0.4f),
+                        cursorColor = Violet,
+                        errorBorderColor = Coral,
+                        focusedTextColor = Snow,
+                        unfocusedTextColor = Snow,
+                    ),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -236,36 +246,37 @@ fun EndlessScreen(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = NightElevated.copy(alpha = 0.85f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressScale(seedInteraction),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .pressScale(seedInteraction),
             ) {
                 Text(
-                    text = "PLAY SEED",
+                    text = stringResource(R.string.endless_play_seed),
                     style = MaterialTheme.typography.labelLarge,
                     color = Snow,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = seedInteraction,
-                            indication = null,
-                            enabled = !generating,
-                        ) {
-                            val seed = SeedCodec.decode(seedInput)
-                            if (seed == null) {
-                                seedError = true
-                            } else {
-                                startRun(seed = seed, difficulty = 3)
-                            }
-                        }
-                        .padding(vertical = 13.dp),
+                    modifier =
+                        Modifier
+                            .clickable(
+                                interactionSource = seedInteraction,
+                                indication = null,
+                                enabled = !generating,
+                            ) {
+                                val seed = SeedCodec.decode(seedInput)
+                                if (seed == null) {
+                                    seedError = true
+                                } else {
+                                    startRun(seed = seed, difficulty = 3)
+                                }
+                            }.padding(vertical = 13.dp),
                 )
             }
 
             Spacer(modifier = Modifier.weight(1.2f))
 
             Text(
-                text = "Difficulty scales ●●●●●",
+                text = stringResource(R.string.endless_difficulty_footer),
                 style = MaterialTheme.typography.labelMedium,
                 color = Gold.copy(alpha = 0.8f),
                 modifier = Modifier.padding(bottom = 20.dp),
@@ -275,21 +286,23 @@ fun EndlessScreen(
 }
 
 /** Stacking modifiers for endless mode (doc #11): every 3rd level adds one. */
-private fun endlessModifierFor(level: Int): Challenge? = when {
-    level >= 15 -> Challenge.MEMORY
-    level >= 12 -> Challenge.HIDDEN_WALLS
-    level >= 9 -> Challenge.MIRROR
-    level >= 6 -> Challenge.BLIND
-    level >= 3 -> Challenge.FOG
-    else -> null
-}
+private fun endlessModifierFor(level: Int): Challenge? =
+    when {
+        level >= 15 -> Challenge.MEMORY
+        level >= 12 -> Challenge.HIDDEN_WALLS
+        level >= 9 -> Challenge.MIRROR
+        level >= 6 -> Challenge.BLIND
+        level >= 3 -> Challenge.FOG
+        else -> null
+    }
 
 /** Biome progression names (doc #11): themed tiers as the run continues. */
-private fun endlessBiomeName(level: Int): String? = when {
-    level >= 15 -> "THE VOID"
-    level >= 12 -> "THE DEEP"
-    level >= 9 -> "FROST"
-    level >= 6 -> "THE GATE"
-    level >= 3 -> "STONEWORKS"
-    else -> "FIRST LIGHT"
-}
+private fun endlessBiomeName(level: Int): Int? =
+    when {
+        level >= 15 -> R.string.biome_void
+        level >= 12 -> R.string.biome_deep
+        level >= 9 -> R.string.biome_frost
+        level >= 6 -> R.string.biome_gate
+        level >= 3 -> R.string.biome_stoneworks
+        else -> R.string.biome_first_light
+    }

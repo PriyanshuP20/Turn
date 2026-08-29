@@ -12,18 +12,22 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 /** Boxes any DataStore preference value into a typed [SyncEntry]. */
-fun Any.toSyncEntry(): SyncEntry = when (this) {
-    is Int -> SyncEntry.ofInt(this)
-    is Long -> SyncEntry.ofLong(this)
-    is Float -> SyncEntry.ofFloat(this)
-    is Boolean -> SyncEntry.ofBoolean(this)
-    is String -> SyncEntry.ofString(this)
-    is Set<*> -> SyncEntry.ofStringSet(map { it.toString() }.toSet())
-    else -> SyncEntry.ofString(toString())
-}
+fun Any.toSyncEntry(): SyncEntry =
+    when (this) {
+        is Int -> SyncEntry.ofInt(this)
+        is Long -> SyncEntry.ofLong(this)
+        is Float -> SyncEntry.ofFloat(this)
+        is Boolean -> SyncEntry.ofBoolean(this)
+        is String -> SyncEntry.ofString(this)
+        is Set<*> -> SyncEntry.ofStringSet(map { it.toString() }.toSet())
+        else -> SyncEntry.ofString(toString())
+    }
 
 /** Writes a merged [SyncEntry] back into a Preferences editor with the right key type. */
-fun MutablePreferences.setEntry(name: String, entry: SyncEntry) {
+fun MutablePreferences.setEntry(
+    name: String,
+    entry: SyncEntry,
+) {
     when (entry.type) {
         "i" -> set(intPreferencesKey(name), entry.value as Int)
         "l" -> set(longPreferencesKey(name), entry.value as Long)
@@ -35,8 +39,6 @@ fun MutablePreferences.setEntry(name: String, entry: SyncEntry) {
 }
 
 /** Applies a full merged snapshot in one atomic DataStore edit. */
-suspend fun DataStore<Preferences>.applySyncEntries(
-    entries: Map<String, SyncEntry>,
-) {
+suspend fun DataStore<Preferences>.applySyncEntries(entries: Map<String, SyncEntry>) {
     edit { prefs -> entries.forEach { (name, entry) -> prefs.setEntry(name, entry) } }
 }

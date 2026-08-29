@@ -20,14 +20,14 @@ private val Context.secretStore: DataStore<Preferences> by preferencesDataStore(
  * the home screen to unlock THE VOID.
  */
 class SecretRepository(private val context: Context) {
-
     private object Keys {
         val secretWorldUnlocked = booleanPreferencesKey("secret_world_unlocked")
     }
 
-    val secretWorldUnlocked: Flow<Boolean> = context.secretStore.data.map {
-        it[Keys.secretWorldUnlocked] ?: false
-    }
+    val secretWorldUnlocked: Flow<Boolean> =
+        context.secretStore.data.map {
+            it[Keys.secretWorldUnlocked] ?: false
+        }
 
     /** Returns true if this press revealed the secret for the first time. */
     suspend fun unlockSecret(): Boolean {
@@ -51,6 +51,5 @@ class SecretRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) =
-        context.secretStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.secretStore.applySyncEntries(entries)
 }

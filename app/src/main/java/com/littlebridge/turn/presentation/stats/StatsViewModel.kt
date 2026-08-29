@@ -1,7 +1,6 @@
 package com.littlebridge.turn.presentation.stats
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.achievement.Achievements
@@ -10,7 +9,6 @@ import com.littlebridge.turn.data.endless.EndlessRepository
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.StatsRepository
-import com.littlebridge.turn.data.sync.SyncEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** One world's progress bar model. */
@@ -73,7 +70,6 @@ class StatsViewModel(
     private val achievementRepository: AchievementRepository,
     private val levelRepository: LevelRepository,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(StatsUiState())
     val state: StateFlow<StatsUiState> = _state.asStateFlow()
 
@@ -82,29 +78,29 @@ class StatsViewModel(
             val today = LocalDate.now()
             val progress = progressRepository.syncSnapshot()
 
-            fun stars(levelId: String): Int =
-                progress["${levelId}_stars"]?.let { runCatching { it.asInt() }.getOrDefault(0) } ?: 0
+            fun stars(levelId: String): Int = progress["${levelId}_stars"]?.let { runCatching { it.asInt() }.getOrDefault(0) } ?: 0
 
-            fun completed(levelId: String): Boolean =
-                progress["${levelId}_completed"]?.asString() == "true"
+            fun completed(levelId: String): Boolean = progress["${levelId}_completed"]?.asString() == "true"
 
             val chapters = levelRepository.getLevelsByChapter()
-            val worlds = chapters.toSortedMap().map { (index, levels) ->
-                WorldProgress(
-                    index = index,
-                    solved = levels.count { completed(it.id) },
-                    total = levels.size,
-                    stars = levels.sumOf { stars(it.id) },
-                    maxStars = levels.size * 3,
-                )
-            }
+            val worlds =
+                chapters.toSortedMap().map { (index, levels) ->
+                    WorldProgress(
+                        index = index,
+                        solved = levels.count { completed(it.id) },
+                        total = levels.size,
+                        stars = levels.sumOf { stars(it.id) },
+                        maxStars = levels.size * 3,
+                    )
+                }
 
             val levelsSolved = worlds.sumOf { it.solved }
             val totalStars = worlds.sumOf { it.stars }
             val maxStars = worlds.sumOf { it.maxStars }
-            val perfectLevels = progress.entries.count {
-                it.key.endsWith("_stars") && runCatching { it.value.asInt() }.getOrDefault(0) == 3
-            }
+            val perfectLevels =
+                progress.entries.count {
+                    it.key.endsWith("_stars") && runCatching { it.value.asInt() }.getOrDefault(0) == 3
+                }
             val perfectRate = if (levelsSolved > 0) perfectLevels * 100 / levelsSolved else 0
 
             val totalTurns = statsRepository.totalTurns.first()
@@ -114,53 +110,59 @@ class StatsViewModel(
             val unlocked = achievementRepository.unlocked.first()
             val endlessBest = endlessRepository.bestRun.first()
 
-            _state.value = StatsUiState(
-                isLoading = false,
-                levelsSolved = levelsSolved,
-                totalLevels = worlds.sumOf { it.total },
-                totalStars = totalStars,
-                maxStars = maxStars,
-                perfectLevels = perfectLevels,
-                perfectRate = perfectRate,
-                worlds = worlds,
-                worldsCompleted = worlds.count { it.solved >= it.total },
-                totalTurns = totalTurns,
-                clockwise = clockwise,
-                counterClockwise = counterClockwise,
-                rotationBalance = rotationBalancePct(clockwise, counterClockwise),
-                averageTurns = averageTurns(totalTurns, levelsSolved),
-                skipTokens = progress["skip_tokens"]
-                    ?.let { runCatching { it.asInt() }.getOrDefault(0) } ?: 0,
-                streakCurrent = streak,
-                streakBest = maxOf(streak, dailyRepository.bestStreak.first()),
-                dailiesPlayed = dailyRepository.dailyPuzzlesPlayed.first(),
-                weekCompleted = dailyRepository.history(today.toEpochDay(), days = 7)
-                    .first()
-                    .map { it.completed },
-                endlessBest = endlessBest,
-                unlockedAchievements = unlocked.size,
-                totalAchievements = Achievements.ALL.size,
-                unlockedIds = unlocked,
-                rank = journeyRank(levelsSolved),
-                style = thinkingStyle(
+            _state.value =
+                StatsUiState(
+                    isLoading = false,
                     levelsSolved = levelsSolved,
+                    totalLevels = worlds.sumOf { it.total },
+                    totalStars = totalStars,
+                    maxStars = maxStars,
+                    perfectLevels = perfectLevels,
                     perfectRate = perfectRate,
+                    worlds = worlds,
+                    worldsCompleted = worlds.count { it.solved >= it.total },
+                    totalTurns = totalTurns,
                     clockwise = clockwise,
                     counterClockwise = counterClockwise,
-                    streak = streak,
-                ),
-                insight = journeyInsight(
-                    facts = InsightFacts(
-                        totalTurns = totalTurns,
-                        perfectRate = perfectRate,
-                        streak = streak,
-                        endlessBest = endlessBest,
-                        levelsSolved = levelsSolved,
-                        unlockedAchievements = unlocked.size,
-                    ),
-                    daySeed = today.dayOfYear,
-                ),
-            )
+                    rotationBalance = rotationBalancePct(clockwise, counterClockwise),
+                    averageTurns = averageTurns(totalTurns, levelsSolved),
+                    skipTokens =
+                        progress["skip_tokens"]
+                            ?.let { runCatching { it.asInt() }.getOrDefault(0) } ?: 0,
+                    streakCurrent = streak,
+                    streakBest = maxOf(streak, dailyRepository.bestStreak.first()),
+                    dailiesPlayed = dailyRepository.dailyPuzzlesPlayed.first(),
+                    weekCompleted =
+                        dailyRepository.history(today.toEpochDay(), days = 7)
+                            .first()
+                            .map { it.completed },
+                    endlessBest = endlessBest,
+                    unlockedAchievements = unlocked.size,
+                    totalAchievements = Achievements.ALL.size,
+                    unlockedIds = unlocked,
+                    rank = journeyRank(levelsSolved),
+                    style =
+                        thinkingStyle(
+                            levelsSolved = levelsSolved,
+                            perfectRate = perfectRate,
+                            clockwise = clockwise,
+                            counterClockwise = counterClockwise,
+                            streak = streak,
+                        ),
+                    insight =
+                        journeyInsight(
+                            facts =
+                                InsightFacts(
+                                    totalTurns = totalTurns,
+                                    perfectRate = perfectRate,
+                                    streak = streak,
+                                    endlessBest = endlessBest,
+                                    levelsSolved = levelsSolved,
+                                    unlockedAchievements = unlocked.size,
+                                ),
+                            daySeed = today.dayOfYear,
+                        ),
+                )
         }
     }
 }

@@ -19,7 +19,16 @@ import androidx.compose.ui.unit.Dp
  * emoji or Material icons to keep the game's hand-crafted identity.
  */
 enum class HomeIconKind {
-    PLAY, LEVELS, DAILY, ENDLESS, CHARACTER, CREATE, STATS, SETTINGS, STAR, ARROW
+    PLAY,
+    LEVELS,
+    DAILY,
+    ENDLESS,
+    CHARACTER,
+    CREATE,
+    STATS,
+    SETTINGS,
+    STAR,
+    ARROW,
 }
 
 @Composable
@@ -48,33 +57,47 @@ fun HomeIcon(
     }
 }
 
-private fun DrawScope.drawPlay(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawPlay(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     val m = s * 0.24f
-    val path = Path().apply {
-        moveTo(m, m * 0.85f)
-        lineTo(s - m * 0.7f, s / 2f)
-        lineTo(m, s - m * 0.85f)
-        close()
-    }
+    val path =
+        Path().apply {
+            moveTo(m, m * 0.85f)
+            lineTo(s - m * 0.7f, s / 2f)
+            lineTo(m, s - m * 0.85f)
+            close()
+        }
     drawPath(path, color)
 }
 
-private fun DrawScope.drawLevels(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawLevels(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // Three nodes connected by a winding path (the world map motif).
     val r = s * 0.085f
     val cx = s / 2f
-    val pts = listOf(
-        Offset(s * 0.30f, s * 0.72f),
-        Offset(cx, s * 0.40f),
-        Offset(s * 0.70f, s * 0.26f),
-    )
+    val pts =
+        listOf(
+            Offset(s * 0.30f, s * 0.72f),
+            Offset(cx, s * 0.40f),
+            Offset(s * 0.70f, s * 0.26f),
+        )
     drawLine(color, pts[0], pts[1], strokeWidth = stroke.width, cap = StrokeCap.Round)
     drawLine(color, pts[1], pts[2], strokeWidth = stroke.width, cap = StrokeCap.Round)
     pts.forEach { drawCircle(color, r, it, style = Stroke(width = stroke.width)) }
     drawCircle(color, r * 0.5f, pts[2])
 }
 
-private fun DrawScope.drawDaily(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawDaily(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // A sun / calendar-day hybrid: ring with rays + a center dot.
     val cx = s / 2f
     val cy = s * 0.52f
@@ -97,7 +120,11 @@ private fun DrawScope.drawDaily(s: Float, color: Color, stroke: Stroke) {
     }
 }
 
-private fun DrawScope.drawEndless(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawEndless(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // Infinity / lemniscate approximated by two overlapping loops.
     val cy = s / 2f
     val r = s * 0.18f
@@ -121,7 +148,11 @@ private fun DrawScope.drawEndless(s: Float, color: Color, stroke: Stroke) {
     )
 }
 
-private fun DrawScope.drawCharacter(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawCharacter(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // A ball with a subtle face dot — the player object.
     val cx = s / 2f
     val cy = s / 2f
@@ -131,28 +162,43 @@ private fun DrawScope.drawCharacter(s: Float, color: Color, stroke: Stroke) {
     drawCircle(color, r * 0.22f, Offset(cx - r * 0.4f, cy - r * 0.4f))
 }
 
-private fun DrawScope.drawCreate(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawCreate(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // A pencil diagonal with a small tip.
     val m = s * 0.22f
-    val path = Path().apply {
-        moveTo(m, s - m)
-        lineTo(s - m, m)
-    }
+    val path =
+        Path().apply {
+            moveTo(m, s - m)
+            lineTo(s - m, m)
+        }
     drawPath(path, color, style = stroke)
     // Tip (lower-left).
-    drawLine(color, Offset(m, s - m), Offset(m * 0.7f, s - m * 0.7f),
-        strokeWidth = stroke.width, cap = StrokeCap.Round)
+    drawLine(
+        color,
+        Offset(m, s - m),
+        Offset(m * 0.7f, s - m * 0.7f),
+        strokeWidth = stroke.width,
+        cap = StrokeCap.Round,
+    )
     // Nib triangle.
-    val tip = Path().apply {
-        moveTo(m * 0.55f, s - m * 0.55f)
-        lineTo(m * 0.78f, s - m * 0.78f)
-        lineTo(m * 0.92f, s - m * 0.62f)
-        close()
-    }
+    val tip =
+        Path().apply {
+            moveTo(m * 0.55f, s - m * 0.55f)
+            lineTo(m * 0.78f, s - m * 0.78f)
+            lineTo(m * 0.92f, s - m * 0.62f)
+            close()
+        }
     drawPath(tip, color)
 }
 
-private fun DrawScope.drawStats(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawStats(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // Three ascending bars.
     val base = s * 0.78f
     val bw = s * 0.12f
@@ -161,14 +207,28 @@ private fun DrawScope.drawStats(s: Float, color: Color, stroke: Stroke) {
     val heights = floatArrayOf(s * 0.20f, s * 0.34f, s * 0.50f)
     heights.forEachIndexed { i, h ->
         val x = startX + i * (bw + gap)
-        drawLine(color, Offset(x, base), Offset(x, base - h),
-            strokeWidth = stroke.width, cap = StrokeCap.Round)
+        drawLine(
+            color,
+            Offset(x, base),
+            Offset(x, base - h),
+            strokeWidth = stroke.width,
+            cap = StrokeCap.Round,
+        )
     }
-    drawLine(color, Offset(s * 0.20f, base), Offset(s * 0.80f, base),
-        strokeWidth = stroke.width, cap = StrokeCap.Round)
+    drawLine(
+        color,
+        Offset(s * 0.20f, base),
+        Offset(s * 0.80f, base),
+        strokeWidth = stroke.width,
+        cap = StrokeCap.Round,
+    )
 }
 
-private fun DrawScope.drawSettings(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawSettings(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     // Gear: outer ring with 8 teeth + center hole.
     val cx = s / 2f
     val cy = s / 2f
@@ -191,7 +251,11 @@ private fun DrawScope.drawSettings(s: Float, color: Color, stroke: Stroke) {
     drawCircle(color, r * 0.34f, Offset(cx, cy), style = Stroke(width = stroke.width))
 }
 
-private fun DrawScope.drawStar(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawStar(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     val cx = s / 2f
     val cy = s / 2f
     val outer = s * 0.30f
@@ -208,16 +272,26 @@ private fun DrawScope.drawStar(s: Float, color: Color, stroke: Stroke) {
     drawPath(path, color)
 }
 
-private fun DrawScope.drawArrow(s: Float, color: Color, stroke: Stroke) {
+private fun DrawScope.drawArrow(
+    s: Float,
+    color: Color,
+    stroke: Stroke,
+) {
     val cy = s / 2f
     val m = s * 0.26f
-    drawLine(color, Offset(m, cy), Offset(s - m, cy),
-        strokeWidth = stroke.width, cap = StrokeCap.Round)
-    val path = Path().apply {
-        moveTo(s - m, cy)
-        lineTo(s - m * 1.7f, cy - m * 0.7f)
-        lineTo(s - m * 1.7f, cy + m * 0.7f)
-        close()
-    }
+    drawLine(
+        color,
+        Offset(m, cy),
+        Offset(s - m, cy),
+        strokeWidth = stroke.width,
+        cap = StrokeCap.Round,
+    )
+    val path =
+        Path().apply {
+            moveTo(s - m, cy)
+            lineTo(s - m * 1.7f, cy - m * 0.7f)
+            lineTo(s - m * 1.7f, cy + m * 0.7f)
+            close()
+        }
     drawPath(path, color)
 }

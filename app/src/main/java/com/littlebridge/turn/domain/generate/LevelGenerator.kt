@@ -15,14 +15,16 @@ import kotlin.math.min
 class LevelGenerator(
     private val validator: LevelValidator = LevelValidator(),
 ) {
-
     /**
      * @param difficulty 1..5. Higher difficulty means more walls, holes and a
      * higher minimum optimal-move count.
      * @return a valid [Level], or null if no valid board was found in the
      * attempt budget (practically never for the supported difficulties).
      */
-    fun generate(seed: Long, difficulty: Int): Level? {
+    fun generate(
+        seed: Long,
+        difficulty: Int,
+    ): Level? {
         val clampedDifficulty = difficulty.coerceIn(1, 5)
         val random = Random(seed)
         val minOptimal = MIN_OPTIMAL_BY_DIFFICULTY[clampedDifficulty] ?: 3
@@ -39,19 +41,24 @@ class LevelGenerator(
         return null
     }
 
-    private fun randomLevel(random: Random, difficulty: Int): Level {
-        val size = when {
-            difficulty <= 2 -> 5
-            difficulty <= 4 -> if (random.nextBoolean()) 5 else 6
-            else -> 6
-        }
+    private fun randomLevel(
+        random: Random,
+        difficulty: Int,
+    ): Level {
+        val size =
+            when {
+                difficulty <= 2 -> 5
+                difficulty <= 4 -> if (random.nextBoolean()) 5 else 6
+                else -> 6
+            }
 
         // Outer ring is always wall, matching the campaign's visual language.
-        val grid = Array(size) { row ->
-            CharArray(size) { column ->
-                if (row == 0 || row == size - 1 || column == 0 || column == size - 1) '#' else '.'
+        val grid =
+            Array(size) { row ->
+                CharArray(size) { column ->
+                    if (row == 0 || row == size - 1 || column == 0 || column == size - 1) '#' else '.'
+                }
             }
-        }
 
         // Interior walls.
         val interiorCells = mutableListOf<Pair<Int, Int>>()
@@ -68,11 +75,12 @@ class LevelGenerator(
         val openCells = interiorCells.drop(wallCount).toMutableList()
         val pairCells = mutableListOf<Pair<Int, Int>>()
         val pairs = if (difficulty >= 4 && openCells.size >= 8) 2 else 1
-        val colorPalette = when {
-            difficulty >= 5 -> charArrayOf('R', 'B', 'G', 'Y')
-            difficulty >= 3 -> charArrayOf('R', 'B', 'G')
-            else -> charArrayOf('R', 'B')
-        }
+        val colorPalette =
+            when {
+                difficulty >= 5 -> charArrayOf('R', 'B', 'G', 'Y')
+                difficulty >= 3 -> charArrayOf('R', 'B', 'G')
+                else -> charArrayOf('R', 'B')
+            }
         for (pairIndex in 0 until pairs) {
             if (openCells.size < 2) break
             val ballCell = openCells.removeAt(random.nextInt(openCells.size))
@@ -86,16 +94,18 @@ class LevelGenerator(
 
         // Holes never share a row or column with a ball, so no ball is born
         // staring into an abyss it cannot avoid.
-        val holeCount = when {
-            difficulty >= 5 -> 2
-            difficulty >= 3 -> 1
-            else -> 0
-        }
-        val safeForHoles = openCells.filter { (row, column) ->
-            pairCells.filterIndexed { index, _ -> index % 2 == 0 }.none { (ballRow, ballColumn) ->
-                row == ballRow || column == ballColumn
+        val holeCount =
+            when {
+                difficulty >= 5 -> 2
+                difficulty >= 3 -> 1
+                else -> 0
             }
-        }.toMutableList()
+        val safeForHoles =
+            openCells.filter { (row, column) ->
+                pairCells.filterIndexed { index, _ -> index % 2 == 0 }.none { (ballRow, ballColumn) ->
+                    row == ballRow || column == ballColumn
+                }
+            }.toMutableList()
         repeat(min(holeCount, safeForHoles.size)) {
             val (row, column) = safeForHoles.removeAt(random.nextInt(safeForHoles.size))
             grid[row][column] = 'O'

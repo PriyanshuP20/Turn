@@ -24,9 +24,10 @@ fun rememberAppResumed(): Boolean {
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumed by remember { mutableStateOf(true) }
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            resumed = event == Lifecycle.Event.ON_RESUME
-        }
+        val observer =
+            LifecycleEventObserver { _, event ->
+                resumed = event == Lifecycle.Event.ON_RESUME
+            }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }

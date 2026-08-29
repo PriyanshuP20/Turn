@@ -6,18 +6,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LevelParserTest {
-
     @Test
     fun `parses all tile characters`() {
-        val parsed = LevelParser.parse(
-            listOf(
-                "#####",
-                "#R.B#",
-                "#OIS#",
-                "#r b#",
-                "#####",
-            ),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#R.B#",
+                    "#OIS#",
+                    "#r b#",
+                    "#####",
+                ),
+            )
 
         assertEquals(2, parsed.balls.size)
         assertEquals(2, parsed.targets.size)
@@ -34,12 +34,13 @@ class LevelParserTest {
 
     @Test
     fun `pads ragged rows with empty tiles`() {
-        val parsed = LevelParser.parse(
-            listOf(
-                "..",
-                "...",
-            ),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "..",
+                    "...",
+                ),
+            )
 
         val board = parsed.board
         assertEquals(2, board.rows)

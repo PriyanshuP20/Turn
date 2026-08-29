@@ -10,15 +10,15 @@ import org.junit.Test
  * a persona, personas are visually distinct, and the roster size adds up.
  */
 class CharacterCatalogTest {
-
     @Test
     fun `roster holds the classic pair plus twelve new characters`() {
         assertEquals(14, CharacterId.entries.size)
-        val newRoster = setOf(
-            CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
-            CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
-            CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
-        )
+        val newRoster =
+            setOf(
+                CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
+                CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
+                CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
+            )
         assertEquals(12, newRoster.size)
         assertTrue(CharacterId.entries.containsAll(newRoster))
     }

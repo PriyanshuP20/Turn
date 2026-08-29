@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.map
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_settings")
 
 class SettingsRepository(private val context: Context) {
-
     private object Keys {
         val soundEnabled = booleanPreferencesKey("sound_enabled")
         val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
@@ -118,6 +117,5 @@ class SettingsRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) =
-        context.settingsStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.settingsStore.applySyncEntries(entries)
 }

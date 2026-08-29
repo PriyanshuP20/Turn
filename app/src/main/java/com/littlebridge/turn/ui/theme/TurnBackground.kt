@@ -57,32 +57,36 @@ fun TurnBackground(
     // driver loop suspends, so the background stops requesting frames.
     val resumed = rememberAppResumed()
 
-    val driftA = rememberDrift(
-        start = -0.1f,
-        end = 0.12f,
-        oneWayMs = 18_000L,
-        reducedMotionValue = 0f,
-        reducedMotion = reducedMotion,
-        resumed = resumed,
-    )
-    val driftB = rememberDrift(
-        start = 0.9f,
-        end = 1.08f,
-        oneWayMs = 24_000L,
-        reducedMotionValue = 1f,
-        reducedMotion = reducedMotion,
-        resumed = resumed,
-    )
+    val driftA =
+        rememberDrift(
+            start = -0.1f,
+            end = 0.12f,
+            oneWayMs = 18_000L,
+            reducedMotionValue = 0f,
+            reducedMotion = reducedMotion,
+            resumed = resumed,
+        )
+    val driftB =
+        rememberDrift(
+            start = 0.9f,
+            end = 1.08f,
+            oneWayMs = 24_000L,
+            reducedMotionValue = 1f,
+            reducedMotion = reducedMotion,
+            resumed = resumed,
+        )
 
     // One-time cached draw resources — rebuilt only on theme or size change.
-    val backgroundBrush = remember(topColor, colors.bottom) {
-        Brush.verticalGradient(colors = listOf(topColor, colors.bottom))
-    }
-    val glowPaint = remember {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            isFilterBitmap = true
+    val backgroundBrush =
+        remember(topColor, colors.bottom) {
+            Brush.verticalGradient(colors = listOf(topColor, colors.bottom))
         }
-    }
+    val glowPaint =
+        remember {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                isFilterBitmap = true
+            }
+        }
     val dstA = remember { android.graphics.RectF() }
     val dstB = remember { android.graphics.RectF() }
     var canvasWidth by remember { mutableIntStateOf(0) }
@@ -93,9 +97,10 @@ fun TurnBackground(
 
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .onSizeChanged { canvasWidth = it.width },
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { canvasWidth = it.width },
         ) {
             drawRect(brush = backgroundBrush)
 
@@ -122,9 +127,10 @@ fun TurnBackground(
             }
         }
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             content()
         }
@@ -183,24 +189,32 @@ private fun rememberDrift(
  * canvas width the glow's radius is derived from (0 → not laid out yet).
  * Returns null before first layout so nothing draws at the wrong scale.
  */
-private fun buildGlowBitmap(widthPx: Int, color: Color): android.graphics.Bitmap? {
+private fun buildGlowBitmap(
+    widthPx: Int,
+    color: Color,
+): android.graphics.Bitmap? {
     if (widthPx <= 0) return null
     val radius = widthPx * 0.75f
     val side = (radius / 4f).toInt().coerceIn(2, 512)
-    val bitmap = android.graphics.Bitmap.createBitmap(
-        side, side, android.graphics.Bitmap.Config.ARGB_8888,
-    )
-    val canvas = android.graphics.Canvas(bitmap)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.RadialGradient(
-            side / 2f,
-            side / 2f,
-            side / 2f,
-            intArrayOf(color.toArgb(), android.graphics.Color.TRANSPARENT),
-            floatArrayOf(0f, 1f),
-            android.graphics.Shader.TileMode.CLAMP,
+    val bitmap =
+        android.graphics.Bitmap.createBitmap(
+            side,
+            side,
+            android.graphics.Bitmap.Config.ARGB_8888,
         )
-    }
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader =
+                android.graphics.RadialGradient(
+                    side / 2f,
+                    side / 2f,
+                    side / 2f,
+                    intArrayOf(color.toArgb(), android.graphics.Color.TRANSPARENT),
+                    floatArrayOf(0f, 1f),
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
+        }
     canvas.drawCircle(side / 2f, side / 2f, side / 2f, paint)
     return bitmap
 }

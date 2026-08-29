@@ -16,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +33,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,25 +57,28 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
-import com.littlebridge.turn.data.auth.AuthState
-import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
+import com.littlebridge.turn.data.auth.AuthState
+import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
@@ -124,11 +126,13 @@ fun GameScreen(
     onBackClick: () -> Unit,
     onNextLevel: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
-    viewModel: GameViewModel = viewModel(
-        factory = GameViewModelFactory(
-            ProgressRepository(LocalContext.current),
+    viewModel: GameViewModel =
+        viewModel(
+            factory =
+                GameViewModelFactory(
+                    ProgressRepository(LocalContext.current),
+                ),
         ),
-    ),
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -152,13 +156,14 @@ fun GameScreen(
     val character = com.littlebridge.turn.ui.character.CharacterId.from(selectedCharacterRaw)
     val scope = rememberCoroutineScope()
 
-    val mode = when {
-        levelId == "daily" -> GameMode.DAILY
-        levelId == "endless" -> GameMode.ENDLESS
-        levelId == "sandbox" -> GameMode.SANDBOX
-        levelId.startsWith("custom") -> GameMode.CUSTOM
-        else -> GameMode.CAMPAIGN
-    }
+    val mode =
+        when {
+            levelId == "daily" -> GameMode.DAILY
+            levelId == "endless" -> GameMode.ENDLESS
+            levelId == "sandbox" -> GameMode.SANDBOX
+            levelId.startsWith("custom") -> GameMode.CUSTOM
+            else -> GameMode.CAMPAIGN
+        }
     // State, not a one-shot remember: a process-death restore (task 1.9)
     // hydrates PendingGame asynchronously from PendingGameStore and must
     // recompose the whole screen with the recovered challenge.
@@ -328,9 +333,10 @@ fun GameScreen(
             }
 
             GameMode.CAMPAIGN -> {
-                val replay = state.moveHistory
-                    .map { if (it == Rotation.CLOCKWISE) "C" else "W" }
-                    .joinToString("")
+                val replay =
+                    state.moveHistory
+                        .map { if (it == Rotation.CLOCKWISE) "C" else "W" }
+                        .joinToString("")
                 progressRepository.saveReplay(state.levelId, replay)
 
                 achievementRepository.onWin(
@@ -343,9 +349,10 @@ fun GameScreen(
                 // World Master: every level in this world at 3 stars.
                 val worldLevels = levelRepository.getLevelsByChapter()[worldOf(state.levelNumber)]
                 if (worldLevels != null && worldLevels.isNotEmpty()) {
-                    val allPerfect = worldLevels.all { level ->
-                        progressRepository.getLevelProgress(level.id).first().stars == 3
-                    }
+                    val allPerfect =
+                        worldLevels.all { level ->
+                            progressRepository.getLevelProgress(level.id).first().stars == 3
+                        }
                     if (allPerfect) achievementRepository.unlock("world_master")
                 }
             }
@@ -363,17 +370,17 @@ fun GameScreen(
 
     // "Keep this progress forever?" (§7 B.4) — once, after the first daily
     // win. Dismissal marks the flag; it never blocks play and never nags.
+    val signInSuccessToast = stringResource(R.string.sign_in_success_toast)
     if (showSignInPrompt) {
         AlertDialog(
             onDismissRequest = { showSignInPrompt = false },
             containerColor = NightElevated,
             title = {
-                Text("Keep this progress forever?", color = Snow)
+                Text(stringResource(R.string.sign_in_prompt_title), color = Snow)
             },
             text = {
                 Text(
-                    "Save it to a Google account and it follows you to any " +
-                        "device — levels, stars, streaks. A one-tap sign-in, no passwords.",
+                    stringResource(R.string.sign_in_prompt_body),
                     color = Mist,
                 )
             },
@@ -382,16 +389,19 @@ fun GameScreen(
                     showSignInPrompt = false
                     scope.launch {
                         when (val result = context.turnApp.authRepository.signInWithGoogle(context)) {
-                            is GoogleSignInResult.Success -> android.widget.Toast.makeText(
-                                context, "Progress is now saved to your Google account", android.widget.Toast.LENGTH_SHORT,
-                            ).show()
+                            is GoogleSignInResult.Success ->
+                                android.widget.Toast.makeText(
+                                    context,
+                                    signInSuccessToast,
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
                             else -> Unit
                         }
                     }
-                }) { Text("Save with Google", color = Mint) }
+                }) { Text(stringResource(R.string.sign_in_confirm), color = Mint) }
             },
             dismissButton = {
-                TextButton(onClick = { showSignInPrompt = false }) { Text("Not now", color = Mist) }
+                TextButton(onClick = { showSignInPrompt = false }) { Text(stringResource(R.string.not_now), color = Mist) }
             },
         )
     }
@@ -414,6 +424,12 @@ fun GameScreen(
         }
     }
 
+    // Error strings resolved at the composable level — the LaunchedEffect
+    // below runs in a coroutine where stringResource cannot be called.
+    val errorLevelLoad = stringResource(R.string.error_level_load, levelId.removePrefix("level_").toIntOrNull() ?: 1)
+    val errorPuzzleLoad = stringResource(R.string.error_puzzle_load)
+    val errorCustomLevelNotFound = stringResource(R.string.error_custom_level_not_found)
+
     LaunchedEffect(levelId) {
         when (mode) {
             GameMode.CAMPAIGN -> {
@@ -424,7 +440,7 @@ fun GameScreen(
                     viewModel.loadLevel(levelNumber, level.toGameState())
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "campaign", "level" to levelId, "number" to levelNumber))
                 } else {
-                    viewModel.setLoadError("Level $levelId could not be loaded")
+                    viewModel.setLoadError(errorLevelLoad)
                 }
             }
 
@@ -448,7 +464,7 @@ fun GameScreen(
                     // Cleared on normal exit via the DisposableEffect below.
                     pendingGameStore.save(PendingGame.snapshot())
                 } else {
-                    viewModel.setLoadError("Puzzle could not be loaded")
+                    viewModel.setLoadError(errorPuzzleLoad)
                 }
             }
 
@@ -458,7 +474,7 @@ fun GameScreen(
                     viewModel.loadLevel(0, level.toGameState())
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "custom", "level" to levelId))
                 } else {
-                    viewModel.setLoadError("Custom level not found")
+                    viewModel.setLoadError(errorCustomLevelNotFound)
                 }
             }
         }
@@ -509,20 +525,24 @@ fun GameScreen(
                 idleSeconds = (System.currentTimeMillis() - lastInteractionAt) / 1000f
             }
         }
-        val ambientUi = ((idleSeconds - GameMotion.IDLE_AMBIENT_S) /
-            (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)).coerceIn(0f, 1f)
+        val ambientUi =
+            (
+                (idleSeconds - GameMotion.IDLE_AMBIENT_S) /
+                    (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)
+            ).coerceIn(0f, 1f)
         val hudAlpha = 1f - (1f - GameMotion.UI_AMBIENT_ALPHA) * ambientUi
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 12.dp, bottom = 20.dp)
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        lastInteractionAt = System.currentTimeMillis()
-                    }
-                },
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = 12.dp, bottom = 20.dp)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            lastInteractionAt = System.currentTimeMillis()
+                        }
+                    },
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -531,65 +551,70 @@ fun GameScreen(
                 AnimatedVisibility(visible = !cinema, modifier = Modifier.graphicsLayer { alpha = hudAlpha }) {
                     // Minimal top bar: back - level - menu.
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                    CircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        onClick = {
-                            soundManager.back()
-                            onBackClick()
-                        },
-                    )
+                        CircleIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                            onClick = {
+                                soundManager.back()
+                                onBackClick()
+                            },
+                        )
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "LEVEL",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Mist,
-                        )
-                        Text(
-                            text = "%02d".format(state.levelNumber),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Snow,
-                        )
-                        // Milo opening beat (doc #15): narrative context per chapter.
-                        if (state.moveCount == 0 && state.status == GameStatus.PLAYING) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = com.littlebridge.turn.ui.character.MiloStory.beat(
-                                    state.levelNumber / 5,
-                                    com.littlebridge.turn.ui.character.MiloStory.Moment.START,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Mist.copy(alpha = 0.7f),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 2.dp),
+                                text = stringResource(R.string.game_hud_level),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Mist,
+                            )
+                            Text(
+                                text = "%02d".format(state.levelNumber),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Snow,
+                            )
+                            // Milo opening beat (doc #15): narrative context per chapter.
+                            if (state.moveCount == 0 && state.status == GameStatus.PLAYING) {
+                                Text(
+                                    text =
+                                        com.littlebridge.turn.ui.character.MiloStory.beat(
+                                            state.levelNumber / 5,
+                                            com.littlebridge.turn.ui.character.MiloStory.Moment.START,
+                                        ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Mist.copy(alpha = 0.7f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HintButton(
+                                enabled = state.status == GameStatus.PLAYING,
+                                onClick = {
+                                    soundManager.tap()
+                                    analytics.log(
+                                        AnalyticsEvents.HINT_USED,
+                                        mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel),
+                                    )
+                                    viewModel.onHint()
+                                },
+                            )
+                            CircleIconButton(
+                                icon = Icons.Filled.Settings,
+                                contentDescription = stringResource(R.string.cd_settings),
+                                onClick = {
+                                    soundManager.tap()
+                                    onSettingsClick()
+                                },
                             )
                         }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HintButton(
-                            enabled = state.status == GameStatus.PLAYING,
-                            onClick = {
-                                soundManager.tap()
-                                analytics.log(AnalyticsEvents.HINT_USED, mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel))
-                                viewModel.onHint()
-                            },
-                        )
-                        CircleIconButton(
-                            icon = Icons.Filled.Settings,
-                            contentDescription = "Settings",
-                            onClick = {
-                                soundManager.tap()
-                                onSettingsClick()
-                            },
-                        )
-                    }
                     }
                 }
 
@@ -598,23 +623,30 @@ fun GameScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = if (state.maxTurns > 0) {
-                                "${turnLabel(state.moveCount)}  ·  MAX ${state.maxTurns}"
-                            } else {
-                                turnLabel(state.moveCount)
-                            },
+                            text =
+                                if (state.maxTurns > 0) {
+                                    stringResource(
+                                        R.string.game_turn_max_format,
+                                        pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount),
+                                        state.maxTurns,
+                                    )
+                                } else {
+                                    pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount)
+                                },
                             style = MaterialTheme.typography.titleMedium,
                             color = Violet,
-                            modifier = Modifier.semantics {
-                                // Announce move counts as the board settles (task 3.4).
-                                liveRegion = LiveRegionMode.Polite
-                            },
+                            modifier =
+                                Modifier.semantics {
+                                    // Announce move counts as the board settles (task 3.4).
+                                    liveRegion = LiveRegionMode.Polite
+                                },
                         )
 
                         if (mode == GameMode.ENDLESS && PendingGame.seedCode != null) {
+                            val seedCode = PendingGame.seedCode!!
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "SEED: ${PendingGame.seedCode}",
+                                text = stringResource(R.string.game_seed_format, seedCode),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Mist,
                             )
@@ -637,7 +669,7 @@ fun GameScreen(
                         if (state.isStuck && state.status == GameStatus.PLAYING) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "↻ NOTHING CAN FALL HERE — ROTATE",
+                                text = stringResource(R.string.game_stuck_hint),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Coral,
                                 textAlign = TextAlign.Center,
@@ -646,10 +678,11 @@ fun GameScreen(
                             // Milo story beat on stuck (doc #15).
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = com.littlebridge.turn.ui.character.MiloStory.beat(
-                                    state.levelNumber / 5,
-                                    com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
-                                ),
+                                text =
+                                    com.littlebridge.turn.ui.character.MiloStory.beat(
+                                        state.levelNumber / 5,
+                                        com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
+                                    ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Mist,
                                 textAlign = TextAlign.Center,
@@ -678,12 +711,14 @@ fun GameScreen(
                     }
 
                     state.board != null -> {
-                        val swipeThresholdPx = with(LocalDensity.current) {
-                            SWIPE_THRESHOLD_DP.dp.toPx()
-                        }
-                        val flickVelocityPxMs = with(LocalDensity.current) {
-                            GameMotion.FLICK_VELOCITY_DP_MS.dp.toPx()
-                        }
+                        val swipeThresholdPx =
+                            with(LocalDensity.current) {
+                                SWIPE_THRESHOLD_DP.dp.toPx()
+                            }
+                        val flickVelocityPxMs =
+                            with(LocalDensity.current) {
+                                GameMotion.FLICK_VELOCITY_DP_MS.dp.toPx()
+                            }
 
                         // Fail shake (doc: "Hole Design": tiny restrained shake).
                         val shakeOffset = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -707,14 +742,16 @@ fun GameScreen(
                         }
 
                         Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .graphicsLayer {
-                                    translationX = shakeOffset.value *
-                                        GameMotion.FAIL_SHAKE_AMPLITUDE_DP.dp.toPx()
-                                },
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .graphicsLayer {
+                                        translationX = shakeOffset.value *
+                                            GameMotion.FAIL_SHAKE_AMPLITUDE_DP.dp.toPx()
+                                    },
                             contentAlignment = Alignment.Center,
-                        ) {                            PuzzleBoard(
+                        ) {
+                            PuzzleBoard(
                                 board = state.board!!,
                                 objects = state.objects,
                                 targets = state.targets,
@@ -734,8 +771,9 @@ fun GameScreen(
                                 },
                                 grabbed = grabbed,
                                 celebrate = state.isWon && !state.experimental && !awaitingSettle,
-                                perfect = state.isWon && !state.experimental &&
-                                    state.earnedStars == 3 && !awaitingSettle,
+                                perfect =
+                                    state.isWon && !state.experimental &&
+                                        state.earnedStars == 3 && !awaitingSettle,
                                 idleSecondsProvider = { idleSeconds },
                                 character = character,
                                 onRotationSettled = {
@@ -755,200 +793,206 @@ fun GameScreen(
                                 },
                                 predictedGhosts = predictedGhosts,
                                 ghostAlpha = ghostAlpha,
-                                dragPreview = predictedGhosts.associate { (id, pos) ->
-                                    id to androidx.compose.ui.geometry.Offset(
-                                        pos.column.toFloat(),
-                                        pos.row.toFloat(),
-                                    )
-                                },
+                                dragPreview =
+                                    predictedGhosts.associate { (id, pos) ->
+                                        id to
+                                            androidx.compose.ui.geometry.Offset(
+                                                pos.column.toFloat(),
+                                                pos.row.toFloat(),
+                                            )
+                                    },
                                 bouncePaths = state.bouncePaths,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .pointerInput(Unit) {
-                                        // STABLE detector for the screen's whole
-                                        // lifetime (doc: "fix the swipe issues").
-                                        // The old version keyed this block on
-                                        // `awaitingSettle`, which killed the
-                                        // detector mid-gesture on every commit —
-                                        // swipes started during the settle window
-                                        // were silently dropped and onDragEnd
-                                        // never fired. State is now read LIVE
-                                        // inside the handlers instead.
-                                        var totalX = 0f
-                                        var totalY = 0f
-                                        var axis = 0 // 0 undecided · 1 horizontal · 2 vertical
-                                        var lastTime = 0L
-                                        var velocity = 0f
-                                        // One commit per gesture leg; re-arms when
-                                        // the settle completes so swipe-hold-swipe
-                                        // chains rotations without lifting.
-                                        var committedDuringDrag = false
-                                        var wasSettling = false
-                                        var lastPredictedCw = false
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp)
+                                        .pointerInput(Unit) {
+                                            // STABLE detector for the screen's whole
+                                            // lifetime (doc: "fix the swipe issues").
+                                            // The old version keyed this block on
+                                            // `awaitingSettle`, which killed the
+                                            // detector mid-gesture on every commit —
+                                            // swipes started during the settle window
+                                            // were silently dropped and onDragEnd
+                                            // never fired. State is now read LIVE
+                                            // inside the handlers instead.
+                                            var totalX = 0f
+                                            var totalY = 0f
+                                            var axis = 0 // 0 undecided · 1 horizontal · 2 vertical
+                                            var lastTime = 0L
+                                            var velocity = 0f
+                                            // One commit per gesture leg; re-arms when
+                                            // the settle completes so swipe-hold-swipe
+                                            // chains rotations without lifting.
+                                            var committedDuringDrag = false
+                                            var wasSettling = false
+                                            var lastPredictedCw = false
 
-                                        fun clockwiseFor(): Boolean =
-                                            if (axis == 2) totalY > 0 else totalX > 0
+                                            fun clockwiseFor(): Boolean = if (axis == 2) totalY > 0 else totalX > 0
 
-                                        fun progressFor(): Float {
-                                            val along = if (axis == 2) abs(totalY) else abs(totalX)
-                                            return along / swipeThresholdPx
-                                        }
+                                            fun progressFor(): Float {
+                                                val along = if (axis == 2) abs(totalY) else abs(totalX)
+                                                return along / swipeThresholdPx
+                                            }
 
-                                        fun resetDragTotals() {
-                                            totalX = 0f
-                                            totalY = 0f
-                                            velocity = 0f
-                                            lastTime = 0L
-                                        }
-
-                                        detectDragGestures(
-                                            onDragStart = {
-                                                grabbed = true
+                                            fun resetDragTotals() {
                                                 totalX = 0f
                                                 totalY = 0f
-                                                axis = 0
                                                 velocity = 0f
                                                 lastTime = 0L
-                                                committedDuringDrag = false
-                                                wasSettling = awaitingSettle
-                                                predictedGhosts = emptyList()
-                                                ghostAlpha = 0f
-                                                // Fresh input supersedes a queued turn.
-                                                pendingTurn = null
-                                                if (releaseTilt.value != 0f) {
-                                                    scope.launch { releaseTilt.snapTo(0f) }
-                                                }
-                                                if (hapticsEnabled) gameHaptics.grab()
-                                            },
-                                            onDragEnd = {
-                                                grabbed = false
-                                                ghostAlpha = 0f
-                                                // If a rotation already committed during
-                                                // the drag (auto-commit), do NOT commit
-                                                // again on lift — one swipe = one rotation.
-                                                if (committedDuringDrag) {
+                                            }
+
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    grabbed = true
+                                                    totalX = 0f
+                                                    totalY = 0f
+                                                    axis = 0
+                                                    velocity = 0f
+                                                    lastTime = 0L
+                                                    committedDuringDrag = false
+                                                    wasSettling = awaitingSettle
                                                     predictedGhosts = emptyList()
-                                                    springDragBack()
-                                                    return@detectDragGestures
-                                                }
-                                                if (axis != 0 && replayMoves == null) {
-                                                    val progress = abs(progressFor())
-                                                    val isFlick = velocity >= flickVelocityPxMs &&
-                                                        progress >= GameMotion.FLICK_MIN_PROGRESS
-                                                    if (progress >= 1f || isFlick) {
+                                                    ghostAlpha = 0f
+                                                    // Fresh input supersedes a queued turn.
+                                                    pendingTurn = null
+                                                    if (releaseTilt.value != 0f) {
+                                                        scope.launch { releaseTilt.snapTo(0f) }
+                                                    }
+                                                    if (hapticsEnabled) gameHaptics.grab()
+                                                },
+                                                onDragEnd = {
+                                                    grabbed = false
+                                                    ghostAlpha = 0f
+                                                    // If a rotation already committed during
+                                                    // the drag (auto-commit), do NOT commit
+                                                    // again on lift — one swipe = one rotation.
+                                                    if (committedDuringDrag) {
                                                         predictedGhosts = emptyList()
-                                                        val cw = clockwiseFor()
-                                                        if (awaitingSettle) {
-                                                            // World still turning — buffer the
-                                                            // swipe; it fires on settle.
-                                                            pendingTurn = cw to state.moveCount
-                                                        } else {
-                                                            commitTurn(cw)
-                                                        }
+                                                        springDragBack()
                                                         return@detectDragGestures
                                                     }
+                                                    if (axis != 0 && replayMoves == null) {
+                                                        val progress = abs(progressFor())
+                                                        val isFlick =
+                                                            velocity >= flickVelocityPxMs &&
+                                                                progress >= GameMotion.FLICK_MIN_PROGRESS
+                                                        if (progress >= 1f || isFlick) {
+                                                            predictedGhosts = emptyList()
+                                                            val cw = clockwiseFor()
+                                                            if (awaitingSettle) {
+                                                                // World still turning — buffer the
+                                                                // swipe; it fires on settle.
+                                                                pendingTurn = cw to state.moveCount
+                                                            } else {
+                                                                commitTurn(cw)
+                                                            }
+                                                            return@detectDragGestures
+                                                        }
+                                                    }
+                                                    // Cancelled: keep predictedGhosts
+                                                    // populated so balls spring back
+                                                    // smoothly via smoothDrag → 0
+                                                    // (doc #20: graceful return).
+                                                    springDragBack()
+                                                },
+                                                onDragCancel = {
+                                                    grabbed = false
+                                                    ghostAlpha = 0f
+                                                    // Keep predictedGhosts populated so
+                                                    // balls spring back smoothly.
+                                                    springDragBack()
+                                                },
+                                            ) { change, dragAmount ->
+                                                change.consume()
+                                                totalX += dragAmount.x
+                                                totalY += dragAmount.y
+
+                                                // Flick energy: blend recent speed so a
+                                                // decisive swipe commits early
+                                                // (doc: "Gesture controls energy").
+                                                val now = change.uptimeMillis
+                                                if (lastTime > 0L) {
+                                                    val dt = (now - lastTime).coerceAtLeast(1L)
+                                                    val step =
+                                                        kotlin.math.hypot(
+                                                            dragAmount.x.toDouble(),
+                                                            dragAmount.y.toDouble(),
+                                                        ).toFloat() / dt
+                                                    velocity = velocity * 0.55f + step * 0.45f
                                                 }
-                                                // Cancelled: keep predictedGhosts
-                                                // populated so balls spring back
-                                                // smoothly via smoothDrag → 0
-                                                // (doc #20: graceful return).
-                                                springDragBack()
-                                            },
-                                            onDragCancel = {
-                                                grabbed = false
-                                                ghostAlpha = 0f
-                                                // Keep predictedGhosts populated so
-                                                // balls spring back smoothly.
-                                                springDragBack()
-                                            },
-                                        ) { change, dragAmount ->
-                                            change.consume()
-                                            totalX += dragAmount.x
-                                            totalY += dragAmount.y
+                                                lastTime = now
 
-                                            // Flick energy: blend recent speed so a
-                                            // decisive swipe commits early
-                                            // (doc: "Gesture controls energy").
-                                            val now = change.uptimeMillis
-                                            if (lastTime > 0L) {
-                                                val dt = (now - lastTime).coerceAtLeast(1L)
-                                                val step = kotlin.math.hypot(
-                                                    dragAmount.x.toDouble(),
-                                                    dragAmount.y.toDouble(),
-                                                ).toFloat() / dt
-                                                velocity = velocity * 0.55f + step * 0.45f
+                                                if (axis == 0 &&
+                                                    kotlin.math.hypot(
+                                                        totalX.toDouble(),
+                                                        totalY.toDouble(),
+                                                    ) > 12f
+                                                ) {
+                                                    axis = if (abs(totalX) > abs(totalY)) 1 else 2
+                                                    // Direction just locked — compute prediction
+                                                    // ghosts once so the player can see where
+                                                    // balls will land (doc #1: "predict what
+                                                    // happens").  Recompute if direction flips.
+                                                    val cw = clockwiseFor()
+                                                    lastPredictedCw = cw
+                                                    predictedGhosts = viewModel.previewRotation(cw)
+                                                }
+                                                if (axis == 0) return@detectDragGestures
+
+                                                // Settle→re-arm: once the world finishes
+                                                // turning, the same gesture may chain the
+                                                // next rotation (swipe-hold-swipe).
+                                                if (wasSettling && !awaitingSettle) {
+                                                    wasSettling = false
+                                                    committedDuringDrag = false
+                                                } else if (awaitingSettle) {
+                                                    wasSettling = true
+                                                }
+
+                                                // Direction flip check: if the player drags
+                                                // back past the start and crosses to the other
+                                                // direction, recompute the prediction.
+                                                val currentCw = clockwiseFor()
+                                                if (currentCw != lastPredictedCw && progressFor() > 0.05f) {
+                                                    lastPredictedCw = currentCw
+                                                    predictedGhosts = viewModel.previewRotation(currentCw)
+                                                }
+
+                                                // The world leans into the finger — the drag
+                                                // IS the input (doc #1/#20). Tilt is live
+                                                // whenever the world is free; during settle
+                                                // the drag is tracked but inert.
+                                                val canTilt =
+                                                    !awaitingSettle &&
+                                                        !committedDuringDrag && replayMoves == null
+                                                if (canTilt) {
+                                                    val sign = if (currentCw) 1f else -1f
+                                                    fingerProgress = sign *
+                                                        progressFor()
+                                                            .coerceIn(0f, 1.15f)
+
+                                                    // Ghost fade: appear as the drag gets
+                                                    // serious (past 30%), full at 80%.
+                                                    ghostAlpha = (abs(fingerProgress) - 0.3f)
+                                                        .coerceIn(0f, 1f) / 0.5f
+                                                }
+
+                                                // Auto-commit: continuous drag-rotate.
+                                                // NOTE: do NOT zero fingerProgress here — the
+                                                // board's LaunchedEffect(rotation) reads it via
+                                                // onDragConsumed to seamlessly hand off the tilt
+                                                // into the 90° spring. Zeroing here would make
+                                                // the board snap back before turning (jitter).
+                                                if (canTilt && abs(fingerProgress) >= 1f) {
+                                                    committedDuringDrag = true
+                                                    predictedGhosts = emptyList()
+                                                    ghostAlpha = 0f
+                                                    resetDragTotals()
+                                                    commitTurn(currentCw)
+                                                }
                                             }
-                                            lastTime = now
-
-                                            if (axis == 0 &&
-                                                kotlin.math.hypot(
-                                                    totalX.toDouble(),
-                                                    totalY.toDouble(),
-                                                ) > 12f
-                                            ) {
-                                                axis = if (abs(totalX) > abs(totalY)) 1 else 2
-                                                // Direction just locked — compute prediction
-                                                // ghosts once so the player can see where
-                                                // balls will land (doc #1: "predict what
-                                                // happens").  Recompute if direction flips.
-                                                val cw = clockwiseFor()
-                                                lastPredictedCw = cw
-                                                predictedGhosts = viewModel.previewRotation(cw)
-                                            }
-                                            if (axis == 0) return@detectDragGestures
-
-                                            // Settle→re-arm: once the world finishes
-                                            // turning, the same gesture may chain the
-                                            // next rotation (swipe-hold-swipe).
-                                            if (wasSettling && !awaitingSettle) {
-                                                wasSettling = false
-                                                committedDuringDrag = false
-                                            } else if (awaitingSettle) {
-                                                wasSettling = true
-                                            }
-
-                                            // Direction flip check: if the player drags
-                                            // back past the start and crosses to the other
-                                            // direction, recompute the prediction.
-                                            val currentCw = clockwiseFor()
-                                            if (currentCw != lastPredictedCw && progressFor() > 0.05f) {
-                                                lastPredictedCw = currentCw
-                                                predictedGhosts = viewModel.previewRotation(currentCw)
-                                            }
-
-                                            // The world leans into the finger — the drag
-                                            // IS the input (doc #1/#20). Tilt is live
-                                            // whenever the world is free; during settle
-                                            // the drag is tracked but inert.
-                                            val canTilt = !awaitingSettle &&
-                                                !committedDuringDrag && replayMoves == null
-                                            if (canTilt) {
-                                                val sign = if (currentCw) 1f else -1f
-                                                fingerProgress = sign * progressFor()
-                                                    .coerceIn(0f, 1.15f)
-
-                                                // Ghost fade: appear as the drag gets
-                                                // serious (past 30%), full at 80%.
-                                                ghostAlpha = (abs(fingerProgress) - 0.3f)
-                                                    .coerceIn(0f, 1f) / 0.5f
-                                            }
-
-                                            // Auto-commit: continuous drag-rotate.
-                                            // NOTE: do NOT zero fingerProgress here — the
-                                            // board's LaunchedEffect(rotation) reads it via
-                                            // onDragConsumed to seamlessly hand off the tilt
-                                            // into the 90° spring. Zeroing here would make
-                                            // the board snap back before turning (jitter).
-                                            if (canTilt && abs(fingerProgress) >= 1f) {
-                                                committedDuringDrag = true
-                                                predictedGhosts = emptyList()
-                                                ghostAlpha = 0f
-                                                resetDragTotals()
-                                                commitTurn(currentCw)
-                                            }
-                                        }
-                                    },
+                                        },
                             )
 
                             // Live gravity preview (doc #1: "free-angle with
@@ -962,35 +1006,40 @@ fun GameScreen(
                                 // alpha modulation is applied via the draw
                                 // `alpha` param instead of reallocating a
                                 // radial gradient (perf task 1.4).
-                                val haloBrush = remember {
-                                    androidx.compose.ui.graphics.Brush.radialGradient(
-                                        colors = listOf(
-                                            Mint,
-                                            androidx.compose.ui.graphics.Color.Transparent,
-                                        ),
-                                    )
-                                }
-                                val nextRotation = if (fingerProgress > 0f) {
-                                    state.rotation.rotateClockwise()
-                                } else {
-                                    state.rotation.rotateCounterClockwise()
-                                }
-                                val arrow = when (nextRotation.toGravity()) {
-                                    com.littlebridge.turn.domain.model.Direction.DOWN -> "↓"
-                                    com.littlebridge.turn.domain.model.Direction.UP -> "↑"
-                                    com.littlebridge.turn.domain.model.Direction.LEFT -> "←"
-                                    com.littlebridge.turn.domain.model.Direction.RIGHT -> "→"
-                                }
+                                val haloBrush =
+                                    remember {
+                                        androidx.compose.ui.graphics.Brush.radialGradient(
+                                            colors =
+                                                listOf(
+                                                    Mint,
+                                                    androidx.compose.ui.graphics.Color.Transparent,
+                                                ),
+                                        )
+                                    }
+                                val nextRotation =
+                                    if (fingerProgress > 0f) {
+                                        state.rotation.rotateClockwise()
+                                    } else {
+                                        state.rotation.rotateCounterClockwise()
+                                    }
+                                val arrow =
+                                    when (nextRotation.toGravity()) {
+                                        com.littlebridge.turn.domain.model.Direction.DOWN -> stringResource(R.string.gravity_down)
+                                        com.littlebridge.turn.domain.model.Direction.UP -> stringResource(R.string.gravity_up)
+                                        com.littlebridge.turn.domain.model.Direction.LEFT -> stringResource(R.string.gravity_left)
+                                        com.littlebridge.turn.domain.model.Direction.RIGHT -> stringResource(R.string.gravity_right)
+                                    }
                                 val intensity = (abs(fingerProgress) * 0.75f).coerceIn(0f, 0.75f)
                                 Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = 2.dp)
-                                        .size(56.dp)
-                                        .graphicsLayer {
-                                            scaleX = 0.7f + 0.3f * intensity / 0.75f
-                                            scaleY = 0.7f + 0.3f * intensity / 0.75f
-                                        },
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopCenter)
+                                            .padding(top = 2.dp)
+                                            .size(56.dp)
+                                            .graphicsLayer {
+                                                scaleX = 0.7f + 0.3f * intensity / 0.75f
+                                                scaleY = 0.7f + 0.3f * intensity / 0.75f
+                                            },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     androidx.compose.foundation.Canvas(
@@ -1013,13 +1062,14 @@ fun GameScreen(
                             // Blind challenge: the world hides itself mid-turn.
                             if (challenge == Challenge.BLIND && awaitingSettle) {
                                 Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .background(Night.copy(alpha = 0.94f)),
+                                    modifier =
+                                        Modifier
+                                            .matchParentSize()
+                                            .background(Night.copy(alpha = 0.94f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "···",
+                                        text = stringResource(R.string.game_blind_placeholder),
                                         style = MaterialTheme.typography.headlineLarge,
                                         color = Mist,
                                     )
@@ -1048,38 +1098,43 @@ fun GameScreen(
                         // Gated to RESUMED + full-motion (perf task 1.5b): the
                         // hand holds a neutral pose instead of ticking forever.
                         AnimatedVisibility(visible = showRotateHint(state, rotateHintSeen)) {
-                            val handTransition = rememberAmbientTransition(
-                                enabled = !reducedMotion,
-                                label = "handHint",
-                            )
-                            val handPhaseState = handTransition?.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 1f,
-                                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                    animation = androidx.compose.animation.core.tween(
-                                        durationMillis = 1300,
-                                        easing = androidx.compose.animation.core.LinearEasing,
-                                    ),
-                                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-                                ),
-                                label = "handPhase",
-                            )
+                            val handTransition =
+                                rememberAmbientTransition(
+                                    enabled = !reducedMotion,
+                                    label = "handHint",
+                                )
+                            val handPhaseState =
+                                handTransition?.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 1f,
+                                    animationSpec =
+                                        androidx.compose.animation.core.infiniteRepeatable(
+                                            animation =
+                                                androidx.compose.animation.core.tween(
+                                                    durationMillis = 1300,
+                                                    easing = androidx.compose.animation.core.LinearEasing,
+                                                ),
+                                            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                                        ),
+                                    label = "handPhase",
+                                )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(vertical = 10.dp),
                             ) {
                                 Text(
-                                    text = "👆",
+                                    text = stringResource(R.string.game_tutorial_hand),
                                     style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.graphicsLayer {
-                                        val handPhase = handPhaseState?.value ?: 0.5f
-                                        translationX = (handPhase - 0.5f) * 26.dp.toPx()
-                                        alpha = 0.5f + 0.5f * handPhase
-                                    },
+                                    modifier =
+                                        Modifier.graphicsLayer {
+                                            val handPhase = handPhaseState?.value ?: 0.5f
+                                            translationX = (handPhase - 0.5f) * 26.dp.toPx()
+                                            alpha = 0.5f + 0.5f * handPhase
+                                        },
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "SWIPE TO ROTATE THE WORLD",
+                                    text = stringResource(R.string.game_tutorial_swipe),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Mist,
                                 )
@@ -1088,71 +1143,73 @@ fun GameScreen(
 
                         // Bottom controls: subtle, board is the hero.
                         AnimatedVisibility(visible = !cinema, modifier = Modifier.graphicsLayer { alpha = hudAlpha }) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 28.dp)
-                                .padding(bottom = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ControlButton(
-                                label = "↶",
-                                description = "Undo last turn. Hold to rewind through history",
-                                enabled = state.isUndoAvailable &&
-                                    state.status == GameStatus.PLAYING &&
-                                    challenge != Challenge.NO_UNDO,
-                                // Hold to rewind through history (doc: "Time-Rewind").
-                                holdRepeat = {
-                                    if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 28.dp)
+                                        .padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ControlButton(
+                                    label = stringResource(R.string.glyph_undo),
+                                    description = stringResource(R.string.cd_undo),
+                                    enabled =
+                                        state.isUndoAvailable &&
+                                            state.status == GameStatus.PLAYING &&
+                                            challenge != Challenge.NO_UNDO,
+                                    // Hold to rewind through history (doc: "Time-Rewind").
+                                    holdRepeat = {
+                                        if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
+                                            soundManager.undo()
+                                            viewModel.onAction(GameAction.Undo)
+                                        }
+                                    },
+                                    onClick = {
+                                        awaitingSettle = false
+                                        pendingTurn = null
                                         soundManager.undo()
                                         viewModel.onAction(GameAction.Undo)
-                                    }
-                                },
-                                onClick = {
-                                    awaitingSettle = false
-                                    pendingTurn = null
-                                    soundManager.undo()
-                                    viewModel.onAction(GameAction.Undo)
-                                },
-                            )
+                                    },
+                                )
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                // Left-handed setting mirrors the rotate pair
-                                // so the primary direction sits under the thumb.
-                                if (leftHanded) {
-                                    ControlButton(
-                                        label = "↻",
-                                        description = "Rotate the world clockwise",
-                                        accent = true,
-                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
-                                        onClick = { commitTurn(true) },
-                                    )
-                                    ControlButton(
-                                        label = "↺",
-                                        description = "Rotate the world counterclockwise",
-                                        accent = true,
-                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
-                                        onClick = { commitTurn(false) },
-                                    )
-                                } else {
-                                    ControlButton(
-                                        label = "↺",
-                                        description = "Rotate the world counterclockwise",
-                                        accent = true,
-                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
-                                        onClick = { commitTurn(false) },
-                                    )
-                                    ControlButton(
-                                        label = "↻",
-                                        description = "Rotate the world clockwise",
-                                        accent = true,
-                                        enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
-                                        onClick = { commitTurn(true) },
-                                    )
+                                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    // Left-handed setting mirrors the rotate pair
+                                    // so the primary direction sits under the thumb.
+                                    if (leftHanded) {
+                                        ControlButton(
+                                            label = stringResource(R.string.glyph_cw),
+                                            description = stringResource(R.string.cd_rotate_clockwise),
+                                            accent = true,
+                                            enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                            onClick = { commitTurn(true) },
+                                        )
+                                        ControlButton(
+                                            label = stringResource(R.string.glyph_ccw),
+                                            description = stringResource(R.string.cd_rotate_counter_clockwise),
+                                            accent = true,
+                                            enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                            onClick = { commitTurn(false) },
+                                        )
+                                    } else {
+                                        ControlButton(
+                                            label = stringResource(R.string.glyph_ccw),
+                                            description = stringResource(R.string.cd_rotate_counter_clockwise),
+                                            accent = true,
+                                            enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                            onClick = { commitTurn(false) },
+                                        )
+                                        ControlButton(
+                                            label = stringResource(R.string.glyph_cw),
+                                            description = stringResource(R.string.cd_rotate_clockwise),
+                                            accent = true,
+                                            enabled = state.status == GameStatus.PLAYING && !awaitingSettle,
+                                            onClick = { commitTurn(true) },
+                                        )
+                                    }
                                 }
                             }
-                        }
                         }
                     }
 
@@ -1161,6 +1218,25 @@ fun GameScreen(
                     }
                 }
             }
+
+            // Strings resolved at the composable level for use inside
+            // non-composable lambdas (replay labels, share text).
+            val replayLabelText = stringResource(R.string.game_replay_label)
+            val optimalSolutionLabelText = stringResource(R.string.game_optimal_solution_label)
+            val glyphCw = stringResource(R.string.glyph_cw)
+            val glyphCcw = stringResource(R.string.glyph_ccw)
+            val starFilled = stringResource(R.string.star_filled)
+            val starEmpty = stringResource(R.string.star_empty)
+            val shareTitleDaily = stringResource(R.string.share_title_daily, state.levelNumber)
+            val shareTitleEndless = stringResource(R.string.share_title_endless)
+            val shareTitleLab = stringResource(R.string.share_title_lab)
+            val shareTitleCustom = stringResource(R.string.share_title_custom)
+            val shareTitleLevel = stringResource(R.string.share_title_level, state.levelNumber)
+            val shareTurnLabel = pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount)
+            val shareStarsString = starFilled.repeat(state.earnedStars) + starEmpty.repeat(3 - state.earnedStars)
+            val shareSolvedBody = stringResource(R.string.share_solved_body, shareTurnLabel, shareStarsString)
+            val shareSeedChallenge = PendingGame.seedCode?.let { stringResource(R.string.share_seed_challenge, it) }
+            val shareChooserTitle = stringResource(R.string.share_chooser_title)
 
             OverlayAnimated(visible = state.isWon && !state.experimental && !awaitingSettle) {
                 WinOverlay(
@@ -1171,11 +1247,12 @@ fun GameScreen(
                     coinsCollected = state.collectedCoins.size,
                     totalCoins = state.totalCoins,
                     isPerfectRun = state.isPerfectRun,
-                    nextLabel = when (mode) {
-                        GameMode.DAILY -> "DONE"
-                        GameMode.ENDLESS -> "NEXT PUZZLE"
-                        else -> "NEXT LEVEL"
-                    },
+                    nextLabel =
+                        when (mode) {
+                            GameMode.DAILY -> stringResource(R.string.win_next_done)
+                            GameMode.ENDLESS -> stringResource(R.string.win_next_puzzle)
+                            else -> stringResource(R.string.win_next_level)
+                        },
                     onNextLevel = {
                         soundManager.tap()
                         when (mode) {
@@ -1204,45 +1281,69 @@ fun GameScreen(
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },
-                    onExperiment = if (mode != GameMode.ENDLESS) {
-                        {
-                            soundManager.tap()
-                            viewModel.beginExperiment()
-                        }
-                    } else {
-                        null
-                    },
-                    onWatchReplay = if (mode == GameMode.CAMPAIGN) {
-                        {
-                            soundManager.tap()
-                            scope.launch {
-                                val encoded = progressRepository.getReplay(state.levelId).first()
-                                if (!encoded.isNullOrEmpty()) {
-                                    replayLabel = "REPLAY"
-                                    replayMoves = encoded.map { c ->
-                                        if (c == 'C') Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
+                    onExperiment =
+                        if (mode != GameMode.ENDLESS) {
+                            {
+                                soundManager.tap()
+                                viewModel.beginExperiment()
+                            }
+                        } else {
+                            null
+                        },
+                    onWatchReplay =
+                        if (mode == GameMode.CAMPAIGN) {
+                            {
+                                soundManager.tap()
+                                scope.launch {
+                                    val encoded = progressRepository.getReplay(state.levelId).first()
+                                    if (!encoded.isNullOrEmpty()) {
+                                        replayLabel = replayLabelText
+                                        replayMoves =
+                                            encoded.map { c ->
+                                                if (c == 'C') Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
+                                            }
                                     }
                                 }
                             }
-                        }
-                    } else {
-                        null
-                    },
-                    onShowOptimal = if (mode != GameMode.SANDBOX) {
-                        {
-                            soundManager.tap()
-                            val solution = viewModel.optimalSolution()
-                            if (solution.isNotEmpty()) {
-                                replayLabel = "OPTIMAL SOLUTION"
-                                replayMoves = solution
+                        } else {
+                            null
+                        },
+                    onShowOptimal =
+                        if (mode != GameMode.SANDBOX) {
+                            {
+                                soundManager.tap()
+                                val solution = viewModel.optimalSolution()
+                                if (solution.isNotEmpty()) {
+                                    replayLabel = optimalSolutionLabelText
+                                    replayMoves = solution
+                                }
                             }
-                        }
-                    } else {
-                        null
-                    },
+                        } else {
+                            null
+                        },
                     onShare = {
                         soundManager.tap()
-                        shareResult(context, state, mode)
+                        val title =
+                            when (mode) {
+                                GameMode.DAILY -> shareTitleDaily
+                                GameMode.ENDLESS -> shareTitleEndless
+                                GameMode.SANDBOX -> shareTitleLab
+                                GameMode.CUSTOM -> shareTitleCustom
+                                else -> shareTitleLevel
+                            }
+                        val arrows =
+                            state.moveHistory
+                                .map { if (it == Rotation.CLOCKWISE) glyphCw else glyphCcw }
+                                .joinToString(" ")
+                        val challengeLine = if (mode == GameMode.ENDLESS) shareSeedChallenge else null
+                        val shareText =
+                            buildString {
+                                appendLine(title)
+                                appendLine(shareSolvedBody)
+                                if (arrows.isNotEmpty()) appendLine(arrows)
+                                challengeLine?.let { appendLine(it) }
+                            }
+                        shareResult(context, state, title, shareText, shareChooserTitle)
                     },
                 )
             }
@@ -1257,10 +1358,11 @@ fun GameScreen(
                             GameMode.ENDLESS -> {
                                 endlessSolvedThisRun = 0
                                 PendingGame.endlessDifficulty = 1
-                                val level = LevelGenerator().generate(
-                                    seed = System.currentTimeMillis(),
-                                    difficulty = 1,
-                                )
+                                val level =
+                                    LevelGenerator().generate(
+                                        seed = System.currentTimeMillis(),
+                                        difficulty = 1,
+                                    )
                                 if (level != null) {
                                     PendingGame.level = level.copy(id = "endless")
                                     PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
@@ -1287,34 +1389,36 @@ fun GameScreen(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = Violet.copy(alpha = 0.9f),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp),
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 24.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                     ) {
                         Text(
-                            text = "EXPERIMENTING",
+                            text = stringResource(R.string.game_experimenting),
                             style = MaterialTheme.typography.labelLarge,
                             color = Snow,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         val doneInteraction = rememberPressInteraction()
                         Text(
-                            text = "DONE",
+                            text = stringResource(R.string.game_experiment_done),
                             style = MaterialTheme.typography.labelLarge,
                             color = Snow,
-                            modifier = Modifier
-                                .pressScale(doneInteraction)
-                                .clickable(
-                                    interactionSource = doneInteraction,
-                                    indication = null,
-                                ) {
-                                    soundManager.tap()
-                                    viewModel.endExperiment()
-                                },
+                            modifier =
+                                Modifier
+                                    .pressScale(doneInteraction)
+                                    .clickable(
+                                        interactionSource = doneInteraction,
+                                        indication = null,
+                                    ) {
+                                        soundManager.tap()
+                                        viewModel.endExperiment()
+                                    },
                         )
                     }
                 }
@@ -1332,16 +1436,16 @@ private const val SETTLE_DURATION_MS =
         GameMotion.GRAVITY_WAKE_PAUSE_MS + GameMotion.MAX_BALL_TRAVEL_MS +
         GameMotion.BALL_BOUNCE_MS + 120L
 
-private fun showRotateHint(state: GameUiState, rotateHintSeen: Boolean): Boolean =
+private fun showRotateHint(
+    state: GameUiState,
+    rotateHintSeen: Boolean,
+): Boolean =
     !rotateHintSeen &&
         state.board != null &&
         state.moveCount == 0 &&
         state.status == GameStatus.PLAYING
 
 private fun worldOf(levelNumber: Int): Int = (levelNumber - 1) / 5 + 1
-
-private fun turnLabel(moves: Int): String =
-    if (moves == 1) "1 TURN" else "%d TURNS".format(moves)
 
 /** Recent rotation history (doc: "Undo History"): oldest first, latest emphasized. */
 @Composable
@@ -1358,7 +1462,7 @@ private fun TurnHistoryStrip(
         visible.forEachIndexed { index, rotation ->
             val isLatest = index == visible.lastIndex
             Text(
-                text = if (rotation == Rotation.CLOCKWISE) "↻" else "↺",
+                text = if (rotation == Rotation.CLOCKWISE) stringResource(R.string.glyph_cw) else stringResource(R.string.glyph_ccw),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (isLatest) Snow else Mist.copy(alpha = 0.55f),
             )
@@ -1372,31 +1476,34 @@ private fun HintButton(
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
+    val hintCd = stringResource(R.string.cd_hint)
     Surface(
         shape = CircleShape,
         color = NightElevated.copy(alpha = if (enabled) 0.85f else 0.45f),
         shadowElevation = if (enabled) 4.dp else 0.dp,
-        modifier = Modifier
-            .size(48.dp)
-            .semantics {
-                contentDescription = "Show a hint"
-                role = Role.Button
-            }
-            .pressScale(interaction),
+        modifier =
+            Modifier
+                .size(48.dp)
+                .semantics {
+                    contentDescription = hintCd
+                    role = Role.Button
+                }
+                .pressScale(interaction),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                ),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "💡",
+                text = stringResource(R.string.game_hint_emoji),
                 style = MaterialTheme.typography.titleMedium,
             )
         }
@@ -1416,9 +1523,10 @@ private fun HintPanel(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
                     text = hintText.orEmpty(),
@@ -1427,11 +1535,14 @@ private fun HintPanel(
                     textAlign = TextAlign.Center,
                 )
                 if (hintSolution.isNotEmpty()) {
+                    val glyphCw = stringResource(R.string.glyph_cw)
+                    val glyphCcw = stringResource(R.string.glyph_ccw)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = hintSolution
-                            .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
-                            .joinToString("  "),
+                        text =
+                            hintSolution
+                                .map { if (it == Rotation.CLOCKWISE) glyphCw else glyphCcw }
+                                .joinToString("  "),
                         style = MaterialTheme.typography.titleMedium,
                         color = Snow,
                         textAlign = TextAlign.Center,
@@ -1453,15 +1564,18 @@ private fun OverlayAnimated(
     val duration = motionMillis(GameMotion.SCREEN_TRANSITION_MS, reducedMotion)
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(duration)) +
-            slideInVertically(animationSpec = androidx.compose.animation.core.tween(duration)) { it / 4 },
-        exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(duration)) +
-            slideOutVertically(animationSpec = androidx.compose.animation.core.tween(duration)) { it / 4 },
+        enter =
+            fadeIn(animationSpec = androidx.compose.animation.core.tween(duration)) +
+                slideInVertically(animationSpec = androidx.compose.animation.core.tween(duration)) { it / 4 },
+        exit =
+            fadeOut(animationSpec = androidx.compose.animation.core.tween(duration)) +
+                slideOutVertically(animationSpec = androidx.compose.animation.core.tween(duration)) { it / 4 },
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Night.copy(alpha = 0.55f)),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Night.copy(alpha = 0.55f)),
         ) {
             content()
         }
@@ -1477,7 +1591,7 @@ private fun WinOverlay(
     coinsCollected: Int = 0,
     totalCoins: Int = 0,
     isPerfectRun: Boolean = false,
-    nextLabel: String = "NEXT LEVEL",
+    nextLabel: String = stringResource(R.string.win_next_level),
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
     onExperiment: (() -> Unit)? = null,
@@ -1491,19 +1605,21 @@ private fun WinOverlay(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp)
-                .padding(bottom = 44.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp)
+                    .padding(bottom = 44.dp),
         ) {
             Text(
-                text = "SOLVED",
+                text = stringResource(R.string.win_solved),
                 style = MaterialTheme.typography.headlineLarge,
                 color = Snow,
-                modifier = Modifier.semantics {
-                    // Announce the outcome without requiring focus (task 3.4).
-                    liveRegion = LiveRegionMode.Polite
-                },
+                modifier =
+                    Modifier.semantics {
+                        // Announce the outcome without requiring focus (task 3.4).
+                        liveRegion = LiveRegionMode.Polite
+                    },
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -1516,7 +1632,7 @@ private fun WinOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "⚙",
+                    text = stringResource(R.string.game_elegance_icon),
                     style = MaterialTheme.typography.labelMedium,
                     color = Mist,
                 )
@@ -1527,7 +1643,7 @@ private fun WinOverlay(
             if (totalCoins > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "🪙 $coinsCollected / $totalCoins",
+                    text = stringResource(R.string.win_coins_format, coinsCollected, totalCoins),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (coinsCollected >= totalCoins) Gold else Mist,
                 )
@@ -1541,7 +1657,7 @@ private fun WinOverlay(
                     color = Gold.copy(alpha = 0.16f),
                 ) {
                     Text(
-                        text = "PERFECT RUN",
+                        text = stringResource(R.string.win_perfect_run),
                         style = MaterialTheme.typography.labelMedium,
                         color = Gold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
@@ -1554,7 +1670,7 @@ private fun WinOverlay(
                     color = Gold.copy(alpha = 0.16f),
                 ) {
                     Text(
-                        text = "PERFECT",
+                        text = stringResource(R.string.win_perfect),
                         style = MaterialTheme.typography.labelMedium,
                         color = Gold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
@@ -1565,7 +1681,7 @@ private fun WinOverlay(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = turnLabel(moveCount),
+                text = pluralStringResource(R.plurals.turns_count, moveCount, moveCount),
                 style = MaterialTheme.typography.labelLarge,
                 color = Mist,
             )
@@ -1577,7 +1693,7 @@ private fun WinOverlay(
                     color = Mint.copy(alpha = 0.16f),
                 ) {
                     Text(
-                        text = "NEW BEST",
+                        text = stringResource(R.string.win_new_best),
                         style = MaterialTheme.typography.labelMedium,
                         color = Mint,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
@@ -1598,22 +1714,22 @@ private fun WinOverlay(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (onExperiment != null) {
-                    OverlayLink("Experiment", onExperiment)
+                    OverlayLink(stringResource(R.string.win_link_experiment), onExperiment)
                 }
                 if (onWatchReplay != null) {
-                    OverlayLink("Watch replay", onWatchReplay)
+                    OverlayLink(stringResource(R.string.win_link_watch_replay), onWatchReplay)
                 }
                 if (onShowOptimal != null) {
-                    OverlayLink("Show optimal", onShowOptimal)
+                    OverlayLink(stringResource(R.string.win_link_show_optimal), onShowOptimal)
                 }
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OverlayLink("Replay level", onReplay)
+                OverlayLink(stringResource(R.string.win_link_replay_level), onReplay)
                 if (onShare != null) {
-                    OverlayLink("Share", onShare)
+                    OverlayLink(stringResource(R.string.win_link_share), onShare)
                 }
             }
         }
@@ -1630,69 +1746,63 @@ private fun OverlayLink(
         text = label,
         style = MaterialTheme.typography.labelLarge,
         color = Mist,
-        modifier = Modifier
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        modifier =
+            Modifier
+                .pressScale(interaction)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     )
 }
 
 /** Share card (doc: "Share Result", "Can You Beat This?"): board image + solution. */
-private fun shareResult(context: android.content.Context, state: GameUiState, mode: GameMode) {
-    val title = when (mode) {
-        GameMode.DAILY -> "TURN Daily #${state.levelNumber}"
-        GameMode.ENDLESS -> "TURN Endless"
-        GameMode.SANDBOX -> "TURN Lab"
-        GameMode.CUSTOM -> "TURN Custom"
-        else -> "TURN Level %02d".format(state.levelNumber)
-    }
-    val arrows = state.moveHistory
-        .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
-        .joinToString(" ")
-    val stars = "★".repeat(state.earnedStars) + "☆".repeat(3 - state.earnedStars)
-    val challengeLine = when (mode) {
-        GameMode.ENDLESS -> PendingGame.seedCode?.let { "Can you beat this? Seed: $it" }
-        else -> null
-    }
-    val text = buildString {
-        appendLine(title)
-        appendLine("Solved in ${turnLabel(state.moveCount)} $stars")
-        if (arrows.isNotEmpty()) appendLine(arrows)
-        challengeLine?.let { appendLine(it) }
-    }
-
+private fun shareResult(
+    context: android.content.Context,
+    state: GameUiState,
+    title: String,
+    shareText: String,
+    chooserTitle: String,
+) {
     // Puzzle Photography: attach a rendered board image when possible.
     val board = state.board
     if (board != null) {
         runCatching {
-            val bitmap = com.littlebridge.turn.ui.share.BoardImageRenderer.render(
-                board = board,
-                balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
-                targets = state.targets,
-                solution = state.moveHistory,
-                title = title,
-            )
-            val file = com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
-                context, bitmap, "turn_share.png",
-            )
-            val uri = androidx.core.content.FileProvider.getUriForFile(
-                context, "${context.packageName}.fileprovider", file,
-            )
-            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                putExtra(android.content.Intent.EXTRA_TEXT, text)
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(android.content.Intent.createChooser(intent, "Share result"))
+            val bitmap =
+                com.littlebridge.turn.ui.share.BoardImageRenderer.render(
+                    board = board,
+                    balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
+                    targets = state.targets,
+                    solution = state.moveHistory,
+                    title = title,
+                )
+            val file =
+                com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
+                    context,
+                    bitmap,
+                    "turn_share.png",
+                )
+            val uri =
+                androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+            val intent =
+                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
             return
         }
     }
 
-    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(android.content.Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(android.content.Intent.createChooser(intent, "Share result"))
+    val intent =
+        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+        }
+    context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
 }
 
 @Composable
@@ -1701,13 +1811,14 @@ private fun StarRow(stars: Int) {
         repeat(3) { index ->
             val earned = index < stars
             Text(
-                text = "★",
+                text = stringResource(R.string.star_filled),
                 style = MaterialTheme.typography.headlineLarge,
                 color = if (earned) Gold else OutlineSoft,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = if (earned) 1f else 0.9f
-                    scaleY = if (earned) 1f else 0.9f
-                },
+                modifier =
+                    Modifier.graphicsLayer {
+                        scaleX = if (earned) 1f else 0.9f
+                        scaleY = if (earned) 1f else 0.9f
+                    },
             )
         }
     }
@@ -1720,7 +1831,7 @@ private fun EleganceRow(stars: Int) {
         repeat(3) { index ->
             val earned = index < stars
             Text(
-                text = "✦",
+                text = stringResource(R.string.elegance_star),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (earned) Mint else OutlineSoft,
             )
@@ -1739,28 +1850,31 @@ private fun FailOverlay(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp)
-                .padding(bottom = 44.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp)
+                    .padding(bottom = 44.dp),
         ) {
             Text(
-                text = if (turnLimit) "OUT OF TURNS" else "FELL",
+                text = if (turnLimit) stringResource(R.string.fail_out_of_turns) else stringResource(R.string.fail_fell),
                 style = MaterialTheme.typography.headlineLarge,
                 color = Coral,
-                modifier = Modifier.semantics {
-                    liveRegion = LiveRegionMode.Polite
-                },
+                modifier =
+                    Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    },
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = if (turnLimit) {
-                    "The turn limit ran out before every ball found home"
-                } else {
-                    "The ball fell into a hole"
-                },
+                text =
+                    if (turnLimit) {
+                        stringResource(R.string.fail_out_of_turns_body)
+                    } else {
+                        stringResource(R.string.fail_fell_body)
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
             )
@@ -1768,7 +1882,7 @@ private fun FailOverlay(
             Spacer(modifier = Modifier.height(24.dp))
 
             PillButton(
-                label = "TRY AGAIN",
+                label = stringResource(R.string.fail_try_again),
                 container = NightElevated,
                 contentColor = Snow,
                 onClick = onRetry,
@@ -1789,22 +1903,24 @@ private fun CircleIconButton(
         shape = CircleShape,
         color = NightElevated.copy(alpha = 0.85f),
         shadowElevation = 4.dp,
-        modifier = Modifier
-            .size(48.dp)
-            .pressScale(interaction),
+        modifier =
+            Modifier
+                .size(48.dp)
+                .pressScale(interaction),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = Snow,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick,
-                    ),
+                modifier =
+                    Modifier
+                        .size(22.dp)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        ),
             )
         }
     }
@@ -1834,27 +1950,29 @@ private fun ControlButton(
 
     Surface(
         shape = CircleShape,
-        color = when {
-            !enabled -> NightElevated.copy(alpha = 0.45f)
-            accent -> Violet.copy(alpha = 0.92f)
-            else -> NightElevated.copy(alpha = 0.85f)
-        },
+        color =
+            when {
+                !enabled -> NightElevated.copy(alpha = 0.45f)
+                accent -> Violet.copy(alpha = 0.92f)
+                else -> NightElevated.copy(alpha = 0.85f)
+            },
         shadowElevation = if (enabled) 6.dp else 0.dp,
-        modifier = Modifier
-            .size(64.dp)
-            .semantics {
-                // The glyphs (↻ ↺ ↶) are read poorly by TalkBack; give the
-                // action a real name (task 3.4).
-                contentDescription = description
-                role = Role.Button
-            }
-            .pressScale(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            ),
+        modifier =
+            Modifier
+                .size(64.dp)
+                .semantics {
+                    // The glyphs (↻ ↺ ↶) are read poorly by TalkBack; give the
+                    // action a real name (task 3.4).
+                    contentDescription = description
+                    role = Role.Button
+                }
+                .pressScale(interaction)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick,
+                ),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -1878,21 +1996,23 @@ private fun PillButton(
     Surface(
         shape = RoundedCornerShape(50),
         color = container,
-        border = if (outlined) {
-            androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft)
-        } else {
-            null
-        },
+        border =
+            if (outlined) {
+                androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft)
+            } else {
+                null
+            },
         shadowElevation = if (outlined) 0.dp else 8.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .pressScale(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .pressScale(interaction)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                ),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(

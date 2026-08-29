@@ -1,7 +1,6 @@
 package com.littlebridge.turn.domain.validator
 
 import com.littlebridge.turn.domain.model.Ball
-import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.TileType
 import com.littlebridge.turn.domain.solver.LevelSolver
@@ -15,7 +14,6 @@ data class ValidationResult(
 class LevelValidator(
     private val solver: LevelSolver = LevelSolver(),
 ) {
-
     fun validate(state: GameState): ValidationResult {
         val errors = mutableListOf<String>()
 

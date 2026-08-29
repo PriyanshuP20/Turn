@@ -7,7 +7,6 @@ import org.junit.Test
 
 /** Gamification rules for "Your Journey" (task 6.8). */
 class StatsMathTest {
-
     // ── Rank ladder ─────────────────────────────────────────────
 
     @Test
@@ -18,14 +17,15 @@ class StatsMathTest {
 
     @Test
     fun `rank ascends through every band`() {
-        val expected = listOf(
-            1 to "EXPLORER",
-            6 to "PATHFINDER",
-            13 to "WORLD BENDER",
-            23 to "TURN MACHINE",
-            35 to "CONVERGENCE ROYAL",
-            50 to "VOID TOUCHED",
-        )
+        val expected =
+            listOf(
+                1 to "EXPLORER",
+                6 to "PATHFINDER",
+                13 to "WORLD BENDER",
+                23 to "TURN MACHINE",
+                35 to "CONVERGENCE ROYAL",
+                50 to "VOID TOUCHED",
+            )
         expected.forEach { (levels, title) ->
             assertEquals("at $levels levels", title, journeyRank(levels).title)
         }

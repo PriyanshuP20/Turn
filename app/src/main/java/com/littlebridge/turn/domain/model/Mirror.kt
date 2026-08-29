@@ -9,12 +9,14 @@ fun GameState.mirroredHorizontally(): GameState {
     val mirrorColumn = board.columns - 1
     return copy(
         objects = objects.map { it.mirroredTo(mirrorColumn - it.position.column) },
-        targets = targets.map { target ->
-            target.copy(position = target.position.copy(column = mirrorColumn - target.position.column))
-        },
+        targets =
+            targets.map { target ->
+                target.copy(position = target.position.copy(column = mirrorColumn - target.position.column))
+            },
     )
 }
 
-private fun GameObject.mirroredTo(column: Int): GameObject = when (this) {
-    is Ball -> copy(position = position.copy(column = column))
-}
+private fun GameObject.mirroredTo(column: Int): GameObject =
+    when (this) {
+        is Ball -> copy(position = position.copy(column = column))
+    }

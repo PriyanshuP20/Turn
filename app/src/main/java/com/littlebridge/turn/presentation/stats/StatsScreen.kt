@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.achievement.Achievements
@@ -60,6 +63,7 @@ import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.ui.theme.Gold
+import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NightElevated
@@ -67,7 +71,6 @@ import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
-import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import java.time.LocalDate
@@ -93,17 +96,19 @@ fun StatsScreen(
 ) {
     val context = LocalContext.current
     val soundManager = remember { context.turnApp.soundManager }
-    val viewModel: StatsViewModel = viewModel(
-        factory = rememberStatsViewModelFactory(),
-    )
+    val viewModel: StatsViewModel =
+        viewModel(
+            factory = rememberStatsViewModelFactory(),
+        )
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
         ) {
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -113,42 +118,45 @@ fun StatsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val backInteraction = rememberPressInteraction()
+                val backCd = stringResource(R.string.cd_back)
                 Surface(
                     shape = CircleShape,
                     color = NightElevated.copy(alpha = 0.72f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .semantics {
-                            contentDescription = "Back"
-                            role = Role.Button
-                        }
-                        .pressScale(backInteraction, pressedScale = 0.9f),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .semantics {
+                                contentDescription = backCd
+                                role = Role.Button
+                            }
+                            .pressScale(backInteraction, pressedScale = 0.9f),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         Text(
-                            text = "←",
+                            text = stringResource(R.string.glyph_back),
                             style = MaterialTheme.typography.headlineMedium,
                             color = Snow,
-                            modifier = Modifier.clickable(
-                                interactionSource = backInteraction,
-                                indication = null,
-                            ) {
-                                soundManager.back()
-                                onBackClick()
-                            },
+                            modifier =
+                                Modifier.clickable(
+                                    interactionSource = backInteraction,
+                                    indication = null,
+                                ) {
+                                    soundManager.back()
+                                    onBackClick()
+                                },
                         )
                     }
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(
-                        text = "YOUR JOURNEY",
+                        text = stringResource(R.string.stats_title),
                         style = MaterialTheme.typography.headlineMedium,
                         color = Snow,
                     )
                     Text(
-                        text = "Every turn you've ever made.",
+                        text = stringResource(R.string.stats_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = Mist,
                     )
@@ -158,7 +166,7 @@ fun StatsScreen(
             if (state.isLoading) {
                 Spacer(modifier = Modifier.height(80.dp))
                 Text(
-                    text = "CONSULTING THE STARS…",
+                    text = stringResource(R.string.stats_loading),
                     style = MaterialTheme.typography.labelLarge,
                     color = Mist,
                     modifier = Modifier.fillMaxWidth(),
@@ -173,9 +181,10 @@ fun StatsScreen(
             // ── HERO: journey ring + rank ───────────────────────
             PremiumCard {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -183,9 +192,12 @@ fun StatsScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         JourneyRing(
-                            progress = if (state.totalLevels > 0) {
-                                state.levelsSolved.toFloat() / state.totalLevels
-                            } else 0f,
+                            progress =
+                                if (state.totalLevels > 0) {
+                                    state.levelsSolved.toFloat() / state.totalLevels
+                                } else {
+                                    0f
+                                },
                             modifier = Modifier.fillMaxSize(),
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -195,7 +207,7 @@ fun StatsScreen(
                                 color = Snow,
                             )
                             Text(
-                                text = "/ ${state.totalLevels} LEVELS",
+                                text = stringResource(R.string.stats_levels_suffix, state.totalLevels),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Mist,
                             )
@@ -216,7 +228,7 @@ fun StatsScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "★",
+                                text = stringResource(R.string.star_filled),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Gold,
                             )
@@ -227,13 +239,13 @@ fun StatsScreen(
                                 color = Snow,
                             )
                             Text(
-                                text = " / ${state.maxStars} stars",
+                                text = stringResource(R.string.stats_max_stars, state.maxStars),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Mist,
                             )
                         }
                         Text(
-                            text = "✦  ${state.insight}",
+                            text = stringResource(R.string.stats_insight, state.insight),
                             style = MaterialTheme.typography.bodySmall,
                             color = Mist,
                             modifier = Modifier.padding(top = 8.dp),
@@ -253,12 +265,12 @@ fun StatsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🔥  ${state.streakCurrent} DAY STREAK",
+                                text = stringResource(R.string.stats_streak, state.streakCurrent),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = if (state.streakCurrent > 0) Gold else Snow,
                             )
                             Text(
-                                text = "Best: ${state.streakBest} · ${state.dailiesPlayed} dailies solved",
+                                text = stringResource(R.string.stats_best_streak, state.streakBest, state.dailiesPlayed),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Mist,
                             )
@@ -269,26 +281,29 @@ fun StatsScreen(
                         state.weekCompleted.forEachIndexed { index, done ->
                             val isToday = index == state.weekCompleted.lastIndex
                             Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        when {
-                                            done -> Mint.copy(alpha = 0.9f)
-                                            isToday -> OutlineSoft
-                                            else -> OutlineSoft.copy(alpha = 0.4f)
-                                        },
-                                    )
-                                    .then(
-                                        if (isToday && !done) {
-                                            Modifier.border(1.5.dp, Violet, CircleShape)
-                                        } else Modifier
+                                modifier =
+                                    Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                done -> Mint.copy(alpha = 0.9f)
+                                                isToday -> OutlineSoft
+                                                else -> OutlineSoft.copy(alpha = 0.4f)
+                                            },
+                                        )
+                                        .then(
+                                            if (isToday && !done) {
+                                                Modifier.border(1.5.dp, Violet, CircleShape)
+                                            } else {
+                                                Modifier
+                                            },
                                         ),
                             )
                         }
                     }
                     Text(
-                        text = "This week's dailies — keep the flame alive.",
+                        text = stringResource(R.string.stats_week_dailies),
                         style = MaterialTheme.typography.labelSmall,
                         color = Mist,
                         modifier = Modifier.padding(top = 8.dp),
@@ -301,7 +316,7 @@ fun StatsScreen(
             // ── WORLDS: per-world progress ──────────────────────
             PremiumCard {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    SectionLabel("WORLD PROGRESS")
+                    SectionLabel(stringResource(R.string.stats_world_progress))
                     Spacer(modifier = Modifier.height(6.dp))
                     state.worlds.forEachIndexed { index, world ->
                         if (index > 0) Spacer(modifier = Modifier.height(12.dp))
@@ -310,7 +325,7 @@ fun StatsScreen(
                     if (state.worldsCompleted > 0) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "🏅 ${state.worldsCompleted} world${if (state.worldsCompleted == 1) "" else "s"} fully conquered.",
+                            text = pluralStringResource(R.plurals.worlds_conquered, state.worldsCompleted, state.worldsCompleted),
                             style = MaterialTheme.typography.labelSmall,
                             color = Mint,
                         )
@@ -323,7 +338,7 @@ fun StatsScreen(
             // ── CRAFT: signature stats grid ─────────────────────
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile(
-                    label = "TURNS TAKEN",
+                    label = stringResource(R.string.stat_turns_taken),
                     modifier = Modifier.weight(1f),
                 ) {
                     CountUpText(
@@ -333,11 +348,11 @@ fun StatsScreen(
                     )
                 }
                 StatTile(
-                    label = "ENDLESS BEST",
+                    label = stringResource(R.string.stat_endless_best),
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("♾️ ", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.stat_endless_icon) + " ", style = MaterialTheme.typography.titleMedium)
                         CountUpText(
                             target = state.endlessBest,
                             style = MaterialTheme.typography.headlineSmall,
@@ -349,7 +364,7 @@ fun StatsScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile(
-                    label = "PERFECT RATE",
+                    label = stringResource(R.string.stat_perfect_rate),
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -362,11 +377,11 @@ fun StatsScreen(
                     }
                 }
                 StatTile(
-                    label = "AVG TURNS / SOLVE",
+                    label = stringResource(R.string.stat_avg_turns),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = state.averageTurns?.toString() ?: "—",
+                        text = state.averageTurns?.toString() ?: stringResource(R.string.stat_empty),
                         style = MaterialTheme.typography.headlineSmall,
                         color = Snow,
                     )
@@ -380,12 +395,15 @@ fun StatsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "ROTATION BALANCE",
+                            text = stringResource(R.string.stat_rotation_balance),
                             style = MaterialTheme.typography.labelSmall,
                             color = Mist,
                         )
                         Text(
-                            text = state.rotationBalance?.let { "↻ $it% · ↺ ${100 - it}%" } ?: "—",
+                            text =
+                                state.rotationBalance?.let {
+                                    stringResource(R.string.stat_rotation_balance_format, it, 100 - it)
+                                } ?: stringResource(R.string.stat_empty),
                             style = MaterialTheme.typography.labelSmall,
                             color = Snow,
                         )
@@ -394,30 +412,33 @@ fun StatsScreen(
                     val balance = (state.rotationBalance ?: 0) / 100f
                     val animatedBalance by animateFraction(target = balance)
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(OutlineSoft.copy(alpha = 0.4f)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animatedBalance)
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    Brush.horizontalGradient(listOf(Violet, Mint)),
-                                ),
+                                .background(OutlineSoft.copy(alpha = 0.4f)),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(animatedBalance)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        Brush.horizontalGradient(listOf(Violet, Mint)),
+                                    ),
                         )
                     }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("↻ clockwise", style = MaterialTheme.typography.labelSmall, color = Mist)
-                        Text("↺ counter", style = MaterialTheme.typography.labelSmall, color = Mist)
+                        Text(stringResource(R.string.stat_clockwise), style = MaterialTheme.typography.labelSmall, color = Mist)
+                        Text(stringResource(R.string.stat_counter), style = MaterialTheme.typography.labelSmall, color = Mist)
                     }
                 }
             }
@@ -427,7 +448,7 @@ fun StatsScreen(
             // ── STYLE: thinking persona ─────────────────────────
             PremiumCard {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    SectionLabel("YOUR PUZZLE STYLE")
+                    SectionLabel(stringResource(R.string.stats_puzzle_style))
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "${state.style.emoji}  ${state.style.title}",
@@ -452,7 +473,7 @@ fun StatsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SectionLabel("TROPHY CASE")
+                        SectionLabel(stringResource(R.string.stats_trophy_case))
                         Text(
                             text = "${state.unlockedAchievements} / ${state.totalAchievements}",
                             style = MaterialTheme.typography.labelMedium,
@@ -471,39 +492,42 @@ fun StatsScreen(
                                 modifier = Modifier.width(76.dp),
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isUnlocked) {
-                                                Gold.copy(alpha = 0.14f)
-                                            } else {
-                                                OutlineSoft.copy(alpha = 0.3f)
-                                            },
-                                        )
-                                        .border(
-                                            width = 1.5.dp,
-                                            color = if (isUnlocked) Gold else OutlineSoft,
-                                            shape = CircleShape,
-                                        ),
+                                    modifier =
+                                        Modifier
+                                            .size(54.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isUnlocked) {
+                                                    Gold.copy(alpha = 0.14f)
+                                                } else {
+                                                    OutlineSoft.copy(alpha = 0.3f)
+                                                },
+                                            )
+                                            .border(
+                                                width = 1.5.dp,
+                                                color = if (isUnlocked) Gold else OutlineSoft,
+                                                shape = CircleShape,
+                                            ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = when {
-                                            isUnlocked -> "🏆"
-                                            isSecret -> "❓"
-                                            else -> "🔒"
-                                        },
+                                        text =
+                                            when {
+                                                isUnlocked -> stringResource(R.string.achievement_unlocked_emoji)
+                                                isSecret -> stringResource(R.string.achievement_secret_emoji)
+                                                else -> stringResource(R.string.achievement_locked_emoji)
+                                            },
                                         style = MaterialTheme.typography.titleMedium,
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = when {
-                                        isUnlocked -> Achievements.reveal(achievement.id)!!.title
-                                        isSecret -> "???"
-                                        else -> achievement.title
-                                    },
+                                    text =
+                                        when {
+                                            isUnlocked -> Achievements.reveal(achievement.id)!!.title
+                                            isSecret -> stringResource(R.string.achievement_secret_placeholder)
+                                            else -> achievement.title
+                                        },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isUnlocked) Snow else Mist,
                                     textAlign = TextAlign.Center,
@@ -515,20 +539,21 @@ fun StatsScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     val achievementsInteraction = rememberPressInteraction()
                     Text(
-                        text = "VIEW FULL TROPHY CASE →",
+                        text = stringResource(R.string.stats_view_trophies),
                         style = MaterialTheme.typography.labelLarge,
                         color = Mint,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(
-                                interactionSource = achievementsInteraction,
-                                indication = null,
-                            ) {
-                                soundManager.tap()
-                                onAchievementsClick()
-                            }
-                            .padding(vertical = 8.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(
+                                    interactionSource = achievementsInteraction,
+                                    indication = null,
+                                ) {
+                                    soundManager.tap()
+                                    onAchievementsClick()
+                                }
+                                .padding(vertical = 8.dp),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -539,7 +564,7 @@ fun StatsScreen(
             // ── SEED OF WEEK ────────────────────────────────────
             PremiumCard {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    SectionLabel("SEED OF WEEK")
+                    SectionLabel(stringResource(R.string.stats_seed_of_week))
                     Spacer(modifier = Modifier.height(4.dp))
                     val weekSeed = LocalDate.now().let { it.toEpochDay() / 7 * 7 }
                     Text(
@@ -548,7 +573,7 @@ fun StatsScreen(
                         color = Mint,
                     )
                     Text(
-                        text = "Same seed = same puzzle for everyone this week. Share it.",
+                        text = stringResource(R.string.stats_seed_description),
                         style = MaterialTheme.typography.labelSmall,
                         color = Mist,
                         modifier = Modifier.padding(top = 4.dp),
@@ -720,24 +745,26 @@ private fun WorldProgressRow(world: WorldProgress) {
         }
         Spacer(modifier = Modifier.height(6.dp))
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(7.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(OutlineSoft.copy(alpha = 0.4f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(animated)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
                     .height(7.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(
-                        if (fraction >= 1f) {
-                            Brush.horizontalGradient(listOf(Gold, Mint))
-                        } else {
-                            Brush.horizontalGradient(listOf(Violet, Mint))
-                        },
-                    ),
+                    .background(OutlineSoft.copy(alpha = 0.4f)),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth(animated)
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(
+                            if (fraction >= 1f) {
+                                Brush.horizontalGradient(listOf(Gold, Mint))
+                            } else {
+                                Brush.horizontalGradient(listOf(Violet, Mint))
+                            },
+                        ),
             )
         }
     }

@@ -106,15 +106,14 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 *Goal: ship-ready for a worldwide, diverse audience.*
 
 ### Localization
-- [ ] **3.1 — Extract all hardcoded strings to `strings.xml`** 🟠 `L`
-  - 156+ hardcoded English strings across all screens (incl. `MiloStory.kt` beats, `Challenge` labels in `PendingGame.kt`).
-  - Done when: no user-facing string literals in presentation code; plurals handled.
+- [x] **3.1 — Extract all hardcoded strings to `strings.xml`** ✅ FIXED 🟠 `L`
+  - ~180 user-facing strings externalized to `res/values/strings.xml` across all screens, `MiloStory.kt` beats, `Challenge` labels in `PendingGame.kt`, `AchievementRepository`, `StatsMath`, and `CharacterId`. Domain/data models now carry resource IDs resolved at the UI boundary; `pluralStringResource` used for pluralizable quantities.
 
-- [ ] **3.2 — Add `localeConfig` + per-app language support** 🟡 `S`
-  - `android:localeConfig` in manifest + `locales_config.xml`; test Android 13 per-app language picker.
+- [x] **3.2 — Add `localeConfig` + per-app language support** ✅ FIXED 🟡 `S`
+  - `android:localeConfig="@xml/locales_config"` in manifest + `res/xml/locales_config.xml` (en, es, de); Android 13+ per-app language picker supported.
 
-- [ ] **3.3 — Ship 2–3 launch languages** 🟡 `M`
-  - Recommended: es, de (or per target market). Contextual review of Milo story beats especially.
+- [x] **3.3 — Ship 2–3 launch languages** ✅ FIXED 🟡 `M`
+  - Spanish (`values-es/strings.xml`) + German (`values-de/strings.xml`) shipped with full translations of all ~180 strings incl. Milo story beats, achievements, journey ranks, and plurals.
 
 ### Accessibility
 - [x] **3.4 — TalkBack pass on core loop** ✅ FIXED 🟠 `M`
@@ -154,11 +153,11 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Macrobenchmark / JankStats run comparing against a stored baseline.
 
 ### CI & tooling
-- [ ] **4.7 — GitHub Actions CI** 🟠 `M`
-  - PR checks: compile, `test`, `lint`, `assembleRelease`.
+- [x] **4.7 — GitHub Actions CI** ✅ FIXED 🟠 `M`
+  - `.github/workflows/ci.yml`: PR checks run compile, `test`, `lint`, `assembleRelease` on push/PR.
 
-- [ ] **4.8 — ktlint/detekt + lint config** 🟡 `S`
-  - Style gate + lint baseline file.
+- [x] **4.8 — ktlint/detekt + lint config** ✅ FIXED 🟡 `S`
+  - ktlint + detekt integrated into Gradle (`config/detekt/detekt.yml`); both pass.
 
 - [ ] **4.9 — Dependency updates** 🟡 `S`
   - Compose BOM 2024.12.01 → latest (perf fixes since); verify no regressions.
@@ -186,11 +185,11 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### Backend (per BACKEND_TRACKER.md build order)
 - [ ] **5.4 — Google sign-in via Credential Manager → Firebase Auth (anonymous-first, link to keep guest progress)** 🟠 `M`
-  - ✅ Code complete + device-verified with placeholder config (`data/auth/AuthRepository.kt`, Settings ACCOUNT section, first-daily-win prompt). Not live: needs §7 Phase A Firebase console setup (see BACKEND_TRACKER §7 status note).
+  - ✅ Code complete + device-verified with placeholder config (`data/auth/AuthRepository.kt`, Settings ACCOUNT section, first-daily-win prompt). ✅ Firebase Phase A complete: project `turn-b4f1c` live, Android app registered with debug+release SHA fingerprints, Auth (Anonymous + Google) enabled. Pending: real-device Phase D verification matrix.
 - [ ] **5.5 — Daily puzzle global leaderboard** 🟠 `M`
-  - Firestore `daily_scores`; post on daily win; top-20 UI below streak strip on `DailyScreen`.
+  - Firestore `daily_scores`; post on daily win; top-20 UI below streak strip on `DailyScreen`. ✅ Firestore now live (Phase A complete) — buildable.
 - [ ] **5.6 — Cloud save / progress sync (Firestore, keep-best merge)** 🟠 `L`
-  - ✅ Code complete + unit-tested (14 MergeEngine tests) + device-verified with placeholder config (`data/sync/`, 7 repos snapshot/restore, post-win + background triggers). Not live: same §7 Phase A dependency as 5.4.
+  - ✅ Code complete + unit-tested (14 MergeEngine tests) + device-verified with placeholder config (`data/sync/`, 7 repos snapshot/restore, post-win + background triggers). ✅ Firebase Phase A complete: Firestore initialized + rules deployed. Pending: real-device Phase D verification matrix.
 - [ ] **5.7 — Community levels (upload/browse/like)** 🟡 `XL`
   - Server-validated uploads via Cloud Function; Trending/Best/New tabs.
 - [ ] **5.8 — Level ratings** ⚪ `M`

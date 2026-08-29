@@ -5,10 +5,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,9 +40,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
@@ -52,16 +51,15 @@ import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.character.drawCharacterPortrait
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.Cyan
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.launch
 
@@ -75,9 +73,7 @@ private val miloPupil = Color(0xFF141830)
  * character is mechanically identical in gameplay (cosmetics only).
  */
 @Composable
-fun CharactersScreen(
-    onBackClick: () -> Unit,
-) {
+fun CharactersScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val soundManager = context.turnApp.soundManager
     val haptics = remember { HapticsManager(context) }
@@ -88,9 +84,10 @@ fun CharactersScreen(
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -102,28 +99,30 @@ fun CharactersScreen(
                     shape = CircleShape,
                     color = NightElevated.copy(alpha = 0.85f),
                     shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .pressScale(backInteraction),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .pressScale(backInteraction),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.cd_back),
                         tint = Snow,
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .clickable(
-                                interactionSource = backInteraction,
-                                indication = null,
-                            ) {
-                                soundManager.back()
-                                onBackClick()
-                            },
+                        modifier =
+                            Modifier
+                                .padding(12.dp)
+                                .clickable(
+                                    interactionSource = backInteraction,
+                                    indication = null,
+                                ) {
+                                    soundManager.back()
+                                    onBackClick()
+                                },
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "CHARACTERS",
+                    text = stringResource(R.string.characters_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = Snow,
                 )
@@ -149,7 +148,7 @@ fun CharactersScreen(
                 color = Snow,
             )
             Text(
-                text = "EQUIPPED",
+                text = stringResource(R.string.characters_equipped),
                 style = MaterialTheme.typography.labelMedium,
                 color = Mint,
             )
@@ -157,7 +156,7 @@ fun CharactersScreen(
             Spacer(modifier = Modifier.height(22.dp))
 
             Text(
-                text = "YOUR COLLECTION",
+                text = stringResource(R.string.characters_collection),
                 style = MaterialTheme.typography.labelLarge,
                 color = Mist,
             )
@@ -195,7 +194,7 @@ fun CharactersScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Every character plays exactly the same.\nPick who travels with you.",
+                text = stringResource(R.string.characters_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = Mist,
                 textAlign = TextAlign.Center,
@@ -213,29 +212,33 @@ private fun CollectionCard(
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
-    val border = when {
-        equipped -> Mint.copy(alpha = 0.7f)
-        owned -> OutlineSoft
-        else -> OutlineSoft.copy(alpha = 0.5f)
-    }
+    val border =
+        when {
+            equipped -> Mint.copy(alpha = 0.7f)
+            owned -> OutlineSoft
+            else -> OutlineSoft.copy(alpha = 0.5f)
+        }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .pressScale(interaction, pressedScale = 0.96f)
-            .clickable(interactionSource = interaction, indication = null, enabled = owned, onClick = onClick),
+        modifier =
+            modifier
+                .pressScale(interaction, pressedScale = 0.96f)
+                .clickable(interactionSource = interaction, indication = null, enabled = owned, onClick = onClick),
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = NightElevated.copy(alpha = if (owned) 0.9f else 0.5f),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.5.dp, border, RoundedCornerShape(20.dp)),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.5.dp, border, RoundedCornerShape(20.dp)),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 14.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp),
             ) {
                 CharacterPortrait(
                     character = character,
@@ -246,24 +249,26 @@ private fun CollectionCard(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = if (owned) character.displayName else "?",
+            text = if (owned) character.displayName else stringResource(R.string.characters_locked_name),
             style = MaterialTheme.typography.labelLarge,
             color = if (owned) Snow else Mist.copy(alpha = 0.6f),
         )
-        val status = when {
-            equipped -> "EQUIPPED"
-            character == CharacterId.CLASSIC_BALL -> "FREE"
-            owned -> "TAP TO EQUIP"
-            else -> "???"
-        }
+        val status =
+            when {
+                equipped -> stringResource(R.string.characters_equipped)
+                character == CharacterId.CLASSIC_BALL -> stringResource(R.string.characters_status_free)
+                owned -> stringResource(R.string.characters_status_tap_to_equip)
+                else -> stringResource(R.string.characters_status_locked)
+            }
         Text(
             text = status,
             style = MaterialTheme.typography.labelSmall,
-            color = when {
-                equipped -> Mint
-                owned -> Mist
-                else -> Mist.copy(alpha = 0.5f)
-            },
+            color =
+                when {
+                    equipped -> Mint
+                    owned -> Mist
+                    else -> Mist.copy(alpha = 0.5f)
+                },
         )
     }
 }
@@ -282,23 +287,27 @@ fun CharacterPortrait(
 ) {
     val reducedMotion = LocalReducedMotion.current
     val transition = rememberAmbientTransition(enabled = animate && !reducedMotion, label = "portrait")
-    val cycleState = transition?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4500, easing = androidx.compose.animation.core.LinearEasing),
-        ),
-        label = "cycle",
-    )
-    val swayState = transition?.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "sway",
-    )
+    val cycleState =
+        transition?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = 4500, easing = androidx.compose.animation.core.LinearEasing),
+                ),
+            label = "cycle",
+        )
+    val swayState =
+        transition?.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = 2600),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            label = "sway",
+        )
 
     Canvas(modifier = modifier) {
         // Rest at cycle=0.5: outside the blink window (a frozen Milo must
@@ -325,15 +334,16 @@ fun CharacterPortrait(
                     size = Size(r * 1.9f, r * 0.7f),
                 )
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        *arrayOf(
-                            0.0f to Coral.lighten(1.35f),
-                            0.55f to Coral,
-                            1.0f to Coral.darken(0.62f),
+                    brush =
+                        Brush.radialGradient(
+                            *arrayOf(
+                                0.0f to Coral.lighten(1.35f),
+                                0.55f to Coral,
+                                1.0f to Coral.darken(0.62f),
+                            ),
+                            center = Offset(cx - r * 0.35f, cy - r * 0.4f),
+                            radius = r * 1.6f,
                         ),
-                        center = Offset(cx - r * 0.35f, cy - r * 0.4f),
-                        radius = r * 1.6f,
-                    ),
                     radius = r,
                     center = Offset(cx, cy),
                 )
@@ -357,29 +367,32 @@ fun CharacterPortrait(
                 // Ribbon hanging down, swaying.
                 val ribbonBase = Offset(cx, cy - r * 0.85f)
                 val ribbonEnd = Offset(cx + lookX * 1.2f, ribbonBase.y - r * 1.05f)
-                val ribbonMid = Offset(
-                    (ribbonBase.x + ribbonEnd.x) / 2 + sway * r * 0.22f,
-                    (ribbonBase.y + ribbonEnd.y) / 2,
-                )
+                val ribbonMid =
+                    Offset(
+                        (ribbonBase.x + ribbonEnd.x) / 2 + sway * r * 0.22f,
+                        (ribbonBase.y + ribbonEnd.y) / 2,
+                    )
                 drawPath(
-                    path = Path().apply {
-                        moveTo(ribbonBase.x, ribbonBase.y)
-                        quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
-                    },
+                    path =
+                        Path().apply {
+                            moveTo(ribbonBase.x, ribbonBase.y)
+                            quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
+                        },
                     color = Coral.darken(0.72f),
                     style = Stroke(width = r * 0.16f, cap = StrokeCap.Round),
                 )
                 // Asymmetric soft body.
                 drawOval(
-                    brush = Brush.radialGradient(
-                        *arrayOf(
-                            0.0f to Coral.lighten(1.32f),
-                            0.55f to Coral,
-                            1.0f to Coral.darken(0.60f),
+                    brush =
+                        Brush.radialGradient(
+                            *arrayOf(
+                                0.0f to Coral.lighten(1.32f),
+                                0.55f to Coral,
+                                1.0f to Coral.darken(0.60f),
+                            ),
+                            center = Offset(cx - r * 0.3f, cy - r * 0.42f),
+                            radius = r * 1.7f,
                         ),
-                        center = Offset(cx - r * 0.3f, cy - r * 0.42f),
-                        radius = r * 1.7f,
-                    ),
                     topLeft = Offset(cx - r * 1.06f, cy - r * 0.94f),
                     size = Size(r * 2.12f, r * 1.94f),
                 )
@@ -417,23 +430,25 @@ fun CharacterPortrait(
             // The extended roster (task: 12 new characters) renders through
             // the shared creature renderer — the collection looks exactly
             // like the in-game companions, each with its own idle life.
-            else -> drawCharacterPortrait(
-                id = character,
-                cx = cx,
-                cy = cy,
-                r = r,
-                cycle = cycle,
-                sway = sway,
-            )
+            else ->
+                drawCharacterPortrait(
+                    id = character,
+                    cx = cx,
+                    cy = cy,
+                    r = r,
+                    cycle = cycle,
+                    sway = sway,
+                )
         }
     }
 }
 
-private fun Color.lighten(factor: Float): Color = Color(
-    red = (red * factor).coerceAtMost(1f),
-    green = (green * factor).coerceAtMost(1f),
-    blue = (blue * factor).coerceAtMost(1f),
-    alpha = alpha,
-)
+private fun Color.lighten(factor: Float): Color =
+    Color(
+        red = (red * factor).coerceAtMost(1f),
+        green = (green * factor).coerceAtMost(1f),
+        blue = (blue * factor).coerceAtMost(1f),
+        alpha = alpha,
+    )
 
 private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)

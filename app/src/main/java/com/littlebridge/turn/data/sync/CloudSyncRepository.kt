@@ -25,10 +25,14 @@ import kotlinx.coroutines.tasks.await
 /** Cloud-sync state surfaced in Settings (BACKEND_TRACKER §7 C.4). */
 sealed interface SyncStatus {
     data object Idle : SyncStatus
+
     data object Syncing : SyncStatus
+
     data class Synced(val atEpochMs: Long) : SyncStatus
+
     /** No usable session / backend not configured — sync is a no-op. */
     data object Offline : SyncStatus
+
     data class Error(val message: String) : SyncStatus
 }
 
@@ -95,16 +99,25 @@ class CloudSyncRepository(
      */
     fun syncAfterWin() {
         postWinJob?.cancel()
-        postWinJob = scope.launch {
-            delay(POST_WIN_DEBOUNCE_MS)
-            pushAllStores()
-        }
+        postWinJob =
+            scope.launch {
+                delay(POST_WIN_DEBOUNCE_MS)
+                pushAllStores()
+            }
     }
 
     /** Manual "Restore from cloud" (Settings ACCOUNT) and post-link restore. */
     suspend fun restoreFromCloud(thenPush: Boolean = false) {
-        val db = firestore ?: run { _status.value = SyncStatus.Offline; return }
-        val uid = authRepository.currentUid() ?: run { _status.value = SyncStatus.Offline; return }
+        val db =
+            firestore ?: run {
+                _status.value = SyncStatus.Offline
+                return
+            }
+        val uid =
+            authRepository.currentUid() ?: run {
+                _status.value = SyncStatus.Offline
+                return
+            }
         _status.value = SyncStatus.Syncing
         runCatching {
             for (store in MergeEngine.SYNCED_STORES) {
@@ -123,8 +136,16 @@ class CloudSyncRepository(
     }
 
     private suspend fun pushAllStores() {
-        val db = firestore ?: run { _status.value = SyncStatus.Offline; return }
-        val uid = authRepository.currentUid() ?: run { _status.value = SyncStatus.Offline; return }
+        val db =
+            firestore ?: run {
+                _status.value = SyncStatus.Offline
+                return
+            }
+        val uid =
+            authRepository.currentUid() ?: run {
+                _status.value = SyncStatus.Offline
+                return
+            }
         _status.value = SyncStatus.Syncing
         runCatching {
             for (store in MergeEngine.SYNCED_STORES) {
@@ -139,18 +160,22 @@ class CloudSyncRepository(
         }
     }
 
-    private suspend fun snapshotOf(store: String): Map<String, SyncEntry> = when (store) {
-        MergeEngine.STORE_PROGRESS -> progressRepo.syncSnapshot()
-        MergeEngine.STORE_STATS -> statsRepo.syncSnapshot()
-        MergeEngine.STORE_DAILY -> dailyRepo.syncSnapshot()
-        MergeEngine.STORE_ACHIEVEMENTS -> achievementsRepo.syncSnapshot()
-        MergeEngine.STORE_SETTINGS -> settingsRepo.syncSnapshot()
-        MergeEngine.STORE_SECRETS -> secretsRepo.syncSnapshot()
-        MergeEngine.STORE_ENDLESS -> endlessRepo.syncSnapshot()
-        else -> emptyMap()
-    }
+    private suspend fun snapshotOf(store: String): Map<String, SyncEntry> =
+        when (store) {
+            MergeEngine.STORE_PROGRESS -> progressRepo.syncSnapshot()
+            MergeEngine.STORE_STATS -> statsRepo.syncSnapshot()
+            MergeEngine.STORE_DAILY -> dailyRepo.syncSnapshot()
+            MergeEngine.STORE_ACHIEVEMENTS -> achievementsRepo.syncSnapshot()
+            MergeEngine.STORE_SETTINGS -> settingsRepo.syncSnapshot()
+            MergeEngine.STORE_SECRETS -> secretsRepo.syncSnapshot()
+            MergeEngine.STORE_ENDLESS -> endlessRepo.syncSnapshot()
+            else -> emptyMap()
+        }
 
-    private suspend fun applyOf(store: String, entries: Map<String, SyncEntry>) = when (store) {
+    private suspend fun applyOf(
+        store: String,
+        entries: Map<String, SyncEntry>,
+    ) = when (store) {
         MergeEngine.STORE_PROGRESS -> progressRepo.applySyncEntries(entries)
         MergeEngine.STORE_STATS -> statsRepo.applySyncEntries(entries)
         MergeEngine.STORE_DAILY -> dailyRepo.applySyncEntries(entries)
@@ -178,8 +203,9 @@ class CloudSyncRepository(
         uid: String,
         store: String,
     ): Map<String, SyncEntry> {
-        val doc = db.collection(USERS).document(uid)
-            .collection(STORES).document(store).get().await()
+        val doc =
+            db.collection(USERS).document(uid)
+                .collection(STORES).document(store).get().await()
         val data = doc.data ?: return emptyMap()
         return data.mapNotNull { (name, raw) ->
             (raw as? Map<*, *>)?.let { m ->
@@ -191,12 +217,13 @@ class CloudSyncRepository(
     }
 
     /** Firestore stores Int as Long, Float as Double, Set as List. */
-    private fun firestoreSafe(v: Any): Any = when (v) {
-        is Int -> v.toLong()
-        is Float -> v.toDouble()
-        is Set<*> -> v.toList()
-        else -> v
-    }
+    private fun firestoreSafe(v: Any): Any =
+        when (v) {
+            is Int -> v.toLong()
+            is Float -> v.toDouble()
+            is Set<*> -> v.toList()
+            else -> v
+        }
 
     private companion object {
         const val USERS = "users"

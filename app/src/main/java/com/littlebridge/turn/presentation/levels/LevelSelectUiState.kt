@@ -24,8 +24,7 @@ data class MapUiState(
     val campaignProgress: Float
         get() = if (totalLevels <= 0) 0f else completedLevels.toFloat() / totalLevels
 
-    fun nodeState(levelId: String): MapNodeState =
-        nodeStates[levelId] ?: MapNodeState()
+    fun nodeState(levelId: String): MapNodeState = nodeStates[levelId] ?: MapNodeState()
 }
 
 /** Per-level map status. */
