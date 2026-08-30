@@ -77,11 +77,13 @@ class MonetizationManager(context: Context) {
         // Load cached entitlement for fast UI render
         entitlementManager.loadCachedEntitlement()
 
-        // Fetch remote config
-        config.fetchAndActivate()
+        // Fetch remote config (best-effort)
+        runCatching { config.fetchAndActivate() }
 
-        // Connect billing client and validate
-        val connected = _billingManager.connect()
+        // Connect billing client and validate (with timeout — don't block forever)
+        val connected = kotlinx.coroutines.withTimeoutOrNull(5000L) {
+            _billingManager.connect()
+        } ?: false
         if (connected) {
             entitlementManager.validateEntitlement()
         } else {

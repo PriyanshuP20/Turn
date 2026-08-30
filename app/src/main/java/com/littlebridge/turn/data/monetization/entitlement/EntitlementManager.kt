@@ -8,6 +8,7 @@ import com.littlebridge.turn.data.monetization.billing.BillingProducts
 import com.littlebridge.turn.data.monetization.billing.BillingResultHandler
 import com.littlebridge.turn.data.monetization.billing.ProductType
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -153,11 +154,10 @@ class EntitlementManager(
 
     /** Load cached entitlement for fast UI render on launch. */
     suspend fun loadCachedEntitlement() {
-        // Read from DataStore flow — just get the first value
-        repository.cachedEntitlementType.collect { type ->
-            _entitlementType.value = type
-            _state.value = if (type == EntitlementType.NONE) PremiumState.FREE else PremiumState.PREMIUM
-            return@collect
-        }
+        // Read first value from DataStore flow then stop
+        val type = repository.cachedEntitlementType.first()
+        _entitlementType.value = type
+        _state.value = if (type == EntitlementType.NONE) PremiumState.FREE else PremiumState.PREMIUM
+        Log.d(TAG, "Cached entitlement loaded: $type")
     }
 }
