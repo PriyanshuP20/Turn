@@ -15,6 +15,7 @@ import com.littlebridge.turn.presentation.endless.EndlessScreen
 import com.littlebridge.turn.presentation.game.GameScreen
 import com.littlebridge.turn.presentation.home.HomeScreen
 import com.littlebridge.turn.presentation.levels.LevelSelectScreen
+import com.littlebridge.turn.presentation.monetization.PremiumScreenContainer
 import com.littlebridge.turn.presentation.settings.SettingsScreen
 import com.littlebridge.turn.presentation.stats.StatsScreen
 
@@ -30,6 +31,7 @@ object Routes {
     const val CUSTOM = "custom"
     const val EDITOR = "editor"
     const val CHARACTERS = "characters"
+    const val PREMIUM = "premium"
 
     fun game(levelId: String) = "game/$levelId"
 }
@@ -66,6 +68,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 onCharactersClick = {
                     navController.navigate(Routes.CHARACTERS)
                 },
+                onPremiumClick = {
+                    navController.navigate(Routes.PREMIUM)
+                },
             )
         }
 
@@ -99,6 +104,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onSettingsClick = {
                     navController.navigate(Routes.SETTINGS)
+                },
+                onPremiumClick = {
+                    navController.navigate(Routes.PREMIUM)
                 },
             )
         }
@@ -186,6 +194,14 @@ fun TurnNavGraph(navController: NavHostController) {
         composable(Routes.CHARACTERS) {
             CharactersScreen(
                 onBackClick = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(Routes.PREMIUM) {
+            PremiumScreenContainer(
+                onDismiss = {
                     navController.popBackStack()
                 },
             )

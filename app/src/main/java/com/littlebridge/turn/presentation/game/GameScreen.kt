@@ -128,6 +128,7 @@ fun GameScreen(
     onBackClick: () -> Unit,
     onNextLevel: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onPremiumClick: () -> Unit = {},
     viewModel: GameViewModel =
         viewModel(
             factory =
@@ -189,6 +190,7 @@ fun GameScreen(
     var awaitingSettle by remember { mutableStateOf(false) }
     var adInProgress by remember { mutableStateOf(false) }
     var lastMoveSeen by remember { mutableStateOf(-1) }
+    var showPaywall by remember { mutableStateOf<String?>(null) } // trigger: "undo_limit", "hint_locked"
     val reducedMotion = LocalReducedMotion.current
 
     // Back during a settle/animation is consumed so the screen never tears
@@ -470,6 +472,18 @@ fun GameScreen(
         )
     }
 
+    // Premium paywall (undo limit, hint locked)
+    showPaywall?.let { trigger ->
+        com.littlebridge.turn.presentation.monetization.Paywall(
+            trigger = trigger,
+            onUpgrade = {
+                showPaywall = null
+                onPremiumClick()
+            },
+            onDismiss = { showPaywall = null },
+        )
+    }
+
     LaunchedEffect(state.status) {
         if (state.status == GameStatus.FAILED) {
             analytics.log(
@@ -671,16 +685,18 @@ fun GameScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             HintButton(
-                                enabled = state.status == GameStatus.PLAYING &&
-                                    (state.hintLevel < 1 ||
-                                        isPremium == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM),
+                                enabled = state.status == GameStatus.PLAYING,
                                 onClick = {
-                                    soundManager.tap()
-                                    analytics.log(
-                                        AnalyticsEvents.HINT_USED,
-                                        mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel),
-                                    )
-                                    viewModel.onHint()
+                                    if (state.hintLevel >= 1 && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
+                                        showPaywall = "hint_locked"
+                                    } else {
+                                        soundManager.tap()
+                                        analytics.log(
+                                            AnalyticsEvents.HINT_USED,
+                                            mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel),
+                                        )
+                                        viewModel.onHint()
+                                    }
                                 },
                             )
                             CircleIconButton(
@@ -1268,20 +1284,27 @@ fun GameScreen(
                                     enabled =
                                         state.isUndoAvailable &&
                                             state.status == GameStatus.PLAYING &&
-                                            challenge != Challenge.NO_UNDO &&
-                                            (!state.usedUndo || isPremium == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM),
+                                            challenge != Challenge.NO_UNDO,
                                     // Hold to rewind through history (doc: "Time-Rewind").
                                     holdRepeat = {
                                         if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
-                                            soundManager.undo()
-                                            viewModel.onAction(GameAction.Undo)
+                                            if (state.usedUndo && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
+                                                showPaywall = "undo_limit"
+                                            } else {
+                                                soundManager.undo()
+                                                viewModel.onAction(GameAction.Undo)
+                                            }
                                         }
                                     },
                                     onClick = {
-                                        awaitingSettle = false
-                                        pendingTurn = null
-                                        soundManager.undo()
-                                        viewModel.onAction(GameAction.Undo)
+                                        if (state.usedUndo && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
+                                            showPaywall = "undo_limit"
+                                        } else {
+                                            awaitingSettle = false
+                                            pendingTurn = null
+                                            soundManager.undo()
+                                            viewModel.onAction(GameAction.Undo)
+                                        }
                                     },
                                 )
 

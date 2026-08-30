@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,8 +51,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
@@ -64,9 +67,13 @@ import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.ui.theme.GameMotion
+import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
+import com.littlebridge.turn.ui.theme.Mist
+import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.TurnBackground
+import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -95,6 +102,7 @@ fun HomeScreen(
     onEndlessClick: () -> Unit = {},
     onCreateClick: () -> Unit = {},
     onCharactersClick: () -> Unit = {},
+    onPremiumClick: () -> Unit = {},
     viewModel: HomeViewModel =
         viewModel(
             factory =
@@ -342,6 +350,19 @@ fun HomeScreen(
             if (adsManager.canShow(AdPlacement.HOME_BOTTOM)) {
                 AdsBanner(placement = AdPlacement.HOME_BOTTOM)
             }
+
+            // Go Premium button — only for free users
+            val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+            val entitlementType by monetizationManager.entitlementType.collectAsStateWithLifecycle(
+                initialValue = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+            )
+            if (entitlementType == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE) {
+                Spacer(modifier = Modifier.height(12.dp))
+                PremiumPillButton(onClick = {
+                    soundManager.tap()
+                    onPremiumClick()
+                })
+            }
         }
     }
 
@@ -349,6 +370,37 @@ fun HomeScreen(
         secretToast?.let { message ->
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
             secretToast = null
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PREMIUM PILL BUTTON
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun PremiumPillButton(onClick: () -> Unit) {
+    val interaction = rememberPressInteraction()
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Gold.copy(alpha = 0.12f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.4f)),
+        modifier = Modifier
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(text = "✨", fontSize = 16.sp)
+            Text(
+                text = "Go Premium",
+                style = MaterialTheme.typography.labelLarge,
+                color = Gold,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
