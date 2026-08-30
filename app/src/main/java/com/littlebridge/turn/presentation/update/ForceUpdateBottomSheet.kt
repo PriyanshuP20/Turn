@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,12 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,78 +46,78 @@ import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.Violet
 
 /**
- * Force update bottom sheet (PRD §6, §7, §31 + UI Enhancement Review).
+ * Force update overlay (PRD §6, §7, §31 + UI Enhancement Review).
+ *
+ * This is NOT a ModalBottomSheet — it is a full-screen Box overlay with a
+ * bottom-aligned card. This guarantees the user cannot dismiss it by:
+ *   - Swiping down (no sheet to swipe)
+ *   - Tapping outside (the scrim consumes all touches)
+ *   - Pressing back (BackHandler swallows it)
+ *   - Navigation (the overlay covers all app content)
  *
  * States:
- *   - IDLE: Initial force update prompt with icon, title, description, version info, Update Now
- *   - LOADING: "Opening Update..." with spinner, no repeated taps
- *   - ERROR: "Couldn't start update" with Try Again button
- *   - RETURNED: "Your app hasn't been updated yet" with Update Again button
- *
- * The sheet is non-dismissible in all states.
+ *   - IDLE: Initial force update prompt
+ *   - LOADING: "Opening Update..." with spinner
+ *   - ERROR: "Couldn't start update" with Try Again
+ *   - RETURNED: "Your app hasn't been updated yet" with Update Again
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForceUpdateBottomSheet(
     currentVersionName: String,
     updateAttempted: Boolean,
     onUpdateClick: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Intercept back button — swallow it completely (PRD §7)
+    BackHandler(enabled = true) { /* No-op: cannot dismiss */ }
 
-    // Intercept back button (PRD §7)
-    BackHandler(enabled = true) { /* Swallow back press */ }
+    var sheetState by remember { mutableStateOf(ForceSheetState.IDLE) }
 
-    ModalBottomSheet(
-        onDismissRequest = { /* No-op: cannot be dismissed */ },
-        sheetState = sheetState,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(OutlineSoft),
-            )
-        },
-        scrimColor = Color.Black.copy(alpha = 0.85f),
-        containerColor = Color(0xFF1A1B2E),
+    // Full-screen overlay — blocks all interaction with the app beneath
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.85f)),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        var sheetState2 by remember { mutableStateOf(ForceSheetState.IDLE) }
-
-        AnimatedContent(
-            targetState = sheetState2,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "force_update_state",
-        ) { state ->
-            when (state) {
-                ForceSheetState.IDLE -> {
-                    if (updateAttempted) {
-                        ReturnedContent(
-                            currentVersionName = currentVersionName,
-                            onUpdateClick = {
-                                sheetState2 = ForceSheetState.LOADING
-                                onUpdateClick()
-                            },
-                        )
-                    } else {
-                        IdleContent(
-                            currentVersionName = currentVersionName,
-                            onUpdateClick = {
-                                sheetState2 = ForceSheetState.LOADING
-                                onUpdateClick()
-                            },
-                        )
+        // Bottom card (looks like a bottom sheet but is not dismissible)
+        Surface(
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = Color(0xFF1A1B2E),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AnimatedContent(
+                targetState = sheetState,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "force_update_state",
+            ) { state ->
+                when (state) {
+                    ForceSheetState.IDLE -> {
+                        if (updateAttempted) {
+                            ReturnedContent(
+                                currentVersionName = currentVersionName,
+                                onUpdateClick = {
+                                    sheetState = ForceSheetState.LOADING
+                                    onUpdateClick()
+                                },
+                            )
+                        } else {
+                            IdleContent(
+                                currentVersionName = currentVersionName,
+                                onUpdateClick = {
+                                    sheetState = ForceSheetState.LOADING
+                                    onUpdateClick()
+                                },
+                            )
+                        }
                     }
+                    ForceSheetState.LOADING -> LoadingContent()
+                    ForceSheetState.ERROR -> ErrorContent(
+                        onTryAgain = {
+                            sheetState = ForceSheetState.LOADING
+                            onUpdateClick()
+                        },
+                    )
                 }
-                ForceSheetState.LOADING -> LoadingContent()
-                ForceSheetState.ERROR -> ErrorContent(
-                    onTryAgain = {
-                        sheetState2 = ForceSheetState.LOADING
-                        onUpdateClick()
-                    },
-                )
             }
         }
     }
