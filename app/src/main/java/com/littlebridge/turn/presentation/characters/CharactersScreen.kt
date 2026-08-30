@@ -98,6 +98,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
 
     // Toast message state
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    var adInProgress by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -230,17 +231,25 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                                 }
                             },
                             onWatchAd = {
+                                if (adInProgress) return@CollectionCard
+                                adInProgress = true
                                 soundManager.tap()
                                 scope.launch {
-                                    adsManager.showRewarded(
-                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.CHARACTER_UNLOCK,
-                                        onReward = {
-                                            scope.launch {
-                                                settingsRepository.unlockCharacterAd(character.name, 3)
-                                                toastMessage = "${character.displayName} unlocked for 3 hours!"
-                                            }
-                                        },
-                                    )
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.CHARACTER_UNLOCK,
+                                            onReward = {
+                                                scope.launch {
+                                                    settingsRepository.unlockCharacterAd(character.name, 3)
+                                                    toastMessage = "${character.displayName} unlocked for 3 hours!"
+                                                }
+                                            },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
                                 }
                             },
                         )

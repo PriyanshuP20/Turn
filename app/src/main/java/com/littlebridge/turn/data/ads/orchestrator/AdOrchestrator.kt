@@ -13,6 +13,8 @@ import com.littlebridge.turn.data.ads.core.adType
 import com.littlebridge.turn.data.ads.preload.AdPreloader
 import com.littlebridge.turn.data.ads.registry.AdProviderRegistry
 import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
  * Ad orchestrator / waterfall (PRD §5 / B.3).
@@ -157,38 +159,55 @@ class AdOrchestrator(
                 }
             }
 
-            // Show the ad from this provider
-            var showFailed = false
-            provider.showAd(
-                adObject = adObject,
-                onShown = {
-                    analytics.logShown(placement, provider.providerId)
-                    onShown()
-                },
-                onDismissed = {
-                    analytics.logDismissed(placement, provider.providerId)
-                    onDismissed()
-                },
-                onReward = {
-                    analytics.logRewardCompleted(placement, provider.providerId)
-                    onReward()
-                },
-                onFailed = { reason ->
-                    showFailed = true
-                    analytics.logShowFailed(placement, provider.providerId, reason)
-                },
-            )
+            // Show the ad from this provider — wait for show/dismiss/fail callback
+            val showResult = suspendCancellableCoroutine<ShowOutcome> { cont ->
+                var callbackFired = false
+                provider.showAd(
+                    adObject = adObject,
+                    onShown = {
+                        analytics.logShown(placement, provider.providerId)
+                        onShown()
+                        // Don't resume here — wait for dismiss/fail to know the ad finished
+                    },
+                    onDismissed = {
+                        analytics.logDismissed(placement, provider.providerId)
+                        onDismissed()
+                        if (cont.isActive && !callbackFired) {
+                            callbackFired = true
+                            cont.resume(ShowOutcome.DISMISSED)
+                        }
+                    },
+                    onReward = {
+                        analytics.logRewardCompleted(placement, provider.providerId)
+                        onReward()
+                    },
+                    onFailed = { reason ->
+                        analytics.logShowFailed(placement, provider.providerId, reason)
+                        if (cont.isActive && !callbackFired) {
+                            callbackFired = true
+                            cont.resume(ShowOutcome.FAILED(reason))
+                        }
+                    },
+                )
+            }
 
-            return if (showFailed) {
-                // Show failed — try next provider
-                continue
-            } else {
-                AdResult.Shown
+            when (showResult) {
+                ShowOutcome.DISMISSED -> return AdResult.Shown
+                is ShowOutcome.FAILED -> {
+                    // Show failed — try next provider
+                    continue
+                }
             }
         }
 
         // All providers failed
         onFailed(AdFailureReason.NO_FILL)
         return AdResult.NotAvailable
+    }
+
+    /** Internal show outcome for suspendCancellableCoroutine. */
+    private sealed class ShowOutcome {
+        data object DISMISSED : ShowOutcome()
+        data class FAILED(val reason: AdFailureReason) : ShowOutcome()
     }
 }

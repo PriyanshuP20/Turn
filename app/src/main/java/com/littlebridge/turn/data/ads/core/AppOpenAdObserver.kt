@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 class AppOpenAdObserver(
     private val context: Context,
 ) : DefaultLifecycleObserver {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lastShowTime = 0L
     private var hasShownOnColdStart = false
 

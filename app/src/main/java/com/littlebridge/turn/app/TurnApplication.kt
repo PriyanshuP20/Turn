@@ -81,9 +81,11 @@ class TurnApplication : Application() {
     // Ads infrastructure (ADS_SPEC_PLAN — single release)
     // All wired via manual DI following the existing TurnApplication pattern.
 
-    /** Current Activity for ad display — set from MainActivity.onResume/onPause */
+    /** Current Activity for ad display — set from MainActivity.onResume/onPause.
+     *  Null-checked for isFinishing/isDestroyed to avoid showing ads on dead activities. */
     @Volatile
     var currentAdActivity: android.app.Activity? = null
+        get() = field?.let { if (!it.isFinishing && !it.isDestroyed) it else null }
 
     val adsManager: AdsManager by lazy {
         val remoteConfig = AdRemoteConfig(this)

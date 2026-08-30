@@ -56,11 +56,11 @@ class AdEligibilityChecker(
         // 3. Placement enabled
         if (!placementConfig.enabled) return AdEligibilityReason.PLACEMENT_DISABLED
 
-        // 4. Consent (rewarded requires consent; non-rewarded can show non-personalized)
-        if (!hasConsent && !placement.requiresUserAction) {
-            // Non-rewarded: can show non-personalized without consent
-            // but UMP still needs to have been presented. If UMP is not required,
-            // hasConsent will be true.
+        // 4. Consent — UMP must allow ad requests before showing any ad.
+        // canRequestAds() returns true when UMP is not required or consent was given.
+        // If it returns false, we must not show ads (GDPR/CCPA compliance).
+        if (!hasConsent) {
+            return AdEligibilityReason.NO_CONSENT
         }
 
         // 5. Premium

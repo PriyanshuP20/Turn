@@ -262,17 +262,22 @@ class AdMobProvider(
         }
     }
 
-    /** Find the current Activity — uses activityProvider first, then context traversal. */
+    /** Find the current Activity — uses activityProvider first, then context traversal.
+     *  Returns null if the activity is finishing or destroyed (ad.show would fail). */
     private fun findActivity(context: Context): Activity? {
         // Try the activity provider first (set from MainActivity.onResume)
-        activityProvider()?.let { return it }
-        // Fallback: traverse ContextWrapper chain
-        var ctx = context
-        while (ctx is android.content.ContextWrapper) {
-            if (ctx is Activity) return ctx
-            ctx = ctx.baseContext
+        val activity = activityProvider() ?: run {
+            // Fallback: traverse ContextWrapper chain
+            var ctx = context
+            while (ctx is android.content.ContextWrapper) {
+                if (ctx is Activity) return ctx
+                ctx = ctx.baseContext
+            }
+            return null
         }
-        return null
+        // Don't show ads on a finishing/destroyed activity — SDK would crash or no-op
+        if (activity.isFinishing || activity.isDestroyed) return null
+        return activity
     }
 
     /** Marker for banner ads (loaded in UI via AdView). */

@@ -180,6 +180,7 @@ class GameViewModel(
                 val init = initialState ?: return
                 currentState = init
                 moveHistory = emptyList()
+                usedUndo = false
                 _uiState.value =
                     init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                         .copy(
@@ -198,6 +199,7 @@ class GameViewModel(
                 val init = initialState ?: return
                 currentState = init
                 moveHistory = emptyList()
+                usedUndo = false
                 _uiState.value =
                     init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                         .copy(
@@ -402,14 +404,9 @@ class GameViewModel(
     fun doubleReward() {
         val ui = _uiState.value
         if (ui.status != GameStatus.WON) return
+        if (ui.coinsDoubled) return // idempotent
         val doubled = ui.collectedCoins.size * 2
-        // Mark coins as doubled by updating totalCoins display
         _uiState.value = ui.copy(
-            totalCoins = ui.totalCoins,
-            collectedCoins = ui.collectedCoins,
-        )
-        // Signal the UI that reward was doubled via a flag
-        _uiState.value = _uiState.value.copy(
             coinsDoubled = true,
             coinsDisplay = doubled,
         )

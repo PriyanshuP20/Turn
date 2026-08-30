@@ -214,7 +214,7 @@ fun LevelSelectScreen(
                     contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
                     modifier =
                         Modifier
-                            .fillMaxSize()
+                            .weight(1f)
                             .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                 ) {
                     item(key = "summary") {

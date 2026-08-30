@@ -183,6 +183,7 @@ fun GameScreen(
     // Input is locked while the board rotates and balls settle, then released.
     // Keyed on moveCount so it recovers even when the status value repeats.
     var awaitingSettle by remember { mutableStateOf(false) }
+    var adInProgress by remember { mutableStateOf(false) }
     var lastMoveSeen by remember { mutableStateOf(-1) }
     val reducedMotion = LocalReducedMotion.current
 
@@ -1347,7 +1348,7 @@ fun GameScreen(
                     stars = state.earnedStars,
                     eleganceStars = state.eleganceStars,
                     isNewBest = state.isNewBest,
-                    coinsCollected = state.collectedCoins.size,
+                    coinsCollected = if (state.coinsDoubled) state.coinsDisplay else state.collectedCoins.size,
                     totalCoins = state.totalCoins,
                     isPerfectRun = state.isPerfectRun,
                     levelId = state.levelId,
@@ -1495,15 +1496,20 @@ fun GameScreen(
                         }
                     },
                     onWatchAdForDoubleReward =
-                        if (state.totalCoins > 0 && !state.coinsDoubled) {
+                        if (state.totalCoins > 0 && !state.coinsDoubled && !adInProgress) {
                             {
+                                adInProgress = true
                                 scope.launch {
-                                    adsManager.showRewarded(
-                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.DOUBLE_REWARD,
-                                        onReward = {
-                                            viewModel.doubleReward()
-                                        },
-                                    )
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.DOUBLE_REWARD,
+                                            onReward = { viewModel.doubleReward() },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
                                 }
                             }
                         } else {
@@ -1519,18 +1525,25 @@ fun GameScreen(
                     onWatchAdForExtraLife =
                         if (mode == GameMode.ENDLESS && adsManager.canShow(
                                 com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE
-                            )
+                            ) && !adInProgress
                         ) {
                             {
+                                adInProgress = true
                                 scope.launch {
-                                    adsManager.showRewarded(
-                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE,
-                                        onReward = {
-                                            // Resume the current level without resetting the run
-                                            awaitingSettle = false
-                                            viewModel.onAction(GameAction.Resume)
-                                        },
-                                    )
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE,
+                                            onReward = {
+                                                // Resume the current level without resetting the run
+                                                awaitingSettle = false
+                                                viewModel.onAction(GameAction.Resume)
+                                            },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
                                 }
                             }
                         } else {

@@ -13,7 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.launch
 import com.littlebridge.turn.app.Routes
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
@@ -75,6 +77,11 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+
+        // Request UMP consent on first launch (GDPR/CCPA compliance for ads)
+        lifecycleScope.launch {
+            turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
+        }
 
         setContent {
             TurnTheme {

@@ -64,7 +64,7 @@ fun AdsBanner(
         "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX"
     }
 
-    // Create the AdView in the factory — it's tied to the AndroidView lifecycle
+    // Create the AdView in the factory — destroyed in onRelease to prevent leaks
     AndroidView(
         factory = { ctx ->
             AdView(ctx).apply {
@@ -90,5 +90,9 @@ fun AdsBanner(
             }
         },
         modifier = modifier,
+        onRelease = { adView ->
+            adView.destroy()
+            Log.d("AdsBanner", "AdView destroyed for ${placement.name}")
+        },
     )
 }
