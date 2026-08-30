@@ -76,6 +76,55 @@
       },
       "valueType": "STRING",
       "description": "Play Console product ID for remove-ads purchase"
+    },
+    "local_notification_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Master kill switch for local notification nudging"
+    },
+    "local_notification_interval_minutes": {
+      "defaultValue": {
+        "value": "120"
+      },
+      "valueType": "NUMBER",
+      "description": "Minutes between notification attempts"
+    },
+    "noti_1_text": {
+      "defaultValue": {
+        "value": "Come back and see what's new."
+      },
+      "valueType": "STRING",
+      "description": "Nudge notification message 1"
+    },
+    "noti_2_text": {
+      "defaultValue": {
+        "value": "Ready to continue where you left off?"
+      },
+      "valueType": "STRING",
+      "description": "Nudge notification message 2"
+    },
+    "noti_3_text": {
+      "defaultValue": {
+        "value": "There's more waiting for you."
+      },
+      "valueType": "STRING",
+      "description": "Nudge notification message 3"
+    },
+    "noti_4_text": {
+      "defaultValue": {
+        "value": "Take a moment to check out what's new."
+      },
+      "valueType": "STRING",
+      "description": "Nudge notification message 4"
+    },
+    "noti_5_text": {
+      "defaultValue": {
+        "value": "Your next puzzle is waiting."
+      },
+      "valueType": "STRING",
+      "description": "Nudge notification message 5"
     }
   }
 }

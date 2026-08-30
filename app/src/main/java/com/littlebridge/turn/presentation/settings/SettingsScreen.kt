@@ -37,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -730,6 +731,44 @@ fun SettingsScreen(
                                         adEntitlement.setPremium(false)
                                         monetizationManager.entitlementManager.setDebugPremium(false)
                                     }
+                                },
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+                        SettingsSection(title = "Debug — Nudge Notifications") {
+                            val nudgeScheduler = remember(context) { context.turnApp.nudgeScheduler }
+                            val nudgeScope = rememberCoroutineScope()
+                            val nudgeConfig by context.turnApp.nudgeConfigRepository.config.collectAsStateWithLifecycle(
+                                initialValue = com.littlebridge.turn.data.notifications.nudge.LocalNotificationConfig(
+                                    enabled = false,
+                                    intervalMinutes = 1440,
+                                    messages = emptyList(),
+                                ),
+                            )
+                            Text(
+                                text = "Enabled: ${nudgeConfig.enabled}  |  Interval: ${nudgeConfig.intervalMinutes}m  |  Messages: ${nudgeConfig.messages.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Mist,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            )
+                            SettingActionRow(
+                                icon = "🔔",
+                                title = "Send Nudge Now",
+                                description = "Fire a test notification immediately",
+                                actionLabel = "Send",
+                                onClick = {
+                                    nudgeScope.launch { nudgeScheduler.fireNow() }
+                                },
+                            )
+                            SettingDivider()
+                            SettingActionRow(
+                                icon = "🔄",
+                                title = "Re-fetch Config",
+                                description = "Force refresh Remote Config and reschedule",
+                                actionLabel = "Refresh",
+                                onClick = {
+                                    nudgeScope.launch { nudgeScheduler.initialize() }
                                 },
                             )
                         }

@@ -72,6 +72,16 @@ object AnalyticsEvents {
     const val PAYWALL_SHOWN = "paywall_shown"
     const val PAYWALL_DISMISSED = "paywall_dismissed"
     const val ADS_SUPPRESSED = "ads_suppressed"
+
+    // Local Notification Nudging events (PRD §30)
+    const val NUDGE_CONFIG_LOADED = "local_notification_config_loaded"
+    const val NUDGE_CONFIG_INVALID = "local_notification_config_invalid"
+    const val NUDGE_CONFIG_CHANGED = "local_notification_config_changed"
+    const val NUDGE_SCHEDULED = "local_notification_scheduled"
+    const val NUDGE_SCHEDULE_FAILED = "local_notification_schedule_failed"
+    const val NUDGE_CANCELLED = "local_notification_cancelled"
+    const val NUDGE_FIRED = "local_notification_fired"
+    const val NUDGE_OPENED = "local_notification_opened"
 }
 
 private val Context.analyticsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_analytics")

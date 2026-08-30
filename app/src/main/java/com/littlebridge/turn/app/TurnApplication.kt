@@ -30,6 +30,10 @@ import com.littlebridge.turn.data.auth.AuthRepository
 import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.daily.LeaderboardRepository
 import com.littlebridge.turn.data.monetization.MonetizationManager
+import com.littlebridge.turn.data.notifications.nudge.LocalNudgeScheduler
+import com.littlebridge.turn.data.notifications.nudge.NotificationAnalytics
+import com.littlebridge.turn.data.notifications.nudge.NotificationConfigRepository
+import com.littlebridge.turn.data.notifications.nudge.NotificationPersistence
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.sync.CloudSyncRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
@@ -81,6 +85,17 @@ class TurnApplication : Application() {
 
     // Monetization / Premium (PREMIUM_USER_FLOW_SPEC)
     val monetizationManager: MonetizationManager by lazy { MonetizationManager(this) }
+
+    // Local notification nudging (PRD — Remote-Config-Driven Local Notification Nudging)
+    val nudgeConfigRepository: NotificationConfigRepository by lazy { NotificationConfigRepository(this) }
+    val nudgeScheduler: LocalNudgeScheduler by lazy {
+        LocalNudgeScheduler(
+            this,
+            nudgeConfigRepository,
+            NotificationAnalytics(analytics),
+            NotificationPersistence(this),
+        )
+    }
 
     // Ads infrastructure (ADS_SPEC_PLAN — single release)
     // All wired via manual DI following the existing TurnApplication pattern.
@@ -175,6 +190,9 @@ class TurnApplication : Application() {
             }
         }
 
+        // Local notification nudging: initialize scheduler on startup
+        applicationScope.launch { nudgeScheduler.initialize() }
+
         // Set Crashlytics user ID when auth state changes (not PII — just
         // the Firebase UID, so we can correlate crashes with a user).
         applicationScope.launch {
@@ -191,9 +209,14 @@ class TurnApplication : Application() {
         }
 
         // Cloud save on app background (§7 C.1, tracker #2 spec).
+        // Also track foreground/background for nudge notifications (PRD §20, §21).
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    nudgeScheduler.onForeground()
+                }
                 override fun onStop(owner: LifecycleOwner) {
+                    nudgeScheduler.onBackground()
                     applicationScope.launch { cloudSyncRepository.syncOnBackground() }
                 }
             },
