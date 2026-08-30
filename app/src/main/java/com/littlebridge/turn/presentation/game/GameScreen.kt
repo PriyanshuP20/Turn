@@ -151,6 +151,7 @@ fun GameScreen(
     val customLevelRepository = remember(context) { CustomLevelRepository(context) }
     val pendingGameStore = remember(context) { PendingGameStore(context) }
     val analytics = remember(context) { Analytics(context) }
+    val adsManager = remember(context) { context.turnApp.adsManager }
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
@@ -182,6 +183,7 @@ fun GameScreen(
     // Input is locked while the board rotates and balls settle, then released.
     // Keyed on moveCount so it recovers even when the status value repeats.
     var awaitingSettle by remember { mutableStateOf(false) }
+    var adInProgress by remember { mutableStateOf(false) }
     var lastMoveSeen by remember { mutableStateOf(-1) }
     val reducedMotion = LocalReducedMotion.current
 
@@ -489,6 +491,8 @@ fun GameScreen(
     val errorCustomLevelNotFound = stringResource(R.string.error_custom_level_not_found)
 
     LaunchedEffect(levelId) {
+        // Record user action for first-session ad grace period (PRD §22)
+        adsManager.recordAction()
         when (mode) {
             GameMode.CAMPAIGN -> {
                 pendingGameStore.clear()
@@ -1344,7 +1348,7 @@ fun GameScreen(
                     stars = state.earnedStars,
                     eleganceStars = state.eleganceStars,
                     isNewBest = state.isNewBest,
-                    coinsCollected = state.collectedCoins.size,
+                    coinsCollected = if (state.coinsDoubled) state.coinsDisplay else state.collectedCoins.size,
                     totalCoins = state.totalCoins,
                     isPerfectRun = state.isPerfectRun,
                     levelId = state.levelId,
@@ -1357,7 +1361,18 @@ fun GameScreen(
                     onNextLevel = {
                         soundManager.tap()
                         when (mode) {
-                            GameMode.DAILY, GameMode.CUSTOM -> onBackClick()
+                            GameMode.DAILY -> {
+                                // Interstitial at daily completion (PRD §9)
+                                scope.launch {
+                                    adsManager.showInterstitial(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.DAILY_COMPLETE,
+                                        onDismissed = { onBackClick() },
+                                        onFailed = { onBackClick() },
+                                    )
+                                }
+                            }
+
+                            GameMode.CUSTOM -> onBackClick()
 
                             GameMode.ENDLESS -> {
                                 // Task 6.4: difficulty scales with run count,
@@ -1381,7 +1396,16 @@ fun GameScreen(
                                 }
                             }
 
-                            else -> onNextLevel()
+                            else -> {
+                                // Interstitial at campaign level completion (PRD §9)
+                                scope.launch {
+                                    adsManager.showInterstitial(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.LEVEL_COMPLETE,
+                                        onDismissed = { onNextLevel() },
+                                        onFailed = { onNextLevel() },
+                                    )
+                                }
+                            }
                         }
                     },
                     onReplay = {
@@ -1471,35 +1495,93 @@ fun GameScreen(
                             shareResult(context, state, title, shareText, shareChooserTitle)
                         }
                     },
+                    onWatchAdForDoubleReward =
+                        if (state.totalCoins > 0 && !state.coinsDoubled && !adInProgress) {
+                            {
+                                adInProgress = true
+                                scope.launch {
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.DOUBLE_REWARD,
+                                            onReward = { viewModel.doubleReward() },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    coinsDoubled = state.coinsDoubled,
                 )
             }
 
             OverlayAnimated(visible = state.isFailed && !awaitingSettle) {
                 FailOverlay(
                     turnLimit = challenge == Challenge.MAX_TURNS,
+                    onWatchAdForExtraLife =
+                        if (mode == GameMode.ENDLESS && adsManager.canShow(
+                                com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE
+                            ) && !adInProgress
+                        ) {
+                            {
+                                adInProgress = true
+                                scope.launch {
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE,
+                                            onReward = {
+                                                // Resume the current level without resetting the run
+                                                awaitingSettle = false
+                                                viewModel.onAction(GameAction.Resume)
+                                            },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     onRetry = {
                         soundManager.tap()
                         when (mode) {
                             // One fall ends the run (doc: "Endless Mode").
                             GameMode.ENDLESS -> {
-                                endlessSolvedThisRun = 0
-                                PendingGame.endlessDifficulty = 1
-                                PendingGame.stackedChallenges = emptyList()
-                                PendingGame.challenge = null
-                                challenge = null
-                                val level =
-                                    LevelGenerator().generate(
-                                        seed = System.currentTimeMillis(),
-                                        difficulty = 1,
+                                // Interstitial at endless run end (PRD §9)
+                                val resetRun = {
+                                    endlessSolvedThisRun = 0
+                                    PendingGame.endlessDifficulty = 1
+                                    PendingGame.stackedChallenges = emptyList()
+                                    PendingGame.challenge = null
+                                    challenge = null
+                                    val level =
+                                        LevelGenerator().generate(
+                                            seed = System.currentTimeMillis(),
+                                            difficulty = 1,
+                                        )
+                                    if (level != null) {
+                                        PendingGame.level = level.copy(id = "endless")
+                                        PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
+                                        scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
+                                        awaitingSettle = false
+                                        viewModel.loadLevel(0, level.toGameState())
+                                    } else {
+                                        viewModel.onAction(GameAction.Restart)
+                                    }
+                                }
+                                scope.launch {
+                                    adsManager.showInterstitial(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.ENDLESS_RUN_END,
+                                        onDismissed = resetRun,
+                                        onFailed = resetRun,
                                     )
-                                if (level != null) {
-                                    PendingGame.level = level.copy(id = "endless")
-                                    PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
-                                    scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
-                                    awaitingSettle = false
-                                    viewModel.loadLevel(0, level.toGameState())
-                                } else {
-                                    viewModel.onAction(GameAction.Restart)
                                 }
                             }
 
@@ -1729,6 +1811,8 @@ private fun WinOverlay(
     onWatchReplay: (() -> Unit)? = null,
     onShowOptimal: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onWatchAdForDoubleReward: (() -> Unit)? = null,
+    coinsDoubled: Boolean = false,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -1778,6 +1862,14 @@ private fun WinOverlay(
                     style = MaterialTheme.typography.labelLarge,
                     color = if (coinsCollected >= totalCoins) Gold else Mist,
                 )
+                // Rewarded ad: double coins (PRD §11)
+                if (onWatchAdForDoubleReward != null && !coinsDoubled && coinsCollected > 0) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OverlayLink(
+                        stringResource(R.string.ad_watch_double_coins),
+                        onWatchAdForDoubleReward,
+                    )
+                }
             }
 
             // Perfect run: no undo + optimal + all coins (doc #6).
@@ -2089,6 +2181,7 @@ private fun EleganceRow(stars: Int) {
 private fun FailOverlay(
     turnLimit: Boolean,
     onRetry: () -> Unit,
+    onWatchAdForExtraLife: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -2124,6 +2217,17 @@ private fun FailOverlay(
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
             )
+
+            // Rewarded ad: extra life (Endless mode only, PRD §11)
+            if (onWatchAdForExtraLife != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PillButton(
+                    label = stringResource(R.string.ad_watch_extra_life),
+                    container = Mint.copy(alpha = 0.9f),
+                    contentColor = Snow,
+                    onClick = onWatchAdForExtraLife,
+                )
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

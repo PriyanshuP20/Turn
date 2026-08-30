@@ -71,6 +71,8 @@ import com.littlebridge.turn.BuildConfig
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.ui.AdsBanner
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.auth.GoogleSignInResult
@@ -146,6 +148,7 @@ fun SettingsScreen(
     val app = context.turnApp
     val soundManager = remember { app.soundManager }
     val hapticsManager = remember { app.hapticsManager }
+    val adsManager = remember { app.adsManager }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showResetDialog by remember { mutableStateOf(false) }
     var showNotificationDisclosure by remember { mutableStateOf(false) }
@@ -367,6 +370,8 @@ fun SettingsScreen(
                         )
                     }
 
+                    SettingsAdBanner(adsManager)
+
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── ACCESSIBILITY ───────────────────────────────
@@ -438,6 +443,8 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    SettingsAdBanner(adsManager)
 
                     Spacer(modifier = Modifier.height(18.dp))
 
@@ -615,6 +622,8 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsAdBanner(adsManager)
+
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── DATA ────────────────────────────────────────
@@ -689,6 +698,19 @@ fun SettingsScreen(
                         )
                         SettingDivider()
                         SettingActionRow(
+                            icon = "🔒",
+                            title = stringResource(R.string.ad_privacy_choices),
+                            description = stringResource(R.string.settings_desc_privacy),
+                            actionLabel = stringResource(R.string.settings_action_view),
+                            onClick = {
+                                val activity = context as? android.app.Activity
+                                if (activity != null) {
+                                    adsManager.consentManager().showPrivacyOptionsForm(activity) { }
+                                }
+                            },
+                        )
+                        SettingDivider()
+                        SettingActionRow(
                             icon = stringResource(R.string.settings_icon_sound_credits),
                             title = stringResource(R.string.settings_title_sound_credits),
                             description = stringResource(R.string.settings_desc_sound_credits),
@@ -699,6 +721,8 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
                 }
+
+                SettingsAdBanner(adsManager)
             }
         }
     }
@@ -794,6 +818,19 @@ private fun SettingsBackButton(onBack: () -> Unit) {
 // ═══════════════════════════════════════════════════════════════════
 // SECTION CARD + ROWS
 // ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun SettingsAdBanner(adsManager: com.littlebridge.turn.data.ads.core.AdsManager) {
+    if (!adsManager.canShow(AdPlacement.SETTINGS_BOTTOM)) return
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = NightElevated.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, OutlineSoft),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AdsBanner(placement = AdPlacement.SETTINGS_BOTTOM)
+    }
+}
 
 @Composable
 private fun SettingsSection(

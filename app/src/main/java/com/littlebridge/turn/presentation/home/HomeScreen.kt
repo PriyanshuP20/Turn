@@ -56,6 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.ui.AdsBanner
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
@@ -106,6 +108,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val soundManager = context.turnApp.soundManager
+    val adsManager = remember { context.turnApp.adsManager }
     val secretRepository = remember { SecretRepository(context) }
     val scope = rememberCoroutineScope()
     var secretToast by remember { mutableStateOf<String?>(null) }
@@ -334,6 +337,10 @@ fun HomeScreen(
                             translationY = (1f - secondaryAnim.value) * 10f
                         },
                 )
+            }
+
+            if (adsManager.canShow(AdPlacement.HOME_BOTTOM)) {
+                AdsBanner(placement = AdPlacement.HOME_BOTTOM)
             }
         }
     }

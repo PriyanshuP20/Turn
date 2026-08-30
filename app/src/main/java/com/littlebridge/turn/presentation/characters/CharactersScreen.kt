@@ -23,13 +23,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -78,10 +82,31 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     val soundManager = context.turnApp.soundManager
     val haptics = remember { HapticsManager(context) }
     val settingsRepository = remember(context) { SettingsRepository(context) }
+    val adsManager = remember(context) { context.turnApp.adsManager }
     val selectedRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
     val selected = CharacterId.from(selectedRaw)
+    val adUnlocked by settingsRepository.adUnlockedCharacters.collectAsState(initial = emptyMap())
+
+    // Tick every second for countdown display
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+
+    // Toast message state
+    var toastMessage by remember { mutableStateOf<String?>(null) }
+    var adInProgress by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Reset selected character if its ad-unlock expired while away
+    LaunchedEffect(Unit) {
+        settingsRepository.cleanupExpiredSelection()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     TurnBackground {
         Column(
             modifier =
@@ -153,6 +178,28 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 color = Mint,
             )
 
+            // Countdown timer for ad-unlocked equipped character
+            val equippedAdExpiry = adUnlocked[selected.name]
+            if (equippedAdExpiry != null) {
+                val timeLeft = equippedAdExpiry - now
+                if (timeLeft > 0) {
+                    val hours = timeLeft / 3_600_000
+                    val minutes = (timeLeft % 3_600_000) / 60_000
+                    val seconds = (timeLeft % 60_000) / 1000
+                    val timerText = if (hours > 0) {
+                        String.format("%dh %02dm %02ds left", hours, minutes, seconds)
+                    } else {
+                        String.format("%dm %02ds left", minutes, seconds)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = timerText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Mint.copy(alpha = 0.8f),
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(22.dp))
 
             Text(
@@ -170,12 +217,15 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     row.forEach { character ->
-                        val owned = character.unlocked
+                        val adExpiry = adUnlocked[character.name]
+                        val owned = character.unlocked || adExpiry != null
                         val equipped = character == selected
                         CollectionCard(
                             character = character,
                             owned = owned,
                             equipped = equipped,
+                            canUnlockViaAd = !owned,
+                            adTimeLeftMs = adExpiry?.let { it - now },
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 if (!owned) return@CollectionCard
@@ -183,6 +233,28 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                                 haptics.target()
                                 scope.launch {
                                     settingsRepository.setSelectedCharacter(character.name)
+                                }
+                            },
+                            onWatchAd = {
+                                if (adInProgress) return@CollectionCard
+                                adInProgress = true
+                                soundManager.tap()
+                                scope.launch {
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.CHARACTER_UNLOCK,
+                                            onReward = {
+                                                scope.launch {
+                                                    settingsRepository.unlockCharacterAd(character.name, 3)
+                                                    toastMessage = "${character.displayName} unlocked for 3 hours!"
+                                                }
+                                            },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
                                 }
                             },
                         )
@@ -199,8 +271,37 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 color = Mist,
                 textAlign = TextAlign.Center,
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
+                com.littlebridge.turn.data.ads.ui.AdsBanner(
+                    placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                )
+            }
         }
     }
+
+    // Toast-style message for unlock confirmation
+    toastMessage?.let { message ->
+        Snackbar(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp),
+            action = {
+                androidx.compose.material3.TextButton(onClick = { toastMessage = null }) {
+                    Text("OK", color = Mint)
+                }
+            },
+        ) {
+            Text(message)
+        }
+        LaunchedEffect(message) {
+            kotlinx.coroutines.delay(3000)
+            toastMessage = null
+        }
+    }
+    } // Box
 }
 
 @Composable
@@ -208,14 +309,18 @@ private fun CollectionCard(
     character: CharacterId,
     owned: Boolean,
     equipped: Boolean,
+    canUnlockViaAd: Boolean = false,
+    adTimeLeftMs: Long? = null,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onWatchAd: () -> Unit = {},
 ) {
     val interaction = rememberPressInteraction()
     val border =
         when {
             equipped -> Mint.copy(alpha = 0.7f)
             owned -> OutlineSoft
+            canUnlockViaAd -> Mint.copy(alpha = 0.4f)
             else -> OutlineSoft.copy(alpha = 0.5f)
         }
     Column(
@@ -223,7 +328,17 @@ private fun CollectionCard(
         modifier =
             modifier
                 .pressScale(interaction, pressedScale = 0.96f)
-                .clickable(interactionSource = interaction, indication = null, enabled = owned, onClick = onClick),
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = true,
+                    onClick = {
+                        android.util.Log.d("CharactersScreen", "card tapped: owned=$owned canUnlock=$canUnlockViaAd char=${character.name}")
+                        if (owned) onClick()
+                        else if (canUnlockViaAd) onWatchAd()
+                        else android.util.Log.d("CharactersScreen", "no action for ${character.name}")
+                    },
+                ),
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -258,6 +373,7 @@ private fun CollectionCard(
                 equipped -> stringResource(R.string.characters_equipped)
                 character == CharacterId.CLASSIC_BALL -> stringResource(R.string.characters_status_free)
                 owned -> stringResource(R.string.characters_status_tap_to_equip)
+                canUnlockViaAd -> stringResource(R.string.ad_watch_unlock)
                 else -> stringResource(R.string.characters_status_locked)
             }
         Text(
@@ -266,10 +382,22 @@ private fun CollectionCard(
             color =
                 when {
                     equipped -> Mint
+                    canUnlockViaAd -> Mint.copy(alpha = 0.8f)
                     owned -> Mist
                     else -> Mist.copy(alpha = 0.5f)
                 },
         )
+        // Countdown timer for ad-unlocked characters (always visible)
+        if (adTimeLeftMs != null && adTimeLeftMs > 0) {
+            val hours = adTimeLeftMs / 3_600_000
+            val minutes = (adTimeLeftMs % 3_600_000) / 60_000
+            val timerText = if (hours > 0) "${hours}h ${minutes}m left" else "${minutes}m left"
+            Text(
+                text = timerText,
+                style = MaterialTheme.typography.labelSmall,
+                color = Mint.copy(alpha = 0.7f),
+            )
+        }
     }
 }
 

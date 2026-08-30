@@ -74,6 +74,8 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.ui.AdsBanner
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.secret.SecretRepository
@@ -123,6 +125,7 @@ fun LevelSelectScreen(
     val context = LocalContext.current
     val soundManager = remember { context.turnApp.soundManager }
     val hapticsManager = remember { context.turnApp.hapticsManager }
+    val adsManager = remember { context.turnApp.adsManager }
     val reducedMotion = LocalReducedMotion.current
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -211,7 +214,7 @@ fun LevelSelectScreen(
                     contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
                     modifier =
                         Modifier
-                            .fillMaxSize()
+                            .weight(1f)
                             .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                 ) {
                     item(key = "summary") {
@@ -262,6 +265,10 @@ fun LevelSelectScreen(
                             )
                         }
                     }
+                }
+
+                if (adsManager.canShow(AdPlacement.LEVEL_SELECT_BOTTOM)) {
+                    AdsBanner(placement = AdPlacement.LEVEL_SELECT_BOTTOM)
                 }
             }
         }

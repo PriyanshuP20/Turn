@@ -95,6 +95,12 @@
     <string name="fail_fell_body">Der Ball fiel in ein Loch</string>
     <string name="fail_try_again">ERNEUT VERSUCHEN</string>
 
+    <!-- Ads -->
+    <string name="ad_watch_extra_life">WERBUNG FÜR EXTRA-LEBEN ANSEHEN</string>
+    <string name="ad_watch_double_coins">Werbung ansehen für doppelte Münzen</string>
+    <string name="ad_privacy_choices">Datenschutzoptionen</string>
+    <string name="ad_watch_unlock">Werbung ansehen zum Freischalten</string>
+
     <!-- Game: errors -->
     <string name="error_level_load">Level %1$d konnte nicht geladen werden</string>
     <string name="error_puzzle_load">Puzzle konnte nicht geladen werden</string>
@@ -221,11 +227,11 @@
     <string name="settings_title_delete_account">Konto löschen</string>
     <string name="settings_desc_delete_account">Entfernung deiner Cloud-Daten und deines Kontos anfordern</string>
     <string name="delete_account_dialog_title">Konto löschen</string>
-    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
+    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher und deine Bestenlisteneinträge. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
     <string name="delete_account_dialog_email">E-Mail-Anfrage öffnen</string>
     <string name="delete_account_dialog_cancel">Abbrechen</string>
     <string name="delete_account_email_subject">Turn — Antrag auf Kontolöschung</string>
-    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level innerhalb von 30 Tagen entfernt.</string>
+    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher und meine Bestenlisteneinträge innerhalb von 30 Tagen entfernt.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Fortschritt ist auf diesem Gerät gespeichert.</string>

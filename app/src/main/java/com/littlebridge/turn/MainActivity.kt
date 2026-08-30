@@ -13,7 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.launch
 import com.littlebridge.turn.app.Routes
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
@@ -60,6 +62,31 @@ class MainActivity : ComponentActivity() {
             }
         lifecycle.addObserver(observer)
         soundLifecycleObserver = observer
+
+        // Track current Activity for ad display (full-screen ads need an Activity)
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> turnApp.currentAdActivity = this
+                    Lifecycle.Event.ON_PAUSE -> {
+                        if (turnApp.currentAdActivity === this) {
+                            turnApp.currentAdActivity = null
+                        }
+                    }
+                    else -> Unit
+                }
+            },
+        )
+
+        // Request UMP consent on first launch (GDPR/CCPA compliance for ads)
+        lifecycleScope.launch {
+            turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
+        }
+
+        // Reset selected character if its ad-unlock has expired (3h limit)
+        lifecycleScope.launch {
+            SettingsRepository(this@MainActivity).cleanupExpiredSelection()
+        }
 
         setContent {
             TurnTheme {
