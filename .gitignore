@@ -14,3 +14,6 @@ keystore.properties
 *.jks
 *.keystore
 /TurnSecrets/
+
+# Devin local MCP config (contains API keys)
+.devin/mcp_config.local.json

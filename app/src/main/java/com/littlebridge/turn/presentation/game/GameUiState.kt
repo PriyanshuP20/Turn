@@ -41,6 +41,12 @@ data class GameUiState(
     val isPerfectRun: Boolean = false,
     /** Stuck: no ball can move under current gravity (doc #14). */
     val isStuck: Boolean = false,
+    /**
+     * Bounce waypoints from the most recent physics step (doc #2).
+     * Map of ball-id → ordered intermediate positions for multi-bounce
+     * animation.  Consumed by the PuzzleBoard renderer.
+     */
+    val bouncePaths: Map<String, List<Position>> = emptyMap(),
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

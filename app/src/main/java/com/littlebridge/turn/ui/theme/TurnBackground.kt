@@ -1,31 +1,50 @@
 package com.littlebridge.turn.ui.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 
 /**
  * Deep midnight-indigo backdrop with two almost imperceptible ambient glows
  * drifting over 15-20s (doc §42 "Background"). Every screen composes this.
  * Unlockable world themes recolor the gradient (doc: "Board Collectibles").
+ *
+ * Perf (task 1.2): the glows are pre-rendered once into small bitmaps.
+ * Previously a Paint and two RadialGradient shaders were allocated on EVERY
+ * frame of EVERY screen.
+ *
+ * Perf (task 1.5): the drift is driven by a manual frame loop that request-
+ * suspends entirely while the app is not RESUMED — zero animation work or
+ * redraws when backgrounded.
+ *
+ * Perf (task 1.6): the glows are rendered as static `Image` composables with
+ * `graphicsLayer` translation. The drift values are read inside the
+ * `graphicsLayer` block (draw-phase), so the GPU moves the compositing layer
+ * without any Canvas redraw — the background Canvas draws the gradient once
+ * and never invalidates again.
  */
 @Composable
 fun TurnBackground(
@@ -33,99 +52,202 @@ fun TurnBackground(
     content: @Composable () -> Unit,
 ) {
     val theme = LocalBackgroundTheme.current
-    val topColor = when (theme) {
-        "aurora" -> Color(0xFF0B2230)
-        "sunset" -> Color(0xFF2B1533)
-        else -> Color(0xFF171C32)
-    }
-    val glowA = when (theme) {
-        "aurora" -> Mint.copy(alpha = 0.10f)
-        "sunset" -> Color(0xFFFF8A65).copy(alpha = 0.10f)
-        else -> Violet.copy(alpha = 0.10f)
-    }
-    val glowB = when (theme) {
-        "aurora" -> Violet.copy(alpha = 0.08f)
-        "sunset" -> Gold.copy(alpha = 0.08f)
-        else -> Cyan.copy(alpha = 0.07f)
-    }
+    val colors = worldThemeColors(theme)
+    val topColor = colors.top
+    val glowA = colors.glowA
+    val glowB = colors.glowB
 
     val reducedMotion = LocalReducedMotion.current
-    val transition = rememberInfiniteTransition(label = "ambient")
+    val resumed = rememberAppResumed()
+    val density = LocalDensity.current
 
-    val driftA by transition.animateFloat(
-        initialValue = if (reducedMotion) 0f else -0.1f,
-        targetValue = if (reducedMotion) 0f else 0.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (reducedMotion) Int.MAX_VALUE else 18_000),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "driftA",
-    )
-    val driftB by transition.animateFloat(
-        initialValue = if (reducedMotion) 1f else 0.9f,
-        targetValue = if (reducedMotion) 1f else 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (reducedMotion) Int.MAX_VALUE else 24_000),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "driftB",
-    )
+    val driftA =
+        rememberDrift(
+            start = -0.1f,
+            end = 0.12f,
+            oneWayMs = 18_000L,
+            reducedMotionValue = 0f,
+            reducedMotion = reducedMotion,
+            resumed = resumed,
+        )
+    val driftB =
+        rememberDrift(
+            start = 0.9f,
+            end = 1.08f,
+            oneWayMs = 24_000L,
+            reducedMotionValue = 1f,
+            reducedMotion = reducedMotion,
+            resumed = resumed,
+        )
+
+    // One-time cached gradient — rebuilt only on theme change.
+    val backgroundBrush =
+        remember(topColor, colors.bottom) {
+            Brush.verticalGradient(colors = listOf(topColor, colors.bottom))
+        }
+
+    // Track canvas size for glow positioning.
+    var canvasWidth by remember { mutableIntStateOf(0) }
+    var canvasHeight by remember { mutableIntStateOf(0) }
+
+    // Glows rendered at 1/4 resolution — a soft blur upscales losslessly,
+    // and quarter-res bitmaps cost ~16x less memory than full-res.
+    val glowABitmap = remember(canvasWidth, glowA) { buildGlowBitmap(canvasWidth, glowA) }
+    val glowBBitmap = remember(canvasWidth, glowB) { buildGlowBitmap(canvasWidth, glowB) }
+
+    // Pre-compute glow display sizes in dp for the Image composables.
+    val glowASizeDp =
+        remember(canvasWidth, density) {
+            if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.5f).toDp() }
+        }
+    val glowBSizeDp =
+        remember(canvasWidth, density) {
+            if (canvasWidth <= 0) 0.dp else with(density) { (canvasWidth * 1.3f).toDp() }
+        }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(topColor, Night),
-                ),
-            )
-
-            drawIntoCanvas { canvas ->
-                val glowPaint = Paint()
-                // Soft glow, upper area.
-                drawGlow(
-                    canvas = canvas,
-                    paint = glowPaint,
-                    center = Offset(size.width * (0.28f + driftA), size.height * 0.18f),
-                    radius = size.width * 0.75f,
-                    color = glowA,
-                )
-                // Soft glow, lower area.
-                drawGlow(
-                    canvas = canvas,
-                    paint = glowPaint,
-                    center = Offset(size.width * (0.78f + (driftB - 1f)), size.height * 0.86f),
-                    radius = size.width * 0.65f,
-                    color = glowB,
-                )
-            }
+        // Background gradient — static Canvas, draws once and never
+        // redraws for drift (no drift state reads inside it).
+        Canvas(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged {
+                        canvasWidth = it.width
+                        canvasHeight = it.height
+                    },
+        ) {
+            drawRect(brush = backgroundBrush)
         }
+
+        // Glow A — static bitmap, GPU-translated via graphicsLayer.
+        // The drift read inside graphicsLayer is a draw-phase operation:
+        // the compositing layer moves on the GPU without invalidating
+        // the background Canvas.
+        if (glowABitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+            val glowSizePx = canvasWidth * 1.5f
+            Image(
+                bitmap = glowABitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(glowASizeDp)
+                        .graphicsLayer {
+                            val cx = canvasWidth * (0.28f + driftA)
+                            val cy = canvasHeight * 0.18f
+                            translationX = cx - glowSizePx / 2f
+                            translationY = cy - glowSizePx / 2f
+                        },
+            )
+        }
+
+        // Glow B — static bitmap, GPU-translated via graphicsLayer.
+        if (glowBBitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+            val glowSizePx = canvasWidth * 1.3f
+            Image(
+                bitmap = glowBBitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(glowBSizeDp)
+                        .graphicsLayer {
+                            val cx = canvasWidth * (0.78f + (driftB - 1f))
+                            val cy = canvasHeight * 0.86f
+                            translationX = cx - glowSizePx / 2f
+                            translationY = cy - glowSizePx / 2f
+                        },
+            )
+        }
+
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             content()
         }
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(
-    canvas: androidx.compose.ui.graphics.Canvas,
-    paint: Paint,
-    center: Offset,
-    radius: Float,
-    color: Color,
-) {
-    paint.asFrameworkPaint().apply {
-        isAntiAlias = true
-        shader = android.graphics.RadialGradient(
-            center.x,
-            center.y,
-            radius,
-            intArrayOf(color.toArgb(), Color.Transparent.toArgb()),
-            floatArrayOf(0f, 1f),
-            android.graphics.Shader.TileMode.CLAMP,
-        )
+/**
+ * Ambient triangle-wave drift that advances only while the app is visible.
+ *
+ * Equivalent of the old `rememberInfiniteTransition` + Reverse tween (start →
+ * end → start → …), but the frame loop *suspends entirely* when the app is
+ * backgrounded or reduced-motion is on — no Choreographer work, no redraws.
+ * Elapsed time is preserved across pauses, so the glow resumes exactly where
+ * it left off instead of jumping.
+ */
+@Composable
+private fun rememberDrift(
+    start: Float,
+    end: Float,
+    oneWayMs: Long,
+    reducedMotionValue: Float,
+    reducedMotion: Boolean,
+    resumed: Boolean,
+): Float {
+    val drift = remember { mutableFloatStateOf(reducedMotionValue) }
+    val elapsed = remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(reducedMotion, resumed) {
+        if (reducedMotion) {
+            drift.floatValue = reducedMotionValue
+            elapsed.longValue = 0L
+            return@LaunchedEffect
+        }
+        if (!resumed) return@LaunchedEffect
+        var lastFrame = -1L
+        while (true) {
+            val now = withFrameNanos { it }
+            if (lastFrame < 0L) {
+                lastFrame = now
+                continue
+            }
+            val dt = now - lastFrame
+            lastFrame = now
+            elapsed.longValue += dt
+            val full = oneWayMs * 2L
+            val t = ((elapsed.longValue / 1_000_000L) % full).toFloat() / full.toFloat()
+            val k = if (t < 0.5f) t * 2f else (1f - t) * 2f // triangle: 0→1→0
+            drift.floatValue = start + (end - start) * k
+        }
     }
-    canvas.drawCircle(center, radius, paint)
+    return drift.floatValue
+}
+
+/**
+ * Pre-render one soft radial glow into a small bitmap. [widthPx] is the
+ * canvas width the glow's radius is derived from (0 → not laid out yet).
+ * Returns null before first layout so nothing draws at the wrong scale.
+ */
+private fun buildGlowBitmap(
+    widthPx: Int,
+    color: Color,
+): android.graphics.Bitmap? {
+    if (widthPx <= 0) return null
+    val radius = widthPx * 0.75f
+    val side = (radius / 4f).toInt().coerceIn(2, 512)
+    val bitmap =
+        android.graphics.Bitmap.createBitmap(
+            side,
+            side,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader =
+                android.graphics.RadialGradient(
+                    side / 2f,
+                    side / 2f,
+                    side / 2f,
+                    intArrayOf(color.toArgb(), android.graphics.Color.TRANSPARENT),
+                    floatArrayOf(0f, 1f),
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
+        }
+    canvas.drawCircle(side / 2f, side / 2f, side / 2f, paint)
+    return bitmap
 }

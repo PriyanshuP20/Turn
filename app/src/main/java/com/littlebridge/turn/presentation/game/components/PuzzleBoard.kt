@@ -5,17 +5,15 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,8 +32,8 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -44,7 +42,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
@@ -53,7 +52,10 @@ import com.littlebridge.turn.domain.model.Direction
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.Target
 import com.littlebridge.turn.domain.model.TileType
+import com.littlebridge.turn.ui.character.CharacterId
+import com.littlebridge.turn.ui.character.drawCharacterCreature
 import com.littlebridge.turn.ui.theme.BlueBall
+import com.littlebridge.turn.ui.theme.BoardCell
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
@@ -63,27 +65,31 @@ import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.NeutralBall
 import com.littlebridge.turn.ui.theme.RedBall
-import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.WallBase
+import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.motionMillis
-import com.littlebridge.turn.ui.character.CharacterId
+import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val wallFill = Color(0xFF4B5274)
+// Board surface tokens (task 2.3): shared with Color.kt where exact matches
+// exist; tonal variants stay local so the board keeps its depth palette.
+private val wallFill = WallBase
 private val wallEdgeDark = Color.Black.copy(alpha = 0.22f)
-private val cellFill = Color(0xFF2B3150)
+private val cellFill = BoardCell
 private val sideDepthFill = Color(0xFF161A2E)
 private val contactShadow = Color.Black.copy(alpha = 0.55f)
 
-fun ballColor(color: BallColor): Color = when (color) {
-    BallColor.RED -> RedBall
-    BallColor.BLUE -> BlueBall
-    BallColor.GREEN -> GreenBall
-    BallColor.YELLOW -> YellowBall
-    BallColor.NEUTRAL -> NeutralBall
-}
+fun ballColor(color: BallColor): Color =
+    when (color) {
+        BallColor.RED -> RedBall
+        BallColor.BLUE -> BlueBall
+        BallColor.GREEN -> GreenBall
+        BallColor.YELLOW -> YellowBall
+        BallColor.NEUTRAL -> NeutralBall
+    }
 
 /** One-shot world reaction attached to a cell: hole fall, absorb, win ripple. */
 private enum class FxKind { SHRINK_HOLE, ABSORB, WIN_RIPPLE, SPARKLE }
@@ -156,6 +162,23 @@ fun PuzzleBoard(
     predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
     /** 0–1 fade-in for ghosts, driven by drag progress. */
     ghostAlpha: Float = 0f,
+    /** Drag preview positions (doc #20: "make the drag true"): ball-id →
+     *  predicted grid position.  When non-empty and the board is grabbed,
+     *  balls slide toward these positions in real-time, proportional to
+     *  drag progress.  This makes the drag the *input*, not decoration —
+     *  balls creep while you tilt, you commit when you release. */
+    dragPreview: Map<String, Offset> = emptyMap(),
+    /** Full travel paths for drag preview (task 6.2: "continuous gravity
+     *  during drag"): ball-id → ordered list of grid positions (start,
+     *  waypoints, final).  When non-empty, balls follow their actual
+     *  path during drag instead of a straight line — showing bounces
+     *  and ice turns in real-time. */
+    dragPaths: Map<String, List<Offset>> = emptyMap(),
+    /** Bounce waypoints from the most recent physics step (doc #2):
+     *  ball-id → ordered intermediate positions for multi-bounce
+     *  animation.  When non-empty, balls animate through each waypoint
+     *  instead of a straight line from start to end. */
+    bouncePaths: Map<String, List<com.littlebridge.turn.domain.model.Position>> = emptyMap(),
 ) {
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
@@ -182,27 +205,31 @@ fun PuzzleBoard(
     // with a critically-damped spring.  This gives the board a tiny bit of
     // inertia that filters out hand tremor without feeling laggy.
     val smoothDrag = remember { androidx.compose.animation.core.Animatable(0f) }
-    // While grabbed, continuously chase the raw finger value with a fast
-    // spring — smooths jitter but stays responsive (no perceptible lag).
+    // While grabbed, chase the raw finger value with a fast spring —
+    // smooths jitter but stays responsive (no perceptible lag).
+    // snapshotFlow only emits when the provider's value actually changes,
+    // so a still finger costs nothing (the old while(true) loop spun hot).
     LaunchedEffect(grabbed) {
         if (grabbed) {
-            // High stiffness = near-instant tracking, dampingRatio > 1 = no overshoot.
-            while (true) {
-                val target = dragProgressProvider().coerceIn(-1.15f, 1.15f)
-                smoothDrag.animateTo(
-                    target,
-                    androidx.compose.animation.core.spring(
-                        dampingRatio = 1.2f,
-                        stiffness = 600f,
-                    ),
-                )
-            }
+            snapshotFlow { dragProgressProvider() }
+                .collect { target ->
+                    smoothDrag.animateTo(
+                        target.coerceIn(-1.15f, 1.15f),
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = 1.2f,
+                            stiffness = 600f,
+                        ),
+                    )
+                }
         } else {
             // When the finger lifts, let the spring settle to 0 naturally.
-            smoothDrag.animateTo(0f, androidx.compose.animation.core.spring(
-                dampingRatio = 0.8f,
-                stiffness = 400f,
-            ))
+            smoothDrag.animateTo(
+                0f,
+                androidx.compose.animation.core.spring(
+                    dampingRatio = 0.8f,
+                    stiffness = 400f,
+                ),
+            )
         }
     }
 
@@ -337,29 +364,39 @@ fun PuzzleBoard(
         hintAlpha.animateTo(0f, tween(durationMillis = GameMotion.GRAVITY_HINT_MS - 120))
     }
 
-    val pulse = rememberInfiniteTransition(label = "targetPulse")
-    val pulsePhase by pulse.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = motionMillis(GameMotion.TARGET_PULSE_MS * 2, reducedMotion)),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulsePhase",
-    )
+    // Target halo pulse + dust-mote clock. Torn down while the app is not
+    // RESUMED and under reduced motion (perf task 1.5b) — an idle board
+    // requests zero frames in the background. Rest values freeze a calm
+    // frame: mid halo, neutral sway, and a dust phase outside the blink
+    // window so Milo never holds a closed-eye frame.
+    val pulse = rememberAmbientTransition(enabled = !reducedMotion, label = "targetPulse")
+    val pulsePhaseState =
+        pulse?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = GameMotion.TARGET_PULSE_MS * 2),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            label = "pulsePhase",
+        )
 
     // Living world: dust motes drift inside the slab, nearly imperceptible.
-    val dust = remember(board.columns, board.rows) {
-        buildDustMotes(GameMotion.DUST_MOTES)
-    }
-    val dustPhase by pulse.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = GameMotion.DUST_CYCLE_MS, easing = LinearEasing),
-        ),
-        label = "dustPhase",
-    )
+    val dust =
+        remember(board.columns, board.rows) {
+            buildDustMotes(GameMotion.DUST_MOTES)
+        }
+    val dustPhaseState =
+        pulse?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = GameMotion.DUST_CYCLE_MS, easing = LinearEasing),
+                ),
+            label = "dustPhase",
+        )
 
     // Ball travel animation between engine states, with anticipation squash,
     // per-cell roll ticks, impact reaction and an end-of-travel bounce.
@@ -369,15 +406,30 @@ fun PuzzleBoard(
     var travelProgress by remember { mutableFloatStateOf(1f) }
     var appearProgress by remember { mutableFloatStateOf(1f) }
     var bounceDirs by remember { mutableStateOf(emptyMap<String, Offset>()) }
+
+    /** Bounce waypoints for the current animation (doc #2): ball-id →
+     *  ordered list of intermediate grid positions.  When non-empty,
+     *  [bounceSegment] selects which segment of the trajectory is active. */
+    var bounceWaypoints by remember { mutableStateOf(emptyMap<String, List<Offset>>()) }
+    var bounceSegment by remember { mutableFloatStateOf(0f) }
+
+    /** When bounce waypoints are active, this holds the wall-impact
+     *  positions (first waypoint per ball) so the initial slide animates
+     *  to the wall, not the final resting position. */
+    var slideEndPositions by remember { mutableStateOf(emptyMap<String, Offset>()) }
     var pendingFx by remember { mutableStateOf(emptyList<BoardFx>()) }
     val bounceT = remember { Animatable(0f) }
     val fxProgress = remember { Animatable(1f) }
+    // Cached native paints for the board shadows — allocation-free drawing
+    // (perf task 1.1: Paint + BlurMaskFilter were previously created every frame).
+    val shadowPaints = remember { ShadowPaintCache() }
 
     LaunchedEffect(objects) {
         val balls = objects.filterIsInstance<Ball>()
-        val newEnds = objects.associate { obj ->
-            obj.id to Offset(obj.position.column.toFloat(), obj.position.row.toFloat())
-        }
+        val newEnds =
+            objects.associate { obj ->
+                obj.id to Offset(obj.position.column.toFloat(), obj.position.row.toFloat())
+            }
         if (endPositions.isEmpty()) {
             // Fresh board: snap into place, then let the pieces pop in.
             startPositions = newEnds
@@ -397,21 +449,23 @@ fun PuzzleBoard(
         // hole falls shrink away, target entries ripple (doc: "Target Design",
         // "Hole Design"). Played after the gravity wake, with the fall.
         val removed = startPositions.keys.subtract(newEnds.keys)
-        val effects = removed.mapNotNull { id ->
-            val cell = endPositions[id] ?: return@mapNotNull null
-            val col = cell.x.toInt()
-            val row = cell.y.toInt()
-            val fellIntoHole = board.tiles.any {
-                it.type == TileType.HOLE &&
-                    it.position.column == col &&
-                    it.position.row == row
+        val effects =
+            removed.mapNotNull { id ->
+                val cell = endPositions[id] ?: return@mapNotNull null
+                val col = cell.x.toInt()
+                val row = cell.y.toInt()
+                val fellIntoHole =
+                    board.tiles.any {
+                        it.type == TileType.HOLE &&
+                            it.position.column == col &&
+                            it.position.row == row
+                    }
+                if (fellIntoHole) {
+                    BoardFx(id, FxKind.SHRINK_HOLE, null, cell)
+                } else {
+                    BoardFx(id, FxKind.ABSORB, lastBallColors[id], cell)
+                }
             }
-            if (fellIntoHole) {
-                BoardFx(id, FxKind.SHRINK_HOLE, null, cell)
-            } else {
-                BoardFx(id, FxKind.ABSORB, lastBallColors[id], cell)
-            }
-        }
         startPositions = endPositions
         endPositions = newEnds
         lastBallColors = balls.associate { it.id to it.color }
@@ -422,11 +476,37 @@ fun PuzzleBoard(
         // snaps back, then animates — the exact glitch this prevents.
         travelProgress = 0f
         bounceDirs = emptyMap()
-        val maxDistance = endPositions.keys.maxOfOrNull { id ->
-            val s = startPositions[id] ?: endPositions.getValue(id)
-            val e = endPositions.getValue(id)
-            maxOf(kotlin.math.abs(s.x - e.x), kotlin.math.abs(s.y - e.y))
-        } ?: 1f
+        bounceWaypoints = emptyMap()
+        bounceSegment = 0f
+        slideEndPositions = emptyMap()
+
+        // Convert bounce paths to Offset coordinates for rendering.
+        val currentBounceWaypoints =
+            bouncePaths.mapValues { (_, waypoints) ->
+                waypoints.map { wp -> Offset(wp.column.toFloat(), wp.row.toFloat()) }
+            }
+
+        // When bounce waypoints exist, the "end" of the initial slide is
+        // the first waypoint (wall impact), not the final resting position.
+        // We animate to the wall first, then through each bounce segment.
+        val slideEnds =
+            if (currentBounceWaypoints.isNotEmpty()) {
+                endPositions.mapValues { (id, end) ->
+                    currentBounceWaypoints[id]?.firstOrNull() ?: end
+                }
+            } else {
+                endPositions
+            }
+        if (currentBounceWaypoints.isNotEmpty()) {
+            slideEndPositions = slideEnds
+        }
+
+        val maxDistance =
+            slideEnds.keys.maxOfOrNull { id ->
+                val s = startPositions[id] ?: endPositions.getValue(id)
+                val e = endPositions.getValue(id)
+                maxOf(kotlin.math.abs(s.x - e.x), kotlin.math.abs(s.y - e.y))
+            } ?: 1f
 
         // Gravity waits for the world to stop turning, then a short beat
         // (doc: "Don't make the ball move during rotation": 50–100 ms pause).
@@ -442,9 +522,10 @@ fun PuzzleBoard(
             effects.forEach { effect ->
                 when (effect.kind) {
                     FxKind.SHRINK_HOLE -> onBallLost()
-                    FxKind.ABSORB -> onBallAbsorbed(
-                        effect.cell.x / board.columns.coerceAtLeast(1) * 2f - 1f,
-                    )
+                    FxKind.ABSORB ->
+                        onBallAbsorbed(
+                            effect.cell.x / board.columns.coerceAtLeast(1) * 2f - 1f,
+                        )
                     FxKind.WIN_RIPPLE, FxKind.SPARKLE -> Unit
                 }
             }
@@ -454,13 +535,14 @@ fun PuzzleBoard(
             pendingFx = emptyList()
         }
 
-        val duration = if (reducedMotion) {
-            1
-        } else {
-            (GameMotion.BALL_MOVE_MS * maxDistance)
-                .toInt()
-                .coerceIn(GameMotion.BALL_MOVE_MS, GameMotion.MAX_BALL_TRAVEL_MS)
-        }
+        val duration =
+            if (reducedMotion) {
+                1
+            } else {
+                (GameMotion.BALL_MOVE_MS * maxDistance)
+                    .toInt()
+                    .coerceIn(GameMotion.BALL_MOVE_MS, GameMotion.MAX_BALL_TRAVEL_MS)
+            }
         if (duration <= 1) {
             travelProgress = 1f
             return@LaunchedEffect
@@ -485,11 +567,12 @@ fun PuzzleBoard(
         }
 
         var lastTick = 0
-        val mover = endPositions.keys.firstOrNull { id ->
-            val s = startPositions[id] ?: Offset.Zero
-            val e = endPositions.getValue(id)
-            s != e
-        }
+        val mover =
+            slideEnds.keys.firstOrNull { id ->
+                val s = startPositions[id] ?: Offset.Zero
+                val e = slideEnds.getValue(id)
+                s != e
+            }
         animate(
             initialValue = 0f,
             targetValue = 1f,
@@ -501,7 +584,7 @@ fun PuzzleBoard(
                 val crossed = (value * maxDistance).toInt()
                 if (crossed > lastTick) {
                     lastTick = crossed
-                    val e = endPositions[mover] ?: return@animate
+                    val e = slideEnds[mover] ?: return@animate
                     onCellTick(e.x / board.columns.coerceAtLeast(1) * 2f - 1f)
                 }
             }
@@ -511,21 +594,86 @@ fun PuzzleBoard(
         // strength scaled by the fall, and a small end-of-travel bounce.
         if (maxDistance > 0.5f) {
             val strength = (maxDistance / 6f).coerceIn(0.25f, 1f)
-            val impactEnd = endPositions[mover]
+            val impactEnd = slideEnds[mover]
             if (impactEnd != null) {
                 onBallImpact(impactEnd.x / board.columns.coerceAtLeast(1) * 2f - 1f, strength)
             }
-            impactShift.animateTo(1f, tween(durationMillis = 40))
-            impactShift.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 600f))
-            // Momentum: overshoot along the fall direction, then pull back
-            // (doc: "fall → bounce → roll → stop").
-            if (!reducedMotion) {
-                bounceDirs = endPositions.mapValues { (id, end) ->
-                    val s = startPositions[id] ?: end
-                    val d = end - s
-                    val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
-                    if (len < 0.5f) Offset.Zero else d / len
-                }.filterValues { it != Offset.Zero }
+            // Run the board-impact reaction concurrently so it doesn't
+            // block the bounce animation — the ball should start rebounding
+            // immediately on wall contact, not wait for the shake to settle.
+            launch {
+                impactShift.animateTo(1f, tween(durationMillis = 40))
+                impactShift.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 600f))
+            }
+
+            // Multi-bounce waypoint animation (doc #2): if the physics
+            // engine provided bounce waypoints, animate through each
+            // segment in sequence — the ball rebounds back and forth
+            // with decreasing amplitude until it settles.
+            val hasWaypoints = currentBounceWaypoints.any { (_, wps) -> wps.size > 1 }
+            if (hasWaypoints && !reducedMotion) {
+                bounceWaypoints = currentBounceWaypoints
+                for (id in currentBounceWaypoints.keys) {
+                    val wps = currentBounceWaypoints[id] ?: continue
+                    if (wps.size < 2) continue
+                    // Animate through each bounce segment: wps[0]→wps[1],
+                    // wps[1]→wps[2], etc.  Each segment gets progressively
+                    // faster as the bounce decays.  Segments chain
+                    // seamlessly — no pause between rebounds.
+                    for (seg in 1 until wps.size) {
+                        val segLen =
+                            kotlin.math.max(
+                                kotlin.math.abs(wps[seg].x - wps[seg - 1].x),
+                                kotlin.math.abs(wps[seg].y - wps[seg - 1].y),
+                            )
+                        if (segLen < 0.5f) continue
+                        val segDuration =
+                            (GameMotion.BALL_BOUNCE_MS * segLen)
+                                .toInt()
+                                .coerceIn(40, GameMotion.MAX_BALL_TRAVEL_MS)
+                        // Set the segment index and snap progress to 0 so
+                        // the ball starts at the segment's beginning with
+                        // no visual gap or jump from the previous segment.
+                        bounceSegment = (seg - 1).toFloat()
+                        travelProgress = 0f
+                        animate(
+                            initialValue = 0f,
+                            targetValue = 1f,
+                            animationSpec =
+                                tween(
+                                    durationMillis = segDuration,
+                                    easing = LinearEasing,
+                                ),
+                        ) { value, _ ->
+                            travelProgress = value
+                        }
+                        // Impact at each wall hit — fire-and-forget, don't
+                        // block the next bounce segment.
+                        val impactPos = wps[seg]
+                        onBallImpact(
+                            impactPos.x / board.columns.coerceAtLeast(1) * 2f - 1f,
+                            (segLen / 6f).coerceIn(0.15f, 0.7f),
+                        )
+                        launch {
+                            impactShift.snapTo(0f)
+                            impactShift.animateTo(1f, tween(durationMillis = 25))
+                            impactShift.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 800f))
+                        }
+                    }
+                }
+                bounceWaypoints = emptyMap()
+                slideEndPositions = emptyMap()
+                travelProgress = 1f
+            } else if (!reducedMotion) {
+                // No bounce waypoints: use the original visual overshoot
+                // (doc: "fall → bounce → roll → stop").
+                bounceDirs =
+                    endPositions.mapValues { (id, end) ->
+                        val s = startPositions[id] ?: end
+                        val d = end - s
+                        val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
+                        if (len < 0.5f) Offset.Zero else d / len
+                    }.filterValues { it != Offset.Zero }
                 if (bounceDirs.isNotEmpty()) {
                     bounceT.snapTo(1f)
                     bounceT.animateTo(
@@ -560,18 +708,20 @@ fun PuzzleBoard(
             )
         }
         val balls = objects.filterIsInstance<Ball>()
-        val matched = targets.filter { target ->
-            balls.any { it.color == target.color && it.position == target.position }
-        }
+        val matched =
+            targets.filter { target ->
+                balls.any { it.color == target.color && it.position == target.position }
+            }
         if (matched.isEmpty()) return@LaunchedEffect
-        val ripples = matched.map { target ->
-            BoardFx(
-                "win_${target.id}",
-                FxKind.WIN_RIPPLE,
-                target.color,
-                Offset(target.position.column.toFloat(), target.position.row.toFloat()),
-            )
-        }
+        val ripples =
+            matched.map { target ->
+                BoardFx(
+                    "win_${target.id}",
+                    FxKind.WIN_RIPPLE,
+                    target.color,
+                    Offset(target.position.column.toFloat(), target.position.row.toFloat()),
+                )
+            }
         if (perfect) {
             launch {
                 brightnessFlash.animateTo(1f, tween(durationMillis = 90))
@@ -583,16 +733,17 @@ fun PuzzleBoard(
                     ),
                 )
             }
-            val sparkles = matched.flatMap { target ->
-                (0 until 6).map { k ->
-                    BoardFx(
-                        "spark_${target.id}_$k",
-                        FxKind.SPARKLE,
-                        target.color,
-                        Offset(target.position.column.toFloat(), target.position.row.toFloat()),
-                    )
+            val sparkles =
+                matched.flatMap { target ->
+                    (0 until 6).map { k ->
+                        BoardFx(
+                            "spark_${target.id}_$k",
+                            FxKind.SPARKLE,
+                            target.color,
+                            Offset(target.position.column.toFloat(), target.position.row.toFloat()),
+                        )
+                    }
                 }
-            }
             pendingFx = ripples + sparkles
             fxProgress.snapTo(0f)
             fxProgress.animateTo(1f, tween(durationMillis = GameMotion.PERFECT_FLASH_MS + 200))
@@ -613,53 +764,85 @@ fun PuzzleBoard(
         label = "grabAmount",
     )
 
-    val grabScale = animateFloatAsState(
-        targetValue = if (grabbed) GameMotion.GRAB_SCALE else 1f,
-        animationSpec = tween(durationMillis = GameMotion.GRAB_MS),
-        label = "grabScale",
-    ).value
+    val grabScale =
+        animateFloatAsState(
+            targetValue = if (grabbed) GameMotion.GRAB_SCALE else 1f,
+            animationSpec = tween(durationMillis = GameMotion.GRAB_MS),
+            label = "grabScale",
+        ).value
 
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics {
+                    // Board state for TalkBack (task 3.4): the drag/rotate gesture
+                    // is visual, so the alternative is rotate buttons plus this
+                    // always-current description of what remains to solve.
+                    val ballsLeft = objects.count { it is Ball }
+                    contentDescription =
+                        "Puzzle board. $ballsLeft ball${if (ballsLeft == 1) "" else "s"} to guide home. " +
+                        "Use the rotate buttons below the board to turn the world."
+                },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(board.columns.toFloat() / board.rows.toFloat())
-                .graphicsLayer {
-                    // Deferred reads only: the drag offset is sampled at draw
-                    // time so finger movement never recomposes the tree.
-                    // smoothDrag filters out pixel-level jitter.
-                    rotationZ = angle.value +
-                        smoothDrag.value * GameMotion.DRAG_MAX_DEGREES
-                    rotationX = tilt.value
-                    val zoom = cameraZoom.value
-                    // §10: the board arrives slightly small and settles to full.
-                    val arrival =
-                        GameMotion.SLAB_APPEAR_SCALE + (1f - GameMotion.SLAB_APPEAR_SCALE) * appearProgress
-                    scaleX = squash.value * grabScale * zoom * arrival
-                    scaleY = squash.value * grabScale * zoom * arrival
-                    cameraDistance = 12f * density
-                },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(board.columns.toFloat() / board.rows.toFloat())
+                    .graphicsLayer {
+                        // Deferred reads only: the drag offset is sampled at draw
+                        // time so finger movement never recomposes the tree.
+                        // smoothDrag filters out pixel-level jitter.
+                        rotationZ = angle.value +
+                            smoothDrag.value * GameMotion.DRAG_MAX_DEGREES
+                        rotationX = tilt.value
+                        val zoom = cameraZoom.value
+                        // §10: the board arrives slightly small and settles to full.
+                        val arrival =
+                            GameMotion.SLAB_APPEAR_SCALE + (1f - GameMotion.SLAB_APPEAR_SCALE) * appearProgress
+                        scaleX = squash.value * grabScale * zoom * arrival
+                        scaleY = squash.value * grabScale * zoom * arrival
+                        cameraDistance = 12f * density
+                    },
         ) {
             // Thinking/ambient softening computed at draw time — the idle
             // clock must never recompose the tree mid-gesture.
             val idle = idleSecondsProvider()
-            val drawCalm = ((idle - GameMotion.IDLE_THINKING_S) /
-                (GameMotion.IDLE_THINKING_FULL_S - GameMotion.IDLE_THINKING_S)).coerceIn(0f, 1f)
-            val drawAmbient = ((idle - GameMotion.IDLE_AMBIENT_S) /
-                (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)).coerceIn(0f, 1f)
+            val drawCalm =
+                (
+                    (idle - GameMotion.IDLE_THINKING_S) /
+                        (GameMotion.IDLE_THINKING_FULL_S - GameMotion.IDLE_THINKING_S)
+                ).coerceIn(0f, 1f)
+            val drawAmbient =
+                (
+                    (idle - GameMotion.IDLE_AMBIENT_S) /
+                        (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)
+                ).coerceIn(0f, 1f)
             translate(impactShift.value * size.width * 0.0012f, settleDrop.value) {
+                // Drag progress for live ball sliding (doc #20: "make the
+                // drag true").  When we have predicted positions and the
+                // board is tilted (grabbed or springing back from a
+                // cancelled drag), balls slide toward their destinations
+                // in real-time.  As smoothDrag springs to 0 on cancel,
+                // balls gracefully return to their original positions.
+                val dragProgress =
+                    if (dragPreview.isNotEmpty()) {
+                        kotlin.math.abs(smoothDrag.value).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
                 drawWorld(
                     board = board,
                     targets = targets,
                     balls = objects.filterIsInstance<Ball>(),
                     ballStarts = startPositions,
                     ballEnds = endPositions,
+                    slideEnds = slideEndPositions,
                     travel = travelProgress,
                     appear = appearProgress,
-                    pulsePhase = pulsePhase,
+                    pulsePhase = pulsePhaseState?.value ?: 0f,
                     highlightBallId = highlightBallId,
                     highContrast = highContrast,
                     wallsHidden = wallsHidden && rotation == BoardRotation.DEG_0,
@@ -672,18 +855,24 @@ fun PuzzleBoard(
                     trailStrength = trailStrength.value,
                     trailDirection = trailDirection,
                     dust = dust,
-                    dustPhase = dustPhase,
+                    dustPhase = dustPhaseState?.value ?: 0.03f,
                     showDust = !reducedMotion,
                     calm = drawCalm,
                     ambient = drawAmbient,
                     flash = brightnessFlash.value,
                     bounceT = bounceT.value,
                     bounceDirs = bounceDirs,
+                    bounceWaypoints = bounceWaypoints,
+                    bounceSegment = bounceSegment,
                     fx = pendingFx,
                     fxT = fxProgress.value,
                     character = character,
                     predictedGhosts = predictedGhosts,
                     ghostAlpha = ghostAlpha,
+                    dragPreview = dragPreview,
+                    dragPaths = dragPaths,
+                    dragProgress = dragProgress,
+                    shadowPaints = shadowPaints,
                 )
             }
         }
@@ -691,16 +880,20 @@ fun PuzzleBoard(
         // Gravity flow hint lives outside the rotated layer: gravity is
         // screen-relative, the world is what turns.
         Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer { alpha = hintAlpha.value },
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = hintAlpha.value },
         ) {
             drawGravityHint(hintDirection, board.columns.coerceAtLeast(board.rows), wakeProgress.value)
         }
     }
 }
 
-private fun shortestAngleDelta(from: Float, to: Float): Float {
+private fun shortestAngleDelta(
+    from: Float,
+    to: Float,
+): Float {
     val raw = (to - from) % 360f
     return when {
         raw > 180f -> raw - 360f
@@ -709,9 +902,33 @@ private fun shortestAngleDelta(from: Float, to: Float): Float {
     }
 }
 
+/**
+ * Interpolate along a multi-point path (task 6.2: "continuous gravity
+ * during drag").  [path] is an ordered list of grid positions (start,
+ * waypoints, final).  [t] is 0–1 progress along the ENTIRE path.
+ * Each segment gets equal time share so bounces are visible.
+ */
+private fun interpolatePath(
+    path: List<Offset>,
+    t: Float,
+): Offset {
+    if (path.size < 2) return path.firstOrNull() ?: Offset.Zero
+    val segments = path.size - 1
+    val scaled = t * segments
+    val seg = scaled.toInt().coerceIn(0, segments - 1)
+    val localT = (scaled - seg).coerceIn(0f, 1f)
+    val a = path[seg]
+    val b = path[seg + 1]
+    return Offset(
+        a.x + (b.x - a.x) * localT,
+        a.y + (b.y - a.y) * localT,
+    )
+}
+
 /** Deterministic pseudo-random dust layout — no allocation at draw time. */
 private fun buildDustMotes(count: Int): List<DustMote> {
     var seed = 0x51A7
+
     fun next(): Float {
         seed = seed * 1103515245 + 12345
         return ((seed shr 16) and 0x7FFF).toFloat() / 0x7FFF.toFloat()
@@ -728,12 +945,82 @@ private fun buildDustMotes(count: Int): List<DustMote> {
     }
 }
 
+/**
+ * Cached native paints for the board's two soft shadows (ambient + contact).
+ *
+ * `Paint` + `BlurMaskFilter` construction is expensive and was previously
+ * repeated on every draw frame while the board animated (perf task 1.1).
+ * The paints live for the composable's lifetime; per frame only the color
+ * is updated in place and the `BlurMaskFilter` is rebuilt solely when the
+ * radius moves by more than half a pixel — so steady-state frames
+ * allocate nothing.
+ */
+private class ShadowPaintCache {
+    val ambient = android.graphics.Paint().apply { isAntiAlias = true }
+    val contact = android.graphics.Paint().apply { isAntiAlias = true }
+
+    private var ambientRadiusPx = Float.NaN
+    private var contactRadiusPx = Float.NaN
+
+    /**
+     * Refresh the paints for the current frame.
+     * [cell] board cell size in px; [lift] and [grab] are the 0..1
+     * grab/lift animation values that modulate alpha and blur.
+     */
+    fun update(
+        cell: Float,
+        lift: Float,
+        grab: Float,
+    ) {
+        // Ambient: large, soft, opposite the rotation. Alpha fades as the
+        // board lifts off the surface.
+        ambient.color =
+            android.graphics.Color.argb(
+                ((0.42f - lift * 0.10f).coerceIn(0f, 1f) * 255f).toInt(),
+                0, 0, 0,
+            )
+        val ambientRadius = quantize(cell * (0.45f + lift * 0.10f))
+        if (ambientRadius != ambientRadiusPx) {
+            ambientRadiusPx = ambientRadius
+            ambient.maskFilter =
+                android.graphics.BlurMaskFilter(
+                    ambientRadius,
+                    android.graphics.BlurMaskFilter.Blur.NORMAL,
+                )
+        }
+
+        // Contact: tight, dark, directly under the slab. Tightens while
+        // grabbed, softens while lifted (doc: "grab → shadow tightens").
+        val base = contactShadow
+        contact.color =
+            android.graphics.Color.argb(
+                ((0.5f + grab * 0.08f - lift * 0.12f).coerceIn(0f, 1f) * 255f).toInt(),
+                (base.red * 255f).toInt(),
+                (base.green * 255f).toInt(),
+                (base.blue * 255f).toInt(),
+            )
+        val contactRadius = quantize(cell * (0.10f - grab * 0.02f + lift * 0.05f))
+        if (contactRadius != contactRadiusPx) {
+            contactRadiusPx = contactRadius
+            contact.maskFilter =
+                android.graphics.BlurMaskFilter(
+                    contactRadius,
+                    android.graphics.BlurMaskFilter.Blur.NORMAL,
+                )
+        }
+    }
+
+    /** Quantize to half-pixel steps so tiny animation deltas don't rebuild the filter. */
+    private fun quantize(px: Float): Float = (px * 2f).toInt() / 2f
+}
+
 private fun DrawScope.drawWorld(
     board: Board,
     targets: List<Target>,
     balls: List<Ball>,
     ballStarts: Map<String, Offset>,
     ballEnds: Map<String, Offset>,
+    slideEnds: Map<String, Offset>,
     travel: Float,
     appear: Float,
     pulsePhase: Float,
@@ -756,11 +1043,17 @@ private fun DrawScope.drawWorld(
     flash: Float,
     bounceT: Float,
     bounceDirs: Map<String, Offset>,
+    bounceWaypoints: Map<String, List<Offset>>,
+    bounceSegment: Float,
     fx: List<BoardFx>,
     fxT: Float,
     character: CharacterId,
     predictedGhosts: List<Pair<String, com.littlebridge.turn.domain.model.Position>> = emptyList(),
     ghostAlpha: Float = 0f,
+    dragPreview: Map<String, Offset> = emptyMap(),
+    dragPaths: Map<String, List<Offset>> = emptyMap(),
+    dragProgress: Float = 0f,
+    shadowPaints: ShadowPaintCache,
 ) {
     val cell = size.width / board.columns.coerceAtLeast(1)
     val slabRadius = CornerRadius(size.width * 0.09f)
@@ -772,10 +1065,11 @@ private fun DrawScope.drawWorld(
     val pulseGain = (1f - 0.8f * grab) * (1f - 0.35f * calm)
     val dustGain = (1f - 0.85f * grab) * (0.85f + 0.5f * ambient)
 
-    val slabRect = Rect(
-        offset = Offset(cell * 0.04f, cell * 0.02f),
-        size = Size(size.width - cell * 0.08f, size.height - cell * 0.10f),
-    )
+    val slabRect =
+        Rect(
+            offset = Offset(cell * 0.04f, cell * 0.02f),
+            size = Size(size.width - cell * 0.08f, size.height - cell * 0.10f),
+        )
 
     // Rotation trail: faint ghost slabs lagging behind the turn — the world
     // visibly turns through space (doc: "Rotation Trails").
@@ -802,16 +1096,10 @@ private fun DrawScope.drawWorld(
     }
 
     // Ambient shadow: large and soft, shifts opposite the rotation (parallax).
+    // Paints come from the cached pool (perf task 1.1) — no per-frame allocation.
     val ambientShift = -kotlin.math.sin(angleRad).toFloat() * cell * 0.22f
+    shadowPaints.update(cell = cell, lift = lift, grab = grab)
     drawIntoCanvas { canvas ->
-        val paint = Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = Color.Black.copy(alpha = 0.42f - lift * 0.10f).toArgb()
-            maskFilter = android.graphics.BlurMaskFilter(
-                cell * (0.45f + lift * 0.10f),
-                android.graphics.BlurMaskFilter.Blur.NORMAL,
-            )
-        }
         canvas.nativeCanvas.drawRoundRect(
             slabRect.left + cell * 0.25f + ambientShift,
             slabRect.top + cell * 0.7f + lift * cell * 0.12f,
@@ -819,21 +1107,13 @@ private fun DrawScope.drawWorld(
             slabRect.bottom + cell * 0.7f + lift * cell * 0.12f,
             slabRadius.x,
             slabRadius.y,
-            paint,
+            shadowPaints.ambient,
         )
     }
 
     // Contact shadow: tight and dark, directly under the board. Tightens
     // while grabbed/lifted (doc: "grab → shadow tightens").
     drawIntoCanvas { canvas ->
-        val paint = Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = contactShadow.copy(alpha = 0.5f + grab * 0.08f - lift * 0.12f).toArgb()
-            maskFilter = android.graphics.BlurMaskFilter(
-                cell * (0.10f - grab * 0.02f + lift * 0.05f),
-                android.graphics.BlurMaskFilter.Blur.NORMAL,
-            )
-        }
         canvas.nativeCanvas.drawRoundRect(
             slabRect.left + cell * 0.10f - ambientShift * 0.3f,
             slabRect.bottom - cell * 0.06f,
@@ -841,7 +1121,7 @@ private fun DrawScope.drawWorld(
             slabRect.bottom + cell * 0.22f + lift * cell * 0.05f,
             slabRadius.x,
             slabRadius.y,
-            paint,
+            shadowPaints.contact,
         )
     }
 
@@ -863,30 +1143,34 @@ private fun DrawScope.drawWorld(
 
     // Slab surface.
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(BoardSurface, Color(0xFF20253F)),
-        ),
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(BoardSurface, Color(0xFF20253F)),
+            ),
         topLeft = slabRect.topLeft,
         size = slabRect.size,
         cornerRadius = slabRadius,
     )
 
-    val clip = Path().apply {
-        addRoundRect(RoundRect(slabRect, slabRadius))
-    }
+    val clip =
+        Path().apply {
+            addRoundRect(RoundRect(slabRect, slabRadius))
+        }
     clipPath(clip) {
         // Directional lighting: the top-light bevel brightens when the
         // light-facing edge turns toward the virtual light (doc: "Make the
         // lighting directional").
         drawRoundRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.08f + 0.05f * lightFacing),
-                    Color.Transparent,
+            brush =
+                Brush.verticalGradient(
+                    colors =
+                        listOf(
+                            Color.White.copy(alpha = 0.08f + 0.05f * lightFacing),
+                            Color.Transparent,
+                        ),
+                    startY = slabRect.top,
+                    endY = slabRect.top + slabRect.height * 0.4f,
                 ),
-                startY = slabRect.top,
-                endY = slabRect.top + slabRect.height * 0.4f,
-            ),
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
@@ -907,10 +1191,12 @@ private fun DrawScope.drawWorld(
             for (mote in dust) {
                 val life = dustPhase + mote.phase
                 val fy = (life - kotlin.math.floor(life.toDouble())).toFloat()
-                val cx = slabRect.left +
-                    (mote.startX + mote.driftX * fy) * slabRect.width
-                val cy = slabRect.top +
-                    ((mote.startY + mote.driftY * fy + 1f) % 1f) * slabRect.height
+                val cx =
+                    slabRect.left +
+                        (mote.startX + mote.driftX * fy) * slabRect.width
+                val cy =
+                    slabRect.top +
+                        ((mote.startY + mote.driftY * fy + 1f) % 1f) * slabRect.height
                 val twinkle = 0.5f + 0.5f * kotlin.math.sin((fy * 6.28318f + mote.phase * 6.28318f).toDouble()).toFloat()
                 drawCircle(
                     color = Snow.copy(alpha = 0.05f * twinkle * dustGain),
@@ -926,10 +1212,11 @@ private fun DrawScope.drawWorld(
             val inset = cell * 0.14f
             drawRoundRect(
                 color = cellFill.copy(alpha = 0.55f),
-                topLeft = Offset(
-                    tile.position.column * cell + inset,
-                    tile.position.row * cell + inset,
-                ),
+                topLeft =
+                    Offset(
+                        tile.position.column * cell + inset,
+                        tile.position.row * cell + inset,
+                    ),
                 size = Size(cell - inset * 2, cell - inset * 2),
                 cornerRadius = CornerRadius(cell * 0.18f),
             )
@@ -977,60 +1264,113 @@ private fun DrawScope.drawWorld(
                     drawCircle(
                         color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
                         radius = cell * (0.42f + 0.04f * haloPulse),
-                        center = Offset(
-                            end.x * cell + cell / 2,
-                            end.y * cell + cell / 2,
-                        ),
+                        center =
+                            Offset(
+                                end.x * cell + cell / 2,
+                                end.y * cell + cell / 2,
+                            ),
                         style = Stroke(width = cell * 0.06f),
                     )
                 }
             }
 
-            // Live prediction ghosts (doc #1/#20: "predict what happens"):
-            // translucent balls at where they'll settle after the pending
-            // rotation.  Fades in as the drag crosses the threshold so the
-            // player can see the outcome *before* committing — the drag
-            // becomes predictive, not decorative.
+            // Live prediction target rings (doc #1/#20: "predict what
+            // happens"): a pulsing ring at where each ball will settle after
+            // the pending rotation.  The real ball slides toward this ring
+            // in real-time (dragPreview), so we no longer render a ghost
+            // ball — just the destination marker.  Fades in as the drag
+            // crosses the threshold.
             if (ghostAlpha > 0.01f && predictedGhosts.isNotEmpty()) {
                 val ballsList = balls
                 for ((ballId, predPos) in predictedGhosts) {
                     val ball = ballsList.firstOrNull { it.id == ballId } ?: continue
-                    // Skip ghost if the ball isn't actually moving (no point
-                    // showing a ghost on top of the real ball).
+                    // Skip if the ball isn't actually moving.
                     if (ball.position == predPos) continue
-                    val ghostCenter = Offset(
-                        predPos.column.toFloat() * cell + cell / 2,
-                        predPos.row.toFloat() * cell + cell / 2,
-                    )
+                    val targetCenter =
+                        Offset(
+                            predPos.column.toFloat() * cell + cell / 2,
+                            predPos.row.toFloat() * cell + cell / 2,
+                        )
                     // Pulsing ring at the predicted landing spot.
                     val pulse = 0.5f + 0.5f * pulsePhase
                     drawCircle(
-                        color = ballColor(ball.color).copy(alpha = 0.25f * ghostAlpha),
-                        radius = cell * (0.36f + 0.03f * pulse),
-                        center = ghostCenter,
-                    )
-                    // Dashed-style inner ghost ball.
-                    drawCircle(
-                        color = ballColor(ball.color).copy(alpha = 0.15f * ghostAlpha),
-                        radius = cell * 0.28f,
-                        center = ghostCenter,
-                        style = Stroke(width = cell * 0.05f),
+                        color = ballColor(ball.color).copy(alpha = 0.3f * ghostAlpha),
+                        radius = cell * (0.38f + 0.03f * pulse),
+                        center = targetCenter,
+                        style = Stroke(width = cell * 0.06f),
                     )
                 }
             }
 
             // Balls last: they are the brightest interactive elements.
             val eased = FastOutSlowInEasing.transform(travel)
+            val dragEased = FastOutSlowInEasing.transform(dragProgress)
             for (ball in balls) {
-                val end = ballEnds[ball.id]
-                    ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                val end =
+                    ballEnds[ball.id]
+                        ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
                 val start = ballStarts[ball.id] ?: end
-                val pos = Offset(
-                    start.x + (end.x - start.x) * eased,
-                    start.y + (end.y - start.y) * eased,
-                )
+                // When bounce waypoints are active, the initial slide
+                // animates to the wall-impact position (first waypoint),
+                // not the final resting position.  The bounce segments
+                // then animate through the remaining waypoints.
+                val slideEnd = slideEnds[ball.id] ?: end
+                // During drag: balls follow their actual travel path in
+                // real-time (task 6.2: "continuous gravity during drag").
+                // The drag IS the input — balls creep along their path
+                // while you tilt, you commit when you release.  When not
+                // dragging, the normal start→end travel animation runs.
+                val dragTarget = dragPreview[ball.id]
+                val dragPath = dragPaths[ball.id]
+                val wps = bounceWaypoints[ball.id]
+                val pos =
+                    if (dragTarget != null && dragProgress > 0.01f) {
+                        if (dragPath != null && dragPath.size >= 2) {
+                            // Path-following: interpolate along the actual
+                            // travel path (start → waypoints → final) so
+                            // bounces and ice turns are visible during drag.
+                            interpolatePath(dragPath, dragEased)
+                        } else {
+                            // Fallback: straight-line to destination.
+                            Offset(
+                                end.x + (dragTarget.x - end.x) * dragEased,
+                                end.y + (dragTarget.y - end.y) * dragEased,
+                            )
+                        }
+                    } else if (wps != null && wps.size >= 2) {
+                        // Multi-bounce animation (doc #2): interpolate within
+                        // the current bounce segment.  bounceSegment selects
+                        // which pair of waypoints to interpolate between.
+                        val seg = bounceSegment.toInt().coerceIn(0, wps.size - 2)
+                        val segStart = wps[seg]
+                        val segEnd = wps[seg + 1]
+                        Offset(
+                            segStart.x + (segEnd.x - segStart.x) * eased,
+                            segStart.y + (segEnd.y - segStart.y) * eased,
+                        )
+                    } else {
+                        Offset(
+                            start.x + (slideEnd.x - start.x) * eased,
+                            start.y + (slideEnd.y - start.y) * eased,
+                        )
+                    }
                 val bounce = bounceDirs[ball.id] ?: Offset.Zero
                 val bouncePx = GameMotion.BALL_BOUNCE_FRACTION * bounceT
+                // If the ball is sliding toward a hole during drag, shrink
+                // it as it approaches — the ball is being "swallowed."
+                val headingToHole =
+                    dragTarget != null && dragProgress > 0.01f &&
+                        board.tileAt(
+                            com.littlebridge.turn.domain.model.Position(
+                                dragTarget.y.toInt(), dragTarget.x.toInt(),
+                            ),
+                        )?.type == TileType.HOLE
+                val dragAppear =
+                    if (headingToHole) {
+                        appear * (1f - dragProgress * 0.65f)
+                    } else {
+                        appear
+                    }
                 if (character == CharacterId.MILO) {
                     // Milo (doc: "Character PRD 2"): same physics, expressive
                     // renderer. One large eye tracks the matching target —
@@ -1038,32 +1378,35 @@ private fun DrawScope.drawWorld(
                     val match = targets.firstOrNull { it.color == ball.color }
                     val onTarget = match != null && ball.position == match.position
                     val moveDir = bounceDirs[ball.id] ?: Offset.Zero
-                    val look = when {
-                        onTarget -> Offset.Zero
-                        moveDir != Offset.Zero -> moveDir
-                        match != null -> {
-                            val d = Offset(
-                                match.position.column.toFloat() - ball.position.column.toFloat(),
-                                match.position.row.toFloat() - ball.position.row.toFloat(),
-                            )
-                            val len = d.getDistance()
-                            if (len > 0.01f) d / len else Offset.Zero
+                    val look =
+                        when {
+                            onTarget -> Offset.Zero
+                            moveDir != Offset.Zero -> moveDir
+                            match != null -> {
+                                val d =
+                                    Offset(
+                                        match.position.column.toFloat() - ball.position.column.toFloat(),
+                                        match.position.row.toFloat() - ball.position.row.toFloat(),
+                                    )
+                                val len = d.getDistance()
+                                if (len > 0.01f) d / len else Offset.Zero
+                            }
+                            else -> Offset.Zero
                         }
-                        else -> Offset.Zero
-                    }
                     // Occasional idle blink (~every 4.5s, offset per ball).
                     val blink = ((dustPhase * 2f + (ball.id.hashCode() and 7) * 0.125f) % 1f) < 0.05f
                     // The ribbon hangs with gravity; it trails behind motion.
-                    val ribbonDir = if (moveDir != Offset.Zero) {
-                        Offset(-moveDir.x, -moveDir.y)
-                    } else {
-                        Offset(0f, 1f)
-                    }
+                    val ribbonDir =
+                        if (moveDir != Offset.Zero) {
+                            Offset(-moveDir.x, -moveDir.y)
+                        } else {
+                            Offset(0f, 1f)
+                        }
                     drawMilo(
                         cellPos = pos + bounce * bouncePx,
                         color = ball.color,
                         cell = cell,
-                        appear = appear,
+                        appear = dragAppear,
                         highContrast = highContrast,
                         squash = ballSquash,
                         look = look,
@@ -1072,12 +1415,51 @@ private fun DrawScope.drawWorld(
                         ribbonDir = ribbonDir,
                         sway = pulsePhase,
                     )
+                } else if (character != CharacterId.CLASSIC_BALL) {
+                    // The extended roster (task: 12 new characters): each a
+                    // persona with its own body, face, accessory, trail and
+                    // squash/wobble/bob physics — same engine ball, though.
+                    val match = targets.firstOrNull { it.color == ball.color }
+                    val onTarget = match != null && ball.position == match.position
+                    val moveDir = bounceDirs[ball.id] ?: Offset.Zero
+                    val look =
+                        when {
+                            moveDir != Offset.Zero -> moveDir
+                            match != null -> {
+                                val d =
+                                    Offset(
+                                        match.position.column.toFloat() - ball.position.column.toFloat(),
+                                        match.position.row.toFloat() - ball.position.row.toFloat(),
+                                    )
+                                val len = d.getDistance()
+                                if (len > 0.01f) d / len else Offset.Zero
+                            }
+                            else -> Offset.Zero
+                        }
+                    val moving =
+                        start != slideEnd ||
+                            (wps != null && wps.size >= 2) ||
+                            (dragTarget != null && dragProgress > 0.01f && dragTarget != end)
+                    drawCharacterCreature(
+                        id = character,
+                        cellPos = pos + bounce * bouncePx,
+                        base = ballColor(ball.color),
+                        cell = cell,
+                        appear = dragAppear,
+                        highContrast = highContrast,
+                        squash = ballSquash,
+                        look = look,
+                        onTarget = onTarget,
+                        moving = moving,
+                        phase = dustPhase,
+                        ballHash = ball.id.hashCode(),
+                    )
                 } else {
                     drawBall(
                         pos + bounce * bouncePx,
                         ball.color,
                         cell,
-                        appear,
+                        dragAppear,
                         highContrast,
                         ballSquash,
                     )
@@ -1106,24 +1488,48 @@ private fun DrawScope.drawWorld(
         // Fog of war (doc: "Fog of War"): dim the world except around balls.
         if (fog) {
             drawIntoCanvas { canvas ->
-                val fogPaint = Paint().asFrameworkPaint().apply {
-                    color = android.graphics.Color.argb(215, 11, 15, 30)
-                }
+                val fogPaint =
+                    Paint().asFrameworkPaint().apply {
+                        color = android.graphics.Color.argb(215, 11, 15, 30)
+                    }
                 canvas.nativeCanvas.drawRect(
-                    0f, 0f, size.width, size.height,
+                    0f,
+                    0f,
+                    size.width,
+                    size.height,
                     fogPaint,
                 )
-                val clear = Paint().asFrameworkPaint().apply {
-                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-                }
+                val clear =
+                    Paint().asFrameworkPaint().apply {
+                        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+                    }
                 val cellW = size.width / board.columns.coerceAtLeast(1)
                 val cellH = size.height / board.rows.coerceAtLeast(1)
                 balls.forEach { ball ->
-                    val end = ballEnds[ball.id]
-                        ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                    val end =
+                        ballEnds[ball.id]
+                            ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                    // During drag, the ball follows its travel path —
+                    // clear fog around the visual spot.
+                    val dragTarget = dragPreview[ball.id]
+                    val dragPath = dragPaths[ball.id]
+                    val visualPos =
+                        if (dragTarget != null && dragProgress > 0.01f) {
+                            val de = FastOutSlowInEasing.transform(dragProgress)
+                            if (dragPath != null && dragPath.size >= 2) {
+                                interpolatePath(dragPath, de)
+                            } else {
+                                Offset(
+                                    end.x + (dragTarget.x - end.x) * de,
+                                    end.y + (dragTarget.y - end.y) * de,
+                                )
+                            }
+                        } else {
+                            end
+                        }
                     canvas.nativeCanvas.drawCircle(
-                        end.x * cellW + cellW / 2,
-                        end.y * cellH + cellH / 2,
+                        visualPos.x * cellW + cellW / 2,
+                        visualPos.y * cellH + cellH / 2,
                         cellW * 1.9f,
                         clear,
                     )
@@ -1134,7 +1540,11 @@ private fun DrawScope.drawWorld(
 }
 
 /** Hole fall / absorb / win ripple, all sharing one progress clock. */
-private fun DrawScope.drawFx(effect: BoardFx, t: Float, cell: Float) {
+private fun DrawScope.drawFx(
+    effect: BoardFx,
+    t: Float,
+    cell: Float,
+) {
     val center = Offset(effect.cell.x * cell + cell / 2, effect.cell.y * cell + cell / 2)
     val color = effect.color?.let { ballColor(it) } ?: Snow
     when (effect.kind) {
@@ -1143,11 +1553,12 @@ private fun DrawScope.drawFx(effect: BoardFx, t: Float, cell: Float) {
             val scale = (1f - t).coerceAtLeast(0f)
             if (scale <= 0.01f) return
             drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF9BA3CC), Color(0xFF39406A)),
-                    center = center - Offset(0f, cell * 0.14f * t),
-                    radius = cell * 0.34f * scale + 0.01f,
-                ),
+                brush =
+                    Brush.radialGradient(
+                        listOf(Color(0xFF9BA3CC), Color(0xFF39406A)),
+                        center = center - Offset(0f, cell * 0.14f * t),
+                        radius = cell * 0.34f * scale + 0.01f,
+                    ),
                 radius = cell * 0.33f * scale + 0.01f,
                 center = center - Offset(0f, cell * 0.14f * t),
             )
@@ -1179,10 +1590,11 @@ private fun DrawScope.drawFx(effect: BoardFx, t: Float, cell: Float) {
             val index = effect.key.substringAfterLast('_').toIntOrNull() ?: 0
             val angle = (index * 60f) + t * 40f
             val distance = cell * (0.35f + 0.75f * FastOutSlowInEasing.transform(t))
-            val dir = Offset(
-                kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(),
-                kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat(),
-            )
+            val dir =
+                Offset(
+                    kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(),
+                    kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat(),
+                )
             val pos = center + dir * distance
             drawCircle(
                 color = Gold.copy(alpha = 0.9f * (1f - t)),
@@ -1198,26 +1610,32 @@ private fun DrawScope.drawFx(effect: BoardFx, t: Float, cell: Float) {
     }
 }
 
-private fun DrawScope.drawHole(x: Float, y: Float, cell: Float) {
+private fun DrawScope.drawHole(
+    x: Float,
+    y: Float,
+    cell: Float,
+) {
     val center = Offset(x + cell / 2, y + cell / 2)
     val radius = cell * 0.42f
 
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(HoleVoid, Color(0xFF12162B)),
-            center = center,
-            radius = radius,
-        ),
+        brush =
+            Brush.radialGradient(
+                colors = listOf(HoleVoid, Color(0xFF12162B)),
+                center = center,
+                radius = radius,
+            ),
         radius = radius,
         center = center,
     )
     // Rim shadow sells the depth.
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
-            center = center,
-            radius = radius,
-        ),
+        brush =
+            Brush.radialGradient(
+                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                center = center,
+                radius = radius,
+            ),
         radius = radius,
         center = center,
     )
@@ -1230,10 +1648,11 @@ private fun DrawScope.drawTarget(
     pulseGain: Float,
     highContrast: Boolean,
 ) {
-    val center = Offset(
-        target.position.column * cell + cell / 2,
-        target.position.row * cell + cell / 2,
-    )
+    val center =
+        Offset(
+            target.position.column * cell + cell / 2,
+            target.position.row * cell + cell / 2,
+        )
     val color = ballColor(target.color)
     val haloPulse = (0.5f + 0.5f * pulsePhase) * pulseGain
 
@@ -1264,7 +1683,12 @@ private fun DrawScope.drawTarget(
     )
 }
 
-private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float, highContrast: Boolean) {
+private fun DrawScope.drawWallBlock(
+    x: Float,
+    y: Float,
+    cell: Float,
+    highContrast: Boolean,
+) {
     val inset = cell * 0.05f
     val rectTopLeft = Offset(x + inset, y + inset)
     val rectSize = Size(cell - inset * 2, cell - inset * 2)
@@ -1279,9 +1703,10 @@ private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float, highContras
     )
 
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(wallFill, wallFill.darken(0.82f)),
-        ),
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(wallFill, wallFill.darken(0.82f)),
+            ),
         topLeft = rectTopLeft,
         size = rectSize,
         cornerRadius = radius,
@@ -1298,25 +1723,28 @@ private fun DrawScope.drawWallBlock(x: Float, y: Float, cell: Float, highContras
     }
     // Top bevel light.
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (highContrast) 0.26f else 0.10f),
-                Color.Transparent,
+        brush =
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = if (highContrast) 0.26f else 0.10f),
+                        Color.Transparent,
+                    ),
+                startY = rectTopLeft.y,
+                endY = rectTopLeft.y + rectSize.height * 0.55f,
             ),
-            startY = rectTopLeft.y,
-            endY = rectTopLeft.y + rectSize.height * 0.55f,
-        ),
         topLeft = rectTopLeft,
         size = rectSize,
         cornerRadius = radius,
     )
     // Bottom shade.
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, wallEdgeDark),
-            startY = rectTopLeft.y + rectSize.height * 0.5f,
-            endY = rectTopLeft.y + rectSize.height,
-        ),
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(Color.Transparent, wallEdgeDark),
+                startY = rectTopLeft.y + rectSize.height * 0.5f,
+                endY = rectTopLeft.y + rectSize.height,
+            ),
         topLeft = rectTopLeft,
         size = rectSize,
         cornerRadius = radius,
@@ -1346,15 +1774,16 @@ private fun DrawScope.drawBall(
 
     // Glossy body.
     drawCircle(
-        brush = Brush.radialGradient(
-            *arrayOf(
-                0.0f to base.lighten(1.35f),
-                0.55f to base,
-                1.0f to base.darken(0.62f),
+        brush =
+            Brush.radialGradient(
+                *arrayOf(
+                    0.0f to base.lighten(1.35f),
+                    0.55f to base,
+                    1.0f to base.darken(0.62f),
+                ),
+                center = Offset(cx - radius * 0.35f, cy - radius * 0.4f),
+                radius = radius * 1.6f,
             ),
-            center = Offset(cx - radius * 0.35f, cy - radius * 0.4f),
-            radius = radius * 1.6f,
-        ),
         radius = radius,
         center = center,
     )
@@ -1426,51 +1855,57 @@ private fun DrawScope.drawMilo(
     val ribbonLen = radius * 1.05f
     val swayAngle = kotlin.math.sin(sway * 6.28318f.toDouble()).toFloat() * 0.18f
     val perp = Offset(-ribbonDir.y, ribbonDir.x)
-    val rotated = Offset(
-        ribbonDir.x + perp.x * swayAngle,
-        ribbonDir.y + perp.y * swayAngle,
-    )
+    val rotated =
+        Offset(
+            ribbonDir.x + perp.x * swayAngle,
+            ribbonDir.y + perp.y * swayAngle,
+        )
     val ribbonBase = Offset(cx, cy - radius * 0.85f)
     val ribbonEnd = ribbonBase + rotated * ribbonLen
     val ribbonMid = ribbonBase + rotated * (ribbonLen * 0.55f) + perp * (radius * 0.18f * swayAngle * 3f)
-    val ribbonPath = Path().apply {
-        moveTo(ribbonBase.x, ribbonBase.y)
-        quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
-    }
+    val ribbonPath =
+        Path().apply {
+            moveTo(ribbonBase.x, ribbonBase.y)
+            quadraticBezierTo(ribbonMid.x, ribbonMid.y, ribbonEnd.x, ribbonEnd.y)
+        }
     drawPath(
         path = ribbonPath,
         color = base.darken(0.72f),
-        style = Stroke(
-            width = radius * 0.16f,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        ),
+        style =
+            Stroke(
+                width = radius * 0.16f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            ),
     )
     drawPath(
         path = ribbonPath,
-        brush = Brush.horizontalGradient(
-            listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)),
-            startX = ribbonBase.x,
-            endX = ribbonEnd.x,
-        ),
-        style = Stroke(
-            width = radius * 0.16f,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        ),
+        brush =
+            Brush.horizontalGradient(
+                listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)),
+                startX = ribbonBase.x,
+                endX = ribbonEnd.x,
+            ),
+        style =
+            Stroke(
+                width = radius * 0.16f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            ),
     )
 
     // Soft asymmetric body: a touch wider than tall, sitting low.
     val bodyTop = Offset(cx - radius * 1.06f, cy - radius * 0.94f * squash)
     val bodySize = Size(radius * 2.12f, radius * 1.94f * squash)
     drawOval(
-        brush = Brush.radialGradient(
-            *arrayOf(
-                0.0f to base.lighten(1.32f),
-                0.55f to base,
-                1.0f to base.darken(0.60f),
+        brush =
+            Brush.radialGradient(
+                *arrayOf(
+                    0.0f to base.lighten(1.32f),
+                    0.55f to base,
+                    1.0f to base.darken(0.60f),
+                ),
+                center = Offset(cx - radius * 0.3f, cy - radius * 0.42f),
+                radius = radius * 1.7f,
             ),
-            center = Offset(cx - radius * 0.3f, cy - radius * 0.42f),
-            radius = radius * 1.7f,
-        ),
         topLeft = bodyTop,
         size = bodySize,
     )
@@ -1536,18 +1971,23 @@ private fun DrawScope.drawMilo(
     )
 }
 
-private fun DrawScope.drawGravityHint(direction: Direction, cells: Int, wake: Float) {
+private fun DrawScope.drawGravityHint(
+    direction: Direction,
+    cells: Int,
+    wake: Float,
+) {
     val cell = size.width / cells.coerceAtLeast(1)
     val center = Offset(size.width / 2, size.height / 2)
     val spacing = cell * 0.85f
     val alphas = listOf(0.30f, 0.20f, 0.11f)
 
-    val dirVec = when (direction) {
-        Direction.DOWN -> Offset(0f, 1f)
-        Direction.UP -> Offset(0f, -1f)
-        Direction.LEFT -> Offset(-1f, 0f)
-        Direction.RIGHT -> Offset(1f, 0f)
-    }
+    val dirVec =
+        when (direction) {
+            Direction.DOWN -> Offset(0f, 1f)
+            Direction.UP -> Offset(0f, -1f)
+            Direction.LEFT -> Offset(-1f, 0f)
+            Direction.RIGHT -> Offset(1f, 0f)
+        }
 
     for ((index, alpha) in alphas.withIndex()) {
         val dotCenter = center + dirVec * (spacing * (index + 1))
@@ -1567,12 +2007,14 @@ private fun DrawScope.drawGravityHint(direction: Direction, cells: Int, wake: Fl
         for ((laneIndex, lane) in lanes.withIndex()) {
             val head = (wake + laneIndex * 0.13f) % 1f
             val tail = (head - 0.16f).coerceAtLeast(0f)
-            val from = center +
-                perpendicular * (lane * cell * 0.55f) +
-                dirVec * (spacing * (0.6f + head * 2.2f))
-            val to = center +
-                perpendicular * (lane * cell * 0.55f) +
-                dirVec * (spacing * (0.6f + tail * 2.2f))
+            val from =
+                center +
+                    perpendicular * (lane * cell * 0.55f) +
+                    dirVec * (spacing * (0.6f + head * 2.2f))
+            val to =
+                center +
+                    perpendicular * (lane * cell * 0.55f) +
+                    dirVec * (spacing * (0.6f + tail * 2.2f))
             drawLine(
                 color = Snow.copy(alpha = 0.16f * (1f - wake)),
                 start = from,
@@ -1583,11 +2025,12 @@ private fun DrawScope.drawGravityHint(direction: Direction, cells: Int, wake: Fl
     }
 }
 
-private fun Color.lighten(factor: Float): Color = Color(
-    red = (red * factor).coerceAtMost(1f),
-    green = (green * factor).coerceAtMost(1f),
-    blue = (blue * factor).coerceAtMost(1f),
-    alpha = alpha,
-)
+private fun Color.lighten(factor: Float): Color =
+    Color(
+        red = (red * factor).coerceAtMost(1f),
+        green = (green * factor).coerceAtMost(1f),
+        blue = (blue * factor).coerceAtMost(1f),
+        alpha = alpha,
+    )
 
 private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)

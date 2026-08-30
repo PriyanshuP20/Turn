@@ -1,0 +1,23 @@
+{
+  "id": "level_081",
+  "version": 1,
+  "name": "Inferno V",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.III.#",
+    "#.OOO.#",
+    "#.....#",
+    "#.....#",
+    "#...Rr#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

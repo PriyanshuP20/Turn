@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Turn"
 include(":app")
+include(":benchmark")

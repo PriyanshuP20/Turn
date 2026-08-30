@@ -1,0 +1,1442 @@
+Absolutely. The home screen has the same issue as the level map: **the underlying concept is good, but the presentation currently feels like a prototype**. The giant text menu especially makes it look like a minimalist utility app rather than a premium puzzle game.
+
+I would redesign it around **one strong central "TURN" identity + a visually meaningful play CTA + a proper game navigation system**.
+
+Use this prompt directly in your AI IDE:
+
+---
+
+# 🎮 FULL HOME SCREEN UI/UX REVAMP PROMPT — TURN
+
+## ROLE
+
+Act as a **senior mobile game UI/UX designer, visual designer, motion designer, and Android game UI engineer**.
+
+I have an existing Android puzzle game called **TURN**.
+
+The current home screen is functional but visually looks like an early prototype:
+
+* giant "TURN" title
+* basic board illustration
+* purple arrow
+* text-only menu
+* excessive empty space
+* weak hierarchy
+* no strong primary CTA
+* no sense of game world
+* no visual relationship between the home screen and level map
+* menu items look like plain text links
+* overall appearance resembles a developer prototype rather than a polished commercial puzzle game
+
+I want you to **completely redesign the home screen** while preserving all existing functionality and navigation.
+
+Do NOT simply change colors or fonts.
+
+Treat this as a **professional game UI redesign**.
+
+---
+
+# 1. DESIGN GOAL
+
+The new home screen should immediately communicate:
+
+> **TURN is a premium, minimalist, physics/puzzle game about rotating the world.**
+
+The player should instantly understand:
+
+1. What the game is
+2. What to do
+3. Where to tap
+4. How to continue playing
+5. What other modes/features exist
+
+The home screen should feel:
+
+**minimal + intelligent + atmospheric + tactile + premium**
+
+Not:
+
+**minimal + empty + text-heavy + prototype-like**
+
+---
+
+# 2. IMPORTANT — PRESERVE GAME IDENTITY
+
+The current game has a strong concept:
+
+### TURN
+
+The player rotates the board/world and uses gravity to solve puzzles.
+
+The home screen should visually reinforce this concept.
+
+The central visual should therefore NOT be a generic game logo.
+
+Instead, create a small **interactive-looking puzzle board/world** where objects are affected by rotation.
+
+The visual should communicate:
+
+```text
+BOARD
+   ↓
+ROTATE
+   ↓
+OBJECTS MOVE
+   ↓
+PUZZLE
+```
+
+without requiring an explanation.
+
+---
+
+# 3. OVERALL SCREEN COMPOSITION
+
+Completely rethink the vertical composition.
+
+Instead of:
+
+```text
+TURN
+
+
+board
+
+
+TAP THE WORLD TO BEGIN
+
+
+DAILY TURN
+LEVELS
+ENDLESS
+CREATE
+CHARACTERS
+SETTINGS
+STATS
+```
+
+use:
+
+```text
+┌─────────────────────────────┐
+│                             │
+│        TURN                 │
+│     subtle tagline          │
+│                             │
+│                             │
+│       PUZZLE BOARD          │
+│        ↻ / motion           │
+│                             │
+│      [ CONTINUE ]           │
+│                             │
+│    LEVEL 06 · FIRST LIGHT   │
+│                             │
+│                             │
+│ ─────────────────────────── │
+│                             │
+│  DAILY    ENDLESS    ...    │
+│                             │
+└─────────────────────────────┘
+```
+
+The exact positioning can adapt responsively.
+
+---
+
+# 4. TOP BRAND AREA
+
+The current:
+
+```text
+TURN
+```
+
+is oversized.
+
+Keep it as the game's primary identity, but make it much more sophisticated.
+
+### Logo treatment
+
+Use:
+
+```text
+TURN
+```
+
+in a strong geometric display typeface.
+
+Characteristics:
+
+* bold
+* clean
+* geometric
+* slightly condensed if appropriate
+* generous spacing
+* extremely crisp
+* white/off-white
+
+Do not use a decorative gaming font.
+
+The logo should feel like a real brand.
+
+---
+
+## Logo animation
+
+On initial launch:
+
+```text
+T U R N
+```
+
+appears subtly.
+
+Then a tiny rotation/shift animation happens around the central visual.
+
+Do NOT continuously animate the logo.
+
+---
+
+# 5. OPTIONAL TAGLINE
+
+Under the logo, add a very subtle tagline:
+
+```text
+ROTATE. THINK. SOLVE.
+```
+
+or:
+
+```text
+EVERY TURN CHANGES EVERYTHING.
+```
+
+Keep this extremely subtle.
+
+Approximately:
+
+```text
+11–12sp
+```
+
+with increased letter spacing.
+
+Do not make this compete with the logo.
+
+If the game already has established copy, preserve it instead.
+
+---
+
+# 6. CENTRAL HERO VISUAL
+
+This is the most important change.
+
+The current board illustration is too small and feels like a static icon.
+
+Make it the **hero element of the home screen**.
+
+Create a sophisticated miniature puzzle board.
+
+Approximately:
+
+```text
+280–330dp
+```
+
+depending on screen width.
+
+---
+
+# 7. PUZZLE BOARD DESIGN
+
+The board should feel like an actual object from the game.
+
+Use:
+
+* rounded square board
+* dark translucent surface
+* subtle depth
+* thin border
+* internal grid
+* soft lighting
+* small puzzle objects
+* realistic shadows/highlights
+
+Avoid making it look like a generic tic-tac-toe board.
+
+The board should communicate:
+
+> "This is the world the player rotates."
+
+---
+
+# 8. BOARD OBJECTS
+
+Use the game's existing visual language.
+
+For example:
+
+### Player object
+
+A recognizable colored character/object.
+
+### Target
+
+A subtle glowing destination.
+
+### Obstacles
+
+Dark geometric pieces.
+
+### Gravity object
+
+Something visually positioned to imply falling/movement.
+
+Do not overcrowd the board.
+
+Use approximately:
+
+```text
+3–5 objects
+```
+
+maximum.
+
+---
+
+# 9. ROTATION INDICATOR
+
+The current purple arrow is one of the weakest parts of the design.
+
+Replace it with a sophisticated interaction cue.
+
+Instead of a giant cartoon arrow:
+
+```text
+↻
+```
+
+use a subtle circular rotation indicator around the board.
+
+For example:
+
+```text
+       ╭─────────╮
+      ╱           ╲
+     │    BOARD    │
+      ╲           ╱
+       ╰────↻─────╯
+```
+
+The indicator should communicate:
+
+> "This world rotates."
+
+Use a restrained accent color.
+
+Purple can remain part of the game's identity, but make it more sophisticated.
+
+---
+
+# 10. HERO ANIMATION
+
+The board should have subtle motion.
+
+On home-screen idle:
+
+1. Board appears.
+2. Objects settle.
+3. Board performs a very subtle ~5–10° rotation.
+4. Objects respond naturally.
+5. Everything settles again.
+
+Then wait.
+
+Do NOT loop continuously every second.
+
+Instead use a long idle interval.
+
+The purpose is to demonstrate the game's mechanic.
+
+---
+
+# 11. PRIMARY CTA
+
+The current:
+
+```text
+TAP THE WORLD TO BEGIN
+```
+
+is not a strong CTA.
+
+Replace it with a proper primary action.
+
+For example:
+
+```text
+        CONTINUE
+```
+
+or:
+
+```text
+      PLAY NOW
+```
+
+If the player has existing progress:
+
+```text
+      CONTINUE
+      LEVEL 06
+```
+
+If they haven't started:
+
+```text
+      START GAME
+```
+
+The CTA should be a visually designed button.
+
+---
+
+# 12. PRIMARY BUTTON DESIGN
+
+Do NOT use a generic Android Material button.
+
+Create a custom game button.
+
+Example:
+
+```text
+╭──────────────────────────╮
+│                          │
+│       CONTINUE     →     │
+│                          │
+╰──────────────────────────╯
+```
+
+Characteristics:
+
+* 52–60dp height
+* 220–260dp width
+* rounded corners
+* subtle gradient
+* soft shadow
+* crisp typography
+* subtle highlight
+
+Use the game's primary accent.
+
+The button should be one of the strongest visual elements on the screen.
+
+---
+
+# 13. CONTINUE INFORMATION
+
+Under the primary button, provide contextual information.
+
+Example:
+
+```text
+CONTINUE
+
+LEVEL 06
+FIRST LIGHT
+```
+
+or:
+
+```text
+LEVEL 06  ·  FIRST LIGHT
+★★★★★
+```
+
+Keep this small.
+
+This gives the home screen a sense of progression.
+
+If there is no saved progress:
+
+```text
+BEGIN YOUR JOURNEY
+```
+
+---
+
+# 14. MENU ARCHITECTURE
+
+The current vertical text menu is the biggest UX problem.
+
+Current:
+
+```text
+DAILY TURN
+LEVELS
+ENDLESS
+CREATE
+CHARACTERS
+SETTINGS
+STATS
+```
+
+This looks like a list of website links.
+
+Replace it with a **secondary navigation system**.
+
+---
+
+# 15. PRIMARY VS SECONDARY FEATURES
+
+Establish clear hierarchy.
+
+### Primary
+
+```text
+CONTINUE
+```
+
+### Game modes
+
+```text
+LEVELS
+DAILY
+ENDLESS
+```
+
+### Customization
+
+```text
+CHARACTERS
+```
+
+### Utility
+
+```text
+STATS
+SETTINGS
+```
+
+Do not give every feature equal visual weight.
+
+---
+
+# 16. GAME MODE CARDS
+
+For major modes, use compact cards.
+
+For example:
+
+```text
+┌─────────────────────┐
+│  DAILY TURN         │
+│                     │
+│  NEW PUZZLE         │
+│                 →   │
+└─────────────────────┘
+```
+
+and:
+
+```text
+┌─────────────────────┐
+│  ENDLESS            │
+│                     │
+│  HOW FAR CAN YOU GO │
+│                 →   │
+└─────────────────────┘
+```
+
+However, don't put all modes into huge cards.
+
+Keep them compact.
+
+The user should still see the hero area.
+
+---
+
+# 17. BOTTOM NAVIGATION
+
+Consider using a lightweight bottom navigation system.
+
+Example:
+
+```text
+   ◉          ◇          ⚙
+  PLAY      MODES      SETTINGS
+```
+
+OR:
+
+```text
+HOME       LEVELS       CHARACTER       SETTINGS
+```
+
+depending on the existing application architecture.
+
+Important:
+
+Do not introduce navigation simply because it looks modern.
+
+Only use it if it improves access to the existing features.
+
+---
+
+# 18. CHARACTERS
+
+Since the game already has a character/skin system, the home screen can subtly promote it.
+
+Do NOT create a giant character shop.
+
+Instead:
+
+```text
+CHARACTER
+   ●
+```
+
+or a small avatar at the top-right/bottom navigation.
+
+If a selected character exists, show it.
+
+This creates continuity between:
+
+```text
+Character
+↓
+Gameplay
+↓
+Level map
+```
+
+---
+
+# 19. BACKGROUND
+
+The current background is too empty.
+
+Do NOT fill it with random decorations.
+
+Create **atmospheric depth**.
+
+Base:
+
+```text
+#0B1126
+```
+
+to:
+
+```text
+#171B3A
+```
+
+with subtle indigo lighting.
+
+Add:
+
+* extremely subtle radial glow
+* faint geometric patterns
+* tiny particles
+* very soft ambient gradients
+* subtle depth around the hero board
+
+The background should feel like the game exists in a world.
+
+---
+
+# 20. GAME-WORLD MOTIF
+
+Introduce a subtle visual motif that can be reused throughout the game.
+
+For example:
+
+### Rotational geometry
+
+Very faint:
+
+```text
+◌
+╱
+◇
+○
+```
+
+or curved orbital lines.
+
+These can appear behind the board.
+
+This establishes a visual identity around:
+
+**rotation + gravity + geometry.**
+
+Do not make them obvious.
+
+---
+
+# 21. COLOR SYSTEM
+
+Create a centralized game palette.
+
+Example:
+
+```text
+Background:
+#0B1126
+
+Background Light:
+#171B3A
+
+Surface:
+#1B2341
+
+Surface Elevated:
+#222B4B
+
+Primary:
+#7864F6
+
+Primary Bright:
+#8D78FF
+
+Gold:
+#F4C45E
+
+Green:
+#42D6A0
+
+Text:
+#F5F6FA
+
+Secondary Text:
+#A4ACCE
+
+Muted:
+#5E678A
+```
+
+Centralize these in the existing theme system.
+
+Do not scatter color literals through UI code.
+
+---
+
+# 22. TYPOGRAPHY
+
+Create a proper game typography system.
+
+Example:
+
+```text
+GameTypography.logo
+GameTypography.hero
+GameTypography.button
+GameTypography.title
+GameTypography.subtitle
+GameTypography.caption
+```
+
+Suggested hierarchy:
+
+### Logo
+
+42–64sp depending on device.
+
+### CTA
+
+14–16sp
+
+### Mode title
+
+13–15sp
+
+### Secondary metadata
+
+10–12sp
+
+Avoid excessive letter spacing.
+
+The current screen uses wide tracking everywhere, which makes every piece of text feel equally important.
+
+Typography should create hierarchy.
+
+---
+
+# 23. SPACING
+
+The current screen has enormous dead space.
+
+Do NOT simply move everything upward.
+
+Create a deliberate composition:
+
+```text
+Status bar
+     ↓
+Logo
+     ↓
+Tagline
+     ↓
+Hero board
+     ↓
+Primary CTA
+     ↓
+Progress
+     ↓
+Secondary modes
+     ↓
+Bottom navigation
+```
+
+Spacing should feel intentional.
+
+Use a consistent spacing scale:
+
+```text
+4
+8
+12
+16
+24
+32
+48
+64
+```
+
+Avoid arbitrary values.
+
+---
+
+# 24. RESPONSIVE LAYOUT
+
+The home screen must work across:
+
+* 360×800
+* 375×812
+* 390×844
+* 412×915
+* 432×960
+* tablets
+
+Do not hard-code positions based on the supplied screenshot.
+
+The hero board should scale appropriately.
+
+The CTA must remain visible without scrolling on normal phones.
+
+If the device is extremely short, secondary content may become scrollable.
+
+---
+
+# 25. EDGE-TO-EDGE
+
+Fix the current Android system UI integration.
+
+Handle:
+
+* status bar insets
+* navigation bar insets
+* gesture navigation
+* 3-button navigation
+* display cutouts
+
+The game background should extend naturally behind the system bars.
+
+System bars should visually blend into the game's background.
+
+Do not allow content to collide with system icons.
+
+---
+
+# 26. MICROINTERACTIONS
+
+Every interactive element should feel tactile.
+
+### Primary button
+
+On press:
+
+```text
+scale 1.0
+→
+0.97
+→
+1.0
+```
+
+with subtle brightness change.
+
+---
+
+### Menu cards
+
+On press:
+
+```text
+translationY: 1–2dp
+scale: 0.98
+```
+
+Then navigate.
+
+---
+
+### Hero board
+
+On tap:
+
+* subtle rotation
+* small lighting response
+* tactile feedback
+* transition into the game
+
+---
+
+# 27. HOME SCREEN ENTRY ANIMATION
+
+First launch:
+
+### 0–200ms
+
+Background fades in.
+
+### 150–500ms
+
+TURN logo appears.
+
+### 300–800ms
+
+Board scales from:
+
+```text
+0.94 → 1.0
+```
+
+with opacity:
+
+```text
+0 → 1
+```
+
+### 600–1000ms
+
+CTA appears.
+
+### 800–1200ms
+
+Secondary navigation appears.
+
+Keep it polished and fast.
+
+Never make the user wait for animation.
+
+---
+
+# 28. TRANSITION TO GAME
+
+When tapping:
+
+```text
+CONTINUE
+```
+
+create a visually coherent transition.
+
+For example:
+
+```text
+Home board
+     ↓
+board expands
+     ↓
+screen rotates/subtly shifts
+     ↓
+actual puzzle board
+```
+
+This makes the home screen feel connected to gameplay.
+
+Avoid a hard cut if the existing architecture allows a better transition.
+
+---
+
+# 29. EMPTY / NEW USER STATE
+
+If there is no progress:
+
+Show:
+
+```text
+START YOUR JOURNEY
+```
+
+instead of:
+
+```text
+CONTINUE LEVEL 0
+```
+
+The home screen must adapt based on player state.
+
+---
+
+# 30. RETURNING PLAYER STATE
+
+If progress exists:
+
+Hero CTA:
+
+```text
+CONTINUE
+```
+
+Secondary:
+
+```text
+LEVEL 06 · FIRST LIGHT
+```
+
+Optionally show:
+
+```text
+★★★★★
+```
+
+based on actual player progress.
+
+Never fake the progress.
+
+---
+
+# 31. DAILY TURN
+
+If Daily Turn is available, make it visually interesting.
+
+Example:
+
+```text
+┌─────────────────────┐
+│  DAILY TURN         │
+│                     │
+│  TODAY'S PUZZLE     │
+│                     │
+│  ● 1 DAY STREAK     │
+└─────────────────────┘
+```
+
+If streak functionality exists, use actual data.
+
+If not, don't invent it.
+
+---
+
+# 32. SETTINGS / STATS
+
+These should be secondary.
+
+Do not give them giant text labels.
+
+Use small icon + label combinations or place them inside secondary navigation.
+
+Example:
+
+```text
+⚙ Settings
+```
+
+rather than:
+
+```text
+SETTINGS
+```
+
+floating alone.
+
+---
+
+# 33. ICONOGRAPHY
+
+Do not use random emoji.
+
+Create a consistent icon system.
+
+Required icons:
+
+* play
+* levels
+* daily
+* endless
+* character
+* stats
+* settings
+* back
+* forward
+* lock
+* star
+
+All icons must share:
+
+* stroke weight
+* geometry
+* visual size
+* corner style
+
+Prefer custom vector icons.
+
+---
+
+# 34. REMOVE THESE FROM CURRENT UI
+
+Explicitly remove:
+
+❌ giant empty vertical space
+
+❌ plain text navigation
+
+❌ oversized "TAP THE WORLD TO BEGIN"
+
+❌ cartoon-like purple arrow
+
+❌ tiny board
+
+❌ equal visual weight for every menu option
+
+❌ excessive letter spacing
+
+❌ weak secondary text
+
+❌ generic Android button styling
+
+❌ arbitrary positioning
+
+❌ unnecessary decorative elements
+
+---
+
+# 35. IMPORTANT — DO NOT TURN IT INTO A GENERIC MODERN APP
+
+This is a **GAME**, not a productivity app.
+
+Avoid:
+
+* Material 3 dashboard appearance
+* corporate SaaS cards
+* excessive rounded rectangles
+* excessive glassmorphism
+* generic bottom navigation
+* generic gradients
+* excessive neon
+* excessive purple
+* generic "AI app" aesthetics
+
+The UI needs to have **game personality**.
+
+---
+
+# 36. VISUAL RELATIONSHIP WITH LEVEL MAP
+
+The home screen and level map must feel like the same game.
+
+Use the same:
+
+```text
+background system
+typography
+accent colors
+node geometry
+lighting
+particle language
+icon system
+button system
+animation curves
+```
+
+The player should transition:
+
+```text
+HOME
+ ↓
+LEVEL MAP
+ ↓
+PUZZLE
+```
+
+and feel like they are moving through one cohesive world.
+
+---
+
+# 37. COMPONENT ARCHITECTURE
+
+Refactor into reusable components.
+
+Suggested structure:
+
+```text
+HomeScreen
+│
+├── GameLogo
+│
+├── HeroPuzzleBoard
+│   ├── PuzzleGrid
+│   ├── PuzzleObjects
+│   └── RotationIndicator
+│
+├── PrimaryAction
+│
+├── ProgressSummary
+│
+├── GameModes
+│   ├── DailyTurn
+│   ├── Levels
+│   └── Endless
+│
+├── SecondaryActions
+│   ├── Characters
+│   └── Stats
+│
+└── Settings
+```
+
+Use the project's existing architecture where possible.
+
+Do not introduce unnecessary architectural rewrites.
+
+---
+
+# 38. DATA-DRIVEN UI
+
+Do not hard-code:
+
+```text
+LEVEL 06
+FIRST LIGHT
+```
+
+into the UI.
+
+Read actual player state.
+
+Create a view model/state structure such as:
+
+```text
+HomeUiState
+
+hasProgress
+currentLevel
+currentWorld
+currentWorldName
+currentStars
+selectedCharacter
+dailyAvailable
+```
+
+Render the screen based on this state.
+
+---
+
+# 39. PERFORMANCE
+
+This is a mobile game.
+
+Maintain:
+
+### 60 FPS target
+
+Avoid:
+
+* excessive blur
+* expensive real-time shadows
+* huge particle systems
+* constantly redrawing static elements
+* per-frame allocations
+* unnecessary recomposition
+* giant bitmap backgrounds
+
+The hero board can use Canvas/custom rendering where appropriate.
+
+Animations should be GPU-friendly.
+
+---
+
+# 40. IMPLEMENTATION PROCESS
+
+Do this in phases.
+
+### PHASE 1 — AUDIT
+
+Before modifying anything:
+
+Inspect:
+
+* current HomeScreen
+* navigation
+* level state
+* player progress
+* character state
+* existing theme
+* assets
+* animation system
+* level map implementation
+
+Understand the architecture.
+
+---
+
+### PHASE 2 — DESIGN SYSTEM
+
+Create:
+
+```text
+GameTheme
+GameColors
+GameTypography
+GameDimensions
+GameAnimations
+GameIcons
+```
+
+---
+
+### PHASE 3 — HOME COMPOSITION
+
+Implement:
+
+1. background
+2. logo
+3. hero board
+4. CTA
+5. progress
+6. modes
+7. secondary navigation
+
+---
+
+### PHASE 4 — MOTION
+
+Add:
+
+* entry animation
+* board idle animation
+* CTA interaction
+* navigation transitions
+
+Only after the static UI looks good.
+
+---
+
+### PHASE 5 — RESPONSIVE TESTING
+
+Test:
+
+```text
+360×800
+375×812
+390×844
+412×915
+432×960
+```
+
+and tablets.
+
+---
+
+# 41. FINAL VISUAL TARGET
+
+The final screen should feel approximately like this conceptually:
+
+```text
+              TURN
+
+        ROTATE. THINK. SOLVE.
+
+
+              ╭───────╮
+           ╭──│       │──╮
+          ╱   │  ●    │   ╲
+         │    │     ◉ │    │
+         │    │   ●   │    │
+          ╲   │       │   ╱
+           ╰──│───────│──╯
+              ╰───────╯
+                   ↻
+
+
+             CONTINUE
+          LEVEL 06 · FIRST LIGHT
+
+
+        ┌────────┐  ┌────────┐
+        │ DAILY  │  │ ENDLESS│
+        │  TURN  │  │        │
+        └────────┘  └────────┘
+
+
+       ◉          ◇          ⚙
+      LEVELS   CHARACTERS  SETTINGS
+```
+
+This is only a **composition reference**, not a requirement to literally reproduce this layout.
+
+---
+
+# 42. ACCEPTANCE CRITERIA
+
+Do not consider the task complete simply because:
+
+* code compiles
+* buttons work
+* navigation works
+* colors changed
+
+The primary acceptance criterion is **visual quality**.
+
+After implementation, perform a visual review and ask:
+
+### BRAND
+
+Does this look like a real game called TURN?
+
+### HIERARCHY
+
+Is the next action immediately obvious?
+
+### GAME FEEL
+
+Does the screen feel interactive even when idle?
+
+### IDENTITY
+
+Does the rotation mechanic visually define the experience?
+
+### POLISH
+
+Do spacing, typography, lighting and animation feel intentional?
+
+### COHESION
+
+Does it visually belong to the level-map screen?
+
+### PROFESSIONALISM
+
+Could this screenshot realistically appear on a Google Play Store listing for a polished indie game?
+
+If not, perform another refinement pass.
+
+---
+
+## MOST IMPORTANT INSTRUCTION
+
+**Do not simply redesign the existing screen. Reconsider the information hierarchy and composition.**
+
+The existing screen treats every option as equally important.
+
+The new design must establish:
+
+**GAME IDENTITY → PLAY → PROGRESS → MODES → SECONDARY FEATURES**
+
+The player should look at the screen and immediately know:
+
+> **"TURN is a puzzle game. I should tap Continue and start solving."**
+
+Everything else should support that decision.

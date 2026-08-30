@@ -1,1 +1,1 @@
-{"id": "level_036", "version": 1, "name": "Two on Ice", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#.....#", "#B....#", "#.....#", "#R....#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{"id": "level_036", "version": 1, "name": "Two on Ice", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#.....#", "#B....#", "##I##.#", "#..R..#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}

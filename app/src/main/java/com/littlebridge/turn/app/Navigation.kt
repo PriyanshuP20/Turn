@@ -108,6 +108,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 onBackClick = {
                     navController.popBackStack()
                 },
+                onCharactersClick = {
+                    navController.navigate(Routes.CHARACTERS)
+                },
             )
         }
 

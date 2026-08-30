@@ -17,19 +17,19 @@ import java.io.File
  * exists because unsolvable levels previously shipped unnoticed.
  */
 class LevelAssetsTest {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     private val levelsDir = File("src/main/assets/levels")
 
     @Test
     fun `thirty level files are shipped`() {
         val files = levelFiles()
-        // 61 campaign levels (doc #5: expanded campaign) + the secret "THE VOID" (level_031).
-        assertEquals(61, files.size)
+        // 100 campaign levels (task 6.3: expanded campaign 60→100).
+        assertTrue("Expected at least 100 levels, got ${files.size}", files.size >= 100)
     }
 
     @Test

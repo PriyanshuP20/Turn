@@ -20,8 +20,10 @@ data class SolverResult(
 class LevelSolver(
     private val gameEngine: GameEngine = GameEngine(),
 ) {
-
-    fun solve(initialState: GameState, maxDepth: Int = 50): SolverResult {
+    fun solve(
+        initialState: GameState,
+        maxDepth: Int = 50,
+    ): SolverResult {
         val startKey = stateToKey(initialState)
         val visited = mutableSetOf(startKey)
         val queue = LinkedList<SolverNode>()
@@ -47,10 +49,12 @@ class LevelSolver(
 
                 if (newKey !in visited) {
                     visited.add(newKey)
-                    queue.add(SolverNode(
-                        state = result.state,
-                        moves = node.moves + rotation,
-                    ))
+                    queue.add(
+                        SolverNode(
+                            state = result.state,
+                            moves = node.moves + rotation,
+                        ),
+                    )
                 }
             }
         }
@@ -63,9 +67,10 @@ class LevelSolver(
     }
 
     private fun stateToKey(state: GameState): String {
-        val positions = state.objects.joinToString(",") { obj ->
-            "${obj.id}@${obj.position.row}:${obj.position.column}"
-        }
+        val positions =
+            state.objects.joinToString(",") { obj ->
+                "${obj.id}@${obj.position.row}:${obj.position.column}"
+            }
         return "${state.rotation.name}|$positions"
     }
 }

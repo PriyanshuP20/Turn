@@ -1,1 +1,1 @@
-{"id": "level_057", "version": 1, "name": "Master I", "rows": 7, "columns": 7, "tiles": ["#######", "#r.b.g#", "#.#.#.#", "#.O.O.#", "#.#.#.#", "#.....#", "#R.B.G#"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true}}
+{"id": "level_057", "version": 1, "name": "Master I", "rows": 7, "columns": 7, "tiles": ["#######", "#r#b#g#", "#.#.#.#", "#.O.O.#", "#.#.#.#", "#.#.#.#", "#R#B#G#"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true}}

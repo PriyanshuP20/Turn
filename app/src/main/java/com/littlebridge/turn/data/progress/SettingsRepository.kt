@@ -7,27 +7,48 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.data.sync.SyncEntry
+import com.littlebridge.turn.data.sync.applySyncEntries
+import com.littlebridge.turn.data.sync.toSyncEntry
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_settings")
 
 class SettingsRepository(private val context: Context) {
-
     private object Keys {
         val soundEnabled = booleanPreferencesKey("sound_enabled")
         val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
-        val darkMode = booleanPreferencesKey("dark_mode")
         val rotateHintSeen = booleanPreferencesKey("rotate_hint_seen")
         val reducedMotion = booleanPreferencesKey("reduced_motion")
         val highContrast = booleanPreferencesKey("high_contrast")
         val theme = stringPreferencesKey("theme")
         val selectedCharacter = stringPreferencesKey("selected_character")
+        val leftHanded = booleanPreferencesKey("left_handed")
+
+        // Cloud sync (BACKEND_TRACKER §7).
+        val signInPromptShown = booleanPreferencesKey("sign_in_prompt_shown")
+        val cloudSyncedUid = stringPreferencesKey("cloud_synced_uid")
+
+        // Daily reminder notifications (task 5.1) — default OFF.
+        val dailyRemindersEnabled = booleanPreferencesKey("daily_reminders_enabled")
+    }
+
+    companion object {
+        /** Levels per world (doc: worlds of 5 levels each). */
+        const val LEVELS_PER_WORLD = 5
+
+        /** Worlds completed given a set of completed level numbers. Shared by
+         *  MainActivity (theme unlock) and Settings (theme chips + summary). */
+        fun completedWorlds(completedLevelNumbers: Set<Int>): Int =
+            completedLevelNumbers
+                .groupBy { (it - 1) / LEVELS_PER_WORLD }
+                .count { (_, levels) -> levels.size >= LEVELS_PER_WORLD }
     }
 
     val soundEnabled: Flow<Boolean> = context.settingsStore.data.map { it[Keys.soundEnabled] ?: true }
     val hapticsEnabled: Flow<Boolean> = context.settingsStore.data.map { it[Keys.hapticsEnabled] ?: true }
-    val darkMode: Flow<Boolean> = context.settingsStore.data.map { it[Keys.darkMode] ?: true }
 
     /** Shown until the player demonstrates the rotation gesture once (doc §11 tutorial). */
     val rotateHintSeen: Flow<Boolean> = context.settingsStore.data.map { it[Keys.rotateHintSeen] ?: false }
@@ -41,16 +62,15 @@ class SettingsRepository(private val context: Context) {
     val selectedCharacter: Flow<String> =
         context.settingsStore.data.map { it[Keys.selectedCharacter] ?: "CLASSIC_BALL" }
 
+    /** Left-handed layout: mirrors the rotate controls on the play screen. */
+    val leftHanded: Flow<Boolean> = context.settingsStore.data.map { it[Keys.leftHanded] ?: false }
+
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.soundEnabled] = enabled }
     }
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.hapticsEnabled] = enabled }
-    }
-
-    suspend fun setDarkMode(enabled: Boolean) {
-        context.settingsStore.edit { it[Keys.darkMode] = enabled }
     }
 
     suspend fun setRotateHintSeen(seen: Boolean) {
@@ -72,4 +92,41 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSelectedCharacter(raw: String) {
         context.settingsStore.edit { it[Keys.selectedCharacter] = raw }
     }
+
+    suspend fun setLeftHanded(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.leftHanded] = enabled }
+    }
+
+    /** One-time "keep your progress" prompt already shown (§7 B.4). */
+    val signInPromptShown: Flow<Boolean> =
+        context.settingsStore.data.map { it[Keys.signInPromptShown] ?: false }
+
+    suspend fun setSignInPromptShown(shown: Boolean) {
+        context.settingsStore.edit { it[Keys.signInPromptShown] = shown }
+    }
+
+    /** Last Google uid this device fully synced with (§7 C.3 — restore-once). */
+    val cloudSyncedUid: Flow<String> =
+        context.settingsStore.data.map { it[Keys.cloudSyncedUid] ?: "" }
+
+    suspend fun setCloudSyncedUid(uid: String) {
+        context.settingsStore.edit { it[Keys.cloudSyncedUid] = uid }
+    }
+
+    /** Daily reminder notifications toggle (task 5.1) — default OFF. */
+    val dailyRemindersEnabled: Flow<Boolean> =
+        context.settingsStore.data.map { it[Keys.dailyRemindersEnabled] ?: false }
+
+    suspend fun setDailyRemindersEnabled(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.dailyRemindersEnabled] = enabled }
+    }
+
+    /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */
+    suspend fun syncSnapshot(): Map<String, SyncEntry> =
+        context.settingsStore.data.first().asMap().entries.associate { (key, value) ->
+            key.name to value.toSyncEntry()
+        }
+
+    /** Applies a merged snapshot back into the store (§7 C.3). */
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.settingsStore.applySyncEntries(entries)
 }

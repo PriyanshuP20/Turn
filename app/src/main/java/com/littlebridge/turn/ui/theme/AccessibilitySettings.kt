@@ -14,4 +14,7 @@ val LocalHighContrast = staticCompositionLocalOf { false }
 val LocalBackgroundTheme = staticCompositionLocalOf { "midnight" }
 
 /** Motion duration honoring the reduced-motion preference. */
-fun motionMillis(baseMs: Int, reducedMotion: Boolean): Int = if (reducedMotion) 1 else baseMs
+fun motionMillis(
+    baseMs: Int,
+    reducedMotion: Boolean,
+): Int = if (reducedMotion) 1 else baseMs

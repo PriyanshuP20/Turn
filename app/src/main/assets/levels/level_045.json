@@ -1,1 +1,1 @@
-{"id": "level_045", "version": 1, "name": "Double Bounce", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#.....#", "#B....#", "#.....#", "#R....#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true, "bounce": true}}
+{"id": "level_045", "version": 1, "name": "Double Bounce", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#.###.#", "#.###.#", "#.###.#", "#B###R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true, "bounce": true}}

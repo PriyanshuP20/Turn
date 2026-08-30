@@ -1,1 +1,1 @@
-{"id": "level_042", "version": 1, "name": "Rebound", "rows": 5, "columns": 5, "tiles": ["#####", "#...#", "#r..#", "#...#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true, "bounce": true}}
+{"id": "level_042", "version": 1, "name": "Rebound", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "#...#", "#R..#", "#####"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true, "bounce": true}}

@@ -25,10 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.R
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.custom.CustomLevelRepository
 import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.ui.theme.Mint
@@ -58,18 +61,20 @@ fun CustomLevelsScreen(
     var importText by remember { mutableStateOf("") }
 
     fun share(level: Level) {
-        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, repository.export(level))
-        }
-        context.startActivity(android.content.Intent.createChooser(intent, "Share level"))
+        val intent =
+            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, repository.export(level))
+            }
+        context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.custom_share_chooser)))
     }
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
         ) {
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -79,23 +84,24 @@ fun CustomLevelsScreen(
             ) {
                 val backInteraction = rememberPressInteraction()
                 Text(
-                    text = "←",
+                    text = stringResource(R.string.glyph_back),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .pressScale(backInteraction)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = null,
-                        ) {
-                            soundManager.back()
-                            onBackClick()
-                        },
+                    modifier =
+                        Modifier
+                            .padding(end = 16.dp)
+                            .pressScale(backInteraction)
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null,
+                            ) {
+                                soundManager.back()
+                                onBackClick()
+                            },
                 )
                 Text(
-                    text = "COMMUNITY",
+                    text = stringResource(R.string.custom_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                 )
@@ -104,11 +110,11 @@ fun CustomLevelsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionChip("＋ CREATE", Modifier.weight(1f), filled = true) {
+                ActionChip(stringResource(R.string.custom_create), Modifier.weight(1f), filled = true) {
                     soundManager.tap()
                     onCreateClick()
                 }
-                ActionChip("IMPORT", Modifier.weight(1f), filled = false) {
+                ActionChip(stringResource(R.string.custom_import), Modifier.weight(1f), filled = false) {
                     soundManager.tap()
                     importText = ""
                     showImport = true
@@ -120,7 +126,7 @@ fun CustomLevelsScreen(
             if (levels.isEmpty()) {
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "No custom levels yet.\nCreate one or import a shared code.",
+                    text = stringResource(R.string.custom_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Mist,
                     textAlign = TextAlign.Center,
@@ -136,21 +142,22 @@ fun CustomLevelsScreen(
                             color = NightElevated.copy(alpha = 0.85f),
                         ) {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
-                                        text = level.name.ifBlank { "PUZZLE" },
+                                        text = level.name.ifBlank { stringResource(R.string.custom_default_level_name) },
                                         style = MaterialTheme.typography.titleMedium,
                                         color = Snow,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    LinkText("PLAY", Mint) {
+                                    LinkText(stringResource(R.string.custom_play), Mint) {
                                         soundManager.tap()
                                         PendingGame.level = level
                                         PendingGame.challenge = null
@@ -161,9 +168,10 @@ fun CustomLevelsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                                     modifier = Modifier.padding(top = 4.dp),
                                 ) {
-                                    LinkText("SHARE", Mist) { share(level) }
-                                    LinkText("DELETE", Mist) {
+                                    LinkText(stringResource(R.string.custom_share), Mist) { share(level) }
+                                    LinkText(stringResource(R.string.custom_delete), Mist) {
                                         repository.delete(level.id)
+                                        context.turnApp.analytics.log(AnalyticsEvents.CUSTOM_LEVEL_DELETED, mapOf("level_id" to level.id))
                                         levels = repository.list()
                                     }
                                 }
@@ -179,12 +187,12 @@ fun CustomLevelsScreen(
     if (showImport) {
         AlertDialog(
             onDismissRequest = { showImport = false },
-            title = { Text("Import level", color = Snow) },
+            title = { Text(stringResource(R.string.custom_import_title), color = Snow) },
             text = {
                 OutlinedTextField(
                     value = importText,
                     onValueChange = { importText = it },
-                    placeholder = { Text("Paste a shared level code") },
+                    placeholder = { Text(stringResource(R.string.custom_import_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -192,14 +200,15 @@ fun CustomLevelsScreen(
                 TextButton(onClick = {
                     val imported = repository.import(importText)
                     if (imported != null) {
+                        context.turnApp.analytics.log(AnalyticsEvents.CUSTOM_LEVEL_IMPORTED, mapOf("level_id" to imported.id))
                         levels = repository.list()
                         showImport = false
                         soundManager.win()
                     }
-                }) { Text("IMPORT", color = Mint) }
+                }) { Text(stringResource(R.string.custom_import_confirm), color = Mint) }
             },
             dismissButton = {
-                TextButton(onClick = { showImport = false }) { Text("CANCEL", color = Mist) }
+                TextButton(onClick = { showImport = false }) { Text(stringResource(R.string.custom_import_cancel), color = Mist) }
             },
         )
     }
@@ -216,9 +225,10 @@ private fun LinkText(
         text = label,
         style = MaterialTheme.typography.labelLarge,
         color = color,
-        modifier = Modifier
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        modifier =
+            Modifier
+                .pressScale(interaction)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     )
 }
 
@@ -240,13 +250,13 @@ private fun ActionChip(
             style = MaterialTheme.typography.labelLarge,
             color = Snow,
             textAlign = TextAlign.Center,
-            modifier = Modifier
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = onClick,
-                )
-                .padding(vertical = 12.dp),
+            modifier =
+                Modifier
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick,
+                    ).padding(vertical = 12.dp),
         )
     }
 }

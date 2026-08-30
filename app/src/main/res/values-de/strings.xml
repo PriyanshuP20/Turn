@@ -1,0 +1,662 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ═══════════════════════════════════════════════════════════════
+         App-wide
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="app_name">TURN</string>
+    <string name="app_name_logo">TURN</string>
+
+    <!-- Common content descriptions -->
+    <string name="cd_back">Zurück</string>
+    <string name="cd_settings">Einstellungen</string>
+    <string name="cd_undo">Letzte Drehung rückgängig. Gedrückt halten, um den Verlauf zurückzuspulen</string>
+    <string name="cd_rotate_clockwise">Die Welt im Uhrzeigersinn drehen</string>
+    <string name="cd_rotate_counter_clockwise">Die Welt gegen den Uhrzeigersinn drehen</string>
+    <string name="cd_hint">Einen Tipp anzeigen</string>
+
+    <!-- Common glyphs/symbols -->
+    <string name="glyph_cw">↻</string>
+    <string name="glyph_ccw">↺</string>
+    <string name="glyph_undo">↶</string>
+    <string name="glyph_back">←</string>
+    <string name="star_filled">★</string>
+    <string name="star_empty">☆</string>
+    <string name="elegance_star">✦</string>
+
+    <!-- Common labels -->
+    <string name="not_now">Nicht jetzt</string>
+    <string name="cancel">ABBRECHEN</string>
+    <string name="done">FERTIG</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Home screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
+    <string name="home_cta_continue">WEITER</string>
+    <string name="home_cta_start">BEGINNE DEINE REISE</string>
+    <string name="home_progress_begin">BEGINNE DEINE REISE</string>
+    <string name="home_progress_level_format">LEVEL %1$02d · %2$s</string>
+    <string name="home_levels_title">LEVEL</string>
+    <string name="home_levels_subtitle">%1$d / %2$d gelöst</string>
+    <string name="home_daily_title">TÄGLICHE DREHUNG</string>
+    <string name="home_daily_streak_subtitle">%1$d TAGE SERIE</string>
+    <string name="home_daily_done_today">HEUTE GEMACHT</string>
+    <string name="home_daily_todays_puzzle">HEUTIGES PUZZLE</string>
+    <string name="home_endless_title">ENDLOS</string>
+    <string name="home_endless_subtitle">Wie weit kommst du</string>
+    <string name="home_characters_label">FIGUREN</string>
+    <string name="home_create_label">ERSTELLEN</string>
+    <string name="home_stats_label">STATISTIKEN</string>
+    <string name="home_settings_label">EINSTELLUNGEN</string>
+    <string name="secret_world_unlocked_toast">✨ GEHEIME WELT FREIGESCHALTET</string>
+    <string name="secret_already_known_toast">Die Leere kennt dich bereits.</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Game screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="game_hud_level">LEVEL</string>
+    <string name="game_turn_max_format">%1$s  ·  MAX %2$d</string>
+    <string name="game_seed_format">SEED: %1$s</string>
+    <string name="game_stuck_hint">↻ HIER KANN NICHTS FALLEN — DREHEN</string>
+    <string name="game_blind_placeholder">···</string>
+    <string name="game_tutorial_hand">👆</string>
+    <string name="game_tutorial_swipe">WISCHEN, UM DIE WELT ZU DREHEN</string>
+    <string name="game_replay_label">WIEDERHOLEN</string>
+    <string name="game_optimal_solution_label">OPTIMALE LÖSUNG</string>
+    <string name="game_experimenting">EXPERIMENTIEREN</string>
+    <string name="game_experiment_done">FERTIG</string>
+    <string name="game_hint_emoji">💡</string>
+    <string name="game_elegance_icon">⚙</string>
+
+    <!-- Game: turn count -->
+    <string name="game_turn_one">1 DREHUNG</string>
+    <string name="game_turns_format">%d DREHUNGEN</string>
+
+    <!-- Game: win overlay -->
+    <string name="win_solved">GELÖST</string>
+    <string name="win_perfect_run">PERFEKTER LAUF</string>
+    <string name="win_perfect">PERFEKT</string>
+    <string name="win_new_best">NEUER REKORD</string>
+    <string name="rate_difficulty">Wie schwer war dieses Level?</string>
+    <string name="win_next_done">FERTIG</string>
+    <string name="win_next_puzzle">NÄCHSTES PUZZLE</string>
+    <string name="win_next_level">NÄCHSTES LEVEL</string>
+    <string name="win_coins_format">🪙 %1$d / %2$d</string>
+    <string name="win_link_experiment">Experimentieren</string>
+    <string name="win_link_watch_replay">Wiederholung ansehen</string>
+    <string name="win_link_show_optimal">Optimale zeigen</string>
+    <string name="win_link_replay_level">Level wiederholen</string>
+    <string name="win_link_share">Teilen</string>
+
+    <!-- Game: fail overlay -->
+    <string name="fail_out_of_turns">KEINE DREHUNGEN MEHR</string>
+    <string name="fail_fell">GEFALLEN</string>
+    <string name="fail_out_of_turns_body">Die Drehungen gingen aus, bevor jeder Ball nach Hause fand</string>
+    <string name="fail_fell_body">Der Ball fiel in ein Loch</string>
+    <string name="fail_try_again">ERNEUT VERSUCHEN</string>
+
+    <!-- Game: errors -->
+    <string name="error_level_load">Level %1$d konnte nicht geladen werden</string>
+    <string name="error_puzzle_load">Puzzle konnte nicht geladen werden</string>
+    <string name="error_custom_level_not_found">Eigenes Level nicht gefunden</string>
+
+    <!-- Game: sign-in prompt -->
+    <string name="sign_in_prompt_title">Diesen Fortschritt für immer behalten?</string>
+    <string name="sign_in_prompt_body">Speichere ihn auf einem Google-Konto und er folgt dir auf jedes Gerät — Level, Sterne, Serien. Eine Anmeldung mit einem Tippp, keine Passwörter.</string>
+    <string name="sign_in_success_toast">Fortschritt ist jetzt auf deinem Google-Konto gespeichert</string>
+    <string name="sign_in_confirm">Mit Google speichern</string>
+
+    <!-- Game: share -->
+    <string name="share_title_daily">TURN Täglich #%1$d</string>
+    <string name="share_title_endless">TURN Endlos</string>
+    <string name="share_title_lab">TURN Labor</string>
+    <string name="share_title_custom">TURN Eigenes</string>
+    <string name="share_title_level">TURN Level %1$02d</string>
+    <string name="share_seed_challenge">Schaffst du das? Seed: %1$s</string>
+    <string name="share_solved_body">Gelöst in %1$s %2$s</string>
+    <string name="share_chooser_title">Ergebnis teilen</string>
+    <string name="share_daily_cta">Kannst du das heutige Rätsel schlagen?</string>
+    <string name="share_daily_streak">🔥 %1$d-Tage-Serie</string>
+
+    <!-- Game: gravity arrows -->
+    <string name="gravity_down">↓</string>
+    <string name="gravity_up">↑</string>
+    <string name="gravity_left">←</string>
+    <string name="gravity_right">→</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Puzzle board accessibility
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="puzzle_board_cd_balls">Puzzle-Brett. %1$d Ball%2$s, die nach Hause geführt werden müssen.</string>
+    <string name="puzzle_board_cd_rotate">Benutze die Dreh-Buttons unter dem Brett, um die Welt zu drehen.</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Settings screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="settings_title">EINSTELLUNGEN</string>
+    <string name="settings_subtitle">Mach TURN zu deinem.</string>
+
+    <!-- Settings: sections -->
+    <string name="settings_section_feedback">RÜCKMELDUNG</string>
+    <string name="settings_section_personalize">PERSONALISIEREN</string>
+    <string name="settings_section_accessibility">BARRIEREFREIHEIT</string>
+    <string name="settings_section_account">KONTO</string>
+    <string name="settings_section_world_theme">WELT-THEMA</string>
+    <string name="settings_section_data">DATEN</string>
+    <string name="settings_section_about">ÜBER</string>
+    <string name="settings_section_language">SPRACHE</string>
+
+    <!-- Settings: language -->
+    <string name="settings_title_language">App-Sprache</string>
+    <string name="settings_desc_language">Wähle die Sprache, die TURN spricht</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_german">Deutsch</string>
+    <string name="language_system_default">Systemstandard</string>
+    <string name="language_dialog_title">APP-SPRACHE</string>
+
+    <!-- Settings: notifications -->
+    <string name="settings_title_daily_reminders">Tägliche Erinnerungen</string>
+    <string name="settings_desc_daily_reminders">Eine Benachrichtigung, wenn das heutige Rätsel bereit ist</string>
+
+    <!-- Notifications -->
+    <string name="notification_daily_title">Dein heutiges TURN wartet</string>
+    <string name="notification_daily_body">Ein neues Rätsel ist da. Halte deine Serie am Leben!</string>
+    <string name="notification_streak_saver_title">Deine %1$d-Tage-Serie droht zu brechen!</string>
+    <string name="notification_streak_saver_body">Löse das heutige Rätsel vor Mitternacht, um deine Serie zu erhalten.</string>
+
+    <!-- Notification permission disclosure (Play policy) -->
+    <string name="notification_disclosure_title">Tägliche Erinnerungen</string>
+    <string name="notification_disclosure_body">Turn kann dich einmal um 10:00 Uhr erinnern, wenn du das heutige Rätsel noch nicht gelöst hast, sowie abends, wenn deine Serie gefährdet ist. Keine Werbebenachrichtigungen. Du kannst sie jederzeit in den Einstellungen deaktivieren.</string>
+    <string name="notification_disclosure_allow">Benachrichtigungen zulassen</string>
+    <string name="notification_disclosure_deny">Nicht jetzt</string>
+    <string name="notification_blocked">Benachrichtigungen sind in den Android-Einstellungen deaktiviert. Aktiviere sie, um tägliche Erinnerungen zu erhalten.</string>
+
+    <!-- Daily leaderboard -->
+    <string name="leaderboard_title">HEUTIGE BESTENLISTE</string>
+    <string name="leaderboard_loading">Punkte werden geladen…</string>
+    <string name="leaderboard_empty">Sei der Erste, der das heutige Rätsel löst!</string>
+    <string name="leaderboard_offline">Bestenliste benötigt eine Verbindung</string>
+    <string name="leaderboard_sign_in_prompt">Melde dich in den Einstellungen mit Google an, um deine Punktzahl zu veröffentlichen.</string>
+    <string name="leaderboard_rank_format">#%1$d</string>
+    <string name="leaderboard_you">Du</string>
+    <string name="leaderboard_anonymous">Spieler %1$d</string>
+    <string name="leaderboard_moves_format">%1$d Drehungen · %2$d★</string>
+
+    <!-- Settings: feedback -->
+    <string name="settings_title_sound">Ton</string>
+    <string name="settings_desc_sound">Mechanische Klicks, Rollgeräusche und Siegklänge</string>
+    <string name="settings_title_haptics">Vibration</string>
+    <string name="settings_desc_haptics">Vibration bei Greifen, Drehen und Aufprall</string>
+
+    <!-- Settings: personalize -->
+    <string name="settings_title_character">Figur</string>
+    <string name="settings_desc_equipped">Ausgerüstet: %1$s</string>
+    <string name="settings_action_change">ÄNDERN</string>
+    <string name="settings_title_left_handed">Linkshändige Steuerung</string>
+    <string name="settings_desc_left_handed">Dreh-Buttons auf dem Spielbildschirm spiegeln</string>
+    <string name="settings_title_tutorial">Gesten-Tutorial anzeigen</string>
+    <string name="settings_desc_tutorial">Wisch-Hinweis beim nächsten Level wiederholen</string>
+
+    <!-- Settings: accessibility -->
+    <string name="settings_title_reduced_motion">Reduzierte Bewegung</string>
+    <string name="settings_desc_reduced_motion">Ruhigere Drehungen, kein Umgebungsdrift oder Spuren</string>
+    <string name="settings_title_high_contrast">Hoher Kontrast</string>
+    <string name="settings_desc_high_contrast">Schärfere Umrisse für Bälle, Wände und Ziele</string>
+
+    <!-- Settings: account -->
+    <string name="settings_title_signed_in">Angemeldet als %1$s</string>
+    <string name="settings_desc_signed_in">Fortschritt ist auf deinem Konto gespeichert</string>
+    <string name="settings_action_sign_out">ABMELDEN</string>
+    <string name="settings_title_restore">Aus der Cloud wiederherstellen</string>
+    <string name="settings_desc_restore">Gespeicherten Fortschritt auf dieses Gerät zusammenführen — verliert nie einen Bestwert</string>
+    <string name="settings_title_sign_in">Fortschritt mit Google speichern</string>
+    <string name="settings_desc_guest">Als Gast spielen — Fortschritt existiert nur auf diesem Gerät</string>
+    <string name="settings_action_sign_in">ANMELDEN</string>
+    <string name="toast_sign_in_success">Fortschritt ist jetzt auf deinem Google-Konto gespeichert</string>
+    <string name="toast_cloud_not_configured">Cloud-Speicher benötigt Firebase-Einrichtung — BACKEND_TRACKER §7 Phase A</string>
+    <string name="toast_sign_in_failed">Anmeldung fehlgeschlagen: %1$s</string>
+
+    <!-- Account deletion (Play policy: apps with sign-in must offer deletion) -->
+    <string name="settings_title_delete_account">Konto löschen</string>
+    <string name="settings_desc_delete_account">Entfernung deiner Cloud-Daten und deines Kontos anfordern</string>
+    <string name="delete_account_dialog_title">Konto löschen</string>
+    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
+    <string name="delete_account_dialog_email">E-Mail-Anfrage öffnen</string>
+    <string name="delete_account_dialog_cancel">Abbrechen</string>
+    <string name="delete_account_email_subject">Turn — Antrag auf Kontolöschung</string>
+    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level innerhalb von 30 Tagen entfernt.</string>
+
+    <!-- Settings: sync status -->
+    <string name="sync_status_idle">Fortschritt ist auf diesem Gerät gespeichert.</string>
+    <string name="sync_status_syncing">Synchronisiere…</string>
+    <string name="sync_status_backed_up_prefix">Gesichert </string>
+    <string name="sync_status_offline">Cloud noch nicht eingerichtet — Fortschritt bleibt auf diesem Gerät.</string>
+    <string name="sync_status_error">Sync-Fehler: %1$s</string>
+
+    <!-- Settings: world theme -->
+    <string name="theme_midnight">MITTERNACHT</string>
+    <string name="theme_aurora">AURORA</string>
+    <string name="theme_sunset">SONNENUNTERGANG</string>
+    <string name="theme_locked_icon">🔒</string>
+    <string name="theme_unlock_hint_0">Schließe 1 Welt ab, um AURORA freizuschalten · 3 Welten für SONNENUNTERGANG</string>
+    <string name="theme_unlock_hint_sunset">SONNENUNTERGANG wird nach %1$d weiteren Welt(en) freigeschaltet</string>
+    <string name="theme_unlocked_all">Alle Welten freigeschaltet — danke fürs Erkunden.</string>
+
+    <!-- Settings: data -->
+    <string name="settings_data_summary">%1$d Level gelöst · ★ %2$d · 🎟 %3$d</string>
+    <string name="settings_data_turns">%1$d Drehungen gemacht · nur auf diesem Gerät gespeichert</string>
+    <string name="settings_title_reset_progress">Fortschritt zurücksetzen</string>
+    <string name="settings_desc_reset_progress">Löscht Level, Sterne, Statistiken, Serien und Erfolge</string>
+    <string name="toast_tutorial_reset">Gesten-Tutorial wird beim nächsten Level wiederholt</string>
+    <string name="toast_progress_erased">Allen Fortschritt gelöscht — eine neue Welt wartet</string>
+
+    <!-- Settings: about -->
+    <string name="about_version">TURN v%1$s</string>
+    <string name="about_tagline">mit einem offenen Auge gemacht</string>
+    <string name="settings_title_privacy">Datenschutzrichtlinie</string>
+    <string name="settings_desc_privacy">Keine Konten, kein Tracking — nur lokal</string>
+    <string name="settings_action_view">ANZEIGEN</string>
+    <string name="settings_title_sound_credits">Ton-Credits</string>
+    <string name="settings_desc_sound_credits">Interface-Sounds von Kenney (CC0)</string>
+
+    <!-- Settings: reset dialog -->
+    <string name="reset_dialog_title">FORTSCHRITT ZURÜCKSETZEN?</string>
+    <string name="reset_dialog_body">Dies löscht %1$d gelöste %2$s, ★ %3$d, deine Statistiken, täglichen Serien, Erfolge und die geheime Welt. Deine eigenen Level und Einstellungen bleiben. Es gibt kein Rückgängig.</string>
+    <string name="reset_dialog_erase">ALLES LÖSCHEN</string>
+    <string name="reset_dialog_keep">MEINEN FORTSCHRITT BEHALTEN</string>
+
+    <!-- Settings: icons -->
+    <string name="settings_icon_sound">🔊</string>
+    <string name="settings_icon_haptics">📳</string>
+    <string name="settings_icon_character">⚪</string>
+    <string name="settings_icon_left_handed">🤚</string>
+    <string name="settings_icon_tutorial">👆</string>
+    <string name="settings_icon_reduced_motion">🍃</string>
+    <string name="settings_icon_high_contrast">◐</string>
+    <string name="settings_icon_cloud">☁️</string>
+    <string name="settings_icon_restore">⬇️</string>
+    <string name="settings_icon_data">📈</string>
+    <string name="settings_icon_reset">⚠️</string>
+    <string name="settings_icon_about">🌀</string>
+    <string name="settings_icon_privacy">🛡️</string>
+    <string name="settings_icon_sound_credits">🎵</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Level select screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="level_select_title">DIE REISE</string>
+    <string name="level_select_subtitle">Drehe die Welt. Führ sie nach Hause.</string>
+    <string name="campaign_label">KAMPAGNE</string>
+    <string name="campaign_progress_levels">%1$d / %2$d LEVEL</string>
+    <string name="stars_of_max">von %1$d</string>
+    <string name="world_header_complete">WELT %1$02d · VOLLSTÄNDIG</string>
+    <string name="world_header">WELT %1$02d</string>
+    <string name="toast_level_locked">Schließe Level %1$02d ab, um freizuschalten</string>
+    <string name="toast_level_unlocked">Level %1$02d freigeschaltet</string>
+    <string name="toast_no_tokens">Keine Token mehr</string>
+
+    <!-- Level select: challenge dialog -->
+    <string name="challenge_dialog_title">HERAUSFORDERUNG %1$02d</string>
+    <string name="challenge_dialog_body">Löse %1$02d mit einer Einschränkung — verdien dir die Prahlrechte.</string>
+    <string name="challenge_dialog_cancel">ABBRECHEN</string>
+
+    <!-- Level select: skip token dialog -->
+    <string name="skip_token_title">LEVEL %1$02d IST GESPERRT</string>
+    <string name="skip_token_body">Schließe Level %1$02d ab, um diesen Weg zu öffnen — oder gib einen Überspring-Token aus, um das Tor zu passieren.</string>
+    <string name="skip_token_count">✦  %1$d TOKEN%2$s VERFÜGBAR</string>
+    <string name="skip_token_use">TOKEN VERWENDEN</string>
+    <string name="skip_token_not_yet">NOCH NICHT</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Daily screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="daily_title">TÄGLICHE DREHUNG</string>
+    <string name="daily_puzzle_number">PUZZLE #%1$d</string>
+    <string name="daily_streak">🔥 %1$d TAGE SERIE</string>
+    <string name="daily_solved">GELÖST</string>
+    <string name="daily_solved_summary">%1$s DREHUNGEN</string>
+    <string name="daily_next_puzzle_countdown">Morgiges Puzzle in %1$s</string>
+    <string name="daily_play_button">SPIELEN</string>
+    <string name="daily_generating">GENERIEREN…</string>
+    <string name="daily_history_empty">·</string>
+    <string name="daily_history_day">T%1$d</string>
+    <string name="countdown_format">%1$dh %2$02dm</string>
+
+    <!-- Daily modifiers -->
+    <string name="modifier_fog">MODIFIKATOR: NEBEL</string>
+    <string name="modifier_blind">MODIFIKATOR: BLIND</string>
+    <string name="modifier_mirror">MODIFIKATOR: SPIEGEL</string>
+    <string name="modifier_memory">MODIFIKATOR: GEDÄCHTNIS</string>
+    <string name="modifier_hidden_walls">MODIFIKATOR: VERSTECKTE WÄNDE</string>
+    <string name="modifier_no_undo">MODIFIKATOR: KEIN RÜCKGÄNGIG</string>
+    <string name="modifier_limited_turns">MODIFIKATOR: BEGRENZTE DREHUNGEN</string>
+    <string name="modifier_fragile">MODIFIKATOR: ZERBRECHLICH</string>
+
+    <!-- Modifikator-Beschreibungen (Info-Popup) -->
+    <string name="modifier_desc_fog">Nur der Raum um deine Bälle ist erhellt. Der Rest ist Dunkelheit — plane aus dem Gedächtnis.</string>
+    <string name="modifier_desc_blind">Das Brett versteckt sich, während die Bälle rollen. Schau genau hin, bevor du drehst.</string>
+    <string name="modifier_desc_mirror">Die ganze Welt kippt nach jeder Drehung horizontal. Links wird zu rechts.</string>
+    <string name="modifier_desc_memory">Du bekommst 2 Sekunden Vorschau, dann versteckt sich das Brett bis die Bälle ruhen.</string>
+    <string name="modifier_desc_hidden_walls">Wände sind unsichtbar — sie zeigen sich nur, wenn ein Ball daran vorbeigleitet.</string>
+    <string name="modifier_desc_no_undo">Kein Zurück. Jede Drehung ist endgültig. Denk nach, bevor du drehst.</string>
+    <string name="modifier_desc_limited_turns">Löse das Rätsel in der optimalen Drehzahl + 2. Keine verschwendeten Züge.</string>
+    <string name="modifier_desc_fragile">Jeder Ball, der eine Wand trifft, zerbricht den Versuch. Nur sanfte Landungen.</string>
+    <string name="modifier_info_title">HERAUSFORDERUNGSMODUS</string>
+    <string name="modifier_info_got_it">VERSTANDEN</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Stats screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="stats_title">DEINE REISE</string>
+    <string name="stats_subtitle">Jede Drehung, die du je gemacht hast.</string>
+    <string name="stats_loading">STERNE WERDEN BEFRAGT…</string>
+    <string name="stats_levels_suffix">/ %1$d LEVEL</string>
+    <string name="stats_max_stars"> / %1$d Sterne</string>
+    <string name="stats_insight">✦  %1$s</string>
+    <string name="stats_streak">🔥  %1$d TAGE SERIE</string>
+    <string name="stats_best_streak">Beste: %1$d · %2$d tägliche Puzzle gelöst</string>
+    <string name="stats_week_dailies">Tägliche Puzzle dieser Woche — halt die Flamme am Leben.</string>
+    <string name="stats_world_progress">WELT-FORTSCHRITT</string>
+    <string name="stats_worlds_conquered">🏅 %1$d Welt%2$s vollständig erobert.</string>
+    <string name="stat_turns_taken">DREHUNGEN GEMACHT</string>
+    <string name="stat_endless_best">ENDLOS-REKORD</string>
+    <string name="stat_endless_icon">♾️</string>
+    <string name="stat_perfect_rate">PERFEKT-RATE</string>
+    <string name="stat_avg_turns">Ø DREHUNGEN / LÖSUNG</string>
+    <string name="stat_empty">—</string>
+    <string name="stat_rotation_balance">DREHUNGS-BALANCE</string>
+    <string name="stat_rotation_balance_format">↻ %1$d%% · ↺ %2$d%%</string>
+    <string name="stat_clockwise">↻ im Uhrzeigersinn</string>
+    <string name="stat_counter">↺ gegen den Uhrzeigersinn</string>
+    <string name="stats_puzzle_style">DEIN PUZZLE-STIL</string>
+    <string name="stats_trophy_case">TROPHÄENSCHRANK</string>
+    <string name="stats_view_trophies">VOLLEN SCHRANK ANZEIGEN →</string>
+    <string name="stats_seed_of_week">SEED DER WOCHE</string>
+    <string name="stats_seed_description">Gleicher Seed = gleiches Puzzle für alle diese Woche. Teil es.</string>
+    <string name="achievement_unlocked_emoji">🏆</string>
+    <string name="achievement_secret_emoji">❓</string>
+    <string name="achievement_locked_emoji">🔒</string>
+    <string name="achievement_secret_placeholder">\u003F\u003F\u003F</string>
+    <string name="percent_sign">%%</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Achievements screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="achievements_title">ERFOLGE</string>
+    <string name="achievements_count">%1$d / %2$d freigeschaltet</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Characters screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="characters_title">FIGUREN</string>
+    <string name="characters_equipped">AUSGERÜSTET</string>
+    <string name="characters_collection">DEINE SAMMLUNG</string>
+    <string name="characters_hint">Jede Figur spielt exakt gleich.\nWähl, wer dich begleitet.</string>
+    <string name="characters_locked_name">\u003F</string>
+    <string name="characters_status_free">KOSTENLOS</string>
+    <string name="characters_status_tap_to_equip">TIPPEN ZUM AUSRÜSTEN</string>
+    <string name="characters_status_locked">\u003F\u003F\u003F</string>
+
+    <!-- Character names -->
+    <string name="character_name_classic">Classic</string>
+    <string name="character_name_milo">Milo</string>
+    <string name="character_name_wisp">Wisp</string>
+    <string name="character_name_sprout">Sprout</string>
+    <string name="character_name_bounce">Bo</string>
+    <string name="character_name_magma">Magma</string>
+    <string name="character_name_frost">Frost</string>
+    <string name="character_name_gloop">Gloop</string>
+    <string name="character_name_nova">Nova</string>
+    <string name="character_name_umbra">Umbra</string>
+    <string name="character_name_bit">Bit</string>
+    <string name="character_name_bumble">Bumble</string>
+    <string name="character_name_bubbles">Bubbles</string>
+    <string name="character_name_astra">Astra</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Custom levels screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="custom_title">COMMUNITY</string>
+    <string name="custom_create">＋ ERSTELLEN</string>
+    <string name="custom_import">IMPORTIEREN</string>
+    <string name="custom_empty">Noch keine eigenen Level.\nErstelle eines oder importiere einen geteilten Code.</string>
+    <string name="custom_default_level_name">PUZZLE</string>
+    <string name="custom_play">SPIELEN</string>
+    <string name="custom_share">TEILEN</string>
+    <string name="custom_delete">LÖSCHEN</string>
+    <string name="custom_share_chooser">Level teilen</string>
+    <string name="custom_import_title">Level importieren</string>
+    <string name="custom_import_hint">Füge einen geteilten Level-Code ein</string>
+    <string name="custom_import_confirm">IMPORTIEREN</string>
+    <string name="custom_import_cancel">ABBRECHEN</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Editor screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="editor_title">ERSTELLEN</string>
+    <string name="editor_test">TESTEN</string>
+    <string name="editor_testing">TESTEN…</string>
+    <string name="editor_save">SPEICHERN</string>
+    <string name="editor_play_in_lab">IM LABOR SPIELEN</string>
+    <string name="editor_difficulty_label">SCHWIERIGKEIT  %1$s</string>
+    <string name="editor_solvable_message">✓ Lösbar — optimal %1$d Drehungen</string>
+
+    <!-- Editor tools -->
+    <string name="editor_tool_wall">WAND</string>
+    <string name="editor_tool_red_ball">ROTER BALL</string>
+    <string name="editor_tool_blue_ball">BLAUER BALL</string>
+    <string name="editor_tool_green_ball">GRÜNER BALL</string>
+    <string name="editor_tool_yellow_ball">GELBER BALL</string>
+    <string name="editor_tool_neutral_ball">NEUTRAL</string>
+    <string name="editor_tool_red_goal">ROTES ZIEL</string>
+    <string name="editor_tool_blue_goal">BLAUES ZIEL</string>
+    <string name="editor_tool_green_goal">GRÜNES ZIEL</string>
+    <string name="editor_tool_yellow_goal">GELBES ZIEL</string>
+    <string name="editor_tool_neutral_goal">NEUTRALES ZIEL</string>
+    <string name="editor_tool_hole">LOCH</string>
+    <string name="editor_tool_door">TÜR</string>
+    <string name="editor_tool_ice">EIS</string>
+    <string name="editor_tool_switch">SCHALTER</string>
+    <string name="editor_tool_coin">MÜNZE</string>
+    <string name="editor_tool_erase">LÖSCHEN</string>
+
+    <!-- Editor difficulty ratings -->
+    <string name="difficulty_easy">EINFACH ★★</string>
+    <string name="difficulty_medium">MITTEL ★★★</string>
+    <string name="difficulty_hard">SCHWER ★★★★</string>
+    <string name="difficulty_expert">EXPERTE ★★★★★</string>
+
+    <!-- Editor puzzle DNA -->
+    <string name="dna_gravity">Schwerkraft</string>
+    <string name="dna_planning">Planung</string>
+    <string name="dna_precision">Präzision</string>
+    <string name="dna_risk">Risiko</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Endless screen
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="endless_title">ENDLOS</string>
+    <string name="endless_subtitle">Generierte Welten, für immer schwerer.</string>
+    <string name="endless_description">Jede Lösung erhöht die Schwierigkeit. Ein Fall beendet den Lauf.</string>
+    <string name="endless_biome_format">BIOM: %1$s</string>
+    <string name="endless_next_modifier">NÄCHSTER MODIFIKATOR: %1$s</string>
+    <string name="endless_best_run">BESTER LAUF</string>
+    <string name="endless_start">STARTEN</string>
+    <string name="endless_generating">GENERIEREN…</string>
+    <string name="endless_seed_hint">SEED EINGEBEN · z. B. 8F29K</string>
+    <string name="endless_play_seed">SEED SPIELEN</string>
+    <string name="endless_difficulty_footer">Schwierigkeit steigt ●●●●●</string>
+
+    <!-- Endless biomes -->
+    <string name="biome_void">DIE LEERE</string>
+    <string name="biome_deep">DIE TIEFE</string>
+    <string name="biome_frost">FROST</string>
+    <string name="biome_gate">DAS TOR</string>
+    <string name="biome_stoneworks">STEINWERK</string>
+    <string name="biome_first_light">ERSTES LICHT</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Challenges (PendingGame)
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="challenge_no_undo_label">KEIN RÜCKGÄNGIG</string>
+    <string name="challenge_no_undo_description">🚫 ↶ — keine Drehungen rückgängig machen</string>
+    <string name="challenge_limited_turns_label">BEGRENZTE DREHUNGEN</string>
+    <string name="challenge_limited_turns_description">Löse innerhalb der optimalen Drehzahl + 2</string>
+    <string name="challenge_blind_rotation_label">BLINDE DREHUNG</string>
+    <string name="challenge_blind_rotation_description">Das Brett versteckt sich nach jeder Drehung</string>
+    <string name="challenge_mirror_label">SPIEGEL</string>
+    <string name="challenge_mirror_description">🪞 Die Welt spiegelt sich nach jeder Drehung</string>
+    <string name="challenge_hidden_walls_label">VERSTECKTE WÄNDE</string>
+    <string name="challenge_hidden_walls_description">Wände zeigen sich nur seitwärts</string>
+    <string name="challenge_fog_of_war_label">NEBEL DES KRIEGES</string>
+    <string name="challenge_fog_of_war_description">👁️ Nur der Raum um deine Bälle ist beleuchtet</string>
+    <string name="challenge_memory_label">GEDÄCHTNIS</string>
+    <string name="challenge_memory_description">🧠 Das Brett zeigt sich nur beim Einpendeln</string>
+    <string name="challenge_fragile_label">ZERBRECHLICH</string>
+    <string name="challenge_fragile_description">🔮 Jeder Ball, der eine Wand trifft, zerbricht den Lauf</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Milo story beats
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="milo_story_start_chapter_0">Milo beobachtet, wie die Welt erwacht. \"Dreh sie,\" flüstern sie.</string>
+    <string name="milo_story_start_chapter_1">\"Stein erinnert sich,\" sagt Milo. \"Finde die Risse.\"</string>
+    <string name="milo_story_start_chapter_2">\"Zwei Wege. Eine Drehung. Denk sorgfältig nach.\"</string>
+    <string name="milo_story_start_chapter_3">Milo zählt die Bälle. \"Alle bewegen sich zusammen.\"</string>
+    <string name="milo_story_start_chapter_4">Milo blickt in die Leere. \"Schau nicht hinab.\"</string>
+    <string name="milo_story_start_chapter_5">\"Du kennst die Welt. Nun nutze sie.\"</string>
+    <string name="milo_story_start_chapter_6">\"Eis vergisst, dass du hier warst. Bleib in Bewegung.\"</string>
+    <string name="milo_story_start_chapter_7">\"Schalter halten die Türen. Halte die Schalter.\"</string>
+    <string name="milo_story_start_chapter_8">\"Die Welt drückt zurück. Berechne sie.\"</string>
+    <string name="milo_story_start_chapter_9">\"Jede Farbe hat ein Zuhause. Hilf ihr, es zu finden.\"</string>
+    <string name="milo_story_start_chapter_10">\"Frost, Tore, Federn — alles auf einmal. Atme.\"</string>
+    <string name="milo_story_start_chapter_default">\"Es ist so weit. Zeig mir, was du kannst.\"</string>
+    <string name="milo_story_first_turn_chapter_0">Milo nickt. \"Die Schwerkraft gehört dir jetzt.\"</string>
+    <string name="milo_story_first_turn_default">Milo beobachtet. \"Die Welt gehorcht.\"</string>
+    <string name="milo_story_win_chapter_0">Milo lächelt. \"Du hast die Welt gedreht.\"</string>
+    <string name="milo_story_win_default">Milo nickt. \"Gelöst.\"</string>
+    <string name="milo_story_perfect">Milos Augen weiten sich. \"Makellos.\"</string>
+    <string name="milo_story_stuck">Milo neigt den Kopf. \"Hier fällt nichts. Drehe.\"</string>
+    <string name="milo_story_failed">Milo streckt die Hand aus. \"Nochmal. Die Welt verzeiht.\"</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Journey ranks (StatsMath)
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="journey_rank_first_steps_emoji">🌱</string>
+    <string name="journey_rank_first_steps_title">ERSTE SCHRITTE</string>
+    <string name="journey_rank_first_steps_subtitle">Jede Welt beginnt mit einer Drehung.</string>
+    <string name="journey_rank_explorer_emoji">🧭</string>
+    <string name="journey_rank_explorer_title">FORSCHER</string>
+    <string name="journey_rank_explorer_subtitle">Du wanderst, wunderst, gewinnst.</string>
+    <string name="journey_rank_pathfinder_emoji">🗺️</string>
+    <string name="journey_rank_pathfinder_title">WEGFINDER</string>
+    <string name="journey_rank_pathfinder_subtitle">Die Karte beginnt, dir zu vertrauen.</string>
+    <string name="journey_rank_world_bender_emoji">🌀</string>
+    <string name="journey_rank_world_bender_title">WELTBEUGER</string>
+    <string name="journey_rank_world_bender_subtitle">Die Schwerkraft fragt dich nach dem Weg.</string>
+    <string name="journey_rank_turn_machine_emoji">⚙️</string>
+    <string name="journey_rank_turn_machine_title">DREHMASCHINE</string>
+    <string name="journey_rank_turn_machine_subtitle">Präzision ist deine Sprache der Liebe.</string>
+    <string name="journey_rank_convergence_royal_emoji">👑</string>
+    <string name="journey_rank_convergence_royal_title">KONVERGENZ-KÖNIG</string>
+    <string name="journey_rank_convergence_royal_subtitle">Welten vollenden sich aus Respekt.</string>
+    <string name="journey_rank_void_touched_emoji">🌌</string>
+    <string name="journey_rank_void_touched_title">LEERE-BERÜHRT</string>
+    <string name="journey_rank_void_touched_subtitle">Der Abgrund schaut zurück. Er ist beeindruckt.</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Thinking styles (StatsMath)
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="thinking_style_newcomer_emoji">🌱</string>
+    <string name="thinking_style_newcomer_title">DER NEULING</string>
+    <string name="thinking_style_newcomer_subtitle">Jede Welt beginnt mit einer Drehung.</string>
+    <string name="thinking_style_planner_emoji">🧠</string>
+    <string name="thinking_style_planner_title">DER PLANER</string>
+    <string name="thinking_style_planner_subtitle">Du denkst meist mehrere Drehungen voraus.</string>
+    <string name="thinking_style_rebel_emoji">🌀</string>
+    <string name="thinking_style_rebel_title">DER REBELL</string>
+    <string name="thinking_style_rebel_subtitle">Du nimmst den weniger gedrehten Weg.</string>
+    <string name="thinking_style_machine_emoji">⚙️</string>
+    <string name="thinking_style_machine_title">DIE MASCHINE</string>
+    <string name="thinking_style_machine_subtitle">Uhrzeiger-Effizienz, immer.</string>
+    <string name="thinking_style_devoted_emoji">🔥</string>
+    <string name="thinking_style_devoted_title">DER HINGEBUNGSVOLLE</string>
+    <string name="thinking_style_devoted_subtitle">Sieben Sonnenaufgänge, sieben Lösungen — und es geht weiter.</string>
+    <string name="thinking_style_explorer_emoji">🧭</string>
+    <string name="thinking_style_explorer_title">DER FORSCHER</string>
+    <string name="thinking_style_explorer_subtitle">Du wanderst, wunderst, gewinnst.</string>
+    <string name="thinking_style_turner_emoji">🔄</string>
+    <string name="thinking_style_turner_title">DER DREHER</string>
+    <string name="thinking_style_turner_subtitle">Ausgeglichen, stetig, unaufhaltsam.</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Journey insights (StatsMath)
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="journey_insight_begin">Eine Drehung genügt, um zu beginnen.</string>
+    <string name="journey_insight_total_turns">Du hast die Welt %1$d Mal gedreht. Schon schwindelig?</string>
+    <string name="journey_insight_streak">Eine %1$d-Tage-Serie. Die Sonne geht mit dir auf.</string>
+    <string name="journey_insight_perfect_rate">%1$d%% makellos — die Leere macht sich Notizen.</string>
+    <string name="journey_insight_endless_best">Endlos-Marathon-Rekord: %1$d Lösungen in einem Lauf.</string>
+    <string name="journey_insight_achievements">%1$d Erfolge klingen leise in deinem Trophäenschrank.</string>
+    <string name="journey_insight_default">Jede Drehung lehrt die Welt etwas Neues.</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Achievements (AchievementRepository)
+         ═══════════════════════════════════════════════════════════════ -->
+    <string name="achievement_first_turn_title">Erste Drehung</string>
+    <string name="achievement_first_turn_description">Schließe dein erstes Puzzle ab.</string>
+    <string name="achievement_untouchable_title">Unantastbar</string>
+    <string name="achievement_untouchable_description">Schließe 10 Level ohne Rückgängig ab.</string>
+    <string name="achievement_perfect_title">Perfekt</string>
+    <string name="achievement_perfect_description">Erziele 10 perfekte (3-Sterne-)Lösungen.</string>
+    <string name="achievement_think_ahead_title">Vorausdenken</string>
+    <string name="achievement_think_ahead_description">Löse ein Level in genau den optimalen Drehungen.</string>
+    <string name="achievement_no_panic_title">Keine Panik</string>
+    <string name="achievement_no_panic_description">Schließe ein Level nach Verwendung von Rückgängig ab.</string>
+    <string name="achievement_world_master_title">Weltmeister</string>
+    <string name="achievement_world_master_description">Schließe eine ganze Welt mit 3 Sternen ab.</string>
+    <string name="achievement_daily_devotee_title">Devoter</string>
+    <string name="achievement_daily_devotee_description">Schließe dein erstes tägliches Puzzle ab.</string>
+    <string name="achievement_streak_7_title">In Flammen</string>
+    <string name="achievement_streak_7_description">Erreiche eine 7-Tage-Serie.</string>
+    <string name="achievement_endless_5_title">Marathon</string>
+    <string name="achievement_endless_5_description">Löse 5 Endlos-Puzzle in einem Lauf.</string>
+    <string name="achievement_creator_title">Architekt</string>
+    <string name="achievement_creator_description">Erstelle und speichere dein eigenes Level.</string>
+    <string name="achievement_hidden_title">\u003F\u003F\u003F</string>
+    <string name="achievement_hidden_description">\u003F\u003F\u003F</string>
+    <string name="achievement_one_direction_revealed_title">Eine Richtung</string>
+    <string name="achievement_one_direction_revealed_description">Löse ein Level mit Drehungen in nur eine Richtung.</string>
+    <string name="achievement_coin_collector_revealed_title">Sammler</string>
+    <string name="achievement_coin_collector_revealed_description">Sammle jede Münze in 10 Leveln.</string>
+    <string name="achievement_all_colors_revealed_title">Spektrum</string>
+    <string name="achievement_all_colors_revealed_description">Löse ein Level mit allen 4 Farben.</string>
+    <string name="achievement_bounce_master_revealed_title">Feder</string>
+    <string name="achievement_bounce_master_revealed_description">Löse ein Feder-Level perfekt.</string>
+    <string name="achievement_ice_walker_revealed_title">Frostgeboren</string>
+    <string name="achievement_ice_walker_revealed_description">Löse ein Eis-Level perfekt.</string>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Plurals
+         ═══════════════════════════════════════════════════════════════ -->
+    <plurals name="turns_count">
+        <item quantity="one">1 DREHUNG</item>
+        <item quantity="other">%d DREHUNGEN</item>
+    </plurals>
+    <plurals name="balls_remaining">
+        <item quantity="one">Puzzle-Brett. %d Ball, der nach Hause geführt werden muss.</item>
+        <item quantity="other">Puzzle-Brett. %d Bälle, die nach Hause geführt werden müssen.</item>
+    </plurals>
+    <plurals name="skip_tokens_available">
+        <item quantity="one">✦  %d TOKEN VERFÜGBAR</item>
+        <item quantity="other">✦  %d TOKENS VERFÜGBAR</item>
+    </plurals>
+    <plurals name="worlds_conquered">
+        <item quantity="one">🏅 %d Welt vollständig erobert.</item>
+        <item quantity="other">🏅 %d Welten vollständig erobert.</item>
+    </plurals>
+    <plurals name="levels_word">
+        <item quantity="one">Level</item>
+        <item quantity="other">Level</item>
+    </plurals>
+</resources>

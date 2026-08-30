@@ -7,7 +7,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.data.sync.SyncEntry
+import com.littlebridge.turn.data.sync.applySyncEntries
+import com.littlebridge.turn.data.sync.toSyncEntry
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "turn_progress")
@@ -19,49 +23,68 @@ data class LevelProgress(
 )
 
 class ProgressRepository(private val context: Context) {
-
     private fun levelCompletedKey(levelId: String) = stringPreferencesKey("${levelId}_completed")
+
     private fun levelBestMovesKey(levelId: String) = intPreferencesKey("${levelId}_best_moves")
+
     private fun levelStarsKey(levelId: String) = intPreferencesKey("${levelId}_stars")
+
     private fun levelReplayKey(levelId: String) = stringPreferencesKey("${levelId}_replay")
+
     private fun levelSkippedKey(levelId: String) = stringPreferencesKey("${levelId}_skipped")
+
     private val skipTokensKey = intPreferencesKey("skip_tokens")
 
     /** Last winning rotation sequence, "C"/"W" per turn (doc: "Replay"). */
-    fun getReplay(levelId: String): Flow<String?> = context.dataStore.data.map { prefs ->
-        prefs[levelReplayKey(levelId)]
-    }
+    fun getReplay(levelId: String): Flow<String?> =
+        context.dataStore.data.map { prefs ->
+            prefs[levelReplayKey(levelId)]
+        }
 
-    suspend fun saveReplay(levelId: String, replay: String) {
+    suspend fun saveReplay(
+        levelId: String,
+        replay: String,
+    ) {
         context.dataStore.edit { prefs ->
             prefs[levelReplayKey(levelId)] = replay
         }
     }
 
-    val totalLevelsCompleted: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs.asMap().count { (key, value) ->
-            key.name.endsWith("_completed") && value == "true"
+    val totalLevelsCompleted: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            prefs.asMap().count { (key, value) ->
+                key.name.endsWith("_completed") && value == "true"
+            }
         }
-    }
 
     /** Numbers of completed levels, e.g. {1, 2, 7}; powers world-completion stats. */
-    val completedLevelNumbers: Flow<Set<Int>> = context.dataStore.data.map { prefs ->
-        prefs.asMap().mapNotNull { (key, value) ->
-            val name = key.name
-            if (name.endsWith("_completed") && value == "true") {
-                name.removeSuffix("_completed").removePrefix("level_").toIntOrNull()
-            } else {
-                null
-            }
-        }.toSet()
-    }
+    val completedLevelNumbers: Flow<Set<Int>> =
+        context.dataStore.data.map { prefs ->
+            prefs.asMap().mapNotNull { (key, value) ->
+                val name = key.name
+                if (name.endsWith("_completed") && value == "true") {
+                    name.removeSuffix("_completed").removePrefix("level_").toIntOrNull()
+                } else {
+                    null
+                }
+            }.toSet()
+        }
 
     /** Levels with a 3-star best (doc: "Perfect solutions"). */
-    val perfectLevels: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs.asMap().count { (key, value) ->
-            key.name.endsWith("_stars") && value == 3
+    val perfectLevels: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            prefs.asMap().count { (key, value) ->
+                key.name.endsWith("_stars") && value == 3
+            }
         }
-    }
+
+    /** Sum of best star ratings across every completed level (doc §38). */
+    val totalStars: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            prefs.asMap().entries.sumOf { (key, value) ->
+                if (key.name.endsWith("_stars") && value is Int) value else 0
+            }
+        }
 
     fun getLevelProgress(levelId: String): Flow<LevelProgress> {
         return context.dataStore.data.map { prefs ->
@@ -108,7 +131,11 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveLevelResult(levelId: String, moves: Int, stars: Int) {
+    suspend fun saveLevelResult(
+        levelId: String,
+        moves: Int,
+        stars: Int,
+    ) {
         context.dataStore.edit { prefs ->
             prefs[levelCompletedKey(levelId)] = "true"
 
@@ -127,4 +154,13 @@ class ProgressRepository(private val context: Context) {
     suspend fun resetProgress() {
         context.dataStore.edit { it.clear() }
     }
+
+    /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */
+    suspend fun syncSnapshot(): Map<String, SyncEntry> =
+        context.dataStore.data.first().asMap().entries.associate { (key, value) ->
+            key.name to value.toSyncEntry()
+        }
+
+    /** Applies a merged snapshot back into the store (§7 C.3). */
+    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.dataStore.applySyncEntries(entries)
 }

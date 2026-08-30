@@ -1,0 +1,25 @@
+{
+  "id": "level_100",
+  "version": 1,
+  "name": "Nexus IV",
+  "rows": 9,
+  "columns": 9,
+  "tiles": [
+    "#########",
+    "#.ISDI.#",
+    "#.O.C.O.#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.....Rr#",
+    "#########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 15,
+    "allowUndo": true,
+    "bounce": true
+  }
+}

@@ -22,14 +22,14 @@ import android.os.VibratorManager
  *   success   ····     solve resolution pattern
  */
 class HapticsManager(context: Context) {
-
-    private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-        manager?.defaultVibrator
-    } else {
-        @Suppress("DEPRECATION")
-        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    }
+    private val vibrator: Vibrator? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            manager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
 
     /** Finger touches the board: barely-there tick (amp ~12%). */
     fun grab() {
@@ -72,13 +72,19 @@ class HapticsManager(context: Context) {
         vibrate(longArrayOf(0, 30, 50, 30, 50, 30), null)
     }
 
-    private fun waveform(timings: LongArray, amplitudes: IntArray) {
+    private fun waveform(
+        timings: LongArray,
+        amplitudes: IntArray,
+    ) {
         runCatching {
             vibrator?.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
         }
     }
 
-    private fun vibrate(timings: LongArray, amplitudes: IntArray?) {
+    private fun vibrate(
+        timings: LongArray,
+        amplitudes: IntArray?,
+    ) {
         runCatching {
             if (amplitudes == null) {
                 vibrator?.vibrate(VibrationEffect.createWaveform(timings, -1))

@@ -1,0 +1,146 @@
+package com.littlebridge.turn.data.analytics
+
+import android.content.Context
+import android.os.Bundle
+import android.util.Log
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.crashlytics.FirebaseCrashlytics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/** Canonical event names — mirrored to Firebase Analytics. */
+object AnalyticsEvents {
+    const val LEVEL_START = "level_start"
+    const val LEVEL_WIN = "level_win"
+    const val LEVEL_FAIL = "level_fail"
+    const val LEVEL_RESTART = "level_restart"
+    const val HINT_USED = "hint_used"
+    const val DAILY_COMPLETE = "daily_complete"
+    const val CLOUD_SYNC_RESTORE = "cloud_sync_restore"
+    const val CLOUD_SYNC_PUSH = "cloud_sync_push"
+    const val GOOGLE_SIGN_IN = "google_sign_in"
+    const val SIGN_OUT = "sign_out"
+    const val ACHIEVEMENT_UNLOCKED = "achievement_unlocked"
+    const val COMMUNITY_UPLOAD = "community_upload"
+    const val COMMUNITY_LIKE = "community_like"
+    const val COMMUNITY_RATE = "community_rate"
+    const val LEADERBOARD_SCORE = "leaderboard_score"
+    const val CUSTOM_LEVEL_CREATED = "custom_level_created"
+    const val CUSTOM_LEVEL_DELETED = "custom_level_deleted"
+    const val CUSTOM_LEVEL_IMPORTED = "custom_level_imported"
+    const val SETTINGS_CHANGE = "settings_change"
+    const val CHARACTER_SELECTED = "character_selected"
+    const val RESET_PROGRESS = "reset_progress"
+    const val ACCOUNT_DELETION_REQUESTED = "account_deletion_requested"
+    const val NOTIFICATION_SHOWN = "notification_shown"
+}
+
+private val Context.analyticsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_analytics")
+
+/**
+ * Analytics sink (task 1.12). Every event is:
+ *  1. Logged to Logcat for development.
+ *  2. Persisted to DataStore as a bounded ring buffer (capped at 100).
+ *  3. Mirrored to Firebase Analytics for production insights.
+ *
+ * Crash reporting is handled by Firebase Crashlytics, which is enabled
+ * automatically via the Crashlytics Gradle plugin. Non-fatal exceptions
+ * can be recorded via [recordException].
+ */
+class Analytics(context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val applicationContext = context.applicationContext
+
+    private val firebaseAnalytics: FirebaseAnalytics? by lazy {
+        runCatching { FirebaseAnalytics.getInstance(applicationContext) }.getOrNull()
+    }
+
+    private val crashlytics: FirebaseCrashlytics? by lazy {
+        runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
+    }
+
+    private object Keys {
+        val ring = stringPreferencesKey("ring")
+    }
+
+    /** Persisted ring buffer cap — events beyond this drop the oldest. */
+    private val RING_CAP = 100
+
+    fun log(
+        event: String,
+        params: Map<String, Any> = emptyMap(),
+    ) {
+        val detail =
+            params.entries.joinToString(prefix = "[", postfix = "]") { (k, v) ->
+                "$k=$v"
+            }
+        Log.d(TAG, "$event $detail")
+
+        // Mirror to Firebase Analytics.
+        firebaseAnalytics?.let { fa ->
+            val bundle = Bundle()
+            params.forEach { (key, value) ->
+                when (value) {
+                    is String -> bundle.putString(key, value)
+                    is Int -> bundle.putInt(key, value)
+                    is Long -> bundle.putLong(key, value)
+                    is Double -> bundle.putDouble(key, value)
+                    is Float -> bundle.putFloat(key, value)
+                    is Boolean -> bundle.putBoolean(key, value)
+                }
+            }
+            fa.logEvent(event, bundle)
+        }
+
+        // Persist to local ring buffer.
+        scope.launch {
+            val line = mapOf("t" to System.currentTimeMillis(), "e" to event) + params
+            applicationContext.analyticsStore.edit { prefs ->
+                val current = prefs[Keys.ring] ?: ""
+                val appended =
+                    if (current.isBlank()) {
+                        jsonLine(line)
+                    } else {
+                        current + "\n" + jsonLine(line)
+                    }
+                val lines = appended.split("\n")
+                // Bounded ring: keep the newest RING_CAP entries.
+                prefs[Keys.ring] =
+                    if (lines.size > RING_CAP) {
+                        lines.takeLast(RING_CAP).joinToString("\n")
+                    } else {
+                        appended
+                    }
+            }
+        }
+    }
+
+    /** Record a non-fatal exception to Crashlytics. */
+    fun recordException(throwable: Throwable, key: String? = null) {
+        crashlytics?.recordException(throwable)
+        if (key != null) {
+            crashlytics?.setCustomKey("context", key)
+        }
+        Log.e(TAG, "Non-fatal exception: ${throwable.message}", throwable)
+    }
+
+    /** Set a user identifier in Crashlytics for debugging (not PII). */
+    fun setCrashlyticsUserId(userId: String) {
+        crashlytics?.setUserId(userId)
+    }
+
+    /** Compact, readable one-line encoding (JSON-ish, dependency-free). */
+    private fun jsonLine(map: Map<String, Any>): String =
+        map.entries.joinToString(separator = ",") { (k, v) -> "$k=${v.toString().replace('"', '\'')}" }
+
+    companion object {
+        private const val TAG = "TurnAnalytics"
+    }
+}

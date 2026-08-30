@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "336935560964",
+    "project_id": "turn-b4f1c",
+    "storage_bucket": "turn-b4f1c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:336935560964:android:04f14d57fd5963f27c9251",
+        "android_client_info": {
+          "package_name": "com.littlebridge.turn"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "336935560964-26d02rbn4brqu12lg7j87n0ob5fu88ip.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.littlebridge.turn",
+            "certificate_hash": "bf67fbc08f0afdaa752f4ff1de7508bc93e25c08"
+          }
+        },
+        {
+          "client_id": "336935560964-ape1g8tqdk9a9uqjdpisot4euodp1jj6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.littlebridge.turn",
+            "certificate_hash": "c5282a612fb332ee84dcce54198e7adfc579c6fa"
+          }
+        },
+        {
+          "client_id": "336935560964-26cug0juqmkadn0300tsrcbtdijmmkid.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5G3PRyVGndVB1ii8i9zhKV4cy9G7UnZ0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "336935560964-26cug0juqmkadn0300tsrcbtdijmmkid.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

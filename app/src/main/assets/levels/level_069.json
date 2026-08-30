@@ -1,0 +1,23 @@
+{
+  "id": "level_069",
+  "version": 1,
+  "name": "Crystal III",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.OOO.#",
+    "#.....#",
+    "#.....#",
+    "#.....#",
+    "#...Rr#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardRotationTest {
-
     @Test
     fun `clockwise cycles through all rotations`() {
         assertEquals(BoardRotation.DEG_90, BoardRotation.DEG_0.rotateClockwise())
@@ -50,14 +49,14 @@ class BoardRotationTest {
 }
 
 class BoardTest {
-
-    private val board = LevelParser.parse(
-        listOf(
-            "###",
-            "#.#",
-            "###",
-        ),
-    ).board
+    private val board =
+        LevelParser.parse(
+            listOf(
+                "###",
+                "#.#",
+                "###",
+            ),
+        ).board
 
     @Test
     fun `tileAt returns correct tile`() {
@@ -89,9 +88,10 @@ class BoardTest {
 
     @Test
     fun `rejects incomplete tile grid`() {
-        val exception = runCatching {
-            Board(rows = 2, columns = 2, tiles = listOf(Tile(Position(0, 0), TileType.EMPTY)))
-        }.exceptionOrNull()
+        val exception =
+            runCatching {
+                Board(rows = 2, columns = 2, tiles = listOf(Tile(Position(0, 0), TileType.EMPTY)))
+            }.exceptionOrNull()
 
         assertTrue(exception is IllegalArgumentException)
     }

@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// TURN — Firestore security rules (BACKEND_TRACKER §7 C.5).
+// Deploy: firebase deploy --only firestore:rules
+// (or paste into Console → Firestore → Rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each player owns exactly their own subtree: progress snapshots live
+    // at users/{uid}/stores/{storeName}. Nothing else is readable or
+    // writable by clients.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /stores/{store} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Daily leaderboard (task 5.5): daily_scores/{day}/scores/{uid}
+    // Readable by any authenticated player; writable only by the owner
+    // of that uid (can only post/update their own score).
+    match /daily_scores/{day}/scores/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Community levels (task 5.7 — hidden in 1.0.1, ships in 1.0.2 with
+    // in-app reporting/blocking). Readable by any authenticated player;
+    // create/update/delete only by the author. Reports are create-only
+    // by the reporter and read by admin SDK only.
+    match /community_levels/{levelId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.authorUid == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.authorUid == request.auth.uid;
+      allow delete: if request.auth != null
+        && resource.data.authorUid == request.auth.uid;
+
+      match /likes/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+      match /ratings/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+      match /reports/{reportId} {
+        allow create: if request.auth != null;
+        allow read: if false;
+      }
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

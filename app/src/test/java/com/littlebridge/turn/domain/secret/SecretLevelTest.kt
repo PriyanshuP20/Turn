@@ -11,22 +11,23 @@ import org.junit.Test
  * non-trivial, otherwise the easter egg becomes a dead end.
  */
 class SecretLevelTest {
-
     @Test
     fun `secret level is solvable within its par`() {
-        val level = Level(
-            id = "level_031",
-            rows = 6,
-            columns = 6,
-            tiles = listOf(
-                "######",
-                "#....#",
-                "#...r#",
-                "#.#.##",
-                "#.RBb#",
-                "######",
-            ),
-        )
+        val level =
+            Level(
+                id = "level_031",
+                rows = 6,
+                columns = 6,
+                tiles =
+                    listOf(
+                        "######",
+                        "#....#",
+                        "#...r#",
+                        "#.#.##",
+                        "#.RBb#",
+                        "######",
+                    ),
+            )
 
         val result = LevelSolver().solve(level.toGameState())
 

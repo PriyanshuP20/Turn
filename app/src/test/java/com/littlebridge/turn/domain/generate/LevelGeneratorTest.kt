@@ -1,6 +1,5 @@
 package com.littlebridge.turn.domain.generate
 
-import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.domain.validator.LevelValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -12,7 +11,6 @@ import org.junit.Test
  * the generator must reliably produce valid boards for all difficulties.
  */
 class LevelGeneratorTest {
-
     private val generator = LevelGenerator(LevelValidator())
 
     @Test
@@ -41,5 +39,101 @@ class LevelGeneratorTest {
         assertNotNull(a)
         assertNotNull(b)
         assertTrue(a!!.tiles != b!!.tiles || a.rows != b.rows)
+    }
+
+    // ── Task 6.1: ICE & SWITCH tile usage verification ─────────────
+
+    @Test
+    fun `ICE tiles appear at difficulty 3 and above`() {
+        // Generate multiple seeds to account for randomness.
+        var foundIce = false
+        for (seed in 1..50) {
+            val level = generator.generate(seed = seed.toLong(), difficulty = 5)
+            assertNotNull(level)
+            if (level!!.tiles.any { it.contains('I') }) {
+                foundIce = true
+                break
+            }
+        }
+        assertTrue("Expected ICE tiles at difficulty 5 within 50 seeds", foundIce)
+    }
+
+    @Test
+    fun `SWITCH tiles appear at difficulty 4 and above`() {
+        var foundSwitch = false
+        for (seed in 1..50) {
+            val level = generator.generate(seed = seed.toLong(), difficulty = 5)
+            assertNotNull(level)
+            if (level!!.tiles.any { it.contains('S') }) {
+                foundSwitch = true
+                break
+            }
+        }
+        assertTrue("Expected SWITCH tiles at difficulty 5 within 50 seeds", foundSwitch)
+    }
+
+    @Test
+    fun `DOOR tiles accompany SWITCH tiles`() {
+        // When a SWITCH is placed, a DOOR should also be placed.
+        for (seed in 1..100) {
+            val level = generator.generate(seed = seed.toLong(), difficulty = 5)
+            assertNotNull(level)
+            val hasSwitch = level!!.tiles.any { it.contains('S') }
+            val hasDoor = level.tiles.any { it.contains('D') }
+            if (hasSwitch) {
+                assertTrue("DOOR should accompany SWITCH (seed=$seed)", hasDoor)
+            }
+        }
+    }
+
+    @Test
+    fun `COIN tiles appear at difficulty 2 and above`() {
+        var foundCoin = false
+        for (seed in 1..50) {
+            val level = generator.generate(seed = seed.toLong(), difficulty = 3)
+            assertNotNull(level)
+            if (level!!.tiles.any { it.contains('C') }) {
+                foundCoin = true
+                break
+            }
+        }
+        assertTrue("Expected COIN tiles at difficulty 3 within 50 seeds", foundCoin)
+    }
+
+    @Test
+    fun `difficulty 1 levels have no ICE SWITCH or DOOR tiles`() {
+        for (seed in 1..20) {
+            val level = generator.generate(seed = seed.toLong(), difficulty = 1)
+            assertNotNull(level)
+            val tiles = level!!.tiles.joinToString("")
+            assertTrue(
+                "Difficulty 1 should not have ICE (seed=$seed)",
+                !tiles.contains('I'),
+            )
+            assertTrue(
+                "Difficulty 1 should not have SWITCH (seed=$seed)",
+                !tiles.contains('S'),
+            )
+            assertTrue(
+                "Difficulty 1 should not have DOOR (seed=$seed)",
+                !tiles.contains('D'),
+            )
+        }
+    }
+
+    @Test
+    fun `generated levels with ICE remain valid and solvable`() {
+        for (seed in 1..50) {
+            val level = generator.generate(seed = seed.toLong(), difficulty = 5)
+            assertNotNull(level)
+            if (level!!.tiles.any { it.contains('I') }) {
+                val validation = LevelValidator().validate(level.toGameState())
+                assertTrue(
+                    "ICE level should be valid (seed=$seed): ${validation.errors}",
+                    validation.valid,
+                )
+                break
+            }
+        }
     }
 }

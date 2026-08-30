@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0A0A0A</color>
+    <!-- Cold-start splash background (task 1.13) — matches the app's Night so
+         launch never flashes white before the dark UI appears. -->
+    <color name="splash_background">#101426</color>
 </resources>

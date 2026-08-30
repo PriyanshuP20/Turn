@@ -12,23 +12,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhysicsEngineTest {
-
     private val engine = PhysicsEngine()
 
-    private fun gameState(rows: List<String>): GameState =
-        LevelParser.parseToGameState("test", rows)
+    private fun gameState(rows: List<String>): GameState = LevelParser.parseToGameState("test", rows)
 
     @Test
     fun `ball falls through empty cells and stops at wall`() {
-        val state = gameState(
-            listOf(
-                "###",
-                "#R#",
-                "# #",
-                "#r#",
-                "###",
-            ),
-        )
+        val state =
+            gameState(
+                listOf(
+                    "###",
+                    "#R#",
+                    "# #",
+                    "#r#",
+                    "###",
+                ),
+            )
 
         val settled = engine.settle(state)
         val ball = settled.objects.single() as Ball
@@ -39,23 +38,24 @@ class PhysicsEngineTest {
 
     @Test
     fun `ball stops at boundary when there is no outer wall`() {
-        val state = LevelParser.parse(
-            listOf(
-                "..R..",
-                ".....",
-            ),
-        ).let { parsed ->
-            GameState(
-                levelId = "test",
-                board = parsed.board,
-                objects = parsed.balls,
-                targets = parsed.targets,
-                rotation = BoardRotation.DEG_90,
-                moveCount = 0,
-                status = GameStatus.PLAYING,
-                history = emptyList(),
-            )
-        }
+        val state =
+            LevelParser.parse(
+                listOf(
+                    "..R..",
+                    ".....",
+                ),
+            ).let { parsed ->
+                GameState(
+                    levelId = "test",
+                    board = parsed.board,
+                    objects = parsed.balls,
+                    targets = parsed.targets,
+                    rotation = BoardRotation.DEG_90,
+                    moveCount = 0,
+                    status = GameStatus.PLAYING,
+                    history = emptyList(),
+                )
+            }
 
         val settled = engine.settle(state)
 
@@ -65,24 +65,27 @@ class PhysicsEngineTest {
 
     @Test
     fun `stacked balls fall together and keep order`() {
-        val state = LevelParser.parse(listOf(
-            "#####",
-            "#R  #",
-            "#R  #",
-            "#   #",
-            "#####",
-        )).let { parsed ->
-            GameState(
-                levelId = "test",
-                board = parsed.board,
-                objects = parsed.balls,
-                targets = emptyList(),
-                rotation = BoardRotation.DEG_0,
-                moveCount = 0,
-                status = GameStatus.PLAYING,
-                history = emptyList(),
-            )
-        }
+        val state =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#R  #",
+                    "#R  #",
+                    "#   #",
+                    "#####",
+                ),
+            ).let { parsed ->
+                GameState(
+                    levelId = "test",
+                    board = parsed.board,
+                    objects = parsed.balls,
+                    targets = emptyList(),
+                    rotation = BoardRotation.DEG_0,
+                    moveCount = 0,
+                    status = GameStatus.PLAYING,
+                    history = emptyList(),
+                )
+            }
 
         val settled = engine.settle(state)
         val positions = settled.objects.map { it.position }.sortedBy { it.row }
@@ -93,21 +96,25 @@ class PhysicsEngineTest {
 
     @Test
     fun `ball entering hole is removed and level fails`() {
-        val parsed = LevelParser.parse(listOf(
-            "#####",
-            "#O R#",
-            "#####",
-        ))
-        val state = GameState(
-            levelId = "test",
-            board = parsed.board,
-            objects = parsed.balls,
-            targets = emptyList(),
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#O R#",
+                    "#####",
+                ),
+            )
+        val state =
+            GameState(
+                levelId = "test",
+                board = parsed.board,
+                objects = parsed.balls,
+                targets = emptyList(),
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+            )
 
         // Counter-clockwise rotation -> gravity LEFT -> ball rolls into the hole.
         val result = GameEngine().rotate(state, Rotation.COUNTER_CLOCKWISE)
@@ -126,7 +133,6 @@ class PhysicsEngineTest {
 }
 
 class GameEngineTest {
-
     private val engine = GameEngine()
 
     /** One clockwise turn (gravity RIGHT) drops the ball onto its target. */
@@ -160,17 +166,18 @@ class GameEngineTest {
 
     @Test
     fun `undo restores exact previous snapshot`() {
-        val initial = LevelParser.parseToGameState(
-            "undo_level",
-            listOf(
-                "#####",
-                "#   #",
-                "# R #",
-                "#   #",
-                "# r #",
-                "#####",
-            ),
-        )
+        val initial =
+            LevelParser.parseToGameState(
+                "undo_level",
+                listOf(
+                    "#####",
+                    "#   #",
+                    "# R #",
+                    "#   #",
+                    "# r #",
+                    "#####",
+                ),
+            )
 
         val afterRotate = engine.rotate(initial, Rotation.CLOCKWISE).state
         val undone = engine.undo(afterRotate)
@@ -203,17 +210,18 @@ class GameEngineTest {
 
     @Test
     fun `move count increments once per rotation`() {
-        var state = LevelParser.parseToGameState(
-            "moves",
-            listOf(
-                "#####",
-                "#   #",
-                "# R #",
-                "#   #",
-                "# r #",
-                "#####",
-            ),
-        )
+        var state =
+            LevelParser.parseToGameState(
+                "moves",
+                listOf(
+                    "#####",
+                    "#   #",
+                    "# R #",
+                    "#   #",
+                    "# r #",
+                    "#####",
+                ),
+            )
 
         state = engine.rotate(state, Rotation.CLOCKWISE).state
         state = engine.rotate(state, Rotation.CLOCKWISE).state

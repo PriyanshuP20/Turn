@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Turn" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- App-wide dark theme (the game is always dark). Dark parent kills the
+         pre-Compose white flash; the real cold-start screen is the Splash
+         theme below (task 1.13). -->
+    <style name="Theme.Turn" parent="android:Theme.Material.NoActionBar" />
+
+    <!-- First frame: dark background + app mark, then morphs into the app
+         theme (postSplashScreenTheme) with zero white flash. -->
+    <style name="Theme.Turn.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Turn</item>
+    </style>
 </resources>

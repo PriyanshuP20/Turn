@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,12 +28,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.littlebridge.turn.R
+import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.turnApp
-import com.littlebridge.turn.app.Challenge
+import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.daily.DailyRepository
+import com.littlebridge.turn.data.daily.LeaderboardEntry
 import com.littlebridge.turn.domain.generate.LevelGenerator
 import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
@@ -43,12 +53,12 @@ import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * One puzzle a day, same for everyone (doc: "Daily Puzzle"). Deterministic
@@ -72,20 +82,23 @@ fun DailyScreen(
 
     // Daily modifier rotation (doc #12): each day of week gets a fixed modifier.
     val dailyChallenge = remember(epochDay) { dailyChallengeFor(epochDay) }
-    val dailyModifierName = remember(epochDay) { dailyChallengeName(dailyChallenge) }
+    val dailyModifierName = dailyChallengeName(dailyChallenge)
 
     var level by remember { mutableStateOf<Level?>(null) }
     LaunchedEffect(epochDay) {
-        level = withContext(Dispatchers.Default) {
-            LevelGenerator().generate(seed = epochDay * 1_000_003L, difficulty = 3)
-        }
+        level =
+            withContext(Dispatchers.Default) {
+                LevelGenerator().generate(seed = epochDay * 1_000_003L, difficulty = 3)
+            }
     }
 
     TurnBackground {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(18.dp))
@@ -96,23 +109,24 @@ fun DailyScreen(
             ) {
                 val backInteraction = rememberPressInteraction()
                 Text(
-                    text = "←",
+                    text = stringResource(R.string.glyph_back),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .pressScale(backInteraction)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = null,
-                        ) {
-                            soundManager.back()
-                            onBackClick()
-                        },
+                    modifier =
+                        Modifier
+                            .padding(end = 16.dp)
+                            .pressScale(backInteraction)
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null,
+                            ) {
+                                soundManager.back()
+                                onBackClick()
+                            },
                 )
                 Text(
-                    text = "DAILY TURN",
+                    text = stringResource(R.string.daily_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                 )
@@ -129,7 +143,7 @@ fun DailyScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "PUZZLE #${puzzleNumber(epochDay)}",
+                text = stringResource(R.string.daily_puzzle_number, puzzleNumber(epochDay)),
                 style = MaterialTheme.typography.labelLarge,
                 color = Violet,
             )
@@ -147,7 +161,7 @@ fun DailyScreen(
             if (streak > 0) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "🔥 $streak DAY STREAK",
+                    text = stringResource(R.string.daily_streak, streak),
                     style = MaterialTheme.typography.labelLarge,
                     color = Gold,
                 )
@@ -177,20 +191,21 @@ fun DailyScreen(
             when {
                 result.completed -> {
                     Text(
-                        text = "SOLVED",
+                        text = stringResource(R.string.daily_solved),
                         style = MaterialTheme.typography.headlineMedium,
                         color = Mint,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "★".repeat(result.stars) + "☆".repeat(3 - result.stars) +
-                            "   ${result.bestMoves} TURNS",
+                        text =
+                            "★".repeat(result.stars) + "☆".repeat(3 - result.stars) +
+                                "   ${result.bestMoves} TURNS",
                         style = MaterialTheme.typography.titleMedium,
                         color = Snow,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Tomorrow's puzzle in ${hoursUntilTomorrow()}",
+                        text = stringResource(R.string.daily_next_puzzle_countdown, hoursUntilTomorrow()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Mist,
                     )
@@ -198,7 +213,14 @@ fun DailyScreen(
 
                 else -> {
                     DailyPillButton(
-                        label = if (level == null) "GENERATING…" else "PLAY",
+                        label =
+                            if (level == null) {
+                                stringResource(
+                                    R.string.daily_generating,
+                                )
+                            } else {
+                                stringResource(R.string.daily_play_button)
+                            },
                         enabled = level != null,
                         onClick = {
                             val currentLevel = level
@@ -213,7 +235,12 @@ fun DailyScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ── Daily leaderboard (task 5.5) ─────────────────
+            DailyLeaderboardSection(epochDay = epochDay)
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Last 7 days (doc: "daily history").
             val week by dailyRepository.history(epochDay, days = 7).collectAsState(initial = emptyList())
@@ -221,12 +248,12 @@ fun DailyScreen(
                 week.forEach { entry ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "★".repeat(entry.stars).ifEmpty { "·" },
+                            text = "★".repeat(entry.stars).ifEmpty { stringResource(R.string.daily_history_empty) },
                             style = MaterialTheme.typography.labelLarge,
                             color = if (entry.completed) Gold else Mist.copy(alpha = 0.4f),
                         )
                         Text(
-                            text = "D${(entry.epochDay % 10).toInt()}",
+                            text = stringResource(R.string.daily_history_day, (entry.epochDay % 10).toInt()),
                             style = MaterialTheme.typography.labelSmall,
                             color = Mist.copy(alpha = 0.6f),
                         )
@@ -255,26 +282,129 @@ private fun dailyChallengeFor(epochDay: Long): Challenge? {
     }
 }
 
-private fun dailyChallengeName(challenge: Challenge?): String = when (challenge) {
-    Challenge.FOG -> "MODIFIER: FOG"
-    Challenge.BLIND -> "MODIFIER: BLIND"
-    Challenge.MIRROR -> "MODIFIER: MIRROR"
-    Challenge.MEMORY -> "MODIFIER: MEMORY"
-    Challenge.HIDDEN_WALLS -> "MODIFIER: HIDDEN WALLS"
-    Challenge.NO_UNDO -> "MODIFIER: NO UNDO"
-    Challenge.MAX_TURNS -> "MODIFIER: LIMITED TURNS"
-    Challenge.FRAGILE -> "MODIFIER: FRAGILE"
-    null -> ""
-}
+@Composable
+private fun dailyChallengeName(challenge: Challenge?): String =
+    when (challenge) {
+        Challenge.FOG -> stringResource(R.string.modifier_fog)
+        Challenge.BLIND -> stringResource(R.string.modifier_blind)
+        Challenge.MIRROR -> stringResource(R.string.modifier_mirror)
+        Challenge.MEMORY -> stringResource(R.string.modifier_memory)
+        Challenge.HIDDEN_WALLS -> stringResource(R.string.modifier_hidden_walls)
+        Challenge.NO_UNDO -> stringResource(R.string.modifier_no_undo)
+        Challenge.MAX_TURNS -> stringResource(R.string.modifier_limited_turns)
+        Challenge.FRAGILE -> stringResource(R.string.modifier_fragile)
+        null -> ""
+    }
 
+@Composable
 private fun hoursUntilTomorrow(): String {
     val now = Instant.now()
     val tomorrow = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
     val minutes = java.time.Duration.between(now, tomorrow).toMinutes()
-    return "%dh %02dm".format(minutes / 60, minutes % 60)
+    return stringResource(R.string.countdown_format, minutes / 60, minutes % 60)
 }
 
 private const val EPOCH_BASE = 19723L // 2024-01-01
+
+// ═══════════════════════════════════════════════════════════════════
+// DAILY LEADERBOARD (task 5.5)
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun DailyLeaderboardSection(epochDay: Long) {
+    val context = LocalContext.current
+    val authState by context.turnApp.authRepository.state.collectAsStateWithLifecycle()
+    var scores by remember { mutableStateOf<List<LeaderboardEntry>?>(null) }
+    LaunchedEffect(epochDay) {
+        scores =
+            withContext(Dispatchers.IO) {
+                context.turnApp.leaderboardRepository.getTopScores(epochDay)
+            }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.leaderboard_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = Mist,
+            letterSpacing = 3.sp,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        when {
+            scores == null ->
+                Text(
+                    text = stringResource(R.string.leaderboard_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                )
+            scores!!.isEmpty() ->
+                Text(
+                    text = stringResource(R.string.leaderboard_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                )
+            else ->
+                scores!!.forEach { entry ->
+                    LeaderboardRow(entry)
+                }
+        }
+        // Sign-in nudge: guests can view the leaderboard but can't post.
+        if (authState !is AuthState.Google) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.leaderboard_sign_in_prompt),
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardRow(entry: LeaderboardEntry) {
+    val bg = if (entry.isYou) Violet.copy(alpha = 0.15f) else NightElevated.copy(alpha = 0.5f)
+    val nameColor = if (entry.isYou) Mint else Snow
+    val rankLabel = stringResource(R.string.leaderboard_rank_format, entry.rank)
+    val displayName =
+        if (entry.isYou) {
+            stringResource(R.string.leaderboard_you)
+        } else if (entry.displayName.isBlank() || entry.displayName == "Player") {
+            stringResource(R.string.leaderboard_anonymous, entry.rank)
+        } else {
+            entry.displayName
+        }
+    val scoreLabel = stringResource(R.string.leaderboard_moves_format, entry.moves, entry.stars)
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = bg,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = rankLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = Gold,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(36.dp),
+            )
+            Text(
+                text = displayName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = nameColor,
+                fontWeight = if (entry.isYou) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = scoreLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = Mist,
+            )
+        }
+    }
+}
 
 @Composable
 private fun DailyPillButton(
@@ -286,23 +416,25 @@ private fun DailyPillButton(
     Surface(
         shape = RoundedCornerShape(50),
         color = if (enabled) Violet else NightElevated.copy(alpha = 0.6f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressScale(interaction),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .pressScale(interaction),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
             color = Snow,
             textAlign = TextAlign.Center,
-            modifier = Modifier
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                )
-                .padding(vertical = 16.dp),
+            modifier =
+                Modifier
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
+                    )
+                    .padding(vertical = 16.dp),
         )
     }
 }
