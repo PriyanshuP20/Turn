@@ -289,10 +289,10 @@ class AdMobProvider(
         private const val TEST_INTERSTITIAL_ID = "ca-app-pub-3940256099942544/1033173712"
         private const val TEST_REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
 
-        // Production ad unit IDs — replace with real IDs from AdMob console
-        private const val PROD_BANNER_ID = "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX"
-        private const val PROD_INTERSTITIAL_ID = "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX"
-        private const val PROD_REWARDED_ID = "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX"
+        // Production ad unit IDs — from AdMob console
+        private const val PROD_BANNER_ID = "ca-app-pub-3483434340240364/5563021668"
+        private const val PROD_INTERSTITIAL_ID = "ca-app-pub-3483434340240364/8070704850"
+        private const val PROD_REWARDED_ID = "ca-app-pub-3483434340240364/6621891811"
 
         // AdMob error codes (com.google.android.gms.ads.AdError)
         private const val ERROR_CODE_INTERNAL_ERROR = 0
