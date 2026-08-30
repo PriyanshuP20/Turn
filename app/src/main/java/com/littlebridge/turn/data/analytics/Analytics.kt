@@ -54,6 +54,34 @@ object AnalyticsEvents {
     const val UPDATE_FLOW_CANCELLED = "update_flow_cancelled"
     const val UPDATE_BLOCKER_SHOWN = "update_blocker_shown"
     const val UPDATE_BLOCKER_RESHOWN = "update_blocker_reshown"
+
+    // Monetization / Premium events (PREMIUM_USER_FLOW_SPEC §11)
+    const val PREMIUM_SCREEN_VIEWED = "premium_screen_viewed"
+    const val PREMIUM_PLAN_SELECTED = "premium_plan_selected"
+    const val PURCHASE_FLOW_STARTED = "purchase_flow_started"
+    const val PURCHASE_SUCCESS = "purchase_success"
+    const val PURCHASE_FAILED = "purchase_failed"
+    const val PURCHASE_CANCELLED = "purchase_cancelled"
+    const val PURCHASE_PENDING = "purchase_pending"
+    const val ENTITLEMENT_GRANTED = "entitlement_granted"
+    const val ENTITLEMENT_REVOKED = "entitlement_revoked"
+    const val ENTITLEMENT_EXPIRED = "entitlement_expired"
+    const val RESTORE_PURCHASES_TAPPED = "restore_purchases_tapped"
+    const val RESTORE_PURCHASES_SUCCESS = "restore_purchases_success"
+    const val RESTORE_PURCHASES_EMPTY = "restore_purchases_empty"
+    const val PAYWALL_SHOWN = "paywall_shown"
+    const val PAYWALL_DISMISSED = "paywall_dismissed"
+    const val ADS_SUPPRESSED = "ads_suppressed"
+
+    // Local Notification Nudging events (PRD §30)
+    const val NUDGE_CONFIG_LOADED = "local_notification_config_loaded"
+    const val NUDGE_CONFIG_INVALID = "local_notification_config_invalid"
+    const val NUDGE_CONFIG_CHANGED = "local_notification_config_changed"
+    const val NUDGE_SCHEDULED = "local_notification_scheduled"
+    const val NUDGE_SCHEDULE_FAILED = "local_notification_schedule_failed"
+    const val NUDGE_CANCELLED = "local_notification_cancelled"
+    const val NUDGE_FIRED = "local_notification_fired"
+    const val NUDGE_OPENED = "local_notification_opened"
 }
 
 private val Context.analyticsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_analytics")

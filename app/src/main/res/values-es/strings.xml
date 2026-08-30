@@ -261,7 +261,7 @@
     <string name="about_version">TURN v%1$s</string>
     <string name="about_tagline">hecho con un ojo abierto</string>
     <string name="settings_title_privacy">Política de privacidad</string>
-    <string name="settings_desc_privacy">Sin cuentas, sin rastreo — solo local</string>
+    <string name="settings_desc_privacy">Ver nuestra política de privacidad</string>
     <string name="settings_action_view">VER</string>
     <string name="settings_title_sound_credits">Créditos de sonido</string>
     <string name="settings_desc_sound_credits">Sonidos de interfaz por Kenney (CC0)</string>
@@ -693,4 +693,26 @@
     <string name="update_button_later">Más tarde</string>
     <string name="update_button_maybe_later">Quizás más tarde</string>
     <string name="update_button_launching">Abriendo actualización…</string>
+
+    <!-- Premium / Monetización -->
+    <string name="premium_title">Hazte Premium</string>
+    <string name="premium_subtitle">Desbloquea la experiencia completa de LittleBridge.</string>
+    <string name="premium_continue">Continuar →</string>
+    <string name="premium_restore">Restaurar compras</string>
+    <string name="premium_disclaimer">Las suscripciones se renuevan automáticamente. Gestiona en Play Store.</string>
+    <string name="premium_best_value">Mejor valor</string>
+    <string name="premium_perk_no_ads">Sin anuncios</string>
+    <string name="premium_perk_characters">Todos los personajes desbloqueados</string>
+    <string name="premium_perk_undo">Deshacer ilimitado</string>
+    <string name="premium_perk_hints">Todos los niveles de pistas</string>
+    <string name="premium_perk_future">Actualizaciones futuras incluidas</string>
+    <string name="paywall_title">Desbloquear con Premium</string>
+    <string name="paywall_upgrade">Hazte Premium →</string>
+    <string name="purchase_success_title">¡Premium activado!</string>
+    <string name="purchase_success_message">¡Bienvenido a Premium! Todas las funciones están desbloqueadas.</string>
+    <string name="purchase_failed_title">Compra fallida</string>
+    <string name="purchase_failed_message">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="purchase_pending_title">Procesando…</string>
+    <string name="purchase_pending_message">Tu pago se está procesando. Premium se activará una vez confirmado.</string>
+    <string name="purchase_done">Hecho</string>
 </resources>

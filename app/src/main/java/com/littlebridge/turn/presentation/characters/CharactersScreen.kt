@@ -83,6 +83,10 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     val haptics = remember { HapticsManager(context) }
     val settingsRepository = remember(context) { SettingsRepository(context) }
     val adsManager = remember(context) { context.turnApp.adsManager }
+    val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+    val isPremium by monetizationManager.entitlementType.collectAsState(
+        initial = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+    )
     val selectedRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
     val selected = CharacterId.from(selectedRaw)
     val adUnlocked by settingsRepository.adUnlockedCharacters.collectAsState(initial = emptyMap())
@@ -218,13 +222,14 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 ) {
                     row.forEach { character ->
                         val adExpiry = adUnlocked[character.name]
-                        val owned = character.unlocked || adExpiry != null
+                        val owned = character.unlocked || adExpiry != null ||
+                            isPremium == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
                         val equipped = character == selected
                         CollectionCard(
                             character = character,
                             owned = owned,
                             equipped = equipped,
-                            canUnlockViaAd = !owned,
+                            canUnlockViaAd = !owned && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM,
                             adTimeLeftMs = adExpiry?.let { it - now },
                             modifier = Modifier.weight(1f),
                             onClick = {

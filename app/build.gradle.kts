@@ -14,12 +14,12 @@ plugins {
 
 android {
     namespace = "com.littlebridge.turn"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.littlebridge.turn"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
 
         // Versioning scheme (task 4.10):
         // versionCode: monotonic integer = major * 10000 + minor * 100 + patch
@@ -59,7 +59,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY"
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3483434340240364~2118600675"
         }
     }
 
@@ -142,6 +142,9 @@ dependencies {
     // In-App Updates (PRD: Remote-Controlled App Update System)
     implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.google.android.play:app-update-ktx:2.1.0")
+
+    // Google Play Billing (Premium User Flow)
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
