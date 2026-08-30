@@ -44,7 +44,7 @@ import java.lang.ref.WeakReference
 class AdsManager(
     private val remoteConfig: AdRemoteConfig,
     private val consentManager: AdConsentManager,
-    private val entitlementRepository: EntitlementRepository,
+    val entitlementRepository: EntitlementRepository,
     private val sessionTracker: AdSessionTracker,
     private val frequencyTracker: AdFrequencyTracker,
     private val eligibilityChecker: AdEligibilityChecker,

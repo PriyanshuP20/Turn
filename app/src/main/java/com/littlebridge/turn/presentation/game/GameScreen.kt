@@ -152,6 +152,10 @@ fun GameScreen(
     val pendingGameStore = remember(context) { PendingGameStore(context) }
     val analytics = remember(context) { Analytics(context) }
     val adsManager = remember(context) { context.turnApp.adsManager }
+    val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+    val isPremium by monetizationManager.entitlementType.collectAsState(
+        initial = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+    )
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
@@ -667,7 +671,9 @@ fun GameScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             HintButton(
-                                enabled = state.status == GameStatus.PLAYING,
+                                enabled = state.status == GameStatus.PLAYING &&
+                                    (state.hintLevel < 1 ||
+                                        isPremium == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM),
                                 onClick = {
                                     soundManager.tap()
                                     analytics.log(
@@ -1262,7 +1268,8 @@ fun GameScreen(
                                     enabled =
                                         state.isUndoAvailable &&
                                             state.status == GameStatus.PLAYING &&
-                                            challenge != Challenge.NO_UNDO,
+                                            challenge != Challenge.NO_UNDO &&
+                                            (!state.usedUndo || isPremium == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM),
                                     // Hold to rewind through history (doc: "Time-Rewind").
                                     holdRepeat = {
                                         if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
