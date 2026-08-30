@@ -2,14 +2,14 @@
   "parameters": {
     "force_update_version": {
       "defaultValue": {
-        "value": "3"
+        "value": "1"
       },
       "valueType": "NUMBER",
       "description": "Minimum versionCode required to avoid mandatory update"
     },
     "soft_update_version": {
       "defaultValue": {
-        "value": "4"
+        "value": "2"
       },
       "valueType": "NUMBER",
       "description": "Minimum versionCode recommended for users (soft update)"
