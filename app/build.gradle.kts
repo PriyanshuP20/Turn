@@ -75,6 +75,7 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            isReturnDefaultValues = true
             // Robolectric/Compose UI tests only run on debug builds.
             // Release unit tests are limited to pure JVM tests.
             all { it.testLogging { events("passed", "skipped", "failed") } }
@@ -137,6 +138,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-ads:23.3.0")
     implementation("com.google.firebase:firebase-config")
     implementation("com.google.android.ump:user-messaging-platform:3.0.0")
+
+    // In-App Updates (PRD: Remote-Controlled App Update System)
+    implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

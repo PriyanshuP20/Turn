@@ -665,4 +665,32 @@
         <item quantity="one">Level</item>
         <item quantity="other">Level</item>
     </plurals>
+
+    <!-- App Update System -->
+    <string name="force_update_title">Aktualisierung erforderlich</string>
+    <string name="force_update_description">Eine neue Version von LittleBridge ist mit wichtigen Verbesserungen und Fehlerbehebungen verfügbar. Bitte aktualisiere, um die App weiter zu nutzen.</string>
+    <string name="force_update_footer">Aktualisierung ist erforderlich, um fortzufahren</string>
+    <string name="force_update_returned_message">Deine App wurde noch nicht aktualisiert. Bitte installiere die neueste Version, um LittleBridge weiter zu nutzen.</string>
+    <string name="force_update_loading_title">Aktualisierung wird geöffnet…</string>
+    <string name="force_update_loading_message">Du wirst zu Google Play weitergeleitet, um die neueste Version zu installieren.</string>
+    <string name="force_update_loading_warning">Bitte schließe die App nicht.</string>
+    <string name="force_update_error_title">Aktualisierung konnte nicht gestartet werden</string>
+    <string name="force_update_error_message">Wir konnten die Aktualisierungsseite nicht öffnen. Bitte versuche es erneut.</string>
+    <string name="soft_update_title">Eine neue Version ist da</string>
+    <string name="soft_update_description">Wir haben LittleBridge mit neuen Funktionen, Leistungsverbesserungen und Fehlerbehebungen verbessert.</string>
+    <string name="update_perk_features">Neue Funktionen</string>
+    <string name="update_perk_performance">Leistungsverbesserungen</string>
+    <string name="update_perk_improvements">Neue Verbesserungen</string>
+    <string name="update_perk_bugs">Wichtige Fehlerbehebungen</string>
+    <string name="update_version_current">Deine Version</string>
+    <string name="update_version_latest">Neueste Version</string>
+    <string name="update_version_new">Neu</string>
+    <string name="update_button_now">Jetzt aktualisieren</string>
+    <string name="update_button_now_arrow">Jetzt aktualisieren  →</string>
+    <string name="update_button_again_arrow">Erneut aktualisieren  →</string>
+    <string name="update_button_try_again">Erneut versuchen</string>
+    <string name="update_button_update">Aktualisieren</string>
+    <string name="update_button_later">Später</string>
+    <string name="update_button_maybe_later">Vielleicht später</string>
+    <string name="update_button_launching">Aktualisierung wird geöffnet…</string>
 </resources>

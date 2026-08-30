@@ -9,7 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -21,6 +23,13 @@ import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
+import com.littlebridge.turn.data.update.PackageVersionProvider
+import com.littlebridge.turn.data.update.UpdateChecker
+import com.littlebridge.turn.data.update.UpdateConfigRepository
+import com.littlebridge.turn.data.update.UpdateManager
+import com.littlebridge.turn.data.update.UpdateUiState
+import com.littlebridge.turn.presentation.update.ForceUpdateBottomSheet
+import com.littlebridge.turn.presentation.update.SoftUpdateDialog
 import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -29,10 +38,9 @@ import com.littlebridge.turn.ui.theme.TurnTheme
 class MainActivity : ComponentActivity() {
     private var soundLifecycleObserver: LifecycleEventObserver? = null
     private var pendingDailyNav = false
+    private lateinit var updateManager: UpdateManager
 
     override fun onDestroy() {
-        // Free the audio pool + abandon focus at teardown (task 1.10).
-        // Guarded so a never-touched SoundManager is not lazily built here.
         if (turnApp.soundManagerInitialized) turnApp.soundManager.release()
         soundLifecycleObserver?.let { lifecycle.removeObserver(it) }
         soundLifecycleObserver = null
@@ -40,17 +48,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Dark native splash (task 1.13): must run before super.onCreate so
-        // the first frame is the dark splash, never a white flash.
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Deep link from daily reminder notification (task 5.1).
         checkDailyIntent(intent)
 
-        // Audio hygiene (task 1.10): pause our SoundPool effects when the
-        // app leaves the foreground; resume when it returns.
+        // Audio hygiene (task 1.10)
         val soundManager = turnApp.soundManager
         val observer =
             LifecycleEventObserver { _, event ->
@@ -63,7 +67,7 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(observer)
         soundLifecycleObserver = observer
 
-        // Track current Activity for ad display (full-screen ads need an Activity)
+        // Track current Activity for ad display
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
@@ -78,12 +82,40 @@ class MainActivity : ComponentActivity() {
             },
         )
 
-        // Request UMP consent on first launch (GDPR/CCPA compliance for ads)
+        // ── App Update System (PRD: Remote-Controlled App Update System) ──
+        val versionProvider = PackageVersionProvider(this)
+        updateManager = UpdateManager(
+            configRepository = UpdateConfigRepository(this),
+            checker = UpdateChecker(versionProvider),
+            versionProvider = versionProvider,
+            context = this,
+        )
+
+        // Initial evaluation from cached config, then fetch fresh remote config
+        updateManager.evaluate()
+        lifecycleScope.launch {
+            updateManager.fetchAndEvaluate()
+        }
+
+        // Re-evaluate on resume (PRD §12 — especially after returning from Play Store)
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> updateManager.recheck()
+                    else -> Unit
+                }
+            },
+        )
+
+        // Resume in-progress immediate update if Activity was recreated (PRD §34)
+        updateManager.resumeUpdateIfNeeded(this)
+
+        // Request UMP consent on first launch
         lifecycleScope.launch {
             turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
         }
 
-        // Reset selected character if its ad-unlock has expired (3h limit)
+        // Reset selected character if its ad-unlock has expired
         lifecycleScope.launch {
             SettingsRepository(this@MainActivity).cleanupExpiredSelection()
         }
@@ -91,9 +123,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             TurnTheme {
                 val settingsRepository = turnApp.settingsRepository
-                // Reduced motion (task 3.6): honor both the in-app setting
-                // AND the system "remove animations" accessibility toggles
-                // (animator duration scale 0 → no motion, full stop).
                 val reducedMotionSetting by settingsRepository.reducedMotion.collectAsState(initial = false)
                 val systemAnimationsOff =
                     remember {
@@ -109,7 +138,6 @@ class MainActivity : ComponentActivity() {
                 val progressRepository = remember { ProgressRepository(this) }
                 val completedLevels by progressRepository.completedLevelNumbers.collectAsState(initial = emptySet())
                 val worlds = SettingsRepository.completedWorlds(completedLevels)
-                // Board collectibles (doc: "Board Collectibles"): worlds unlock worlds.
                 val unlockedTheme =
                     when {
                         savedTheme == "sunset" && worlds >= 3 -> "sunset"
@@ -117,20 +145,64 @@ class MainActivity : ComponentActivity() {
                         else -> "midnight"
                     }
 
+                // ── Update enforcement layer (PRD §27) ──
+                val updateState by updateManager.state.collectAsState()
+                var softUpdateDismissed by remember { mutableStateOf(false) }
+
                 CompositionLocalProvider(
                     LocalReducedMotion provides reducedMotion,
                     LocalHighContrast provides highContrast,
                     LocalBackgroundTheme provides unlockedTheme,
                 ) {
                     val navController = rememberNavController()
-                    // Consume deep-link from notification (task 5.1).
                     if (pendingDailyNav) {
                         pendingDailyNav = false
                         navController.navigate(Routes.DAILY)
                     }
                     TurnNavGraph(navController = navController)
+
+                    // Force update blocker — renders on top of all navigation (PRD §27, §28)
+                    when (val state = updateState) {
+                        is UpdateUiState.ForceUpdate -> {
+                            ForceUpdateBottomSheet(
+                                currentVersionName = state.currentVersionName,
+                                updateAttempted = updateManager.wasUpdateAttempted(),
+                                onUpdateClick = {
+                                    lifecycleScope.launch {
+                                        val success = updateManager.startUpdate(this@MainActivity)
+                                        // State will re-evaluate on resume; the sheet stays
+                                    }
+                                },
+                            )
+                        }
+                        is UpdateUiState.SoftUpdate -> {
+                            if (!softUpdateDismissed) {
+                                SoftUpdateDialog(
+                                    currentVersionName = state.currentVersionName,
+                                    onUpdateClick = {
+                                        softUpdateDismissed = true
+                                        lifecycleScope.launch {
+                                            updateManager.startUpdate(this@MainActivity)
+                                        }
+                                    },
+                                    onLaterClick = {
+                                        softUpdateDismissed = true
+                                    },
+                                )
+                            }
+                        }
+                        else -> Unit
+                    }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-evaluate update status after returning from Play Store (PRD §11, §12)
+        if (::updateManager.isInitialized) {
+            updateManager.recheck()
         }
     }
 

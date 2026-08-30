@@ -665,4 +665,39 @@
         <item quantity="one">level</item>
         <item quantity="other">levels</item>
     </plurals>
+
+    <!-- ═══ App Update System (PRD: Remote-Controlled App Update System) ═══ -->
+    <!-- Force update -->
+    <string name="force_update_title">Update Required</string>
+    <string name="force_update_description">A new version of LittleBridge is available with important improvements and fixes. Please update to continue using the app.</string>
+    <string name="force_update_footer">Update is required to continue</string>
+    <string name="force_update_returned_message">Your app hasn\'t been updated yet. Please install the latest version to continue using LittleBridge.</string>
+    <!-- Force update — loading state -->
+    <string name="force_update_loading_title">Opening Update…</string>
+    <string name="force_update_loading_message">Taking you to Google Play to install the latest version.</string>
+    <string name="force_update_loading_warning">Please don\'t close the app.</string>
+    <!-- Force update — error state -->
+    <string name="force_update_error_title">Couldn\'t start update</string>
+    <string name="force_update_error_message">We couldn\'t open the update page. Please try again.</string>
+    <!-- Soft update -->
+    <string name="soft_update_title">A New Version Is Here</string>
+    <string name="soft_update_description">We\'ve made LittleBridge better with new improvements, performance updates, and bug fixes.</string>
+    <!-- Perks -->
+    <string name="update_perk_features">New features</string>
+    <string name="update_perk_performance">Performance improvements</string>
+    <string name="update_perk_improvements">New improvements</string>
+    <string name="update_perk_bugs">Important bug fixes</string>
+    <!-- Version info -->
+    <string name="update_version_current">Your version</string>
+    <string name="update_version_latest">Latest version</string>
+    <string name="update_version_new">New</string>
+    <!-- Buttons -->
+    <string name="update_button_now">Update Now</string>
+    <string name="update_button_now_arrow">Update Now  →</string>
+    <string name="update_button_again_arrow">Update Again  →</string>
+    <string name="update_button_try_again">Try Again</string>
+    <string name="update_button_update">Update</string>
+    <string name="update_button_later">Later</string>
+    <string name="update_button_maybe_later">Maybe Later</string>
+    <string name="update_button_launching">Opening update…</string>
 </resources>
