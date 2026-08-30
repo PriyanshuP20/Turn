@@ -83,6 +83,11 @@ class MainActivity : ComponentActivity() {
             turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
         }
 
+        // Reset selected character if its ad-unlock has expired (3h limit)
+        lifecycleScope.launch {
+            SettingsRepository(this@MainActivity).cleanupExpiredSelection()
+        }
+
         setContent {
             TurnTheme {
                 val settingsRepository = turnApp.settingsRepository

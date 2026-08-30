@@ -62,9 +62,26 @@ class SettingsRepository(private val context: Context) {
     /** Background world theme: midnight / aurora / sunset (doc: "Board Collectibles"). */
     val theme: Flow<String> = context.settingsStore.data.map { it[Keys.theme] ?: "midnight" }
 
-    /** Equipped character (doc: "Character System" — cosmetic only, engine untouched). */
+    /** Equipped character (doc: "Character System" — cosmetic only, engine untouched).
+     *  Validates that the selected character is still owned (either always-unlocked
+     *  or ad-unlocked and not expired). Falls back to CLASSIC_BALL if the ad-unlock
+     *  has expired, and persists the correction so the game doesn't render a locked character. */
     val selectedCharacter: Flow<String> =
-        context.settingsStore.data.map { it[Keys.selectedCharacter] ?: "CLASSIC_BALL" }
+        context.settingsStore.data.map { prefs ->
+            val raw = prefs[Keys.selectedCharacter] ?: "CLASSIC_BALL"
+            val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
+            val now = System.currentTimeMillis()
+            val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
+            val isAdUnlocked = adUnlocked.any { entry ->
+                entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
+            }
+            if (character.unlocked || isAdUnlocked) {
+                raw
+            } else {
+                // Selection is no longer valid — reset to default
+                "CLASSIC_BALL"
+            }
+        }
 
     /** Left-handed layout: mirrors the rotate controls on the play screen. */
     val leftHanded: Flow<Boolean> = context.settingsStore.data.map { it[Keys.leftHanded] ?: false }
@@ -95,6 +112,23 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSelectedCharacter(raw: String) {
         context.settingsStore.edit { it[Keys.selectedCharacter] = raw }
+    }
+
+    /** Reset selected character to CLASSIC_BALL if the current selection's
+     *  ad-unlock has expired. Call on app start and when entering Characters screen. */
+    suspend fun cleanupExpiredSelection() {
+        context.settingsStore.edit { prefs ->
+            val raw = prefs[Keys.selectedCharacter] ?: return@edit
+            val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
+            val now = System.currentTimeMillis()
+            val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
+            val isAdUnlocked = adUnlocked.any { entry ->
+                entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
+            }
+            if (!character.unlocked && !isAdUnlocked) {
+                prefs[Keys.selectedCharacter] = "CLASSIC_BALL"
+            }
+        }
     }
 
     suspend fun setLeftHanded(enabled: Boolean) {

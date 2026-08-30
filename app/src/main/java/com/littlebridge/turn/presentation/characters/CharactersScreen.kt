@@ -101,6 +101,11 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     var adInProgress by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Reset selected character if its ad-unlock expired while away
+    LaunchedEffect(Unit) {
+        settingsRepository.cleanupExpiredSelection()
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     TurnBackground {
         Column(

@@ -370,6 +370,8 @@ fun SettingsScreen(
                         )
                     }
 
+                    SettingsAdBanner(adsManager)
+
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── ACCESSIBILITY ───────────────────────────────
@@ -441,6 +443,8 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    SettingsAdBanner(adsManager)
 
                     Spacer(modifier = Modifier.height(18.dp))
 
@@ -618,6 +622,8 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsAdBanner(adsManager)
+
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── DATA ────────────────────────────────────────
@@ -716,9 +722,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                 }
 
-                if (adsManager.canShow(AdPlacement.SETTINGS_BOTTOM)) {
-                    AdsBanner(placement = AdPlacement.SETTINGS_BOTTOM)
-                }
+                SettingsAdBanner(adsManager)
             }
         }
     }
@@ -814,6 +818,19 @@ private fun SettingsBackButton(onBack: () -> Unit) {
 // ═══════════════════════════════════════════════════════════════════
 // SECTION CARD + ROWS
 // ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun SettingsAdBanner(adsManager: com.littlebridge.turn.data.ads.core.AdsManager) {
+    if (!adsManager.canShow(AdPlacement.SETTINGS_BOTTOM)) return
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = NightElevated.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, OutlineSoft),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AdsBanner(placement = AdPlacement.SETTINGS_BOTTOM)
+    }
+}
 
 @Composable
 private fun SettingsSection(
