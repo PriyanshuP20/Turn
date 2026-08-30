@@ -177,6 +177,12 @@ class TurnApplication : Application() {
         // backend is unconfigured or offline — local play never depends on it.
         applicationScope.launch { authRepository.signInAnonymously() }
 
+        // Disable Crashlytics collection in debug builds
+        if (BuildConfig.DEBUG) {
+            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
+                .setCrashlyticsCollectionEnabled(false)
+        }
+
         // Ads: fetch remote config on startup (best-effort, never blocks)
         applicationScope.launch { adsManager.refreshConfig() }
 

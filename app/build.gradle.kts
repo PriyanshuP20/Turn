@@ -50,6 +50,11 @@ android {
     buildTypes {
         debug {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            // Disable Crashlytics in debug builds
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+            }
+            ext.set("firebaseCrashlyticsCollectionEnabled", false)
         }
         release {
             isMinifyEnabled = true
@@ -60,6 +65,8 @@ android {
                 "proguard-rules.pro",
             )
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3483434340240364~2118600675"
+            // Enable Crashlytics in release builds
+            ext.set("firebaseCrashlyticsCollectionEnabled", true)
         }
     }
 
