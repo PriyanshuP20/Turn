@@ -14,12 +14,12 @@ plugins {
 
 android {
     namespace = "com.littlebridge.turn"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.littlebridge.turn"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
 
         // Versioning scheme (task 4.10):
         // versionCode: monotonic integer = major * 10000 + minor * 100 + patch
