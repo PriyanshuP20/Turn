@@ -33,6 +33,12 @@ android {
         versionName = "1.0.2"
     }
 
+    androidResources {
+        // Pin the locales the app ships so resource shrinking keeps the
+        // values-es / values-de string tables required by LocaleManager.
+        localeFilters += setOf("en", "es", "de")
+    }
+
     signingConfigs {
         create("release") {
             val keystorePropertiesFile = rootProject.file("keystore.properties")
