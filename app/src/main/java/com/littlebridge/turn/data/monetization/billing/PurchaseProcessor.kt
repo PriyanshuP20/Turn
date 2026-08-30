@@ -36,14 +36,35 @@ class PurchaseProcessor(
     /**
      * Load product details from Google Play for display on the premium screen.
      * Returns localized prices — never hardcoded.
+     * @param flags Remote config flags to control which products to query.
      */
-    suspend fun loadProductDetails(): List<BillingProductDetails> {
-        val subs = billingManager.queryProductDetails(
-            BillingProducts.SUBSCRIPTION_IDS, ProductType.SUBSCRIPTION,
-        )
-        val oneTime = billingManager.queryProductDetails(
-            BillingProducts.ONE_TIME_IDS, ProductType.ONE_TIME,
-        )
+    suspend fun loadProductDetails(
+        flags: com.littlebridge.turn.data.monetization.config.MonetizationFlags =
+            com.littlebridge.turn.data.monetization.config.MonetizationFlags(),
+    ): List<BillingProductDetails> {
+        // Build product ID lists from remote config, filtered by enable flags
+        val subIds = mutableListOf<String>()
+        if (flags.subscriptionsEnabled) {
+            subIds.add(flags.premiumMonthlyProductId.ifBlank { BillingProducts.PREMIUM_MONTHLY })
+            subIds.add(flags.premiumYearlyProductId.ifBlank { BillingProducts.PREMIUM_YEARLY })
+        }
+
+        val oneTimeIds = mutableListOf<String>()
+        if (flags.lifetimeEnabled) {
+            oneTimeIds.add(flags.lifetimeProductId.ifBlank { BillingProducts.PREMIUM_LIFETIME })
+        }
+        if (flags.removeAdsEnabled) {
+            oneTimeIds.add(flags.removeAdsProductId.ifBlank { BillingProducts.REMOVE_ADS })
+        }
+
+        Log.d(TAG, "Querying subs=$subIds, oneTime=$oneTimeIds")
+
+        val subs = if (subIds.isNotEmpty()) {
+            billingManager.queryProductDetails(subIds, ProductType.SUBSCRIPTION)
+        } else emptyList()
+        val oneTime = if (oneTimeIds.isNotEmpty()) {
+            billingManager.queryProductDetails(oneTimeIds, ProductType.ONE_TIME)
+        } else emptyList()
 
         val details = (subs + oneTime).mapNotNull { pd ->
             mapToBillingProductDetails(pd)

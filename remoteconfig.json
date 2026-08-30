@@ -13,6 +13,69 @@
       },
       "valueType": "NUMBER",
       "description": "Minimum versionCode recommended for users (soft update)"
+    },
+    "payments_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Master kill switch for all payment features"
+    },
+    "premium_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable premium subscription and lifetime products"
+    },
+    "subscriptions_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable monthly and yearly subscriptions"
+    },
+    "lifetime_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable lifetime purchase"
+    },
+    "remove_ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable standalone remove-ads purchase"
+    },
+    "premium_monthly_product_id": {
+      "defaultValue": {
+        "value": "premium_monthly"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for monthly subscription"
+    },
+    "premium_yearly_product_id": {
+      "defaultValue": {
+        "value": "premium_yearly"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for yearly subscription"
+    },
+    "lifetime_product_id": {
+      "defaultValue": {
+        "value": "premium_lifetime"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for lifetime purchase"
+    },
+    "remove_ads_product_id": {
+      "defaultValue": {
+        "value": "remove_ads"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for remove-ads purchase"
     }
   }
 }

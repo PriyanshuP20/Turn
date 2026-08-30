@@ -109,13 +109,16 @@ class MonetizationManager(context: Context) {
     /**
      * Load product details for the premium screen.
      */
-    suspend fun loadProductDetails() = purchaseProcessor.loadProductDetails()
+    suspend fun loadProductDetails() = purchaseProcessor.loadProductDetails(flags.value)
 
     /**
      * Start a purchase for the given product ID.
      */
     fun startPurchase(activity: Activity, productId: String): Boolean {
-        return purchaseProcessor.startPurchase(activity, productId)
+        Log.d(TAG, "startPurchase called — productId=$productId")
+        val result = purchaseProcessor.startPurchase(activity, productId)
+        Log.d(TAG, "startPurchase result=$result")
+        return result
     }
 
     /**

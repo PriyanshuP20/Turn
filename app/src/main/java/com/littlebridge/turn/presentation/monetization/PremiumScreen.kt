@@ -132,13 +132,23 @@ fun PremiumScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         // Plan cards
-        for (product in productDetails) {
-            PlanCard(
-                product = product,
-                isSelected = selectedProductId == product.productId,
-                onClick = { onProductSelected(product.productId) },
+        if (productDetails.isEmpty()) {
+            Text(
+                text = "Plans are being set up. Please check back soon!",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Mist,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(vertical = 24.dp),
             )
-            Spacer(modifier = Modifier.height(10.dp))
+        } else {
+            for (product in productDetails) {
+                PlanCard(
+                    product = product,
+                    isSelected = selectedProductId == product.productId,
+                    onClick = { onProductSelected(product.productId) },
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

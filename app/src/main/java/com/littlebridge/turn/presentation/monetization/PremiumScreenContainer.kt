@@ -86,8 +86,18 @@ fun PremiumScreenContainer(
         selectedProductId = selectedProductId,
         onProductSelected = { selectedProductId = it },
         onContinue = {
-            val productId = selectedProductId ?: return@PremiumScreen
-            val activity = context as? Activity ?: return@PremiumScreen
+            android.util.Log.d("PremiumScreen", "Continue tapped — selectedProductId=$selectedProductId, productDetails=${productDetails.size}")
+            val productId = selectedProductId
+            if (productId == null) {
+                android.util.Log.w("PremiumScreen", "No product selected — cannot start purchase")
+                return@PremiumScreen
+            }
+            val activity = context as? Activity
+            if (activity == null) {
+                android.util.Log.w("PremiumScreen", "Context is not an Activity — cannot start purchase")
+                return@PremiumScreen
+            }
+            android.util.Log.d("PremiumScreen", "Starting purchase for $productId")
             scope.launch {
                 monetizationManager.startPurchase(activity, productId)
             }
