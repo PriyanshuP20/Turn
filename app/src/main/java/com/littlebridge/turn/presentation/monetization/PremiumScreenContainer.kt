@@ -49,14 +49,17 @@ fun PremiumScreenContainer(
     var isLoading by remember { mutableStateOf(true) }
     var showResultDialog by remember { mutableStateOf(false) }
 
-    // Load product details on launch
+    // Load product details on launch (with timeout so it never hangs)
     LaunchedEffect(Unit) {
         monetizationManager.monetizationAnalytics.logPremiumScreenViewed(entitlementType.name)
-        val details = monetizationManager.loadProductDetails()
+        // Timeout after 3 seconds — if billing can't connect, show screen anyway
+        val result = kotlinx.coroutines.withTimeoutOrNull(3000L) {
+            monetizationManager.loadProductDetails()
+        } ?: emptyList()
         // Default-select yearly (best value) if available
         if (selectedProductId == null) {
-            selectedProductId = details.firstOrNull { it.isBestValue }?.productId
-                ?: details.firstOrNull()?.productId
+            selectedProductId = result.firstOrNull { it.isBestValue }?.productId
+                ?: result.firstOrNull()?.productId
         }
         isLoading = false
     }

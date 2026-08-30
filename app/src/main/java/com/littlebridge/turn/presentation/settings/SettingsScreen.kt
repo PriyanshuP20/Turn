@@ -698,19 +698,6 @@ fun SettingsScreen(
                         )
                         SettingDivider()
                         SettingActionRow(
-                            icon = "🔒",
-                            title = stringResource(R.string.ad_privacy_choices),
-                            description = stringResource(R.string.settings_desc_privacy),
-                            actionLabel = stringResource(R.string.settings_action_view),
-                            onClick = {
-                                val activity = context as? android.app.Activity
-                                if (activity != null) {
-                                    adsManager.consentManager().showPrivacyOptionsForm(activity) { }
-                                }
-                            },
-                        )
-                        SettingDivider()
-                        SettingActionRow(
                             icon = stringResource(R.string.settings_icon_sound_credits),
                             title = stringResource(R.string.settings_title_sound_credits),
                             description = stringResource(R.string.settings_desc_sound_credits),

@@ -261,7 +261,7 @@
     <string name="about_version">TURN v%1$s</string>
     <string name="about_tagline">made with one eye open</string>
     <string name="settings_title_privacy">Privacy policy</string>
-    <string name="settings_desc_privacy">No accounts, no tracking — local only</string>
+    <string name="settings_desc_privacy">View our privacy policy</string>
     <string name="settings_action_view">VIEW</string>
     <string name="settings_title_sound_credits">Sound credits</string>
     <string name="settings_desc_sound_credits">Interface sounds by Kenney (CC0)</string>

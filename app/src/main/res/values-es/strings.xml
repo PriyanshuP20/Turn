@@ -261,7 +261,7 @@
     <string name="about_version">TURN v%1$s</string>
     <string name="about_tagline">hecho con un ojo abierto</string>
     <string name="settings_title_privacy">Política de privacidad</string>
-    <string name="settings_desc_privacy">Sin cuentas, sin rastreo — solo local</string>
+    <string name="settings_desc_privacy">Ver nuestra política de privacidad</string>
     <string name="settings_action_view">VER</string>
     <string name="settings_title_sound_credits">Créditos de sonido</string>
     <string name="settings_desc_sound_credits">Sonidos de interfaz por Kenney (CC0)</string>
