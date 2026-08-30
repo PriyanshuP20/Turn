@@ -1,0 +1,41 @@
+package com.littlebridge.turn.data.update
+
+/**
+ * Remote-controlled app update system (PRD: Remote-Controlled App Update System).
+ *
+ * versionCode is the single source of truth — never compare versionName strings.
+ * Remote config keys: force_update_version, soft_update_version (both Long).
+ */
+
+/** Remote configuration fetched from Firebase Remote Config. */
+data class UpdateConfig(
+    val forceUpdateVersion: Long,
+    val softUpdateVersion: Long,
+) {
+    /** PRD §5: force_update_version must be <= soft_update_version.
+     *  If invalid, the config is rejected and treated as unavailable. */
+    val isValid: Boolean
+        get() = forceUpdateVersion > 0 && softUpdateVersion > 0 && forceUpdateVersion <= softUpdateVersion
+}
+
+/** The type of update required. */
+enum class UpdateRequirement {
+    NONE,
+    SOFT,
+    FORCE,
+}
+
+/** Result of the version decision engine. */
+data class UpdateDecision(
+    val requirement: UpdateRequirement,
+    val currentVersionCode: Long,
+    val targetVersionCode: Long?,
+)
+
+/** UI state for the update enforcement layer. */
+sealed interface UpdateUiState {
+    data object Checking : UpdateUiState
+    data object UpToDate : UpdateUiState
+    data class SoftUpdate(val targetVersionCode: Long) : UpdateUiState
+    data class ForceUpdate(val targetVersionCode: Long) : UpdateUiState
+}

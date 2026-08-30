@@ -665,4 +665,19 @@
         <item quantity="one">level</item>
         <item quantity="other">levels</item>
     </plurals>
+
+    <!-- ═══ App Update System (PRD: Remote-Controlled App Update System) ═══ -->
+    <string name="update_icon">↑</string>
+    <!-- Force update -->
+    <string name="force_update_title">Update Required</string>
+    <string name="force_update_message">A newer version of the app is required to continue. Please update the app to get the latest improvements and fixes.</string>
+    <string name="force_update_bullets">• Improved performance\n• Bug fixes\n• New features</string>
+    <!-- Soft update -->
+    <string name="soft_update_title">New Version Available</string>
+    <string name="soft_update_message">A newer version of the app is available with improvements and bug fixes.</string>
+    <!-- Buttons -->
+    <string name="update_button_now">Update Now</string>
+    <string name="update_button_update">Update</string>
+    <string name="update_button_later">Later</string>
+    <string name="update_button_launching">Opening update…</string>
 </resources>

@@ -665,4 +665,16 @@
         <item quantity="one">Level</item>
         <item quantity="other">Level</item>
     </plurals>
+
+    <!-- App Update System -->
+    <string name="update_icon">↑</string>
+    <string name="force_update_title">Aktualisierung erforderlich</string>
+    <string name="force_update_message">Eine neuere Version ist erforderlich, um fortzufahren. Bitte aktualisiere die App, um die neuesten Verbesserungen und Fehlerbehebungen zu erhalten.</string>
+    <string name="force_update_bullets">• Verbesserte Leistung\n• Fehlerbehebungen\n• Neue Funktionen</string>
+    <string name="soft_update_title">Neue Version verfügbar</string>
+    <string name="soft_update_message">Eine neuere Version der App ist mit Verbesserungen und Fehlerbehebungen verfügbar.</string>
+    <string name="update_button_now">Jetzt aktualisieren</string>
+    <string name="update_button_update">Aktualisieren</string>
+    <string name="update_button_later">Später</string>
+    <string name="update_button_launching">Aktualisierung wird geöffnet…</string>
 </resources>

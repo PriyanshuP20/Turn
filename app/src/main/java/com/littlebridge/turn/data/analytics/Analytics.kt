@@ -40,6 +40,20 @@ object AnalyticsEvents {
     const val RESET_PROGRESS = "reset_progress"
     const val ACCOUNT_DELETION_REQUESTED = "account_deletion_requested"
     const val NOTIFICATION_SHOWN = "notification_shown"
+
+    // App Update events (PRD §35)
+    const val UPDATE_CHECK_STARTED = "update_check_started"
+    const val UPDATE_CHECK_SUCCESS = "update_check_success"
+    const val UPDATE_CHECK_FAILED = "update_check_failed"
+    const val UPDATE_REQUIRED_FORCE = "update_required_force"
+    const val UPDATE_AVAILABLE_SOFT = "update_available_soft"
+    const val UPDATE_CTA_CLICKED = "update_cta_clicked"
+    const val UPDATE_DISMISSED = "update_dismissed"
+    const val UPDATE_FLOW_STARTED = "update_flow_started"
+    const val UPDATE_FLOW_FAILED = "update_flow_failed"
+    const val UPDATE_FLOW_CANCELLED = "update_flow_cancelled"
+    const val UPDATE_BLOCKER_SHOWN = "update_blocker_shown"
+    const val UPDATE_BLOCKER_RESHOWN = "update_blocker_reshown"
 }
 
 private val Context.analyticsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_analytics")
