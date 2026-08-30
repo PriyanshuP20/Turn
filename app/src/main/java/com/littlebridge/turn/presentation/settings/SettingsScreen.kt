@@ -719,6 +719,35 @@ fun SettingsScreen(
                         )
                     }
 
+                    // ── DEBUG (debug builds only) ──────────────────
+                    if (BuildConfig.DEBUG) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        SettingsSection(title = "Debug — Premium Testing") {
+                            val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+                            val entitlementType by monetizationManager.entitlementType.collectAsStateWithLifecycle(
+                                initialValue = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+                            )
+                            val isPremium = entitlementType == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
+
+                            SettingToggleRow(
+                                icon = "✨",
+                                title = "Simulate Premium",
+                                description = if (isPremium) "Premium active — ads hidden, all features unlocked" else "Free user — ads shown, features limited",
+                                checked = isPremium,
+                                onCheckedChange = { enabled ->
+                                    val adEntitlement = adsManager.entitlementRepository
+                                    if (enabled) {
+                                        adEntitlement.setPremium(true)
+                                        monetizationManager.entitlementManager.setDebugPremium(true)
+                                    } else {
+                                        adEntitlement.setPremium(false)
+                                        monetizationManager.entitlementManager.setDebugPremium(false)
+                                    }
+                                },
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(24.dp))
                 }
 

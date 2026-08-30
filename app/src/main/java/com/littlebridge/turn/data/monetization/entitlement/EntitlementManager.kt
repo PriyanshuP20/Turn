@@ -128,6 +128,19 @@ class EntitlementManager(
         _state.value = PremiumState.PENDING
     }
 
+    /** Debug-only: manually set premium state for testing feature gating. */
+    fun setDebugPremium(enabled: Boolean) {
+        if (enabled) {
+            _entitlementType.value = EntitlementType.PREMIUM
+            _state.value = PremiumState.PREMIUM
+            Log.d(TAG, "Debug premium enabled")
+        } else {
+            _entitlementType.value = EntitlementType.NONE
+            _state.value = PremiumState.FREE
+            Log.d(TAG, "Debug premium disabled")
+        }
+    }
+
     /** Revoke entitlement (refund or revocation detected). */
     suspend fun revoke() {
         _entitlementType.value = EntitlementType.NONE
