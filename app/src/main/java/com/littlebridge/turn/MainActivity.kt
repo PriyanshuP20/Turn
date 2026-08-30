@@ -6,16 +6,12 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -87,9 +83,11 @@ class MainActivity : ComponentActivity() {
         )
 
         // ── App Update System (PRD: Remote-Controlled App Update System) ──
+        val versionProvider = PackageVersionProvider(this)
         updateManager = UpdateManager(
             configRepository = UpdateConfigRepository(this),
-            checker = UpdateChecker(PackageVersionProvider(this)),
+            checker = UpdateChecker(versionProvider),
+            versionProvider = versionProvider,
             context = this,
         )
 
@@ -167,33 +165,30 @@ class MainActivity : ComponentActivity() {
                     when (val state = updateState) {
                         is UpdateUiState.ForceUpdate -> {
                             ForceUpdateBottomSheet(
-                                targetVersionCode = state.targetVersionCode,
+                                currentVersionName = state.currentVersionName,
+                                updateAttempted = updateManager.wasUpdateAttempted(),
                                 onUpdateClick = {
                                     lifecycleScope.launch {
-                                        updateManager.startUpdate(this@MainActivity)
+                                        val success = updateManager.startUpdate(this@MainActivity)
+                                        // State will re-evaluate on resume; the sheet stays
                                     }
                                 },
                             )
                         }
                         is UpdateUiState.SoftUpdate -> {
                             if (!softUpdateDismissed) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.BottomCenter,
-                                ) {
-                                    SoftUpdateDialog(
-                                        targetVersionCode = state.targetVersionCode,
-                                        onUpdateClick = {
-                                            softUpdateDismissed = true
-                                            lifecycleScope.launch {
-                                                updateManager.startUpdate(this@MainActivity)
-                                            }
-                                        },
-                                        onLaterClick = {
-                                            softUpdateDismissed = true
-                                        },
-                                    )
-                                }
+                                SoftUpdateDialog(
+                                    currentVersionName = state.currentVersionName,
+                                    onUpdateClick = {
+                                        softUpdateDismissed = true
+                                        lifecycleScope.launch {
+                                            updateManager.startUpdate(this@MainActivity)
+                                        }
+                                    },
+                                    onLaterClick = {
+                                        softUpdateDismissed = true
+                                    },
+                                )
                             }
                         }
                         else -> Unit

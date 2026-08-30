@@ -667,14 +667,30 @@
     </plurals>
 
     <!-- App Update System -->
-    <string name="update_icon">↑</string>
     <string name="force_update_title">Actualización requerida</string>
-    <string name="force_update_message">Se requiere una versión más reciente para continuar. Actualiza la aplicación para obtener las últimas mejoras y correcciones.</string>
-    <string name="force_update_bullets">• Rendimiento mejorado\n• Corrección de errores\n• Nuevas funciones</string>
-    <string name="soft_update_title">Nueva versión disponible</string>
-    <string name="soft_update_message">Hay una versión más reciente disponible con mejoras y correcciones de errores.</string>
+    <string name="force_update_description">Hay una nueva versión de LittleBridge con mejoras y correcciones importantes. Actualiza para seguir usando la app.</string>
+    <string name="force_update_footer">Es necesario actualizar para continuar</string>
+    <string name="force_update_returned_message">Tu app no se ha actualizado todavía. Instala la última versión para seguir usando LittleBridge.</string>
+    <string name="force_update_loading_title">Abriendo actualización…</string>
+    <string name="force_update_loading_message">Llevándote a Google Play para instalar la última versión.</string>
+    <string name="force_update_loading_warning">No cierres la app.</string>
+    <string name="force_update_error_title">No se pudo iniciar la actualización</string>
+    <string name="force_update_error_message">No pudimos abrir la página de actualización. Inténtalo de nuevo.</string>
+    <string name="soft_update_title">Hay una nueva versión disponible</string>
+    <string name="soft_update_description">Hemos mejorado LittleBridge con nuevas funciones, mejoras de rendimiento y correcciones de errores.</string>
+    <string name="update_perk_features">Nuevas funciones</string>
+    <string name="update_perk_performance">Mejoras de rendimiento</string>
+    <string name="update_perk_improvements">Nuevas mejoras</string>
+    <string name="update_perk_bugs">Correcciones importantes</string>
+    <string name="update_version_current">Tu versión</string>
+    <string name="update_version_latest">Última versión</string>
+    <string name="update_version_new">Nueva</string>
     <string name="update_button_now">Actualizar ahora</string>
+    <string name="update_button_now_arrow">Actualizar ahora  →</string>
+    <string name="update_button_again_arrow">Actualizar de nuevo  →</string>
+    <string name="update_button_try_again">Intentar de nuevo</string>
     <string name="update_button_update">Actualizar</string>
     <string name="update_button_later">Más tarde</string>
+    <string name="update_button_maybe_later">Quizás más tarde</string>
     <string name="update_button_launching">Abriendo actualización…</string>
 </resources>

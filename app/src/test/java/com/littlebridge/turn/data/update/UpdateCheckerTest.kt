@@ -179,5 +179,6 @@ class UpdateCheckerTest {
     /** Fake version provider for testing. */
     private class FakeVersionProvider(private val versionCode: Long) : VersionProvider {
         override fun getVersionCode(): Long = versionCode
+        override fun getVersionName(): String = "1.0.0"
     }
 }

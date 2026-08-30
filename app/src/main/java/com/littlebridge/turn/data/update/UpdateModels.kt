@@ -3,7 +3,9 @@ package com.littlebridge.turn.data.update
 /**
  * Remote-controlled app update system (PRD: Remote-Controlled App Update System).
  *
- * versionCode is the single source of truth — never compare versionName strings.
+ * versionCode is the single source of truth for decisions — never compare versionName strings.
+ * versionName is only used for display purposes (PRD §8 — don't show technical versionCode to users).
+ *
  * Remote config keys: force_update_version, soft_update_version (both Long).
  */
 
@@ -36,6 +38,12 @@ data class UpdateDecision(
 sealed interface UpdateUiState {
     data object Checking : UpdateUiState
     data object UpToDate : UpdateUiState
-    data class SoftUpdate(val targetVersionCode: Long) : UpdateUiState
-    data class ForceUpdate(val targetVersionCode: Long) : UpdateUiState
+    data class SoftUpdate(
+        val targetVersionCode: Long,
+        val currentVersionName: String,
+    ) : UpdateUiState
+    data class ForceUpdate(
+        val targetVersionCode: Long,
+        val currentVersionName: String,
+    ) : UpdateUiState
 }

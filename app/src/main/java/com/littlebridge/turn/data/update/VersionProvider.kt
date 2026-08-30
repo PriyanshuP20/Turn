@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
  */
 interface VersionProvider {
     fun getVersionCode(): Long
+    fun getVersionName(): String
 }
 
 /** Production implementation that reads from PackageManager. */
@@ -24,6 +25,15 @@ class PackageVersionProvider(private val context: Context) : VersionProvider {
             }
         } catch (e: PackageManager.NameNotFoundException) {
             0L
+        }
+    }
+
+    override fun getVersionName(): String {
+        return try {
+            val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            pInfo.versionName ?: "Unknown"
+        } catch (e: PackageManager.NameNotFoundException) {
+            "Unknown"
         }
     }
 }

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.google.android.play.core.install.model.AppUpdateType
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class UpdateManager(
     private val configRepository: UpdateConfigRepository,
     private val checker: UpdateChecker,
+    private val versionProvider: VersionProvider,
     context: Context,
 ) {
     companion object {
@@ -35,6 +35,9 @@ class UpdateManager(
 
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Checking)
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+
+    /** Track whether the user has already tapped Update (for "returned from Store" state). */
+    private var updateAttempted = false
 
     /** Evaluate update status from current config (cached or fresh). */
     fun evaluate() {
@@ -57,6 +60,7 @@ class UpdateManager(
 
     /** Launch the appropriate update flow for the current state. */
     suspend fun startUpdate(activity: Activity): Boolean {
+        updateAttempted = true
         return when (val current = _state.value) {
             is UpdateUiState.ForceUpdate -> {
                 Log.d(TAG, "Starting immediate update")
@@ -78,8 +82,12 @@ class UpdateManager(
     /** Check if the force update blocker should be active. */
     fun isForceUpdateRequired(): Boolean = _state.value is UpdateUiState.ForceUpdate
 
+    /** Whether the user has already attempted to update (returned from Store). */
+    fun wasUpdateAttempted(): Boolean = updateAttempted
+
     private fun updateState(decision: UpdateDecision) {
         val wasForceUpdate = _state.value is UpdateUiState.ForceUpdate
+        val versionName = versionProvider.getVersionName()
         _state.value = when (decision.requirement) {
             UpdateRequirement.FORCE -> {
                 val target = decision.targetVersionCode ?: 0
@@ -91,7 +99,7 @@ class UpdateManager(
                         "update_type" to "force",
                     ),
                 )
-                UpdateUiState.ForceUpdate(target)
+                UpdateUiState.ForceUpdate(target, versionName)
             }
             UpdateRequirement.SOFT -> {
                 val target = decision.targetVersionCode ?: 0
@@ -103,7 +111,7 @@ class UpdateManager(
                         "update_type" to "soft",
                     ),
                 )
-                UpdateUiState.SoftUpdate(target)
+                UpdateUiState.SoftUpdate(target, versionName)
             }
             UpdateRequirement.NONE -> {
                 UpdateUiState.UpToDate
