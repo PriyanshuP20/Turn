@@ -446,6 +446,9 @@ fun StatsScreen(
                 }
             }
 
+            if (adsManager.canShow(AdPlacement.STATS_BOTTOM)) {
+                AdsBanner(placement = AdPlacement.STATS_BOTTOM)
+            }
             Spacer(modifier = Modifier.height(14.dp))
 
             // ── STYLE: thinking persona ─────────────────────────
@@ -562,6 +565,9 @@ fun StatsScreen(
                 }
             }
 
+            if (adsManager.canShow(AdPlacement.STATS_BOTTOM)) {
+                AdsBanner(placement = AdPlacement.STATS_BOTTOM)
+            }
             Spacer(modifier = Modifier.height(14.dp))
 
             // ── SEED OF WEEK ────────────────────────────────────

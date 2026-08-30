@@ -271,6 +271,14 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 color = Mist,
                 textAlign = TextAlign.Center,
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
+                com.littlebridge.turn.data.ads.ui.AdsBanner(
+                    placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                )
+            }
         }
     }
 

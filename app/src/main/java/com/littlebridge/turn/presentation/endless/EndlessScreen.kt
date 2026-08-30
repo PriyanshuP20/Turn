@@ -297,6 +297,13 @@ fun EndlessScreen(
                 color = Gold.copy(alpha = 0.8f),
                 modifier = Modifier.padding(bottom = 20.dp),
             )
+
+            val adsManager = remember(context) { context.turnApp.adsManager }
+            if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
+                com.littlebridge.turn.data.ads.ui.AdsBanner(
+                    placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                )
+            }
         }
     }
 }

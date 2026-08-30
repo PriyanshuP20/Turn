@@ -109,6 +109,14 @@ fun CustomLevelsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val adsManager = remember(context) { context.turnApp.adsManager }
+            if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
+                com.littlebridge.turn.data.ads.ui.AdsBanner(
+                    placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionChip(stringResource(R.string.custom_create), Modifier.weight(1f), filled = true) {
                     soundManager.tap()
