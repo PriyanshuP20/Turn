@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +69,29 @@ import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.launch
 
 private val miloPupil = Color(0xFF141830)
+
+/**
+ * The collection's rainbow: every character owns a vivid hue so the
+ * roster reads as a set of collectible treasures. Locked cards dim the
+ * hue; unlocking floods the card with the character's color.
+ */
+private fun characterAccent(character: CharacterId): Color =
+    when (character) {
+        CharacterId.CLASSIC_BALL -> Color(0xFFC77BE8)
+        CharacterId.MILO -> Color(0xFF7BF0C4)
+        CharacterId.WISP -> Color(0xFF8ADCF0)
+        CharacterId.SPROUT -> Color(0xFFC8E86A)
+        CharacterId.BOUNCE -> Color(0xFFFFE08A)
+        CharacterId.MAGMA -> Color(0xFFFF8A5E)
+        CharacterId.FROST -> Color(0xFF6FE8FF)
+        CharacterId.GLOOP -> Color(0xFF9AF08A)
+        CharacterId.NOVA -> Color(0xFFFF8BD4)
+        CharacterId.UMBRA -> Color(0xFFB39AF5)
+        CharacterId.BIT -> Color(0xFF7A96F5)
+        CharacterId.BUMBLE -> Color(0xFFF0C75E)
+        CharacterId.BUBBLES -> Color(0xFF63D9C8)
+        CharacterId.ASTRA -> Color(0xFFD07AF0)
+    }
 
 /**
  * The character collection (doc: "Character Menu").
@@ -321,10 +345,13 @@ private fun CollectionCard(
     onWatchAd: () -> Unit = {},
 ) {
     val interaction = rememberPressInteraction()
+    // Every character owns a hue — cards read as a colorful collection,
+    // not a grid of identical blue tiles.
+    val accent = characterAccent(character)
     val border =
         when {
             equipped -> Mint.copy(alpha = 0.7f)
-            owned -> OutlineSoft
+            owned -> accent.copy(alpha = 0.55f)
             canUnlockViaAd -> Mint.copy(alpha = 0.4f)
             else -> OutlineSoft.copy(alpha = 0.5f)
         }
@@ -347,7 +374,7 @@ private fun CollectionCard(
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = NightElevated.copy(alpha = if (owned) 0.9f else 0.5f),
+            color = Color.Transparent,
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -358,7 +385,15 @@ private fun CollectionCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp),
+                        .background(
+                            brush =
+                                Brush.verticalGradient(
+                                    listOf(
+                                        accent.copy(alpha = if (owned) 0.34f else 0.14f),
+                                        NightElevated.copy(alpha = if (owned) 0.92f else 0.55f),
+                                    ),
+                                ),
+                        ).padding(vertical = 14.dp),
             ) {
                 CharacterPortrait(
                     character = character,

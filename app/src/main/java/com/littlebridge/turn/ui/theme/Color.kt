@@ -2,12 +2,14 @@ package com.littlebridge.turn.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Deep midnight-indigo environment (doc "Color System").
-val Night = Color(0xFF101426)
-val NightElevated = Color(0xFF171C32)
-val BoardSurface = Color(0xFF242A45)
-val BoardCell = Color(0xFF2B3150)
-val WallBase = Color(0xFF4B5274)
+// Deep warm plum environment — the game's stage. Deliberately NOT blue:
+// a violet-plum base lets every accent family (pink, coral, mint, gold,
+// cyan) read as its own hue instead of dissolving into blue-on-blue.
+val Night = Color(0xFF1A1226)
+val NightElevated = Color(0xFF261B38)
+val BoardSurface = Color(0xFF352748)
+val BoardCell = Color(0xFF3D2E52)
+val WallBase = Color(0xFF63527F)
 
 // Accents - saturated only for gameplay objects and feedback.
 val Violet = Color(0xFF7C6CFF)
@@ -18,9 +20,9 @@ val Gold = Color(0xFFFFD166)
 val Cyan = Color(0xFF4DD9FF)
 val Snow = Color(0xFFF5F7FF)
 
-// Muted indigo-gray for secondary text.
-val Mist = Color(0xFF9BA3CC)
-val OutlineSoft = Color(0xFF333A5E)
+// Muted warm-gray for secondary text.
+val Mist = Color(0xFFB3A8CC)
+val OutlineSoft = Color(0xFF463A5E)
 
 // ── Playful Cosmos palette ──────────────────────────────────────────
 // Every interactive element owns a hue. Gradients come in (top, bottom)

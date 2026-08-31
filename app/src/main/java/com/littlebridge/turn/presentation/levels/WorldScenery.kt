@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
-import com.littlebridge.turn.ui.theme.MapTheme
 import com.littlebridge.turn.ui.theme.Snow
 import kotlin.math.PI
 import kotlin.math.sin
@@ -49,6 +48,7 @@ internal class WorldScenery(
     val motes: List<Mote>,
     val stars: List<Star>,
     val orb: Orb,
+    val clouds: List<Cloud>,
 ) {
     /** A floating rock with a keel; [phase] offsets its bob cycle. */
     internal data class Island(
@@ -78,6 +78,15 @@ internal class WorldScenery(
 
     /** The world's celestial body — sun, moon or distant portal. */
     internal data class Orb(val cx: Float, val cy: Float, val r: Float)
+
+    /** A soft cloud drifting horizontally; [phase] offsets its loop. */
+    internal data class Cloud(
+        val cy: Float,
+        val halfW: Float,
+        val halfH: Float,
+        val phase: Float,
+        val drift: Float,
+    )
 }
 
 /**
@@ -161,7 +170,18 @@ internal fun buildWorldScenery(
             r = width * (0.045f + random.nextFloat() * 0.035f),
         )
 
-    return WorldScenery(farPath, midPath, nearPath, islands, motes, stars, orb)
+    val clouds =
+        List(3) {
+            WorldScenery.Cloud(
+                cy = height * (0.10f + random.nextFloat() * 0.26f),
+                halfW = width * (0.10f + random.nextFloat() * 0.08f),
+                halfH = width * (0.028f + random.nextFloat() * 0.018f),
+                phase = random.nextFloat(),
+                drift = width * (0.10f + random.nextFloat() * 0.14f),
+            )
+        }
+
+    return WorldScenery(farPath, midPath, nearPath, islands, motes, stars, orb, clouds)
 }
 
 /**
@@ -211,29 +231,68 @@ private fun ridgePath(
 }
 
 /**
- * Paints one world's diorama. [breath] is the ambient phase (null = draw
- * everything still); [parallax] is the section's viewport position in
- * [-1, 1] used to shift the layers at different rates.
+ * Paints one world's diorama over its sky. [breath] is the ambient phase
+ * (null = draw everything still); [parallax] is the section's viewport
+ * position in [-1, 1] used to shift the layers at different rates.
+ * [skyTop]/[skyBottom] are the world's own sky colors — terrain and fog
+ * blend from them so every region reads as its own atmosphere.
  */
 internal fun DrawScope.drawWorldScenery(
     scenery: WorldScenery,
     accent: Color,
+    skyTop: Color,
+    skyBottom: Color,
     breath: Float?,
     parallax: Float,
 ) {
-    val farColor = lerp(MapTheme.bgMid, accent, 0.26f).copy(alpha = 0.40f)
-    val midColor = lerp(MapTheme.bgMid, accent, 0.20f).copy(alpha = 0.55f)
-    val nearColor = lerp(MapTheme.bgBot, accent, 0.16f).copy(alpha = 0.80f)
-    val islandColor = lerp(MapTheme.bgMid, accent, 0.34f).copy(alpha = 0.50f)
+    val farColor = lerp(skyBottom, accent, 0.30f).copy(alpha = 0.55f)
+    val midColor = lerp(skyBottom, accent, 0.22f).copy(alpha = 0.70f)
+    val nearColor = lerp(skyBottom, accent, 0.16f).copy(alpha = 0.88f)
+    val islandColor = lerp(skyBottom, accent, 0.38f).copy(alpha = 0.72f)
+    val cloudColor = lerp(skyTop, Color.White, 0.28f).copy(alpha = 0.16f)
 
     drawOrb(scenery.orb, accent, parallax)
     drawStarField(scenery.stars, breath, parallax)
+    drawClouds(scenery.clouds, cloudColor, breath, parallax)
     drawRidge(scenery.farPath, farColor, parallax * 12f)
     drawIslands(scenery.islands, islandColor, accent, breath, parallax)
     drawRidge(scenery.midPath, midColor, parallax * 20f)
     drawMotes(scenery.motes, breath, parallax)
     drawRidge(scenery.nearPath, nearColor, parallax * 30f)
-    drawDepthFog()
+    drawDepthFog(skyBottom)
+}
+
+/** Soft cloud puffs drifting sideways — the sky breathes even when still. */
+private fun DrawScope.drawClouds(
+    clouds: List<WorldScenery.Cloud>,
+    color: Color,
+    breath: Float?,
+    parallax: Float,
+) {
+    translate(0f, -parallax * 10f) {
+        clouds.forEach { cloud ->
+            val drift =
+                if (breath != null) {
+                    sin((breath + cloud.phase) * 2f * PI.toFloat()) * cloud.drift
+                } else {
+                    0f
+                }
+            val cx = size.width / 2f + drift
+            val cy = cloud.cy
+            // Three overlapping puffs read as one cloud.
+            drawOval(color, Offset(cx - cloud.halfW, cy - cloud.halfH), Size(cloud.halfW * 2f, cloud.halfH * 2f))
+            drawOval(
+                color,
+                Offset(cx - cloud.halfW * 0.55f, cy - cloud.halfH * 1.7f),
+                Size(cloud.halfW * 1.1f, cloud.halfH * 1.6f),
+            )
+            drawOval(
+                color,
+                Offset(cx + cloud.halfW * 0.15f, cy - cloud.halfH * 1.1f),
+                Size(cloud.halfW * 0.9f, cloud.halfH * 1.3f),
+            )
+        }
+    }
 }
 
 private fun DrawScope.drawOrb(
@@ -351,14 +410,14 @@ private fun DrawScope.drawMotes(
 
 /**
  * A gradient veil over the lower part of the section so consecutive worlds
- * read as separate regions sinking into the dark.
+ * read as separate regions sinking into their own horizon.
  */
-private fun DrawScope.drawDepthFog() {
+private fun DrawScope.drawDepthFog(skyBottom: Color) {
     val fogTop = size.height * 0.78f
     drawRect(
         brush =
             Brush.verticalGradient(
-                colors = listOf(Color.Transparent, MapTheme.bgBot.copy(alpha = 0.85f)),
+                colors = listOf(Color.Transparent, skyBottom.copy(alpha = 0.9f)),
                 startY = fogTop,
                 endY = size.height,
             ),

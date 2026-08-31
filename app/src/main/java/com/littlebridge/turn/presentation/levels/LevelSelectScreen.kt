@@ -278,8 +278,8 @@ fun LevelSelectScreen(
                                             Brush.verticalGradient(
                                                 colors =
                                                     listOf(
-                                                        MapTheme.bgMid.copy(alpha = 0.95f),
-                                                        MapTheme.bgMid.copy(alpha = 0.75f),
+                                                        section.theme.skyTop.copy(alpha = 0.97f),
+                                                        section.theme.skyTop.copy(alpha = 0.80f),
                                                         Color.Transparent,
                                                     ),
                                             ),
@@ -860,24 +860,18 @@ private fun WorldMapSection(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .alpha(0.95f),
+                    .alpha(0.98f),
         ) {
             val densityPx = MILO_HEADROOM.toPx()
             val spacingPx = nodeSpacing.toPx()
             val amplitudePx = amplitude.toPx()
             val cx = size.width / 2f
 
-            // Atmospheric zone tint.
+            // This world's own sky — every region paints its atmosphere.
             drawRect(
                 brush =
                     Brush.verticalGradient(
-                        colors =
-                            listOf(
-                                section.theme.ambientTint.copy(alpha = 0f),
-                                section.theme.ambientTint.copy(alpha = 0.14f),
-                                section.theme.ambientTint.copy(alpha = 0.10f),
-                                section.theme.ambientTint.copy(alpha = 0f),
-                            ),
+                        listOf(section.theme.skyTop, section.theme.skyBottom),
                     ),
             )
 
@@ -885,6 +879,8 @@ private fun WorldMapSection(
             drawWorldScenery(
                 scenery = scenery,
                 accent = section.theme.accent,
+                skyTop = section.theme.skyTop,
+                skyBottom = section.theme.skyBottom,
                 breath = breathState?.value,
                 parallax = motion.parallax(),
             )

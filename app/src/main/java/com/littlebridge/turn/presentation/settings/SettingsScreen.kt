@@ -89,11 +89,18 @@ import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.data.sync.SyncStatus
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.theme.Coral
+import com.littlebridge.turn.ui.theme.CharacterGlow
+import com.littlebridge.turn.ui.theme.CreateGlow
+import com.littlebridge.turn.ui.theme.DailyGlow
+import com.littlebridge.turn.ui.theme.EndlessGlow
+import com.littlebridge.turn.ui.theme.EndlessTop
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
+import com.littlebridge.turn.ui.theme.PlayGlow
 import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.StatsGlow
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
@@ -242,7 +249,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     // ── FEEDBACK ────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_feedback)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_feedback), accent = EndlessGlow) {
                         SettingToggleRow(
                             icon = stringResource(R.string.settings_icon_sound),
                             title = stringResource(R.string.settings_title_sound),
@@ -334,7 +341,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── PERSONALIZE ─────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_personalize)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_personalize), accent = PlayGlow) {
                         SettingActionRow(
                             icon = stringResource(R.string.settings_icon_character),
                             title = stringResource(R.string.settings_title_character),
@@ -378,7 +385,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── ACCESSIBILITY ───────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_accessibility)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_accessibility), accent = CharacterGlow) {
                         SettingToggleRow(
                             icon = stringResource(R.string.settings_icon_reduced_motion),
                             title = stringResource(R.string.settings_title_reduced_motion),
@@ -407,7 +414,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── LANGUAGE ────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_language)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_language), accent = EndlessTop) {
                         var showLanguageDialog by remember { mutableStateOf(false) }
                         // Per-app language switching:
                         // API 33+ (Android 13): use the framework LocaleManager
@@ -476,7 +483,7 @@ fun SettingsScreen(
 
                     // ── ACCOUNT ─────────────────────────────────────
                     // Google sign-in + cloud save (BACKEND_TRACKER §7 B.3).
-                    SettingsSection(title = stringResource(R.string.settings_section_account)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_account), accent = StatsGlow) {
                         val authState by app.authRepository.state.collectAsStateWithLifecycle()
                         val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
                         val scope = rememberCoroutineScope()
@@ -595,7 +602,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── WORLD ───────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_world_theme)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_world_theme), accent = CreateGlow) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 ThemeChip(
@@ -653,7 +660,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── DATA ────────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_data)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_data), accent = DailyGlow) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -693,7 +700,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── ABOUT ───────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_about)) {
+                    SettingsSection(title = stringResource(R.string.settings_section_about), accent = Mist) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -848,6 +855,7 @@ private fun SettingsAdBanner(adsManager: com.littlebridge.turn.data.ads.core.Ads
 @Composable
 private fun SettingsSection(
     title: String,
+    accent: Color = Violet,
     content: @Composable () -> Unit,
 ) {
     Column {
@@ -856,13 +864,13 @@ private fun SettingsSection(
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.5.sp,
-            color = Violet.copy(alpha = 0.9f),
+            color = accent.copy(alpha = 0.95f),
             modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
         )
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = NightElevated.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, OutlineSoft),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column {

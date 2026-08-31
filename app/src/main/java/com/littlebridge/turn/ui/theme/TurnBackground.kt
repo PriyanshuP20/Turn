@@ -94,6 +94,9 @@ fun TurnBackground(
     // and quarter-res bitmaps cost ~16x less memory than full-res.
     val glowABitmap = remember(canvasWidth, glowA) { buildGlowBitmap(canvasWidth, glowA) }
     val glowBBitmap = remember(canvasWidth, glowB) { buildGlowBitmap(canvasWidth, glowB) }
+    // Static star field — drawn once into a bitmap, composited every frame
+    // for free. Gives every screen a night-sky texture instead of flat color.
+    val starsBitmap = remember(canvasWidth, canvasHeight) { buildStarsBitmap(canvasWidth, canvasHeight) }
 
     // Pre-compute glow display sizes in dp for the Image composables.
     val glowASizeDp =
@@ -118,6 +121,15 @@ fun TurnBackground(
                     },
         ) {
             drawRect(brush = backgroundBrush)
+        }
+
+        // Star field — static bitmap, no per-frame cost.
+        if (starsBitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+            Image(
+                bitmap = starsBitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         // Glow A — static bitmap, GPU-translated via graphicsLayer.
@@ -249,5 +261,37 @@ private fun buildGlowBitmap(
                 )
         }
     canvas.drawCircle(side / 2f, side / 2f, side / 2f, paint)
+    return bitmap
+}
+
+/**
+ * Pre-render a sparse star field across the full canvas — tiny white dots
+ * with varied size and alpha, denser toward the top. Drawn once; the
+ * bitmap is composited for free every frame afterwards.
+ */
+private fun buildStarsBitmap(
+    widthPx: Int,
+    heightPx: Int,
+): android.graphics.Bitmap? {
+    if (widthPx <= 0 || heightPx <= 0) return null
+    val bitmap =
+        android.graphics.Bitmap.createBitmap(
+            widthPx,
+            heightPx,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val random = java.util.Random(widthPx * 31L + heightPx)
+    val count = (widthPx / 26f).toInt().coerceIn(24, 90)
+    repeat(count) {
+        val x = random.nextFloat() * widthPx
+        // Denser near the top of the screen.
+        val y = random.nextFloat() * random.nextFloat() * heightPx * 0.9f
+        val radius = 1f + random.nextFloat() * 2.2f
+        paint.color = android.graphics.Color.WHITE
+        paint.alpha = (40f + random.nextFloat() * 90f).toInt().coerceAtMost(255)
+        canvas.drawCircle(x, y, radius, paint)
+    }
     return bitmap
 }
