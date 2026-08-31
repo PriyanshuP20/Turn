@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -66,14 +67,21 @@ import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
+import com.littlebridge.turn.ui.theme.CharacterGlow
+import com.littlebridge.turn.ui.theme.CreateGlow
+import com.littlebridge.turn.ui.theme.GameGradient
+import com.littlebridge.turn.ui.theme.GameGradients
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.HomeTheme
+import com.littlebridge.turn.ui.theme.IconBadge
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.Mist
-import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.MiloMascot
+import com.littlebridge.turn.ui.theme.PlayBottom
+import com.littlebridge.turn.ui.theme.PlayTop
+import com.littlebridge.turn.ui.theme.StatsGlow
+import com.littlebridge.turn.ui.theme.StatsTop
 import com.littlebridge.turn.ui.theme.TurnBackground
-import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -165,6 +173,7 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             GameLogo(
+                reducedMotion = reducedMotion,
                 onSecretLongPress = {
                     scope.launch {
                         val newly = secretRepository.unlockSecret()
@@ -240,6 +249,7 @@ fun HomeScreen(
                     icon = HomeIconKind.LEVELS,
                     title = stringResource(R.string.home_levels_title),
                     subtitle = stringResource(R.string.home_levels_subtitle, state.completedLevels, state.totalLevels),
+                    gradient = GameGradients.Play,
                     onClick = {
                         soundManager.tap()
                         onLevelsClick()
@@ -260,6 +270,7 @@ fun HomeScreen(
                             else -> stringResource(R.string.home_daily_todays_puzzle)
                         },
                     accent = if (state.dailyAvailable) HomeTheme.accent else HomeTheme.accentMint,
+                    gradient = GameGradients.Daily,
                     onClick = {
                         soundManager.tap()
                         onDailyClick()
@@ -274,6 +285,7 @@ fun HomeScreen(
                     icon = HomeIconKind.ENDLESS,
                     title = stringResource(R.string.home_endless_title),
                     subtitle = stringResource(R.string.home_endless_subtitle),
+                    gradient = GameGradients.Endless,
                     onClick = {
                         soundManager.tap()
                         onEndlessClick()
@@ -296,6 +308,7 @@ fun HomeScreen(
                 SecondaryAction(
                     icon = HomeIconKind.CHARACTER,
                     label = stringResource(R.string.home_characters_label),
+                    tint = CharacterGlow,
                     onClick = {
                         soundManager.tap()
                         onCharactersClick()
@@ -309,6 +322,7 @@ fun HomeScreen(
                 SecondaryAction(
                     icon = HomeIconKind.CREATE,
                     label = stringResource(R.string.home_create_label),
+                    tint = CreateGlow,
                     onClick = {
                         soundManager.tap()
                         onCreateClick()
@@ -322,6 +336,7 @@ fun HomeScreen(
                 SecondaryAction(
                     icon = HomeIconKind.STATS,
                     label = stringResource(R.string.home_stats_label),
+                    tint = StatsGlow,
                     onClick = {
                         soundManager.tap()
                         onStatsClick()
@@ -412,23 +427,48 @@ private fun PremiumPillButton(onClick: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GameLogo(
+    reducedMotion: Boolean,
     onSecretLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Milo bobs beside the wordmark — the world already feels inhabited.
+    val mascotTransition = rememberAmbientTransition(enabled = !reducedMotion, label = "logoMascot")
+    val mascotBreath =
+        mascotTransition?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
+            label = "mascotBreath",
+        )
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResource(R.string.app_name_logo),
-            style = HomeTheme.logo,
-            color = HomeTheme.textPrimary,
-            modifier =
-                Modifier.combinedClickable(
-                    onLongClick = onSecretLongPress,
-                    onClick = {},
-                ),
-        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            // The wordmark painted in the game's signature gradient — the
+            // identity color of "play".
+            Text(
+                text = stringResource(R.string.app_name_logo),
+                style =
+                    HomeTheme.logo.copy(
+                        brush =
+                            Brush.verticalGradient(
+                                listOf(PlayTop, PlayBottom, StatsTop),
+                            ),
+                    ),
+                modifier =
+                    Modifier.combinedClickable(
+                        onLongClick = onSecretLongPress,
+                        onClick = {},
+                    ),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            MiloMascot(
+                breathPhase = mascotBreath,
+                modifier = Modifier.size(width = 46.dp, height = 42.dp),
+            )
+        }
         Spacer(modifier = Modifier.height(HomeTheme.taglineTopPadding))
         Text(
             text = stringResource(R.string.home_tagline),
@@ -567,15 +607,23 @@ private fun PrimaryAction(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(horizontal = 24.dp),
                     ) {
-                        HomeIcon(
-                            kind = HomeIconKind.PLAY,
-                            tint = HomeTheme.textPrimary,
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
+                        // Play glyph in a bright disc — instantly readable.
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(30.dp)
+                                    .background(Color.White, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            HomeIcon(
+                                kind = HomeIconKind.PLAY,
+                                tint = HomeTheme.ctaGradientMid,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                         Text(
                             text =
                                 if (state.hasProgress) {
@@ -709,6 +757,7 @@ private fun GameModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accent: Color = HomeTheme.accent,
+    gradient: GameGradient = GameGradients.Play,
 ) {
     val interaction = rememberPressInteraction()
     Surface(
@@ -728,12 +777,18 @@ private fun GameModeCard(
                     .fillMaxWidth(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            HomeIcon(
-                kind = icon,
-                tint = accent,
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
-            )
+            // Icon in its own gradient badge — every mode owns a color.
+            IconBadge(
+                gradient = gradient,
+                size = 34.dp,
+            ) {
+                HomeIcon(
+                    kind = icon,
+                    tint = gradient.top,
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
@@ -762,6 +817,7 @@ private fun SecondaryAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    tint: Color = HomeTheme.textSecondary,
 ) {
     val interaction = rememberPressInteraction()
     Column(
@@ -775,7 +831,7 @@ private fun SecondaryAction(
     ) {
         HomeIcon(
             kind = icon,
-            tint = HomeTheme.textSecondary,
+            tint = tint,
             modifier = Modifier.size(HomeTheme.secondaryIconSize),
             strokeWidth = 2.dp,
         )

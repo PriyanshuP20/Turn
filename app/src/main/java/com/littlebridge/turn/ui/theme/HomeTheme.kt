@@ -26,10 +26,11 @@ object HomeTheme {
     val cardHighlight = Color(0xFF232B52)
 
     // ── Primary CTA ────────────────────────────────────────────────
-    val ctaGradientTop = Color(0xFF9D8BFF)
-    val ctaGradientMid = Color(0xFF7C6CFF)
-    val ctaGradientBottom = Color(0xFF5B4BD4)
-    val ctaGlow = Color(0xFF7C6CFF)
+    // The "play" identity: violet blooming into pink.
+    val ctaGradientTop = PlayTop
+    val ctaGradientMid = Color(0xFFC77BE8)
+    val ctaGradientBottom = PlayBottom
+    val ctaGlow = PlayGlow
     val ctaHighlight = Color(0xFFFFFFFF)
 
     // ── Hero board ─────────────────────────────────────────────────

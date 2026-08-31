@@ -88,8 +88,10 @@ object MapTheme {
 }
 
 /**
- * Per-world visual identity.  Each world has its own accent and
- * atmospheric tint so the map feels like distinct regions.
+ * Per-world visual identity.  Each world owns a vivid, distinct hue so
+ * travelling the campaign feels like moving through different regions —
+ * the accent drives the banner, badge, path glow and the procedural
+ * scenery tint for that section.
  */
 data class WorldTheme(
     val number: Int,
@@ -101,17 +103,17 @@ data class WorldTheme(
 
 val worldThemes =
     listOf(
-        WorldTheme(1, "FIRST LIGHT", "The world wakes. Gravity is yours.", Color(0xFF6B7FAA), Color(0xFF1A2046)),
-        WorldTheme(2, "STONEWORKS", "Stone rises. Paths narrow.", Color(0xFF8A7AAA), Color(0xFF1E1838)),
-        WorldTheme(3, "THE CROSSING", "Every turn moves everything.", Color(0xFF5AA078), Color(0xFF142820)),
-        WorldTheme(4, "CROWD", "Two balls. One world. Choose carefully.", Color(0xFFAA8A6A), Color(0xFF2A2014)),
-        WorldTheme(5, "THE ABYSS", "The void watches. Do not fall.", Color(0xFF6A5A9A), Color(0xFF100A22)),
-        WorldTheme(6, "CONVERGENCE", "All you've learned, at once.", Color(0xFF7A7AAA), Color(0xFF181438)),
-        WorldTheme(7, "FROST", "Ice remembers nothing. You slide or you stop.", Color(0xFF5A9AAA), Color(0xFF0C2030)),
-        WorldTheme(8, "THE GATE", "Switches hold the doors. Hold the switches.", Color(0xFF9AAA6A), Color(0xFF1C200E)),
-        WorldTheme(9, "SPRING", "The world pushes back. Predict the rebound.", Color(0xFFAA6A8A), Color(0xFF280E1E)),
-        WorldTheme(10, "SPECTRUM", "Every color has a home. Find them all.", Color(0xFF6A9ACA), Color(0xFF0E1C2A)),
-        WorldTheme(11, "THE DEEP", "Frost, gates, springs, color — together.", Color(0xFF6A6A9A), Color(0xFF121230)),
-        WorldTheme(12, "MASTERY", "You know the world. Now master it.", Color(0xFF8A6ACA), Color(0xFF1A0E2E)),
-        WorldTheme(13, "THE VOID", "Beyond the pattern. Only the devoted arrive.", Color(0xFF5A5A8A), Color(0xFF0A0A1A)),
+        WorldTheme(1, "FIRST LIGHT", "The world wakes. Gravity is yours.", Color(0xFFF0C75E), Color(0xFF2A2410)),
+        WorldTheme(2, "STONEWORKS", "Stone rises. Paths narrow.", Color(0xFFE09A62), Color(0xFF2A1C10)),
+        WorldTheme(3, "THE CROSSING", "Every turn moves everything.", Color(0xFF63D98F), Color(0xFF0F2A1A)),
+        WorldTheme(4, "CROWD", "Two balls. One world. Choose carefully.", Color(0xFFF08A5A), Color(0xFF2A150C)),
+        WorldTheme(5, "THE ABYSS", "The void watches. Do not fall.", Color(0xFFA97CF0), Color(0xFF170F2E)),
+        WorldTheme(6, "CONVERGENCE", "All you've learned, at once.", Color(0xFF6AC5F0), Color(0xFF0C2230)),
+        WorldTheme(7, "FROST", "Ice remembers nothing. You slide or you stop.", Color(0xFF8ADCF0), Color(0xFF0C2430)),
+        WorldTheme(8, "THE GATE", "Switches hold the doors. Hold the switches.", Color(0xFFC8E86A), Color(0xFF1E2A0C)),
+        WorldTheme(9, "SPRING", "The world pushes back. Predict the rebound.", Color(0xFFF078AC), Color(0xFF2A0F1E)),
+        WorldTheme(10, "SPECTRUM", "Every color has a home. Find them all.", Color(0xFF7A96F5), Color(0xFF101C3A)),
+        WorldTheme(11, "THE DEEP", "Frost, gates, springs, color — together.", Color(0xFF9A8AF5), Color(0xFF161238)),
+        WorldTheme(12, "MASTERY", "You know the world. Now master it.", Color(0xFFD07AF0), Color(0xFF220F30)),
+        WorldTheme(13, "THE VOID", "Beyond the pattern. Only the devoted arrive.", Color(0xFFF07A96), Color(0xFF300F1A)),
     )

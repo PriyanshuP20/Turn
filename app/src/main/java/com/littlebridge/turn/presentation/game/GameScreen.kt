@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -95,6 +96,8 @@ import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Coral
+import com.littlebridge.turn.ui.theme.GameButton
+import com.littlebridge.turn.ui.theme.GameGradients
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -103,7 +106,11 @@ import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.Night
 import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
+import com.littlebridge.turn.ui.theme.PlayBottom
+import com.littlebridge.turn.ui.theme.PlayTop
 import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.StatsBottom
+import com.littlebridge.turn.ui.theme.StatsTop
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.motionMillis
@@ -1858,8 +1865,13 @@ private fun WinOverlay(
         ) {
             Text(
                 text = stringResource(R.string.win_solved),
-                style = MaterialTheme.typography.headlineLarge,
-                color = Snow,
+                style =
+                    MaterialTheme.typography.headlineLarge.copy(
+                        brush =
+                            Brush.verticalGradient(
+                                listOf(StatsTop, StatsBottom),
+                            ),
+                    ),
                 modifier =
                     Modifier.semantics {
                         // Announce the outcome without requiring focus (task 3.4).
@@ -1962,11 +1974,13 @@ private fun WinOverlay(
 
             Spacer(modifier = Modifier.height(26.dp))
 
-            PillButton(
+            // The victory CTA — the same tactile gradient language as the
+            // home screen's play button.
+            GameButton(
                 label = nextLabel,
-                container = Violet,
-                contentColor = Snow,
+                gradient = GameGradients.Play,
                 onClick = onNextLevel,
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -2330,12 +2344,7 @@ private fun ControlButton(
 
     Surface(
         shape = CircleShape,
-        color =
-            when {
-                !enabled -> NightElevated.copy(alpha = 0.45f)
-                accent -> Violet.copy(alpha = 0.92f)
-                else -> NightElevated.copy(alpha = 0.85f)
-            },
+        color = Color.Transparent,
         shadowElevation = if (enabled) 6.dp else 0.dp,
         modifier =
             Modifier
@@ -2355,6 +2364,28 @@ private fun ControlButton(
                 ),
     ) {
         Box(contentAlignment = Alignment.Center) {
+            // Accent buttons wear the play gradient; neutral ones stay dark.
+            if (accent && enabled) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(listOf(PlayTop, PlayBottom)),
+                                CircleShape,
+                            ),
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                if (enabled) NightElevated.copy(alpha = 0.85f) else NightElevated.copy(alpha = 0.45f),
+                                CircleShape,
+                            ),
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.headlineMedium,

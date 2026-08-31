@@ -22,6 +22,45 @@ val Snow = Color(0xFFF5F7FF)
 val Mist = Color(0xFF9BA3CC)
 val OutlineSoft = Color(0xFF333A5E)
 
+// ── Playful Cosmos palette ──────────────────────────────────────────
+// Every interactive element owns a hue. Gradients come in (top, bottom)
+// pairs so buttons, badges and cards share one tactile language: a bright
+// face, a deeper edge, and a glow drawn from the same family.
+
+// Primary action — play / continue (violet → pink).
+val PlayTop = Color(0xFFA78BFF)
+val PlayBottom = Color(0xFFE86AC8)
+val PlayGlow = Color(0xFF9D6AFF)
+
+// Daily puzzle — sunrise (coral → amber).
+val DailyTop = Color(0xFFFFA45E)
+val DailyBottom = Color(0xFFFF647C)
+val DailyGlow = Color(0xFFFF8A5E)
+
+// Endless — open sky (cyan → azure).
+val EndlessTop = Color(0xFF6FE8FF)
+val EndlessBottom = Color(0xFF4D9FFF)
+val EndlessGlow = Color(0xFF4DD9FF)
+
+// Characters — friendly mint (mint → spring green).
+val CharacterTop = Color(0xFF7BF0C4)
+val CharacterBottom = Color(0xFF2BC48E)
+val CharacterGlow = Color(0xFF48E0A4)
+
+// Create — imaginative magenta (pink → magenta).
+val CreateTop = Color(0xFFFF8BD4)
+val CreateBottom = Color(0xFFD456E8)
+val CreateGlow = Color(0xFFE86AD4)
+
+// Stats — reward gold (gold → amber).
+val StatsTop = Color(0xFFFFE08A)
+val StatsBottom = Color(0xFFFFB84D)
+val StatsGlow = Color(0xFFFFD166)
+
+// Success / danger semantics (already used across overlays).
+val SuccessTop = Color(0xFF7BF0C4)
+val SuccessBottom = Color(0xFF2BB888)
+
 // Gameplay semantics.
 val RedBall = Coral
 val BlueBall = Cyan
@@ -45,24 +84,24 @@ val MidnightTheme =
     WorldThemeColors(
         top = NightElevated,
         bottom = Night,
-        glowA = Violet.copy(alpha = 0.10f),
-        glowB = Cyan.copy(alpha = 0.07f),
+        glowA = PlayGlow.copy(alpha = 0.13f),
+        glowB = EndlessGlow.copy(alpha = 0.09f),
     )
 
 val AuroraTheme =
     WorldThemeColors(
         top = Color(0xFF0B2230),
         bottom = Color(0xFF0A1A26),
-        glowA = Mint.copy(alpha = 0.10f),
-        glowB = Violet.copy(alpha = 0.08f),
+        glowA = CharacterGlow.copy(alpha = 0.11f),
+        glowB = PlayGlow.copy(alpha = 0.09f),
     )
 
 val SunsetTheme =
     WorldThemeColors(
         top = Color(0xFF2B1533),
         bottom = Color(0xFF1E0E24),
-        glowA = Color(0xFFFF8A65).copy(alpha = 0.10f),
-        glowB = Gold.copy(alpha = 0.08f),
+        glowA = DailyGlow.copy(alpha = 0.12f),
+        glowB = StatsGlow.copy(alpha = 0.09f),
     )
 
 fun worldThemeColors(name: String): WorldThemeColors =
