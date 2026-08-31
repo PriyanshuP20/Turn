@@ -11,6 +11,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +68,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +99,26 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+
+/**
+ * Painted region art shipped for the first worlds (4K sources downscaled
+ * to 1080px WebP in drawable-nodpi). Worlds without art fall back to the
+ * procedural [buildWorldScenery] diorama. Add entries here as new world
+ * folders are dropped in.
+ */
+private val worldBackgroundArt =
+    mapOf(
+        0 to R.drawable.map_bg_w01,
+        1 to R.drawable.map_bg_w02,
+        2 to R.drawable.map_bg_w03,
+    )
+
+private val worldBannerArt =
+    mapOf(
+        0 to R.drawable.map_banner_w01,
+        1 to R.drawable.map_banner_w02,
+        2 to R.drawable.map_banner_w03,
+    )
 
 /**
  * Sunset journey map — the campaign rendered as a walk through bright,
@@ -433,20 +456,30 @@ private fun FullscreenEnvironment(
             remember(worldIndex, sceneryWidth, sceneryHeight) {
                 buildWorldScenery(worldIndex, sceneryWidth, sceneryHeight)
             }
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        listOf(theme.skyTop, theme.skyBottom),
-                    ),
+        val backgroundArt = worldBackgroundArt[worldIndex]
+        if (backgroundArt != null) {
+            Image(
+                painter = painterResource(backgroundArt),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
             )
-            drawWorldScenery(
-                scenery = scenery,
-                skyTop = theme.skyTop,
-                skyBottom = theme.skyBottom,
-                breath = breath?.value,
-                parallax = 0f,
-            )
+        } else {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            listOf(theme.skyTop, theme.skyBottom),
+                        ),
+                )
+                drawWorldScenery(
+                    scenery = scenery,
+                    skyTop = theme.skyTop,
+                    skyBottom = theme.skyBottom,
+                    breath = breath?.value,
+                    parallax = 0f,
+                )
+            }
         }
     }
 }
@@ -766,7 +799,7 @@ private fun WorldCard(
                 .pressScale(interaction, pressedScale = 0.98f),
     ) {
         Box {
-            CardLandscape(section = section, modifier = Modifier.matchParentSize())
+            CardBackdrop(section = section, modifier = Modifier.matchParentSize())
             // Quiet scrim so the white label stays readable.
             Box(
                 modifier =
@@ -832,6 +865,25 @@ private fun WorldCard(
             LockMedallion()
             }
         }
+    }
+}
+
+/** Card backdrop: painted banner art when shipped, else the diorama. */
+@Composable
+private fun CardBackdrop(
+    section: WorldSection,
+    modifier: Modifier = Modifier,
+) {
+    val bannerArt = worldBannerArt[section.index]
+    if (bannerArt != null) {
+        Image(
+            painter = painterResource(bannerArt),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        CardLandscape(section = section, modifier = modifier)
     }
 }
 
