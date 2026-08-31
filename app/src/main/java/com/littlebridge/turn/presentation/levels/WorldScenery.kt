@@ -8,84 +8,66 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
-import com.littlebridge.turn.ui.theme.Snow
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
  * Procedurally generated scenery that turns each world section into a
- * layered diorama (doc: "premium atmospheric puzzle-game world map").
+ * layered sunset diorama (reference: "sunset journey" map).
  *
- * Every world gets a deterministic composition — far jagged peaks, a
- * floating-island midground, near rolling hills, a celestial orb, stars
- * and drifting motes — seeded from the world index so it is stable across
+ * Every world gets a deterministic composition — a big cream sun, flat
+ * mauve clouds, distant plum mesas, a winding river and fresh green hills
+ * with corner foliage — seeded from the world index so it is stable across
  * recompositions and identical between sessions.
  *
  * Depth model (back → front):
- *  1. Orb + star field        (parallax ×1)
- *  2. Far jagged ridge        (parallax ×2)
- *  3. Floating islands        (parallax ×3.5, gentle bob)
- *  4. Mid rounded ridge       (parallax ×3)
- *  5. Drifting motes          (parallax ×4)
- *  6. Near ridge + depth fog  (parallax ×5)
+ *  1. Sun + halo              (parallax ×6)
+ *  2. Flat clouds             (parallax ×10, gentle drift)
+ *  3. Distant mesas           (parallax ×12)
+ *  4. River                   (parallax ×20)
+ *  5. Green hills + foliage   (parallax ×30)
+ *  6. Depth fog into the horizon
  *
  * Perf contract (matches the map's ambient-motion rules):
  *  - All geometry is precomputed once per section in [buildWorldScenery]
  *    (remembered) — the draw phase only replays stored [Path]s.
- *  - Twinkle/bob/drift animate ONLY where the ambient breath phase is
- *    non-null (the current world, motion enabled); every other section is
- *    perfectly still.
+ *  - Cloud drift animates ONLY where the ambient breath phase is non-null
+ *    (the current world, motion enabled); every other section is still.
  *  - Parallax is supplied as a lambda and read during the draw phase, so
  *    scrolling never recomposes — it only repaints, which scrolling does
  *    anyway.
  */
 internal class WorldScenery(
-    val farPath: Path,
-    val midPath: Path,
-    val nearPath: Path,
-    val islands: List<Island>,
-    val motes: List<Mote>,
-    val stars: List<Star>,
-    val orb: Orb,
+    val mesasPath: Path,
+    val hillsPath: Path,
+    val riverPath: Path,
+    val riverWidth: Float,
+    val sun: Sun,
     val clouds: List<Cloud>,
+    val foliage: List<Leaf>,
 ) {
-    /** A floating rock with a keel; [phase] offsets its bob cycle. */
-    internal data class Island(
-        val cx: Float,
-        val cy: Float,
-        val halfW: Float,
-        val halfH: Float,
-        val phase: Float,
-    )
+    /** The world's sun — big, cream, low over the horizon. */
+    internal data class Sun(val cx: Float, val cy: Float, val r: Float)
 
-    /** A dust mote drifting vertically around [cy] by ±[drift] px. */
-    internal data class Mote(
-        val cx: Float,
-        val cy: Float,
-        val r: Float,
-        val phase: Float,
-        val drift: Float,
-    )
-
-    /** A tiny background star; [phase] offsets its twinkle cycle. */
-    internal data class Star(
-        val cx: Float,
-        val cy: Float,
-        val r: Float,
-        val phase: Float,
-    )
-
-    /** The world's celestial body — sun, moon or distant portal. */
-    internal data class Orb(val cx: Float, val cy: Float, val r: Float)
-
-    /** A soft cloud drifting horizontally; [phase] offsets its loop. */
+    /** A flat rounded cloud drifting horizontally; [phase] offsets its loop. */
     internal data class Cloud(
         val cy: Float,
         val halfW: Float,
         val halfH: Float,
         val phase: Float,
         val drift: Float,
+    )
+
+    /** One broad tropical leaf rising from a bottom corner. */
+    internal data class Leaf(
+        val cornerX: Float,
+        val baseY: Float,
+        val angleDeg: Float,
+        val length: Float,
+        val width: Float,
+        val color: Color,
     )
 }
 
@@ -100,94 +82,112 @@ internal fun buildWorldScenery(
 ): WorldScenery {
     val random = Random(worldIndex * 7919 + 31)
 
-    val farPath =
+    val mesasPath =
         ridgePath(
             width = width,
             height = height,
-            baseFraction = 0.44f,
-            ampFraction = 0.15f,
-            segments = 7,
+            baseFraction = 0.52f,
+            ampFraction = 0.16f,
+            segments = 6,
             jagged = true,
             random = random,
         )
-    val midPath =
+    val hillsPath =
         ridgePath(
             width = width,
             height = height,
-            baseFraction = 0.60f,
-            ampFraction = 0.09f,
-            segments = 5,
-            jagged = false,
-            random = random,
-        )
-    val nearPath =
-        ridgePath(
-            width = width,
-            height = height,
-            baseFraction = 0.82f,
-            ampFraction = 0.05f,
+            baseFraction = 0.76f,
+            ampFraction = 0.06f,
             segments = 4,
             jagged = false,
             random = random,
         )
 
-    val islands =
-        List(2 + random.nextInt(2)) {
-            WorldScenery.Island(
-                cx = width * (0.14f + random.nextFloat() * 0.72f),
-                cy = height * (0.16f + random.nextFloat() * 0.28f),
-                halfW = width * (0.045f + random.nextFloat() * 0.045f),
-                halfH = width * (0.018f + random.nextFloat() * 0.014f),
-                phase = random.nextFloat(),
+    // A river winding in from the right edge, widening toward the hills.
+    val riverPath =
+        Path().apply {
+            val startX = width * 1.02f
+            val startY = height * 0.56f
+            moveTo(startX, startY)
+            cubicTo(
+                width * 0.78f, height * 0.60f,
+                width * 0.88f, height * 0.68f,
+                width * 0.62f, height * 0.74f,
+            )
+            cubicTo(
+                width * 0.44f, height * 0.79f,
+                width * 0.52f, height * 0.86f,
+                width * 0.30f, height * 0.92f,
             )
         }
 
-    val motes =
-        List(9) {
-            WorldScenery.Mote(
-                cx = random.nextFloat() * width,
-                cy = height * (0.08f + random.nextFloat() * 0.62f),
-                r = 1.4f + random.nextFloat() * 2.4f,
-                phase = random.nextFloat(),
-                drift = 5f + random.nextFloat() * 9f,
-            )
-        }
-
-    val stars =
-        List(10 + (worldIndex % 4) * 6) {
-            WorldScenery.Star(
-                cx = random.nextFloat() * width,
-                cy = height * random.nextFloat() * 0.40f,
-                r = 0.8f + random.nextFloat() * 1.3f,
-                phase = random.nextFloat(),
-            )
-        }
-
-    val orb =
-        WorldScenery.Orb(
-            cx = width * (0.18f + random.nextFloat() * 0.64f),
-            cy = height * (0.06f + random.nextFloat() * 0.09f),
-            r = width * (0.045f + random.nextFloat() * 0.035f),
+    val sun =
+        WorldScenery.Sun(
+            cx = width * (0.66f + random.nextFloat() * 0.16f),
+            cy = height * (0.30f + random.nextFloat() * 0.08f),
+            r = width * (0.085f + random.nextFloat() * 0.025f),
         )
 
     val clouds =
         List(3) {
             WorldScenery.Cloud(
-                cy = height * (0.10f + random.nextFloat() * 0.26f),
-                halfW = width * (0.10f + random.nextFloat() * 0.08f),
-                halfH = width * (0.028f + random.nextFloat() * 0.018f),
+                cy = height * (0.10f + random.nextFloat() * 0.22f),
+                halfW = width * (0.09f + random.nextFloat() * 0.07f),
+                halfH = width * (0.026f + random.nextFloat() * 0.014f),
                 phase = random.nextFloat(),
-                drift = width * (0.10f + random.nextFloat() * 0.14f),
+                drift = width * (0.08f + random.nextFloat() * 0.12f),
             )
         }
 
-    return WorldScenery(farPath, midPath, nearPath, islands, motes, stars, orb, clouds)
+    val foliage = buildCornerFoliage(width, height)
+
+    return WorldScenery(mesasPath, hillsPath, riverPath, width * 0.05f, sun, clouds, foliage)
+}
+
+/** A small fan of broad tropical leaves on each bottom corner. */
+private fun buildCornerFoliage(
+    width: Float,
+    height: Float,
+): List<WorldScenery.Leaf> {
+    val leafColors =
+        listOf(
+            Color(0xFF5FAE5A),
+            Color(0xFF3E7A46),
+            Color(0xFFE8654F),
+            Color(0xFFF09A4A),
+        )
+    return buildList {
+        listOf(64f, 42f, 40f, 18f).forEachIndexed { i, angle ->
+            add(
+                WorldScenery.Leaf(
+                    cornerX = width * 0.02f,
+                    baseY = height * 0.985f,
+                    angleDeg = angle,
+                    length = width * (0.16f + 0.05f * (i % 2)),
+                    width = width * 0.05f,
+                    color = leafColors[i % leafColors.size],
+                ),
+            )
+        }
+        listOf(116f, 138f, 140f, 162f).forEachIndexed { i, angle ->
+            add(
+                WorldScenery.Leaf(
+                    cornerX = width * 0.98f,
+                    baseY = height * 0.985f,
+                    angleDeg = angle,
+                    length = width * (0.16f + 0.05f * (i % 2)),
+                    width = width * 0.05f,
+                    color = leafColors[(i + 1) % leafColors.size],
+                ),
+            )
+        }
+    }
 }
 
 /**
  * One terrain silhouette filling from [baseFraction] of the canvas height
- * down to the bottom. Jagged ridges are sharp mountain lines; smooth ones
- * roll through quadratic midpoints.
+ * down to the bottom. Jagged ridges are sharp mesa lines; smooth ones roll
+ * through quadratic midpoints.
  */
 private fun ridgePath(
     width: Float,
@@ -234,35 +234,54 @@ private fun ridgePath(
  * Paints one world's diorama over its sky. [breath] is the ambient phase
  * (null = draw everything still); [parallax] is the section's viewport
  * position in [-1, 1] used to shift the layers at different rates.
- * [skyTop]/[skyBottom] are the world's own sky colors — terrain and fog
+ * [skyTop]/[skyBottom] are the world's own sky colors — clouds and fog
  * blend from them so every region reads as its own atmosphere.
  */
 internal fun DrawScope.drawWorldScenery(
     scenery: WorldScenery,
-    accent: Color,
     skyTop: Color,
     skyBottom: Color,
     breath: Float?,
     parallax: Float,
 ) {
-    val farColor = lerp(skyBottom, accent, 0.30f).copy(alpha = 0.55f)
-    val midColor = lerp(skyBottom, accent, 0.22f).copy(alpha = 0.70f)
-    val nearColor = lerp(skyBottom, accent, 0.16f).copy(alpha = 0.88f)
-    val islandColor = lerp(skyBottom, accent, 0.38f).copy(alpha = 0.72f)
-    val cloudColor = lerp(skyTop, Color.White, 0.28f).copy(alpha = 0.16f)
+    val mesaColor = lerp(skyBottom, Color(0xFF6E4460), 0.32f).copy(alpha = 0.78f)
+    val cloudColor = lerp(skyTop, skyBottom, 0.55f).copy(alpha = 0.45f)
+    val hillFar = lerp(Color(0xFF8FC878), skyBottom, 0.22f)
+    val hillNear = lerp(Color(0xFF6FB354), skyBottom, 0.12f)
+    val riverColor = lerp(Color(0xFFA8D8E8), skyTop, 0.22f)
 
-    drawOrb(scenery.orb, accent, parallax)
-    drawStarField(scenery.stars, breath, parallax)
+    drawSun(scenery.sun, parallax)
     drawClouds(scenery.clouds, cloudColor, breath, parallax)
-    drawRidge(scenery.farPath, farColor, parallax * 12f)
-    drawIslands(scenery.islands, islandColor, accent, breath, parallax)
-    drawRidge(scenery.midPath, midColor, parallax * 20f)
-    drawMotes(scenery.motes, breath, parallax)
-    drawRidge(scenery.nearPath, nearColor, parallax * 30f)
+    drawRidge(scenery.mesasPath, mesaColor, parallax * 12f)
+    drawRiver(scenery.riverPath, scenery.riverWidth, riverColor, parallax * 20f)
+    drawRidge(scenery.hillsPath, hillFar, parallax * 26f)
+    drawRidge(scenery.hillsPath, hillNear, parallax * 30f)
+    drawFoliage(scenery.foliage, parallax * 30f)
     drawDepthFog(skyBottom)
 }
 
-/** Soft cloud puffs drifting sideways — the sky breathes even when still. */
+/** Big cream sun with a soft warm halo, low over the horizon. */
+private fun DrawScope.drawSun(
+    sun: WorldScenery.Sun,
+    parallax: Float,
+) {
+    translate(0f, -parallax * 6f) {
+        val center = Offset(sun.cx, sun.cy)
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFE9B8).copy(alpha = 0.55f), Color.Transparent),
+                    center = center,
+                    radius = sun.r * 2.1f,
+                ),
+            radius = sun.r * 2.1f,
+            center = center,
+        )
+        drawCircle(Color(0xFFFFF3D6), sun.r, center)
+    }
+}
+
+/** Flat mauve cloud puffs drifting sideways. */
 private fun DrawScope.drawClouds(
     clouds: List<WorldScenery.Cloud>,
     color: Color,
@@ -279,7 +298,7 @@ private fun DrawScope.drawClouds(
                 }
             val cx = size.width / 2f + drift
             val cy = cloud.cy
-            // Three overlapping puffs read as one cloud.
+            // Three overlapping puffs read as one flat cloud.
             drawOval(color, Offset(cx - cloud.halfW, cy - cloud.halfH), Size(cloud.halfW * 2f, cloud.halfH * 2f))
             drawOval(
                 color,
@@ -295,45 +314,6 @@ private fun DrawScope.drawClouds(
     }
 }
 
-private fun DrawScope.drawOrb(
-    orb: WorldScenery.Orb,
-    accent: Color,
-    parallax: Float,
-) {
-    translate(0f, -parallax * 6f) {
-        val center = Offset(orb.cx, orb.cy)
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.20f), Color.Transparent),
-                    center = center,
-                    radius = orb.r * 2.4f,
-                ),
-            radius = orb.r * 2.4f,
-            center = center,
-        )
-        drawCircle(accent.copy(alpha = 0.30f), orb.r * 0.55f, center)
-    }
-}
-
-private fun DrawScope.drawStarField(
-    stars: List<WorldScenery.Star>,
-    breath: Float?,
-    parallax: Float,
-) {
-    translate(0f, -parallax * 8f) {
-        stars.forEach { star ->
-            val alpha =
-                if (breath != null) {
-                    0.12f + 0.14f * (0.5f + 0.5f * sin((breath + star.phase) * 2f * PI.toFloat()))
-                } else {
-                    0.16f
-                }
-            drawCircle(Snow.copy(alpha = alpha), star.r, Offset(star.cx, star.cy))
-        }
-    }
-}
-
 private fun DrawScope.drawRidge(
     path: Path,
     color: Color,
@@ -342,68 +322,62 @@ private fun DrawScope.drawRidge(
     translate(0f, -parallaxShift) { drawPath(path, color) }
 }
 
-private fun DrawScope.drawIslands(
-    islands: List<WorldScenery.Island>,
-    bodyColor: Color,
-    accent: Color,
-    breath: Float?,
-    parallax: Float,
+/** The river — a soft light-blue band winding in from the right edge. */
+private fun DrawScope.drawRiver(
+    path: Path,
+    widthPx: Float,
+    color: Color,
+    parallaxShift: Float,
 ) {
-    translate(0f, -parallax * 22f) {
-        islands.forEach { island ->
-            val bob =
-                if (breath != null) {
-                    sin((breath + island.phase) * 2f * PI.toFloat()) * 4f
-                } else {
-                    0f
-                }
-            val c = Offset(island.cx, island.cy + bob)
-
-            // Soft drop shadow sells the float.
-            drawOval(
-                Color.Black.copy(alpha = 0.16f),
-                topLeft = Offset(c.x - island.halfW * 0.85f, c.y + island.halfH * 1.7f),
-                size = Size(island.halfW * 1.7f, island.halfH * 0.55f),
-            )
-            // Rock body + keel.
-            drawOval(
-                bodyColor,
-                topLeft = Offset(c.x - island.halfW, c.y - island.halfH),
-                size = Size(island.halfW * 2f, island.halfH * 2f),
-            )
-            drawPath(
-                Path().apply {
-                    moveTo(c.x - island.halfW * 0.55f, c.y + island.halfH * 0.45f)
-                    lineTo(c.x, c.y + island.halfH * 1.9f)
-                    lineTo(c.x + island.halfW * 0.55f, c.y + island.halfH * 0.45f)
-                    close()
-                },
-                bodyColor.copy(alpha = 0.85f),
-            )
-            // Mossy top light.
-            drawOval(
-                accent.copy(alpha = 0.16f),
-                topLeft = Offset(c.x - island.halfW * 0.72f, c.y - island.halfH * 0.92f),
-                size = Size(island.halfW * 1.44f, island.halfH * 0.72f),
-            )
-        }
+    translate(0f, -parallaxShift) {
+        drawPath(
+            path,
+            color.copy(alpha = 0.9f),
+            style =
+                androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = widthPx,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+        )
     }
 }
 
-private fun DrawScope.drawMotes(
-    motes: List<WorldScenery.Mote>,
-    breath: Float?,
-    parallax: Float,
+/** Broad tropical leaves fanning up from the bottom corners. */
+private fun DrawScope.drawFoliage(
+    leaves: List<WorldScenery.Leaf>,
+    parallaxShift: Float,
 ) {
-    translate(0f, -parallax * 26f) {
-        motes.forEach { mote ->
-            val drift =
-                if (breath != null) {
-                    sin((breath + mote.phase) * 2f * PI.toFloat()) * mote.drift
-                } else {
-                    0f
-                }
-            drawCircle(Snow.copy(alpha = 0.10f), mote.r, Offset(mote.cx, mote.cy + drift))
+    translate(0f, -parallaxShift) {
+        leaves.forEach { leaf ->
+            val rad = Math.toRadians(leaf.angleDeg.toDouble())
+            val dir = Offset(cos(rad).toFloat(), -sin(rad).toFloat())
+            val tip = Offset(leaf.cornerX, leaf.baseY) + dir * leaf.length
+            val delta = tip - Offset(leaf.cornerX, leaf.baseY)
+            val len = kotlin.math.sqrt(delta.x * delta.x + delta.y * delta.y)
+            if (len <= 0f) return@forEach
+            val unit = delta / len
+            val perp = Offset(-unit.y, unit.x)
+            val mid = Offset(leaf.cornerX, leaf.baseY) + unit * (len * 0.5f)
+            drawPath(
+                path =
+                    Path().apply {
+                        moveTo(leaf.cornerX, leaf.baseY)
+                        quadraticBezierTo(
+                            mid.x + perp.x * leaf.width,
+                            mid.y + perp.y * leaf.width,
+                            tip.x,
+                            tip.y,
+                        )
+                        quadraticBezierTo(
+                            mid.x - perp.x * leaf.width,
+                            mid.y - perp.y * leaf.width,
+                            leaf.cornerX,
+                            leaf.baseY,
+                        )
+                        close()
+                    },
+                color = leaf.color.copy(alpha = 0.92f),
+            )
         }
     }
 }
@@ -413,11 +387,11 @@ private fun DrawScope.drawMotes(
  * read as separate regions sinking into their own horizon.
  */
 private fun DrawScope.drawDepthFog(skyBottom: Color) {
-    val fogTop = size.height * 0.78f
+    val fogTop = size.height * 0.86f
     drawRect(
         brush =
             Brush.verticalGradient(
-                colors = listOf(Color.Transparent, skyBottom.copy(alpha = 0.9f)),
+                colors = listOf(Color.Transparent, skyBottom.copy(alpha = 0.55f)),
                 startY = fogTop,
                 endY = size.height,
             ),
