@@ -101,16 +101,32 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Painted region art shipped for the first worlds (4K sources downscaled
- * to 1080px WebP in drawable-nodpi). Worlds without art fall back to the
- * procedural [buildWorldScenery] diorama. Add entries here as new world
- * folders are dropped in.
+ * Painted region art for every world (4K sources downscaled to 1080px
+ * WebP in drawable-nodpi). Worlds without art fall back to the procedural
+ * [buildWorldScenery] diorama. Add entries here as new art is dropped in.
  */
 private val worldBackgroundArt =
     mapOf(
         0 to R.drawable.map_bg_w01,
         1 to R.drawable.map_bg_w02,
         2 to R.drawable.map_bg_w03,
+        3 to R.drawable.map_bg_w04,
+        4 to R.drawable.map_bg_w05,
+        5 to R.drawable.map_bg_w06,
+        6 to R.drawable.map_bg_w07,
+        7 to R.drawable.map_bg_w08,
+        8 to R.drawable.map_bg_w09,
+        9 to R.drawable.map_bg_w10,
+        10 to R.drawable.map_bg_w11,
+        11 to R.drawable.map_bg_w12,
+        12 to R.drawable.map_bg_w13,
+        13 to R.drawable.map_bg_w14,
+        14 to R.drawable.map_bg_w15,
+        15 to R.drawable.map_bg_w16,
+        16 to R.drawable.map_bg_w17,
+        17 to R.drawable.map_bg_w18,
+        18 to R.drawable.map_bg_w19,
+        19 to R.drawable.map_bg_w20,
     )
 
 private val worldBannerArt =
@@ -118,6 +134,23 @@ private val worldBannerArt =
         0 to R.drawable.map_banner_w01,
         1 to R.drawable.map_banner_w02,
         2 to R.drawable.map_banner_w03,
+        3 to R.drawable.map_banner_w04,
+        4 to R.drawable.map_banner_w05,
+        5 to R.drawable.map_banner_w06,
+        6 to R.drawable.map_banner_w07,
+        7 to R.drawable.map_banner_w08,
+        8 to R.drawable.map_banner_w09,
+        9 to R.drawable.map_banner_w10,
+        10 to R.drawable.map_banner_w11,
+        11 to R.drawable.map_banner_w12,
+        12 to R.drawable.map_banner_w13,
+        13 to R.drawable.map_banner_w14,
+        14 to R.drawable.map_banner_w15,
+        15 to R.drawable.map_banner_w16,
+        16 to R.drawable.map_banner_w17,
+        17 to R.drawable.map_banner_w18,
+        18 to R.drawable.map_banner_w19,
+        19 to R.drawable.map_banner_w20,
     )
 
 /**
