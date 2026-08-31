@@ -302,6 +302,18 @@
     <string name="toast_level_unlocked">Level %1$02d unlocked</string>
     <string name="toast_no_tokens">No tokens left</string>
 
+    <!-- Level select: deluxe journey map -->
+    <string name="journey_up_next">UP NEXT</string>
+    <string name="journey_continue">CONTINUE</string>
+    <string name="journey_world_position">WORLD %1$02d · %2$s</string>
+    <string name="journey_level_number">LEVEL %1$02d</string>
+    <string name="journey_campaign_complete">CAMPAIGN COMPLETE</string>
+    <string name="world_stars_chip">%1$d/%2$d</string>
+    <string name="world_locked_hint">Finish the previous world to open this region</string>
+    <string name="world_complete_badge">COMPLETE</string>
+    <string name="world_active_badge">YOU ARE HERE</string>
+    <string name="node_play_hint">PLAY</string>
+
     <!-- Level select: challenge dialog -->
     <string name="challenge_dialog_title">CHALLENGE %1$02d</string>
     <string name="challenge_dialog_body">Solve %1$02d under a restriction — earn the bragging rights.</string>

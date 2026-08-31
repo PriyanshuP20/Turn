@@ -23,6 +23,11 @@ object MapTheme {
     val pathCompleted = Color(0xFFC99E43)
     val pathGlow = Color(0xFF4A5588)
 
+    // Deluxe map: conquered path glows gold, future path stays muted.
+    val pathProgress = Color(0xFFE8B03C)
+    val pathProgressGlow = Color(0xFFC99E43)
+    val pathFuture = Color(0xFF2C3357)
+
     // ── Node states ────────────────────────────────────────────────
     val nodeLocked = Color(0xFF39415E)
     val nodeLockedRing = Color(0xFF2A3050)
@@ -34,6 +39,18 @@ object MapTheme {
     val nodeCompletedDeep = Color(0xFF2BB888)
     val nodePerfect = Color(0xFFFFD166)
     val nodePerfectDeep = Color(0xFFE8B03C)
+
+    // ── Deluxe map chrome ──────────────────────────────────────────
+    // Hero journey card + world banners + play pill.
+    val heroCardBg = Color(0xFF1B2140)
+    val heroCtaTop = Color(0xFFFFD978)
+    val heroCtaBottom = Color(0xFFE8A93C)
+    val heroCtaText = Color(0xFF1A1E38)
+    val playPillBg = Color(0xFF48E0A4)
+    val playPillText = Color(0xFF0A2A1C)
+    val worldBadgeLocked = Color(0xFF3A4268)
+    val ribbonGold = Color(0xFFFFD166)
+    val sparkleGold = Color(0xFFFFE9B0)
 
     // ── Stars ───────────────────────────────────────────────────────
     val starFilled = Color(0xFFFFD166)
@@ -47,16 +64,16 @@ object MapTheme {
     // ── Dimensions ──────────────────────────────────────────────────
     val nodeRadius: Dp = 26.dp
     val nodeRingWidth: Dp = 2.5.dp
-    val nodeSpacing: Dp = 112.dp
+    val nodeSpacing: Dp = 118.dp
     val pathAmplitude: Dp = 58.dp
     val chapterHeaderHeight: Dp = 96.dp
     val topPadding: Dp = 24.dp
     val bottomPadding: Dp = 80.dp
-    val pathStrokeWidth: Dp = 3.dp
-    val pathGlowWidth: Dp = 8.dp
+    val pathStrokeWidth: Dp = 5.dp
+    val pathGlowWidth: Dp = 14.dp
     val starSize: Dp = 13.dp
     val starSpacing: Dp = 18.dp
-    val touchTargetSize: Dp = 56.dp
+    val touchTargetSize: Dp = 60.dp
 
     // ── Typography ──────────────────────────────────────────────────
     val worldTitleSize: TextUnit = 22.sp

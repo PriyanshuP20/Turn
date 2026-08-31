@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -91,21 +92,30 @@ import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Premium world map (doc: "premium atmospheric puzzle-game world map").
+ * Deluxe world map — the campaign rendered as a living journey.
  *
- * Architecture (doc §38 "Data-Driven UI"):
+ * Structure (top → bottom):
+ *  1. [MapTopBar] — back, title, global star tally.
+ *  2. [JourneyHeroCard] — "you are here" position, campaign progress and a
+ *     gold CONTINUE button that launches the current level directly.
+ *  3. One [WorldBanner] + [WorldMapSection] per world: a themed region with
+ *     a progress-aware winding path, milestone sparkles on conquered
+ *     stretches, stateful level nodes (locked / available / current /
+ *     completed / perfect) and Milo bobbing beside the next challenge.
+ *
+ * Architecture (doc §38 "Data-Driven UI") is unchanged:
  *  - [LevelSelectViewModel] owns all state; the screen renders one
  *    immutable [MapUiState] snapshot and never touches repositories.
  *  - A [LazyColumn] with one section per world means only visible worlds
  *    are composed and drawn — 60+ levels scroll without hitching.
- *  - Each level is a real composable button (press feedback, haptics,
- *    accessibility) laid over a static path [Canvas].
- *  - Ambient motion (node pulse, Milo sway) lives only in the section
- *    holding the current level; every other section is perfectly still.
+ *  - Ambient motion (node pulse, Milo bob) lives only in the section
+ *    holding the current level, is gated by reduced-motion and app-lifecycle,
+ *    and is read during the draw phase so it never triggers recomposition.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -151,7 +161,7 @@ fun LevelSelectScreen(
         if (!state.isLoading && !autoScrolled.value) {
             autoScrolled.value = true
             if (state.currentWorldIndex > 0) {
-                // Item 0 = summary; each world contributes header + map.
+                // Item 0 = hero card; each world contributes header + map.
                 listState.animateScrollToItem(1 + state.currentWorldIndex * 2)
             }
         }
@@ -188,6 +198,15 @@ fun LevelSelectScreen(
         }
     }
 
+    // The level the CONTINUE button launches — the current node, or the
+    // final level once the campaign is complete.
+    val continueNode =
+        remember(state.sections, state.currentNodeId) {
+            state.sections
+                .flatMap { it.nodes }
+                .firstOrNull { it.level.id == state.currentNodeId }
+        }
+
     TurnBackground {
         Scaffold(containerColor = Color.Transparent) { padding ->
             Column(
@@ -198,6 +217,7 @@ fun LevelSelectScreen(
             ) {
                 MapTopBar(
                     totalStars = state.totalStars,
+                    maxStars = state.maxStars,
                     onBack = {
                         soundManager.back()
                         onBackClick()
@@ -217,9 +237,11 @@ fun LevelSelectScreen(
                             .weight(1f)
                             .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                 ) {
-                    item(key = "summary") {
-                        SummaryCard(
+                    item(key = "hero") {
+                        JourneyHeroCard(
                             state = state,
+                            continueNode = continueNode,
+                            onContinue = { node -> playLevel(node) },
                             modifier =
                                 Modifier
                                     .padding(horizontal = 20.dp, vertical = 8.dp)
@@ -232,8 +254,9 @@ fun LevelSelectScreen(
 
                     state.sections.forEachIndexed { index, section ->
                         stickyHeader(key = "header_$index") {
-                            WorldHeader(
+                            WorldBanner(
                                 section = section,
+                                state = state,
                                 isCurrentWorld = index == state.currentWorldIndex,
                                 modifier =
                                     Modifier
@@ -255,6 +278,7 @@ fun LevelSelectScreen(
                                 section = section,
                                 state = state,
                                 reducedMotion = reducedMotion,
+                                entryProgress = { entry.value },
                                 onNodeTap = ::onNodeTap,
                                 onNodeLongPress = { node ->
                                     if (state.nodeState(node.level.id).isUnlocked) {
@@ -317,6 +341,7 @@ fun LevelSelectScreen(
 @Composable
 private fun MapTopBar(
     totalStars: Int,
+    maxStars: Int,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -332,7 +357,7 @@ private fun MapTopBar(
         Surface(
             shape = CircleShape,
             color = NightElevated.copy(alpha = 0.72f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft),
+            border = BorderStroke(1.dp, OutlineSoft),
             modifier =
                 Modifier
                     .size(42.dp)
@@ -390,15 +415,11 @@ private fun MapTopBar(
             )
         }
 
-        // Star chip.
+        // Star tally chip — filled stars shine, the cap keeps ambition visible.
         Surface(
             shape = RoundedCornerShape(50),
             color = NightElevated.copy(alpha = 0.72f),
-            border =
-                androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MapTheme.starFilled.copy(alpha = 0.35f),
-                ),
+            border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.35f)),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -417,177 +438,327 @@ private fun MapTopBar(
                     letterSpacing = 0.5.sp,
                     color = MapTheme.textPrimary,
                 )
+                Text(
+                    text = stringResource(R.string.stars_of_max, maxStars),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MapTheme.textMuted,
+                    modifier = Modifier.padding(start = 3.dp),
+                )
             }
         }
     }
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// SUMMARY CARD
+// JOURNEY HERO CARD — position, progress, CONTINUE
 // ═══════════════════════════════════════════════════════════════════
 
 @Composable
-private fun SummaryCard(
+private fun JourneyHeroCard(
     state: MapUiState,
+    continueNode: MapNode?,
+    onContinue: (MapNode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val campaignComplete =
+        state.totalLevels > 0 && state.completedLevels >= state.totalLevels
+    val currentSection =
+        continueNode?.let { node -> state.sections.firstOrNull { s -> s.nodes.any { it.level.id == node.level.id } } }
+    val interaction = rememberPressInteraction()
+
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = NightElevated.copy(alpha = 0.72f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft),
+        shape = RoundedCornerShape(22.dp),
+        color = MapTheme.heroCardBg.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, OutlineSoft),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                // Up-next label — or the victory line once everything is done.
                 Text(
-                    text = stringResource(R.string.campaign_label),
+                    text =
+                        if (campaignComplete) {
+                            stringResource(R.string.journey_campaign_complete)
+                        } else {
+                            stringResource(R.string.journey_up_next)
+                        },
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.5.sp,
-                    color = MapTheme.textMuted,
+                    color =
+                        if (campaignComplete) {
+                            MapTheme.ribbonGold
+                        } else {
+                            MapTheme.textMuted
+                        },
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = stringResource(R.string.campaign_progress_levels, state.completedLevels, state.totalLevels),
-                    fontSize = 16.sp,
+                    text =
+                        currentSection?.let { section ->
+                            stringResource(
+                                R.string.journey_world_position,
+                                section.theme.number,
+                                section.theme.name,
+                            )
+                        } ?: stringResource(R.string.campaign_label),
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
+                    letterSpacing = 1.2.sp,
                     color = MapTheme.textPrimary,
+                    maxLines = 1,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                // Progress bar.
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .height(6.dp)
-                            .background(MapTheme.nodeLocked, RoundedCornerShape(50)),
-                ) {
+                Text(
+                    text = continueNode?.let { stringResource(R.string.journey_level_number, it.levelNumber) } ?: "",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.sp,
+                    color = MapTheme.textMuted,
+                )
+                Spacer(modifier = Modifier.height(9.dp))
+
+                // Campaign progress bar with percentage.
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier =
                             Modifier
-                                .fillMaxWidth(state.campaignProgress.coerceIn(0.02f, 1f))
+                                .weight(1f)
                                 .height(6.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(MapTheme.nodeAvailable, MapTheme.nodeCompleted),
+                                .background(MapTheme.nodeLocked, RoundedCornerShape(50)),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(state.campaignProgress.coerceIn(0.02f, 1f))
+                                    .height(6.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(MapTheme.nodeAvailable, MapTheme.nodeCompleted),
+                                        ),
+                                        RoundedCornerShape(50),
                                     ),
-                                    RoundedCornerShape(50),
-                                ),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${(state.campaignProgress * 100).toInt()}%",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MapTheme.textMuted,
                     )
                 }
+                Spacer(modifier = Modifier.height(7.dp))
+                Text(
+                    text = stringResource(R.string.campaign_progress_levels, state.completedLevels, state.totalLevels),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.sp,
+                    color = MapTheme.textMuted,
+                )
             }
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = stringResource(R.string.star_filled) + " ${state.totalStars}",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MapTheme.starFilled,
-                )
-                Text(
-                    text = stringResource(R.string.stars_of_max, state.maxStars),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MapTheme.textMuted,
-                )
+            // CONTINUE — the one prominent action on the screen.
+            if (continueNode != null) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                    modifier =
+                        Modifier
+                            .pressScale(interaction, pressedScale = 0.93f),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(MapTheme.heroCtaTop, MapTheme.heroCtaBottom),
+                                    ),
+                                    RoundedCornerShape(50),
+                                ).combinedClickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                    onClick = { onContinue(continueNode) },
+                                ).padding(horizontal = 20.dp, vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.journey_continue),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp,
+                            color = MapTheme.heroCtaText,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// WORLD HEADER (sticky)
+// WORLD BANNER (sticky) — badge, name, star chip, state
 // ═══════════════════════════════════════════════════════════════════
 
+private enum class WorldBannerState { LOCKED, ACTIVE, COMPLETE }
+
 @Composable
-private fun WorldHeader(
+private fun WorldBanner(
     section: WorldSection,
+    state: MapUiState,
     isCurrentWorld: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // A world is locked while its first gate level is still locked.
+    val bannerState =
+        when {
+            section.isComplete -> WorldBannerState.COMPLETE
+            state.nodeState(section.nodes.first().level.id).isUnlocked -> WorldBannerState.ACTIVE
+            else -> WorldBannerState.LOCKED
+        }
+    val accent =
+        when (bannerState) {
+            WorldBannerState.COMPLETE -> MapTheme.ribbonGold
+            WorldBannerState.ACTIVE -> section.theme.accent
+            WorldBannerState.LOCKED -> MapTheme.worldBadgeLocked
+        }
+    val maxWorldStars = section.levelCount * 3
+
     Column(
-        modifier = modifier,
+        modifier = modifier.alpha(if (bannerState == WorldBannerState.LOCKED) 0.72f else 1f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = section.theme.accent.copy(alpha = if (section.isComplete) 0.22f else 0.12f),
-            border =
-                androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    if (section.isComplete) {
-                        MapTheme.nodeCompleted.copy(alpha = 0.6f)
-                    } else {
-                        section.theme.accent.copy(alpha = 0.45f)
-                    },
-                ),
+        // ── Badge row: diamond number + status chip + star chip ──────
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text =
-                    if (section.isComplete) {
-                        stringResource(R.string.world_header_complete, section.theme.number)
-                    } else {
-                        stringResource(R.string.world_header, section.theme.number)
-                    },
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.5.sp,
-                color =
-                    if (section.isComplete) {
-                        MapTheme.nodeCompleted
-                    } else {
-                        section.theme.accent.copy(alpha = 0.95f)
-                    },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+            // Diamond world-number badge.
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(26.dp)
+                            .graphicsLayer { rotationZ = 45f }
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.45f)),
+                                ),
+                                RoundedCornerShape(7.dp),
+                            ).border(1.dp, accent.copy(alpha = 0.9f), RoundedCornerShape(7.dp)),
+                )
+                Text(
+                    text = "${section.theme.number}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color =
+                        if (bannerState == WorldBannerState.LOCKED) {
+                            MapTheme.textMuted
+                        } else {
+                            Color(0xFF10142A)
+                        },
+                )
+            }
+
+            // Status chip.
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = accent.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+            ) {
+                Text(
+                    text =
+                        when (bannerState) {
+                            WorldBannerState.COMPLETE -> stringResource(R.string.world_complete_badge)
+                            WorldBannerState.ACTIVE -> stringResource(R.string.world_active_badge)
+                            WorldBannerState.LOCKED ->
+                                stringResource(R.string.world_header, section.theme.number)
+                        },
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = accent.copy(alpha = 0.95f),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+
+            // Per-world star tally (hidden while locked — no spoilers).
+            if (bannerState != WorldBannerState.LOCKED) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = NightElevated.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.3f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.star_filled),
+                            fontSize = 9.sp,
+                            color = MapTheme.starFilled,
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = stringResource(R.string.world_stars_chip, section.totalStars, maxWorldStars),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MapTheme.textPrimary,
+                        )
+                    }
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(7.dp))
+
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = section.theme.name,
             fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 4.sp,
-            color = MapTheme.textPrimary.copy(alpha = if (isCurrentWorld) 1f else 0.8f),
+            color =
+                MapTheme.textPrimary.copy(
+                    alpha = if (isCurrentWorld && bannerState != WorldBannerState.LOCKED) 1f else 0.75f,
+                ),
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = section.theme.subtitle,
+            text =
+                if (bannerState == WorldBannerState.LOCKED) {
+                    stringResource(R.string.world_locked_hint)
+                } else {
+                    section.theme.subtitle
+                },
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.5.sp,
             color = MapTheme.textMuted.copy(alpha = 0.85f),
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(7.dp))
-        // Per-level progress dots.
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Segmented level progress bar — one segment per level.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(section.levelCount) { i ->
                 val done = i < section.completedCount
                 Box(
                     modifier =
                         Modifier
-                            .size(7.dp)
+                            .size(width = 16.dp, height = 4.dp)
                             .background(
                                 color =
                                     if (done) {
-                                        MapTheme.nodeCompleted
+                                        accent
                                     } else {
-                                        MapTheme.textMuted.copy(alpha = 0.25f)
+                                        MapTheme.textMuted.copy(alpha = 0.22f)
                                     },
-                                shape = CircleShape,
-                            ).let {
-                                if (done) {
-                                    it.border(1.dp, MapTheme.nodeCompleted.copy(alpha = 0.4f), CircleShape)
-                                } else {
-                                    it
-                                }
-                            },
+                                shape = RoundedCornerShape(50),
+                            ),
                 )
             }
         }
@@ -595,26 +766,28 @@ private fun WorldHeader(
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// WORLD MAP SECTION — path canvas + node buttons + Milo
+// WORLD MAP SECTION — progress-aware path + node buttons + Milo
 // ═══════════════════════════════════════════════════════════════════
 
 private val MILO_HEADROOM = 64.dp
-private val NODE_TOUCH = 56.dp
-private val NODE_BOX_HEIGHT = 78.dp // touch target + star row below
+private val NODE_TOUCH = 60.dp
+private val NODE_FOOTER = 22.dp // star row / PLAY pill below the circle
 
 @Composable
 private fun WorldMapSection(
     section: WorldSection,
     state: MapUiState,
     reducedMotion: Boolean,
+    entryProgress: () -> Float,
     onNodeTap: (MapNode) -> Unit,
     onNodeLongPress: (MapNode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val nodeSpacing = MapTheme.nodeSpacing
     val amplitude = MapTheme.pathAmplitude
-    val canvasHeight = MILO_HEADROOM + nodeSpacing * section.levelCount + 20.dp
+    val canvasHeight = MILO_HEADROOM + nodeSpacing * section.levelCount + NODE_FOOTER + 16.dp
     val containsCurrent = section.index == state.currentWorldIndex
+    val worldLocked = !state.nodeState(section.nodes.first().level.id).isUnlocked
 
     // Ambient motion exists ONLY where the current level lives. The
     // animated values are passed as State and read during the draw
@@ -645,16 +818,17 @@ private fun WorldMapSection(
         modifier =
             modifier
                 .fillMaxWidth()
+                .alpha(if (worldLocked) 0.5f else 1f)
                 .height(canvasHeight),
     ) {
         val halfWidth = maxWidth / 2
 
-        // ── Static path + zone glow ─────────────────────────────────
+        // ── Progress-aware path + zone glow ─────────────────────────
         Canvas(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .alpha(0.9f),
+                    .alpha(0.95f),
         ) {
             val densityPx = MILO_HEADROOM.toPx()
             val spacingPx = nodeSpacing.toPx()
@@ -682,7 +856,12 @@ private fun WorldMapSection(
                         densityPx + spacingPx / 2f + node.indexInWorld * spacingPx,
                     )
                 }
-            drawWindingPath(points)
+            // A segment counts as conquered when its starting node is done.
+            val segmentDone =
+                section.nodes.dropLast(1).map { node ->
+                    state.nodeState(node.level.id).isCompleted
+                }
+            drawJourneyPath(points, segmentDone)
         }
 
         // ── Nodes ───────────────────────────────────────────────────
@@ -699,6 +878,7 @@ private fun WorldMapSection(
                 nodeState = nodeState,
                 isCurrent = isCurrent,
                 breathPhase = breathState,
+                entryProgress = entryProgress,
                 onUnlockedTap = onNodeTap,
                 onLockedTap = onNodeTap,
                 onLongPress = onNodeLongPress,
@@ -706,7 +886,7 @@ private fun WorldMapSection(
             )
         }
 
-        // ── Milo stands at the current level ────────────────────────
+        // ── Milo bobs beside the current level ──────────────────────
         if (containsCurrent) {
             val currentNode =
                 section.nodes.firstOrNull {
@@ -716,14 +896,14 @@ private fun WorldMapSection(
                 val miloX = halfWidth + amplitude * currentNode.xRatio - 26.dp
                 val miloY =
                     MILO_HEADROOM + nodeSpacing * currentNode.indexInWorld +
-                        nodeSpacing / 2 - NODE_TOUCH / 2 - 40.dp
+                        nodeSpacing / 2 - NODE_TOUCH / 2 - 44.dp
                 MapMilo(
                     swayPhase = swayState,
                     breathPhase = breathState,
                     modifier =
                         Modifier
                             .offset(x = miloX, y = miloY)
-                            .size(width = 52.dp, height = 46.dp),
+                            .size(width = 52.dp, height = 50.dp),
                 )
             }
         }
@@ -742,6 +922,7 @@ private fun MapNodeButton(
     nodeState: MapNodeState,
     isCurrent: Boolean,
     breathPhase: State<Float>?,
+    entryProgress: () -> Float,
     onUnlockedTap: (MapNode) -> Unit,
     onLockedTap: (MapNode) -> Unit,
     onLongPress: (MapNode) -> Unit,
@@ -783,6 +964,13 @@ private fun MapNodeButton(
                 .width(NODE_TOUCH)
                 .graphicsLayer {
                     translationX = shakeX.value
+                    // Staggered entry: each node pops in slightly after the
+                    // one above it. Reads the shared entry animation in the
+                    // draw phase — no per-node animators.
+                    val delay = node.indexInWorld * 0.07f
+                    val t = ((entryProgress() - delay) / 0.55f).coerceIn(0f, 1f)
+                    val eased = FastOutSlowInEasing.transform(t)
+                    alpha = eased
                     // Deferred read: ambient pulse never recomposes the node.
                     val pulse =
                         if (isCurrent && breath != null) {
@@ -790,8 +978,9 @@ private fun MapNodeButton(
                         } else {
                             1f
                         }
-                    scaleX = pulse
-                    scaleY = pulse
+                    val pop = 0.7f + 0.3f * eased
+                    scaleX = pulse * pop
+                    scaleY = pulse * pop
                 },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -819,6 +1008,7 @@ private fun MapNodeButton(
                 drawMapNode(
                     radius = size.minDimension / 2f - 2.dp.toPx(),
                     state = visualState,
+                    breath = breath?.value ?: 0f,
                 )
             }
             Text(
@@ -835,26 +1025,103 @@ private fun MapNodeButton(
             )
         }
 
-        // Stars under completed nodes.
-        if (nodeState.isCompleted) {
-            Canvas(
-                modifier =
-                    Modifier
-                        .size(width = 52.dp, height = 14.dp)
-                        .padding(top = 1.dp),
-            ) {
-                drawStarsRow(nodeState.stars, starRadius = size.height * 0.46f)
+        // Footer: PLAY pill under the current node, stars under solved ones.
+        when {
+            isCurrent -> {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MapTheme.playPillBg,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                    modifier = Modifier.padding(top = 3.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.node_play_hint),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp,
+                        color = MapTheme.playPillText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            nodeState.isCompleted -> {
+                Canvas(
+                    modifier =
+                        Modifier
+                            .size(width = 52.dp, height = 15.dp)
+                            .padding(top = 1.dp),
+                ) {
+                    drawStarsRow(nodeState.stars, starRadius = size.height * 0.46f)
+                }
             }
         }
     }
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// DRAWING — path, node, stars
+// DRAWING — journey path, node, stars, crown
 // ═══════════════════════════════════════════════════════════════════
 
-private fun DrawScope.drawWindingPath(points: List<Offset>) {
+/**
+ * The winding journey path. Conquered stretches glow gold; the road ahead
+ * is a quiet dashed line. Milestone sparkles mark the middle of every
+ * conquered stretch.
+ */
+private fun DrawScope.drawJourneyPath(
+    points: List<Offset>,
+    segmentDone: List<Boolean>,
+) {
     if (points.size < 2) return
+
+    // Soft under-glow along the whole route.
+    drawPath(
+        path = buildWindingPath(points),
+        MapTheme.pathGlow.copy(alpha = 0.12f),
+        style = Stroke(width = MapTheme.pathGlowWidth.toPx(), cap = StrokeCap.Round),
+    )
+
+    // Segment-by-segment: history is gold, the future is dashed slate.
+    for (i in 0 until points.size - 1) {
+        val segPath =
+            buildWindingPath(listOf(points[i], points[i + 1]))
+        if (segmentDone.getOrElse(i) { false }) {
+            drawPath(
+                segPath,
+                brush =
+                    Brush.linearGradient(
+                        listOf(MapTheme.pathProgressGlow, MapTheme.pathProgress),
+                        start = points[i],
+                        end = points[i + 1],
+                    ),
+                style = Stroke(width = MapTheme.pathStrokeWidth.toPx(), cap = StrokeCap.Round),
+            )
+            // Milestone sparkle at the segment midpoint.
+            val mid =
+                Offset(
+                    (points[i].x + points[i + 1].x) / 2f,
+                    (points[i].y + points[i + 1].y) / 2f,
+                )
+            drawSparkle(mid, size = 5.dp.toPx(), color = MapTheme.sparkleGold)
+        } else {
+            drawPath(
+                segPath,
+                MapTheme.pathFuture,
+                style =
+                    Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect =
+                            PathEffect.dashPathEffect(
+                                floatArrayOf(7.dp.toPx(), 7.dp.toPx()),
+                                0f,
+                            ),
+                    ),
+            )
+        }
+    }
+}
+
+private fun buildWindingPath(points: List<Offset>): Path {
     val path = Path()
     points.forEachIndexed { i, p ->
         if (i == 0) {
@@ -865,13 +1132,13 @@ private fun DrawScope.drawWindingPath(points: List<Offset>) {
             path.cubicTo(prev.x, midY, p.x, midY, p.x, p.y)
         }
     }
-    drawPath(path, MapTheme.pathGlow.copy(alpha = 0.15f), style = Stroke(width = 8.dp.toPx()))
-    drawPath(path, MapTheme.pathBase, style = Stroke(width = 3.dp.toPx()))
+    return path
 }
 
 private fun DrawScope.drawMapNode(
     radius: Float,
     state: NodeVisualState,
+    breath: Float,
 ) {
     val (mainColor, deepColor) =
         when (state) {
@@ -884,9 +1151,18 @@ private fun DrawScope.drawMapNode(
     val alpha = if (state == NodeVisualState.LOCKED) 0.55f else 1f
     val c = center
 
+    // Current node: two expanding halo rings driven by the ambient breath.
     if (state == NodeVisualState.CURRENT) {
-        drawCircle(mainColor.copy(alpha = 0.10f), radius * 1.45f, c)
+        val phase = (breath % 1f)
+        drawCircle(
+            MapTheme.nodeCurrent.copy(alpha = 0.22f * (1f - phase)),
+            radius * (1.15f + 0.45f * phase),
+            c,
+            style = Stroke(width = 2.dp.toPx()),
+        )
+        drawCircle(MapTheme.nodeCurrent.copy(alpha = 0.10f), radius * 1.45f, c)
     }
+
     // Contact shadow.
     drawCircle(Color.Black.copy(alpha = 0.3f), radius * 1.01f, c + Offset(radius * 0.04f, radius * 0.07f))
     // Base + gradient face.
@@ -907,6 +1183,21 @@ private fun DrawScope.drawMapNode(
         radius * 0.22f,
         c - Offset(radius * 0.32f, radius * 0.32f),
     )
+
+    // Perfect nodes wear a gold ring and a tiny crown.
+    if (state == NodeVisualState.PERFECT) {
+        drawCircle(
+            MapTheme.ribbonGold.copy(alpha = 0.9f),
+            radius + 2.dp.toPx(),
+            c,
+            style = Stroke(width = 2.dp.toPx()),
+        )
+        drawCrown(
+            center = Offset(c.x, c.y - radius - 5.dp.toPx()),
+            width = radius * 0.7f,
+            color = MapTheme.ribbonGold,
+        )
+    }
 
     when (state) {
         NodeVisualState.LOCKED -> {
@@ -946,6 +1237,45 @@ private fun DrawScope.drawMapNode(
         }
         else -> Unit
     }
+}
+
+/** Tiny three-spike crown — the mark of a 3-star level. */
+private fun DrawScope.drawCrown(
+    center: Offset,
+    width: Float,
+    color: Color,
+) {
+    val h = width * 0.62f
+    val path =
+        Path().apply {
+            moveTo(center.x - width / 2f, center.y + h / 2f)
+            lineTo(center.x - width / 2f, center.y - h / 4f)
+            lineTo(center.x - width / 4f, center.y + h * 0.05f)
+            lineTo(center.x, center.y - h / 2f)
+            lineTo(center.x + width / 4f, center.y + h * 0.05f)
+            lineTo(center.x + width / 2f, center.y - h / 4f)
+            lineTo(center.x + width / 2f, center.y + h / 2f)
+            close()
+        }
+    drawPath(path, color)
+}
+
+/** Small four-point sparkle used as a path milestone. */
+private fun DrawScope.drawSparkle(
+    center: Offset,
+    size: Float,
+    color: Color,
+) {
+    val path =
+        Path().apply {
+            moveTo(center.x, center.y - size)
+            quadraticBezierTo(center.x + size * 0.18f, center.y - size * 0.18f, center.x + size, center.y)
+            quadraticBezierTo(center.x + size * 0.18f, center.y + size * 0.18f, center.x, center.y + size)
+            quadraticBezierTo(center.x - size * 0.18f, center.y + size * 0.18f, center.x - size, center.y)
+            quadraticBezierTo(center.x - size * 0.18f, center.y - size * 0.18f, center.x, center.y - size)
+            close()
+        }
+    drawPath(path, color.copy(alpha = 0.85f))
 }
 
 private fun DrawScope.drawStarsRow(
@@ -1013,9 +1343,23 @@ private fun MapMilo(
         val breathValue = breathPhase?.value ?: 0f
         val radius = size.minDimension * 0.42f
         val cx = size.width / 2f
-        val cy = size.height * 0.62f
+        // Milo bobs gently above the current node.
+        val bob = abs(sin(swayValue * PI.toFloat() * 2)) * radius * 0.14f
+        val cy = size.height * 0.58f - bob
         val breath = 1f + 0.02f * sin(breathValue * PI.toFloat() * 2)
         val sway = sin(swayValue * PI.toFloat() * 2).toFloat() * 0.15f
+
+        // Pointer: a small triangle nudging the player toward the node.
+        val pointerBase = Offset(cx, size.height * 0.86f)
+        drawPath(
+            Path().apply {
+                moveTo(pointerBase.x - radius * 0.22f, pointerBase.y - radius * 0.28f)
+                lineTo(pointerBase.x + radius * 0.22f, pointerBase.y - radius * 0.28f)
+                lineTo(pointerBase.x, pointerBase.y + radius * 0.1f)
+                close()
+            },
+            miloBody.copy(alpha = 0.85f),
+        )
 
         // Contact shadow.
         drawOval(
@@ -1099,7 +1443,7 @@ private fun ChallengeDialog(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = NightElevated,
-            border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft),
+            border = BorderStroke(1.dp, OutlineSoft),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -1128,11 +1472,7 @@ private fun ChallengeDialog(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = Color.White.copy(alpha = 0.035f),
-                            border =
-                                androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    OutlineSoft.copy(alpha = 0.7f),
-                                ),
+                            border = BorderStroke(1.dp, OutlineSoft.copy(alpha = 0.7f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -1194,7 +1534,7 @@ private fun SkipTokenDialog(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = NightElevated,
-            border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft),
+            border = BorderStroke(1.dp, OutlineSoft),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -1219,11 +1559,7 @@ private fun SkipTokenDialog(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MapTheme.starFilled.copy(alpha = 0.1f),
-                    border =
-                        androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MapTheme.starFilled.copy(alpha = 0.35f),
-                        ),
+                    border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.35f)),
                 ) {
                     Text(
                         text = pluralStringResource(R.plurals.skip_tokens_available, tokensLeft, tokensLeft),
