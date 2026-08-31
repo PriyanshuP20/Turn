@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -407,9 +409,23 @@ fun SettingsScreen(
                     // ── LANGUAGE ────────────────────────────────────
                     SettingsSection(title = stringResource(R.string.settings_section_language)) {
                         var showLanguageDialog by remember { mutableStateOf(false) }
-                        val localeManager = remember { context.getSystemService(LocaleManager::class.java) }
-                        val currentLocales = localeManager.applicationLocales
-                        val currentLanguageTag = currentLocales.toLanguageTags()
+                        // Per-app language switching:
+                        // API 33+ (Android 13): use the framework LocaleManager
+                        //   directly — it triggers a config change and activity
+                        //   recreation natively.
+                        // API < 33: use AppCompatDelegate.setApplicationLocales
+                        //   which provides a backward-compatible fallback via
+                        //   AppCompat's configuration override.
+                        // This split avoids NoClassDefFoundError for
+                        // android.app.LocaleManager on devices below Android 13.
+                        val currentLanguageTag = remember {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                context.getSystemService(LocaleManager::class.java)
+                                    .applicationLocales.toLanguageTags()
+                            } else {
+                                AppCompatDelegate.getApplicationLocales().toLanguageTags()
+                            }
+                        }
                         val currentLanguageName =
                             when {
                                 currentLanguageTag.isEmpty() -> stringResource(R.string.language_system_default)
@@ -434,10 +450,19 @@ fun SettingsScreen(
                                 onPick = { tag ->
                                     showLanguageDialog = false
                                     soundManager.toggle()
-                                    if (tag.isEmpty()) {
-                                        localeManager.applicationLocales = LocaleList.getEmptyLocaleList()
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val localeManager = context.getSystemService(LocaleManager::class.java)
+                                        if (tag.isEmpty()) {
+                                            localeManager.applicationLocales = LocaleList.getEmptyLocaleList()
+                                        } else {
+                                            localeManager.applicationLocales = LocaleList.forLanguageTags(tag)
+                                        }
                                     } else {
-                                        localeManager.applicationLocales = LocaleList.forLanguageTags(tag)
+                                        if (tag.isEmpty()) {
+                                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                                        } else {
+                                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                                        }
                                     }
                                 },
                                 onDismiss = { showLanguageDialog = false },

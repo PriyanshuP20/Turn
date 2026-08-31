@@ -112,6 +112,11 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
 
+    // AppCompat — required for AppCompatDelegate.setApplicationLocales()
+    // which provides backward-compatible per-app language switching on
+    // API < 33 (LocaleManager only exists on API 33+).
+    implementation("androidx.appcompat:appcompat:1.7.0")
+
     // Activity & Lifecycle (task 4.9: updated)
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
