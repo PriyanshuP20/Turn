@@ -42,7 +42,7 @@ object MapTheme {
 
     // ── Deluxe map chrome ──────────────────────────────────────────
     // Hero journey card + world banners + play pill.
-    val heroCardBg = Color(0xFF1B2140)
+    val heroCardBg = Color(0xFF3A2038)
     val heroCtaTop = Color(0xFFFFD978)
     val heroCtaBottom = Color(0xFFE8A93C)
     val heroCtaText = Color(0xFF1A1E38)

@@ -73,6 +73,7 @@ import com.littlebridge.turn.ui.theme.GameGradient
 import com.littlebridge.turn.ui.theme.GameGradients
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
+import com.littlebridge.turn.ui.theme.HomeSunsetTheme
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.IconBadge
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -162,7 +163,7 @@ fun HomeScreen(
         )
     }
 
-    TurnBackground {
+    TurnBackground(palette = HomeSunsetTheme, hills = true) {
         Column(
             modifier =
                 Modifier

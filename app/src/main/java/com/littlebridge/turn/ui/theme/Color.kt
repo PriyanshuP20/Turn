@@ -112,3 +112,51 @@ fun worldThemeColors(name: String): WorldThemeColors =
         "sunset" -> SunsetTheme
         else -> MidnightTheme
     }
+
+// ── Screen color worlds ─────────────────────────────────────────────
+// Each major screen owns its own environment. Blue is not the default
+// anywhere: home lives at sunset, gameplay in a deep forest-teal, the
+// collection in warm orchid, settings on warm cream, and the level map
+// travels through per-world skies.
+
+/** HOME — sunset: wine sky into orange, gold horizon, green hills. */
+val HomeSunsetTheme =
+    WorldThemeColors(
+        top = Color(0xFF3A1A3E),
+        bottom = Color(0xFF8A3A4E),
+        glowA = Color(0xFFFFB84D).copy(alpha = 0.22f),
+        glowB = Color(0xFFFF6A8A).copy(alpha = 0.12f),
+    )
+
+/** GAMEPLAY — deep forest-teal: focused, natural, not blue. */
+val GameForestTheme =
+    WorldThemeColors(
+        top = Color(0xFF143028),
+        bottom = Color(0xFF0C1E18),
+        glowA = CharacterGlow.copy(alpha = 0.10f),
+        glowB = StatsGlow.copy(alpha = 0.08f),
+    )
+
+/** CHARACTERS — warm orchid: purple into pink with a peach glow. */
+val CharactersOrchardTheme =
+    WorldThemeColors(
+        top = Color(0xFF341E44),
+        bottom = Color(0xFF5E2A48),
+        glowA = Color(0xFFFF8BD4).copy(alpha = 0.14f),
+        glowB = Color(0xFFFFC46A).copy(alpha = 0.10f),
+    )
+
+/** SETTINGS — warm cream, the one light screen: playful and airy. */
+val SettingsCreamTheme =
+    WorldThemeColors(
+        top = Color(0xFFFFF3DF),
+        bottom = Color(0xFFFFE0C2),
+        glowA = Color(0xFFFFB84D).copy(alpha = 0.16f),
+        glowB = Color(0xFFFF8BD4).copy(alpha = 0.10f),
+    )
+
+// Ink tokens for light surfaces (settings).
+val Ink = Color(0xFF3A2A24)
+val InkSoft = Color(0xFF7A6656)
+val CardLight = Color(0xFFFFFBF4)
+val OutlineWarm = Color(0xFFEBD9C4)

@@ -97,6 +97,7 @@ import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.GameButton
+import com.littlebridge.turn.ui.theme.GameForestTheme
 import com.littlebridge.turn.ui.theme.GameGradients
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
@@ -604,7 +605,7 @@ fun GameScreen(
         replayMoves = null
     }
 
-    TurnBackground {
+    TurnBackground(palette = GameForestTheme) {
         // Solution Cinema (doc: "Solution Cinema"): the UI vanishes while a
         // recorded/optimal run plays itself.
         val cinema = replayMoves != null

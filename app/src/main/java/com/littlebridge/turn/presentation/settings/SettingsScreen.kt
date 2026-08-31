@@ -89,18 +89,19 @@ import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.data.sync.SyncStatus
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.theme.Coral
+import com.littlebridge.turn.ui.theme.CardLight
 import com.littlebridge.turn.ui.theme.CharacterGlow
 import com.littlebridge.turn.ui.theme.CreateGlow
 import com.littlebridge.turn.ui.theme.DailyGlow
 import com.littlebridge.turn.ui.theme.EndlessGlow
 import com.littlebridge.turn.ui.theme.EndlessTop
 import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.Mist
-import com.littlebridge.turn.ui.theme.NightElevated
-import com.littlebridge.turn.ui.theme.OutlineSoft
+import com.littlebridge.turn.ui.theme.InkSoft
+import com.littlebridge.turn.ui.theme.OutlineWarm
 import com.littlebridge.turn.ui.theme.PlayGlow
-import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.Ink
 import com.littlebridge.turn.ui.theme.StatsGlow
+import com.littlebridge.turn.ui.theme.SettingsCreamTheme
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
@@ -207,7 +208,7 @@ fun SettingsScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    TurnBackground {
+    TurnBackground(palette = SettingsCreamTheme) {
         Scaffold(containerColor = Color.Transparent) { padding ->
             Column(
                 modifier =
@@ -235,12 +236,12 @@ fun SettingsScreen(
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 4.sp,
-                            color = Snow,
+                            color = Ink,
                         )
                         Text(
                             text = stringResource(R.string.settings_subtitle),
                             fontSize = 10.sp,
-                            color = Mist,
+                            color = InkSoft,
                         )
                     }
                 }
@@ -249,7 +250,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     // ── FEEDBACK ────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_feedback), accent = EndlessGlow) {
+                    SettingsSection(title = stringResource(R.string.settings_section_feedback)) {
                         SettingToggleRow(
                             icon = stringResource(R.string.settings_icon_sound),
                             title = stringResource(R.string.settings_title_sound),
@@ -341,7 +342,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── PERSONALIZE ─────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_personalize), accent = PlayGlow) {
+                    SettingsSection(title = stringResource(R.string.settings_section_personalize)) {
                         SettingActionRow(
                             icon = stringResource(R.string.settings_icon_character),
                             title = stringResource(R.string.settings_title_character),
@@ -385,7 +386,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── ACCESSIBILITY ───────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_accessibility), accent = CharacterGlow) {
+                    SettingsSection(title = stringResource(R.string.settings_section_accessibility)) {
                         SettingToggleRow(
                             icon = stringResource(R.string.settings_icon_reduced_motion),
                             title = stringResource(R.string.settings_title_reduced_motion),
@@ -414,7 +415,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── LANGUAGE ────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_language), accent = EndlessTop) {
+                    SettingsSection(title = stringResource(R.string.settings_section_language)) {
                         var showLanguageDialog by remember { mutableStateOf(false) }
                         // Per-app language switching:
                         // API 33+ (Android 13): use the framework LocaleManager
@@ -483,7 +484,7 @@ fun SettingsScreen(
 
                     // ── ACCOUNT ─────────────────────────────────────
                     // Google sign-in + cloud save (BACKEND_TRACKER §7 B.3).
-                    SettingsSection(title = stringResource(R.string.settings_section_account), accent = StatsGlow) {
+                    SettingsSection(title = stringResource(R.string.settings_section_account)) {
                         val authState by app.authRepository.state.collectAsStateWithLifecycle()
                         val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
                         val scope = rememberCoroutineScope()
@@ -594,7 +595,7 @@ fun SettingsScreen(
                         Text(
                             text = syncLine(syncStatus),
                             fontSize = 11.sp,
-                            color = Mist,
+                            color = InkSoft,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         )
                     }
@@ -602,7 +603,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── WORLD ───────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_world_theme), accent = CreateGlow) {
+                    SettingsSection(title = stringResource(R.string.settings_section_world_theme)) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 ThemeChip(
@@ -650,7 +651,7 @@ fun SettingsScreen(
                                         else -> stringResource(R.string.theme_unlocked_all)
                                     },
                                 fontSize = 11.sp,
-                                color = Mist,
+                                color = InkSoft,
                             )
                         }
                     }
@@ -660,7 +661,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── DATA ────────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_data), accent = DailyGlow) {
+                    SettingsSection(title = stringResource(R.string.settings_section_data)) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -678,12 +679,12 @@ fun SettingsScreen(
                                         ),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Snow,
+                                    color = Ink,
                                 )
                                 Text(
                                     text = stringResource(R.string.settings_data_turns, state.totalTurns),
                                     fontSize = 11.sp,
-                                    color = Mist,
+                                    color = InkSoft,
                                 )
                             }
                         }
@@ -700,7 +701,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // ── ABOUT ───────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_about), accent = Mist) {
+                    SettingsSection(title = stringResource(R.string.settings_section_about)) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -712,12 +713,12 @@ fun SettingsScreen(
                                     text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Snow,
+                                    color = Ink,
                                 )
                                 Text(
                                     text = stringResource(R.string.about_tagline),
                                     fontSize = 11.sp,
-                                    color = Mist,
+                                    color = InkSoft,
                                 )
                             }
                         }
@@ -789,8 +790,8 @@ private fun SettingsBackButton(onBack: () -> Unit) {
     val backCd = stringResource(R.string.cd_back)
     Surface(
         shape = CircleShape,
-        color = NightElevated.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, OutlineSoft),
+        color = CardLight.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, OutlineWarm),
         modifier =
             Modifier
                 .size(48.dp)
@@ -822,7 +823,7 @@ private fun SettingsBackButton(onBack: () -> Unit) {
                             lineTo(w * 0.26f, h * 0.5f)
                             lineTo(w * 0.62f, h * 0.86f)
                         },
-                    color = Snow,
+                    color = Ink,
                     style =
                         Stroke(
                             width = w * 0.14f,
@@ -844,8 +845,8 @@ private fun SettingsAdBanner(adsManager: com.littlebridge.turn.data.ads.core.Ads
     if (!adsManager.canShow(AdPlacement.SETTINGS_BOTTOM)) return
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = NightElevated.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, OutlineSoft),
+        color = CardLight.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, OutlineWarm),
         modifier = Modifier.fillMaxWidth(),
     ) {
         AdsBanner(placement = AdPlacement.SETTINGS_BOTTOM)
@@ -869,7 +870,7 @@ private fun SettingsSection(
         )
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = NightElevated.copy(alpha = 0.72f),
+            color = CardLight.copy(alpha = 0.72f),
             border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -888,7 +889,7 @@ private fun SettingDivider() {
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp)
                 .height(1.dp)
-                .background(OutlineSoft.copy(alpha = 0.55f)),
+                .background(OutlineWarm.copy(alpha = 0.55f)),
     )
 }
 
@@ -935,12 +936,12 @@ private fun SettingToggleRow(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Snow,
+                color = Ink,
             )
             Text(
                 text = description,
                 fontSize = 11.sp,
-                color = Mist,
+                color = InkSoft,
                 lineHeight = 14.sp,
             )
         }
@@ -950,11 +951,11 @@ private fun SettingToggleRow(
             onCheckedChange = onCheckedChange,
             colors =
                 SwitchDefaults.colors(
-                    checkedThumbColor = NightElevated,
+                    checkedThumbColor = CardLight,
                     checkedTrackColor = Mint,
-                    uncheckedThumbColor = Mist,
-                    uncheckedTrackColor = NightElevated,
-                    uncheckedBorderColor = Mist.copy(alpha = 0.4f),
+                    uncheckedThumbColor = InkSoft,
+                    uncheckedTrackColor = CardLight,
+                    uncheckedBorderColor = InkSoft.copy(alpha = 0.4f),
                 ),
         )
     }
@@ -990,12 +991,12 @@ private fun SettingActionRow(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (destructive) Coral else Snow,
+                color = if (destructive) Coral else Ink,
             )
             Text(
                 text = description,
                 fontSize = 11.sp,
-                color = Mist,
+                color = InkSoft,
                 lineHeight = 14.sp,
             )
         }
@@ -1030,7 +1031,7 @@ private fun ThemeChip(
         border =
             BorderStroke(
                 1.dp,
-                if (selected) Violet.copy(alpha = 0.8f) else OutlineSoft,
+                if (selected) Violet.copy(alpha = 0.8f) else OutlineWarm,
             ),
         modifier = modifier.pressScale(interaction, pressedScale = 0.96f),
     ) {
@@ -1053,7 +1054,7 @@ private fun ThemeChip(
                         .background(Brush.verticalGradient(gradient), RoundedCornerShape(8.dp))
                         .border(
                             1.dp,
-                            Snow.copy(alpha = if (selected) 0.35f else 0.12f),
+                            Ink.copy(alpha = if (selected) 0.35f else 0.12f),
                             RoundedCornerShape(8.dp),
                         ),
                 contentAlignment = Alignment.Center,
@@ -1078,9 +1079,9 @@ private fun ThemeChip(
                 letterSpacing = 1.2.sp,
                 color =
                     when {
-                        locked -> Mist.copy(alpha = 0.5f)
-                        selected -> Snow
-                        else -> Mist
+                        locked -> InkSoft.copy(alpha = 0.5f)
+                        selected -> Ink
+                        else -> InkSoft
                     },
             )
         }
@@ -1107,8 +1108,8 @@ private fun LanguagePickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = NightElevated,
-            border = BorderStroke(1.dp, OutlineSoft),
+            color = CardLight,
+            border = BorderStroke(1.dp, OutlineWarm),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
@@ -1116,7 +1117,7 @@ private fun LanguagePickerDialog(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 3.sp,
-                    color = Snow,
+                    color = Ink,
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
                 options.forEach { (tag, label) ->
@@ -1138,14 +1139,14 @@ private fun LanguagePickerDialog(
                         Text(
                             text = if (selected) "●" else "○",
                             fontSize = 16.sp,
-                            color = if (selected) Mint else Mist,
+                            color = if (selected) Mint else InkSoft,
                             modifier = Modifier.width(28.dp),
                         )
                         Text(
                             text = label,
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) Snow else Mist,
+                            color = if (selected) Ink else InkSoft,
                         )
                     }
                 }
@@ -1168,8 +1169,8 @@ private fun ResetConfirmDialog(
     Dialog(onDismissRequest = onCancel) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = NightElevated,
-            border = BorderStroke(1.dp, OutlineSoft),
+            color = CardLight,
+            border = BorderStroke(1.dp, OutlineWarm),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -1188,7 +1189,7 @@ private fun ResetConfirmDialog(
                 Text(
                     text = stringResource(R.string.reset_dialog_body, completedLevels, levelWord, totalStars),
                     fontSize = 12.sp,
-                    color = Mist,
+                    color = InkSoft,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(18.dp))
@@ -1220,7 +1221,7 @@ private fun ResetConfirmDialog(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp,
-                    color = Mist,
+                    color = InkSoft,
                     modifier =
                         Modifier
                             .combinedClickable(

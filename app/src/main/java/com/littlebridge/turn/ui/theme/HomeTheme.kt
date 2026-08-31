@@ -19,11 +19,11 @@ import androidx.compose.ui.unit.sp
  * with Level Map").
  */
 object HomeTheme {
-    // ── Surfaces ───────────────────────────────────────────────────
-    val cardSurface = Color(0xFF1B2140)
-    val cardSurfaceDeep = Color(0xFF161B35)
-    val cardBorder = Color(0xFF2C3358)
-    val cardHighlight = Color(0xFF232B52)
+    // ── Surfaces (warm wine — cards float on the sunset sky) ───────
+    val cardSurface = Color(0xFF3A2038)
+    val cardSurfaceDeep = Color(0xFF2E1830)
+    val cardBorder = Color(0xFF5E3452)
+    val cardHighlight = Color(0xFF4A2840)
 
     // ── Primary CTA ────────────────────────────────────────────────
     // The "play" identity: violet blooming into pink.

@@ -56,6 +56,7 @@ import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.character.drawCharacterPortrait
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.Coral
+import com.littlebridge.turn.ui.theme.CharactersOrchardTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
@@ -135,7 +136,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    TurnBackground {
+    TurnBackground(palette = CharactersOrchardTheme) {
         Column(
             modifier =
                 Modifier
