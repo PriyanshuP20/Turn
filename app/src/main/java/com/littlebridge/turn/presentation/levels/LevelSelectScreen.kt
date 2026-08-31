@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -176,6 +177,18 @@ fun LevelSelectScreen(
         }
     }
 
+    // Scroll parallax source: each world section's viewport position in
+    // [-1, 1]. Read during the draw phase by the scenery canvas — scrolling
+    // repaints anyway, so this never triggers recomposition.
+    fun sectionParallax(index: Int): Float {
+        val layout = listState.layoutInfo
+        val info = layout.visibleItemsInfo.firstOrNull { it.key == "map_$index" } ?: return 0f
+        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+        if (viewportCenter <= 0) return 0f
+        val itemCenter = info.offset + info.size / 2f
+        return ((itemCenter - viewportCenter) / viewportCenter).coerceIn(-1f, 1f)
+    }
+
     fun playLevel(node: MapNode) {
         soundManager.tap()
         hapticsManager.grab()
@@ -278,7 +291,11 @@ fun LevelSelectScreen(
                                 section = section,
                                 state = state,
                                 reducedMotion = reducedMotion,
-                                entryProgress = { entry.value },
+                                motion =
+                                    MapMotion(
+                                        entryProgress = { entry.value },
+                                        parallax = { sectionParallax(section.index) },
+                                    ),
                                 onNodeTap = ::onNodeTap,
                                 onNodeLongPress = { node ->
                                     if (state.nodeState(node.level.id).isUnlocked) {
@@ -773,12 +790,18 @@ private val MILO_HEADROOM = 64.dp
 private val NODE_TOUCH = 60.dp
 private val NODE_FOOTER = 22.dp // star row / PLAY pill below the circle
 
+/** Draw-phase value providers for the map's scroll/entry motion. */
+private data class MapMotion(
+    val entryProgress: () -> Float,
+    val parallax: () -> Float,
+)
+
 @Composable
 private fun WorldMapSection(
     section: WorldSection,
     state: MapUiState,
     reducedMotion: Boolean,
-    entryProgress: () -> Float,
+    motion: MapMotion,
     onNodeTap: (MapNode) -> Unit,
     onNodeLongPress: (MapNode) -> Unit,
     modifier: Modifier = Modifier,
@@ -814,6 +837,10 @@ private fun WorldMapSection(
             label = "sway",
         )
 
+    // Deterministic per-world diorama, built once per size.
+    val density = LocalDensity.current
+    val sceneryHeightPx = with(density) { canvasHeight.toPx() }
+
     BoxWithConstraints(
         modifier =
             modifier
@@ -822,8 +849,13 @@ private fun WorldMapSection(
                 .height(canvasHeight),
     ) {
         val halfWidth = maxWidth / 2
+        val sceneryWidthPx = with(density) { maxWidth.toPx() }
+        val scenery =
+            remember(section.index, sceneryWidthPx, sceneryHeightPx) {
+                buildWorldScenery(section.index, sceneryWidthPx, sceneryHeightPx)
+            }
 
-        // ── Progress-aware path + zone glow ─────────────────────────
+        // ── Scenery + progress-aware path ───────────────────────────
         Canvas(
             modifier =
                 Modifier
@@ -835,7 +867,7 @@ private fun WorldMapSection(
             val amplitudePx = amplitude.toPx()
             val cx = size.width / 2f
 
-            // Ambient zone tint.
+            // Atmospheric zone tint.
             drawRect(
                 brush =
                     Brush.verticalGradient(
@@ -847,6 +879,14 @@ private fun WorldMapSection(
                                 section.theme.ambientTint.copy(alpha = 0f),
                             ),
                     ),
+            )
+
+            // Layered world diorama with scroll parallax.
+            drawWorldScenery(
+                scenery = scenery,
+                accent = section.theme.accent,
+                breath = breathState?.value,
+                parallax = motion.parallax(),
             )
 
             val points =
@@ -878,7 +918,7 @@ private fun WorldMapSection(
                 nodeState = nodeState,
                 isCurrent = isCurrent,
                 breathPhase = breathState,
-                entryProgress = entryProgress,
+                entryProgress = motion.entryProgress,
                 onUnlockedTap = onNodeTap,
                 onLockedTap = onNodeTap,
                 onLongPress = onNodeLongPress,

@@ -42,7 +42,7 @@
     <ID>LongMethod:LevelSelectScreen.kt$@Composable private fun MapTopBar( totalStars: Int, maxStars: Int, onBack: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:LevelSelectScreen.kt$@Composable private fun SkipTokenDialog( levelNumber: Int, tokensLeft: Int, onUse: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>LongMethod:LevelSelectScreen.kt$@Composable private fun WorldBanner( section: WorldSection, state: MapUiState, isCurrentWorld: Boolean, modifier: Modifier = Modifier, )</ID>
-    <ID>LongMethod:LevelSelectScreen.kt$@Composable private fun WorldMapSection( section: WorldSection, state: MapUiState, reducedMotion: Boolean, entryProgress: () -&gt; Float, onNodeTap: (MapNode) -&gt; Unit, onNodeLongPress: (MapNode) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:LevelSelectScreen.kt$@Composable private fun WorldMapSection( section: WorldSection, state: MapUiState, reducedMotion: Boolean, motion: MapMotion, onNodeTap: (MapNode) -&gt; Unit, onNodeLongPress: (MapNode) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:LevelSelectScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable fun LevelSelectScreen( onLevelClick: (String) -&gt; Unit, onBackClick: () -&gt; Unit, viewModel: LevelSelectViewModel = viewModel( factory = LevelSelectViewModelFactory( LevelRepository(LocalContext.current), ProgressRepository(LocalContext.current), SecretRepository(LocalContext.current), ), ), )</ID>
     <ID>LongMethod:LevelSelectScreen.kt$private fun DrawScope.drawMapNode( radius: Float, state: NodeVisualState, breath: Float, )</ID>
     <ID>LongMethod:MainActivity.kt$MainActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
