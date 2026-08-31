@@ -87,6 +87,7 @@ import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.MapTheme
+import com.littlebridge.turn.ui.theme.worldThemes
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
@@ -152,18 +153,6 @@ fun LevelSelectScreen(
     AutoScrollToCurrentWorldEffect(state, listState)
     MapToastEffect(toast) { toast = null }
 
-    // Scroll parallax source: each world section's viewport position in
-    // [-1, 1]. Read during the draw phase by the scenery canvas — scrolling
-    // repaints anyway, so this never triggers recomposition.
-    fun sectionParallax(index: Int): Float {
-        val layout = listState.layoutInfo
-        val info = layout.visibleItemsInfo.firstOrNull { it.key == "map_$index" } ?: return 0f
-        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-        if (viewportCenter <= 0) return 0f
-        val itemCenter = info.offset + info.size / 2f
-        return ((itemCenter - viewportCenter) / viewportCenter).coerceIn(-1f, 1f)
-    }
-
     fun playLevel(node: MapNode) {
         soundManager.tap()
         hapticsManager.grab()
@@ -209,13 +198,24 @@ fun LevelSelectScreen(
                 .firstOrNull { it.level.id == state.currentNodeId }
         }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MapTheme.screenBg)
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Fullscreen environment — the expanded world's landscape fills the
+        // whole screen, including the area behind the glass bars.
+        FullscreenEnvironment(
+            worldIndex = state.currentWorldIndex,
+            reducedMotion = reducedMotion,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = entry.value },
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
         MapTopBar(
             totalStars = state.totalStars,
             maxStars = state.maxStars,
@@ -278,8 +278,8 @@ fun LevelSelectScreen(
                                         Brush.verticalGradient(
                                             colors =
                                                 listOf(
-                                                    lerp(section.theme.skyTop, Color.Black, 0.30f).copy(alpha = 0.50f),
-                                                    lerp(section.theme.skyTop, Color.Black, 0.30f).copy(alpha = 0.24f),
+                                                    Color.Black.copy(alpha = 0.26f),
+                                                    Color.Black.copy(alpha = 0.12f),
                                                     Color.Transparent,
                                                 ),
                                             ),
@@ -294,7 +294,6 @@ fun LevelSelectScreen(
                             motion =
                                 MapMotion(
                                     entryProgress = { entry.value },
-                                    parallax = { sectionParallax(section.index) },
                                 ),
                             onNodeTap = ::onNodeTap,
                             onNodeLongPress = { node ->
@@ -311,6 +310,7 @@ fun LevelSelectScreen(
 
         if (adsManager.canShow(AdPlacement.LEVEL_SELECT_BOTTOM)) {
             AdsBanner(placement = AdPlacement.LEVEL_SELECT_BOTTOM)
+        }
         }
     }
 
@@ -404,6 +404,53 @@ private fun MapToastEffect(
     }
 }
 
+/**
+ * The expanded world's landscape as a fullscreen backdrop. The same art
+ * that a collapsed world shows inside its card, expanded to fill the
+ * screen — sky, sun, clouds, mesas, river, hills and corner foliage.
+ * Clouds drift only where ambient motion is allowed.
+ */
+@Composable
+private fun FullscreenEnvironment(
+    worldIndex: Int,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberAmbientTransition(enabled = !reducedMotion, label = "mapBg")
+    val breath =
+        transition?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+            label = "bgBreath",
+        )
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val sceneryWidth = with(density) { maxWidth.toPx() }
+        val sceneryHeight = with(density) { maxHeight.toPx() }
+        val theme = worldThemes.getOrElse(worldIndex) { worldThemes.last() }
+        val scenery =
+            remember(worldIndex, sceneryWidth, sceneryHeight) {
+                buildWorldScenery(worldIndex, sceneryWidth, sceneryHeight)
+            }
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawRect(
+                brush =
+                    Brush.verticalGradient(
+                        listOf(theme.skyTop, theme.skyBottom),
+                    ),
+            )
+            drawWorldScenery(
+                scenery = scenery,
+                skyTop = theme.skyTop,
+                skyBottom = theme.skyBottom,
+                breath = breath?.value,
+                parallax = 0f,
+            )
+        }
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // TOP BAR — cream header with gold star tally
 // ═══════════════════════════════════════════════════════════════════
@@ -420,13 +467,14 @@ private fun MapTopBar(
         modifier =
             modifier
                 .fillMaxWidth()
+                .background(MapTheme.glassFill.copy(alpha = 0.60f))
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Back button — cream circle, warm ink chevron.
         Surface(
             shape = CircleShape,
-            color = MapTheme.headerBubble,
+            color = MapTheme.headerBubble.copy(alpha = 0.92f),
             shadowElevation = 2.dp,
             modifier =
                 Modifier
@@ -488,8 +536,8 @@ private fun MapTopBar(
         // Star tally chip — cream pill, gold star, warm ink numbers.
         Surface(
             shape = RoundedCornerShape(50),
-            color = MapTheme.headerBubble,
-            border = BorderStroke(1.dp, MapTheme.heroCardBorder),
+            color = MapTheme.headerBubble.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, MapTheme.glassBorder.copy(alpha = 0.6f)),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -542,8 +590,9 @@ private fun JourneyHeroCard(
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MapTheme.heroCardBg,
-        border = BorderStroke(1.dp, MapTheme.heroCardBorder),
+        color = MapTheme.glassFill.copy(alpha = 0.66f),
+        border = BorderStroke(1.dp, MapTheme.glassBorder.copy(alpha = 0.55f)),
+        shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Box {
@@ -716,22 +765,30 @@ private fun WorldCard(
                 .fillMaxWidth()
                 .pressScale(interaction, pressedScale = 0.98f),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(accent.copy(alpha = 0.92f), accent.copy(alpha = 0.75f)),
+        Box {
+            CardLandscape(section = section, modifier = Modifier.matchParentSize())
+            // Quiet scrim so the white label stays readable.
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.34f)),
+                            ),
                         ),
-                    )
-                    .combinedClickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick,
-                    )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+            )
+            Row(
+                modifier =
+                    Modifier
+                        .combinedClickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             // Number medallion — white disc, accent numeral.
             Box(
                 modifier =
@@ -773,6 +830,42 @@ private fun WorldCard(
             }
             Spacer(modifier = Modifier.width(10.dp))
             LockMedallion()
+            }
+        }
+    }
+}
+
+/**
+ * The region's own landscape, miniaturized — the same art that expands to
+ * the fullscreen background when the world opens.
+ */
+@Composable
+private fun CardLandscape(
+    section: WorldSection,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val sceneryWidth = with(density) { maxWidth.toPx() }
+        val sceneryHeight = with(density) { maxHeight.toPx() }
+        val cardScenery =
+            remember(section.index, sceneryWidth, sceneryHeight) {
+                buildWorldScenery(section.index, sceneryWidth, sceneryHeight)
+            }
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawRect(
+                brush =
+                    Brush.verticalGradient(
+                        listOf(section.theme.skyTop, section.theme.skyBottom),
+                    ),
+            )
+            drawWorldScenery(
+                scenery = cardScenery,
+                skyTop = section.theme.skyTop,
+                skyBottom = section.theme.skyBottom,
+                breath = null,
+                parallax = 0f,
+            )
         }
     }
 }
@@ -966,10 +1059,9 @@ private val MILO_HEADROOM = 64.dp
 private val NODE_TOUCH = 60.dp
 private val NODE_FOOTER = 22.dp // star row / PLAY pill below the circle
 
-/** Draw-phase value providers for the map's scroll/entry motion. */
+/** Draw-phase value provider for the map's entry motion. */
 private data class MapMotion(
     val entryProgress: () -> Float,
-    val parallax: () -> Float,
 )
 
 @Composable
@@ -1012,10 +1104,6 @@ private fun WorldMapSection(
             label = "sway",
         )
 
-    // Deterministic per-world diorama, built once per size.
-    val density = LocalDensity.current
-    val sceneryHeightPx = with(density) { canvasHeight.toPx() }
-
     BoxWithConstraints(
         modifier =
             modifier
@@ -1023,13 +1111,8 @@ private fun WorldMapSection(
                 .height(canvasHeight),
     ) {
         val halfWidth = maxWidth / 2
-        val sceneryWidthPx = with(density) { maxWidth.toPx() }
-        val scenery =
-            remember(section.index, sceneryWidthPx, sceneryHeightPx) {
-                buildWorldScenery(section.index, sceneryWidthPx, sceneryHeightPx)
-            }
 
-        // ── Scenery + progress-aware path ───────────────────────────
+        // ── Progress-aware path over the fullscreen environment ─────
         Canvas(
             modifier = Modifier.matchParentSize(),
         ) {
@@ -1037,23 +1120,6 @@ private fun WorldMapSection(
             val spacingPx = nodeSpacing.toPx()
             val amplitudePx = amplitude.toPx()
             val cx = size.width / 2f
-
-            // This world's own sky — every region paints its atmosphere.
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        listOf(section.theme.skyTop, section.theme.skyBottom),
-                    ),
-            )
-
-            // Layered world diorama with scroll parallax.
-            drawWorldScenery(
-                scenery = scenery,
-                skyTop = section.theme.skyTop,
-                skyBottom = section.theme.skyBottom,
-                breath = breathState?.value,
-                parallax = motion.parallax(),
-            )
 
             val points =
                 section.nodes.map { node ->
@@ -1234,24 +1300,42 @@ private fun MapNodeButton(
         when {
             isCurrent -> {
                 val pillInteraction = rememberPressInteraction()
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MapTheme.playPillBg,
-                    shadowElevation = 3.dp,
-                    modifier =
-                        Modifier
-                            .padding(top = 3.dp)
-                            .pressScale(pillInteraction, pressedScale = 0.92f)
-                            .combinedClickable(
-                                interactionSource = pillInteraction,
-                                indication = null,
-                                onClick = { onUnlockedTap(node) },
-                            ),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                Box(contentAlignment = Alignment.Center) {
+                    // Soft green glow radiating from the pill.
+                    Canvas(modifier = Modifier.size(width = 110.dp, height = 46.dp)) {
+                        drawCircle(
+                            brush =
+                                Brush.radialGradient(
+                                    colors =
+                                        listOf(
+                                            MapTheme.playPillBg.copy(alpha = 0.45f),
+                                            Color.Transparent,
+                                        ),
+                                    center = center,
+                                    radius = size.maxDimension / 2f,
+                                ),
+                            radius = size.maxDimension / 2f,
+                            center = center,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MapTheme.playPillBg,
+                        shadowElevation = 3.dp,
+                        modifier =
+                            Modifier
+                                .padding(top = 3.dp)
+                                .pressScale(pillInteraction, pressedScale = 0.92f)
+                                .combinedClickable(
+                                    interactionSource = pillInteraction,
+                                    indication = null,
+                                    onClick = { onUnlockedTap(node) },
+                                ),
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
                         Canvas(modifier = Modifier.size(7.dp)) {
                             val w = size.width
                             val h = size.height
@@ -1274,6 +1358,7 @@ private fun MapNodeButton(
                             letterSpacing = 2.sp,
                             color = MapTheme.playPillText,
                         )
+                    }
                     }
                 }
             }
@@ -1384,6 +1469,20 @@ private fun DrawScope.drawMapNode(
         )
         drawCircle(Color.White.copy(alpha = 0.18f), radius * 1.42f, c)
         drawCircle(MapTheme.nodeCurrentRing, radius + 2.5.dp.toPx(), c)
+    }
+
+    // Warm glow behind every reachable level — the map feels alive.
+    if (!locked) {
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(MapTheme.nodeFace.copy(alpha = 0.38f), Color.Transparent),
+                    center = c,
+                    radius = radius * 1.7f,
+                ),
+            radius = radius * 1.7f,
+            center = c,
+        )
     }
 
     // Contact shadow.
@@ -1516,11 +1615,21 @@ private fun DrawScope.drawStarShape(
     }
     path.close()
     if (filled) {
-        drawPath(path, color)
+        // Shiny gold: bright face, deep rim, specular sparkle.
+        drawPath(path, color.copy(alpha = 0.55f), style = Stroke(width = radius * 0.5f))
+        drawPath(
+            path,
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFE08A), color),
+                    center = center - Offset(radius * 0.35f, radius * 0.35f),
+                    radius = radius * 1.7f,
+                ),
+        )
         drawCircle(
-            Color.White.copy(alpha = 0.4f),
-            radius * 0.16f,
-            center - Offset(radius * 0.22f, radius * 0.22f),
+            Color.White.copy(alpha = 0.75f),
+            radius * 0.18f,
+            center - Offset(radius * 0.28f, radius * 0.34f),
         )
     } else {
         drawPath(path, color, style = Stroke(width = radius * 0.16f))

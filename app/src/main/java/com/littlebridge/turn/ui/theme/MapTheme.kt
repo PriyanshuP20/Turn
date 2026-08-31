@@ -23,6 +23,10 @@ object MapTheme {
     val heroCardBg = Color(0xFFFBEED3)
     val heroCardBorder = Color(0xFFF0DFC0)
 
+    // Glass morphism — bars float over the fullscreen sky.
+    val glassFill = Color(0xFFFFF6E3)
+    val glassBorder = Color(0xFFFFFFFF)
+
     // ── Ink ─────────────────────────────────────────────────────────
     val textPrimary = Color(0xFF4A3A2C)
     val textMuted = Color(0xFFB49B7E)
