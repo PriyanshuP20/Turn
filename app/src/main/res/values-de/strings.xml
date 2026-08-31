@@ -246,7 +246,6 @@
     <string name="theme_midnight">MITTERNACHT</string>
     <string name="theme_aurora">AURORA</string>
     <string name="theme_sunset">SONNENUNTERGANG</string>
-    <string name="theme_locked_icon">🔒</string>
     <string name="theme_unlock_hint_0">Schließe 1 Welt ab, um AURORA freizuschalten · 3 Welten für SONNENUNTERGANG</string>
     <string name="theme_unlock_hint_sunset">SONNENUNTERGANG wird nach %1$d weiteren Welt(en) freigeschaltet</string>
     <string name="theme_unlocked_all">Alle Welten freigeschaltet — danke fürs Erkunden.</string>
@@ -275,20 +274,6 @@
     <string name="reset_dialog_keep">MEINEN FORTSCHRITT BEHALTEN</string>
 
     <!-- Settings: icons -->
-    <string name="settings_icon_sound">🔊</string>
-    <string name="settings_icon_haptics">📳</string>
-    <string name="settings_icon_character">⚪</string>
-    <string name="settings_icon_left_handed">🤚</string>
-    <string name="settings_icon_tutorial">👆</string>
-    <string name="settings_icon_reduced_motion">🍃</string>
-    <string name="settings_icon_high_contrast">◐</string>
-    <string name="settings_icon_cloud">☁️</string>
-    <string name="settings_icon_restore">⬇️</string>
-    <string name="settings_icon_data">📈</string>
-    <string name="settings_icon_reset">⚠️</string>
-    <string name="settings_icon_about">🌀</string>
-    <string name="settings_icon_privacy">🛡️</string>
-    <string name="settings_icon_sound_credits">🎵</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Level select screen

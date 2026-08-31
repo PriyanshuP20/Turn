@@ -1,4 +1,4 @@
-package com.littlebridge.turn.presentation.home
+package com.littlebridge.turn.ui.theme
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.littlebridge.turn.ui.theme.HomeTheme
 
 /**
- * Home screen environment ("storybook cream"): a warm paper sky with soft
+ * Shared storybook cream environment (home + settings) ("storybook cream"): a warm paper sky with soft
  * peach suns, a hanging leaf sprig in the top corner, tropical foliage in
  * the bottom corners and rolling green hills along the bottom edge — the
  * palette of the reference art.
@@ -24,7 +24,7 @@ import com.littlebridge.turn.ui.theme.HomeTheme
  * drawn in one static Canvas pass that only re-runs when the size changes.
  */
 @Composable
-fun HomeBackdrop(
+fun CreamBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {

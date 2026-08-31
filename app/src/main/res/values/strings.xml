@@ -246,7 +246,6 @@
     <string name="theme_midnight">MIDNIGHT</string>
     <string name="theme_aurora">AURORA</string>
     <string name="theme_sunset">SUNSET</string>
-    <string name="theme_locked_icon">🔒</string>
     <string name="theme_unlock_hint_0">Complete 1 world to unlock AURORA · 3 worlds for SUNSET</string>
     <string name="theme_unlock_hint_sunset">SUNSET unlocks after %1$d more world(s)</string>
     <string name="theme_unlocked_all">All worlds unlocked — thank you for wandering.</string>
@@ -275,20 +274,6 @@
     <string name="reset_dialog_keep">KEEP MY PROGRESS</string>
 
     <!-- Settings: icons -->
-    <string name="settings_icon_sound">🔊</string>
-    <string name="settings_icon_haptics">📳</string>
-    <string name="settings_icon_character">⚪</string>
-    <string name="settings_icon_left_handed">🤚</string>
-    <string name="settings_icon_tutorial">👆</string>
-    <string name="settings_icon_reduced_motion">🍃</string>
-    <string name="settings_icon_high_contrast">◐</string>
-    <string name="settings_icon_cloud">☁️</string>
-    <string name="settings_icon_restore">⬇️</string>
-    <string name="settings_icon_data">📈</string>
-    <string name="settings_icon_reset">⚠️</string>
-    <string name="settings_icon_about">🌀</string>
-    <string name="settings_icon_privacy">🛡️</string>
-    <string name="settings_icon_sound_credits">🎵</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Level select screen

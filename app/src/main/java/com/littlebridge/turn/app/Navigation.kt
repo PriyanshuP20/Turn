@@ -119,6 +119,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 onCharactersClick = {
                     navController.navigate(Routes.CHARACTERS)
                 },
+                onPremiumClick = {
+                    navController.navigate(Routes.PREMIUM)
+                },
             )
         }
 

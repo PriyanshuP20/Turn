@@ -129,7 +129,7 @@ object HomeTheme {
     // ── Typography ─────────────────────────────────────────────────
     val logo =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 44.sp,
             lineHeight = 48.sp,
@@ -137,7 +137,7 @@ object HomeTheme {
         )
     val tagline =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
             lineHeight = 14.sp,
@@ -145,7 +145,7 @@ object HomeTheme {
         )
     val ctaLabel =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.Bold,
             fontSize = 15.sp,
             lineHeight = 20.sp,
@@ -153,7 +153,7 @@ object HomeTheme {
         )
     val progressPrimary =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp,
             lineHeight = 18.sp,
@@ -161,7 +161,7 @@ object HomeTheme {
         )
     val progressSecondary =
         TextStyle(
-            fontFamily = Body,
+            fontFamily = StoryBody,
             fontWeight = FontWeight.SemiBold,
             fontSize = 11.sp,
             lineHeight = 15.sp,
@@ -169,7 +169,7 @@ object HomeTheme {
         )
     val cardTitle =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             lineHeight = 17.sp,
@@ -177,7 +177,7 @@ object HomeTheme {
         )
     val cardSubtitle =
         TextStyle(
-            fontFamily = Body,
+            fontFamily = StoryBody,
             fontWeight = FontWeight.Medium,
             fontSize = 10.sp,
             lineHeight = 13.sp,
@@ -185,7 +185,7 @@ object HomeTheme {
         )
     val secondaryLabel =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.SemiBold,
             fontSize = 9.sp,
             lineHeight = 12.sp,
@@ -193,7 +193,7 @@ object HomeTheme {
         )
     val premiumTitleStyle =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             lineHeight = 18.sp,
@@ -201,14 +201,14 @@ object HomeTheme {
         )
     val premiumBodyStyle =
         TextStyle(
-            fontFamily = Body,
+            fontFamily = StoryBody,
             fontWeight = FontWeight.Medium,
             fontSize = 10.sp,
             lineHeight = 13.sp,
         )
     val premiumUpgradeStyle =
         TextStyle(
-            fontFamily = Display,
+            fontFamily = StoryDisplay,
             fontWeight = FontWeight.Bold,
             fontSize = 11.sp,
             lineHeight = 14.sp,
@@ -233,8 +233,8 @@ object HomeTheme {
     const val CTA_PULSE_MS = 2400 // subtle glow breathing
 }
 
-/** Display font family (Space Grotesk) — the home screen's display voice. */
-private val Display =
+/** Display font family (Space Grotesk) — the storybook screens' display voice. */
+internal val StoryDisplay =
     FontFamily(
         Font(R.font.space_grotesk, FontWeight.Normal),
         Font(R.font.space_grotesk, FontWeight.Medium),
@@ -244,7 +244,7 @@ private val Display =
     )
 
 /** Body font family (Inter). */
-private val Body = FontFamily(
+internal val StoryBody = FontFamily(
     Font(R.font.inter, FontWeight.Normal),
     Font(R.font.inter, FontWeight.Medium),
     Font(R.font.inter, FontWeight.SemiBold),

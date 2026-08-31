@@ -15,7 +15,6 @@ import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -39,7 +38,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,35 +73,27 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.core.AdsManager
 import com.littlebridge.turn.data.ads.ui.AdsBanner
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
+import com.littlebridge.turn.data.monetization.entitlement.EntitlementType
 import com.littlebridge.turn.data.notifications.DailyReminderScheduler
 import com.littlebridge.turn.data.notifications.WeeklyRecapScheduler
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.data.sync.SyncStatus
+import com.littlebridge.turn.presentation.home.PremiumUpgradeCard
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.CardLight
-import com.littlebridge.turn.ui.theme.CharacterGlow
-import com.littlebridge.turn.ui.theme.CreateGlow
-import com.littlebridge.turn.ui.theme.DailyGlow
-import com.littlebridge.turn.ui.theme.EndlessGlow
-import com.littlebridge.turn.ui.theme.EndlessTop
-import com.littlebridge.turn.ui.theme.Mint
+import com.littlebridge.turn.ui.theme.CreamBackdrop
+import com.littlebridge.turn.ui.theme.Ink
 import com.littlebridge.turn.ui.theme.InkSoft
 import com.littlebridge.turn.ui.theme.OutlineWarm
-import com.littlebridge.turn.ui.theme.PlayGlow
-import com.littlebridge.turn.ui.theme.Ink
-import com.littlebridge.turn.ui.theme.StatsGlow
-import com.littlebridge.turn.ui.theme.SettingsCreamTheme
-import com.littlebridge.turn.ui.theme.TurnBackground
-import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import com.littlebridge.turn.ui.theme.worldThemeColors
@@ -115,7 +105,7 @@ private const val PRIVACY_POLICY_URL =
 
 /** Inbox monitored for account-deletion requests (Play policy: apps with
  *  sign-in must offer account deletion; this build routes requests here). */
-private const val DELETION_REQUEST_EMAIL = "littlebridge.team@gmail.com"
+internal const val DELETION_REQUEST_EMAIL = "littlebridge.team@gmail.com"
 
 /** Sound credits (Kenney interface sounds, CC0). */
 private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds"
@@ -135,21 +125,23 @@ private fun syncLine(status: SyncStatus): String =
     }
 
 /**
- * Refactored settings (doc §38 "Data-Driven UI"):
- *  - [SettingsViewModel] owns all state; the screen renders one immutable
- *    [SettingsUiState] and every toggle writes through instantly.
- *  - Card-grouped sections with icon bubbles and plain-language
- *    descriptions — each row explains what it changes.
- *  - UX features: left-handed controls, gesture-tutorial replay with
- *    confirmation toast, haptic preview when re-enabling haptics, a live
- *    progress summary (levels · stars · tokens · turns), a Character
- *    shortcut, an About section (version + privacy + credits) and a
- *    guarded reset that truly erases everything.
+ * Settings screen ("storybook cream" redesign).
+ *
+ * Structure follows the reference art: a warm cream stage with corner
+ * foliage, a large header, violet section labels over grouped white cards,
+ * tinted icon bubbles per row, green switches/actions and the shared
+ * premium card at the end.
+ *
+ * [SettingsViewModel] owns all state; the screen renders one immutable
+ * [SettingsUiState] and every toggle writes through instantly. All
+ * handlers, analytics, ads and dialogs are exactly as before — only the
+ * visual layer changed.
  */
 @Composable
 fun SettingsScreen(
     onBackClick: () -> Unit,
     onCharactersClick: () -> Unit = {},
+    onPremiumClick: () -> Unit = {},
     viewModel: SettingsViewModel =
         viewModel(
             factory = rememberSettingsViewModelFactory(),
@@ -184,31 +176,9 @@ fun SettingsScreen(
             }
         }
 
-    // One-shot confirmations (tutorial replay, reset done).
-    val tutorialResetToast = stringResource(R.string.toast_tutorial_reset)
-    val progressErasedToast = stringResource(R.string.toast_progress_erased)
-    LaunchedEffect(Unit) {
-        viewModel.events.collect { event ->
-            val message =
-                when (event) {
-                    SettingsEvent.TutorialReset -> tutorialResetToast
-                    SettingsEvent.ProgressErased -> progressErasedToast
-                }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
-    }
+    SettingsEventToasts(viewModel)
 
-    fun openUrl(url: String) {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }
-    }
-
-    fun toast(message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-    }
-
-    TurnBackground(palette = SettingsCreamTheme) {
+    CreamBackdrop {
         Scaffold(containerColor = Color.Transparent) { padding ->
             Column(
                 modifier =
@@ -217,532 +187,29 @@ fun SettingsScreen(
                         .padding(padding)
                         .verticalScroll(rememberScrollState()),
             ) {
-                // ── Top bar ─────────────────────────────────────────
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsBackButton(onBack = {
+                // ── Header ──────────────────────────────────────────
+                SettingsHeader(
+                    onBack = {
                         soundManager.back()
                         onBackClick()
-                    })
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.settings_title),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 4.sp,
-                            color = Ink,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_subtitle),
-                            fontSize = 10.sp,
-                            color = InkSoft,
-                        )
-                    }
-                }
+                    },
+                )
 
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // ── FEEDBACK ────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_feedback)) {
-                        SettingToggleRow(
-                            icon = stringResource(R.string.settings_icon_sound),
-                            title = stringResource(R.string.settings_title_sound),
-                            description = stringResource(R.string.settings_desc_sound),
-                            checked = state.soundEnabled,
-                            onCheckedChange = { checked ->
-                                if (checked) soundManager.toggle()
-                                viewModel.setSound(checked)
-                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "sound", "enabled" to checked))
-                            },
-                        )
-                        SettingDivider()
-                        SettingToggleRow(
-                            icon = stringResource(R.string.settings_icon_haptics),
-                            title = stringResource(R.string.settings_title_haptics),
-                            description = stringResource(R.string.settings_desc_haptics),
-                            checked = state.hapticsEnabled,
-                            onCheckedChange = { checked ->
-                                soundManager.toggle()
-                                // Feel what you just switched on.
-                                if (checked) hapticsManager.lock()
-                                viewModel.setHaptics(checked)
-                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "haptics", "enabled" to checked))
-                            },
-                        )
-                        SettingDivider()
-                        SettingToggleRow(
-                            icon = "🔔",
-                            title = stringResource(R.string.settings_title_daily_reminders),
-                            description = stringResource(R.string.settings_desc_daily_reminders),
-                            checked = state.dailyRemindersEnabled,
-                            onCheckedChange = { checked ->
-                                soundManager.toggle()
-                                if (checked) {
-                                    // Android 13+ requires runtime POST_NOTIFICATIONS.
-                                    // Show a prominent in-app disclosure first, then
-                                    // the system prompt (Play policy compliance).
-                                    val needsPermission =
-                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                            ContextCompat.checkSelfPermission(
-                                                context,
-                                                Manifest.permission.POST_NOTIFICATIONS,
-                                            ) != PackageManager.PERMISSION_GRANTED
-                                    if (needsPermission) {
-                                        showNotificationDisclosure = true
-                                    } else {
-                                        viewModel.setDailyReminders(true)
-                                        DailyReminderScheduler.enable(context)
-                                        WeeklyRecapScheduler.enable(context)
-                                    }
-                                } else {
-                                    viewModel.setDailyReminders(false)
-                                    DailyReminderScheduler.disable(context)
-                                    WeeklyRecapScheduler.disable(context)
-                                }
-                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "daily_reminders", "enabled" to checked))
-                            },
-                        )
-                        if (showNotificationDisclosure) {
-                            AlertDialog(
-                                onDismissRequest = {
-                                    showNotificationDisclosure = false
-                                    viewModel.setDailyReminders(false)
-                                },
-                                title = { Text(stringResource(R.string.notification_disclosure_title)) },
-                                text = { Text(stringResource(R.string.notification_disclosure_body)) },
-                                confirmButton = {
-                                    TextButton(onClick = {
-                                        showNotificationDisclosure = false
-                                        notificationPermissionLauncher.launch(
-                                            Manifest.permission.POST_NOTIFICATIONS,
-                                        )
-                                    }) {
-                                        Text(stringResource(R.string.notification_disclosure_allow))
-                                    }
-                                },
-                                dismissButton = {
-                                    TextButton(onClick = {
-                                        showNotificationDisclosure = false
-                                        viewModel.setDailyReminders(false)
-                                    }) {
-                                        Text(stringResource(R.string.notification_disclosure_deny))
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── PERSONALIZE ─────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_personalize)) {
-                        SettingActionRow(
-                            icon = stringResource(R.string.settings_icon_character),
-                            title = stringResource(R.string.settings_title_character),
-                            description =
-                                stringResource(
-                                    R.string.settings_desc_equipped,
-                                    CharacterId.from(state.selectedCharacter).displayName,
-                                ),
-                            actionLabel = stringResource(R.string.settings_action_change),
-                            onClick = {
-                                soundManager.toggle()
-                                onCharactersClick()
-                            },
-                        )
-                        SettingDivider()
-                        SettingToggleRow(
-                            icon = stringResource(R.string.settings_icon_left_handed),
-                            title = stringResource(R.string.settings_title_left_handed),
-                            description = stringResource(R.string.settings_desc_left_handed),
-                            checked = state.leftHanded,
-                            onCheckedChange = { checked ->
-                                soundManager.toggle()
-                                viewModel.setLeftHanded(checked)
-                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "left_handed", "enabled" to checked))
-                            },
-                        )
-                        SettingDivider()
-                        SettingActionRow(
-                            icon = stringResource(R.string.settings_icon_tutorial),
-                            title = stringResource(R.string.settings_title_tutorial),
-                            description = stringResource(R.string.settings_desc_tutorial),
-                            onClick = {
-                                soundManager.toggle()
-                                viewModel.resetTutorial()
-                            },
-                        )
-                    }
-
-                    SettingsAdBanner(adsManager)
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── ACCESSIBILITY ───────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_accessibility)) {
-                        SettingToggleRow(
-                            icon = stringResource(R.string.settings_icon_reduced_motion),
-                            title = stringResource(R.string.settings_title_reduced_motion),
-                            description = stringResource(R.string.settings_desc_reduced_motion),
-                            checked = state.reducedMotion,
-                            onCheckedChange = { checked ->
-                                soundManager.toggle()
-                                viewModel.setReducedMotion(checked)
-                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "reduced_motion", "enabled" to checked))
-                            },
-                        )
-                        SettingDivider()
-                        SettingToggleRow(
-                            icon = stringResource(R.string.settings_icon_high_contrast),
-                            title = stringResource(R.string.settings_title_high_contrast),
-                            description = stringResource(R.string.settings_desc_high_contrast),
-                            checked = state.highContrast,
-                            onCheckedChange = { checked ->
-                                soundManager.toggle()
-                                viewModel.setHighContrast(checked)
-                                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "high_contrast", "enabled" to checked))
-                            },
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── LANGUAGE ────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_language)) {
-                        var showLanguageDialog by remember { mutableStateOf(false) }
-                        // Per-app language switching:
-                        // API 33+ (Android 13): use the framework LocaleManager
-                        //   directly — it triggers a config change and activity
-                        //   recreation natively.
-                        // API < 33: use AppCompatDelegate.setApplicationLocales
-                        //   which provides a backward-compatible fallback via
-                        //   AppCompat's configuration override.
-                        // This split avoids NoClassDefFoundError for
-                        // android.app.LocaleManager on devices below Android 13.
-                        val currentLanguageTag = remember {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                context.getSystemService(LocaleManager::class.java)
-                                    .applicationLocales.toLanguageTags()
-                            } else {
-                                AppCompatDelegate.getApplicationLocales().toLanguageTags()
-                            }
-                        }
-                        val currentLanguageName =
-                            when {
-                                currentLanguageTag.isEmpty() -> stringResource(R.string.language_system_default)
-                                currentLanguageTag.startsWith("es") -> stringResource(R.string.language_spanish)
-                                currentLanguageTag.startsWith("de") -> stringResource(R.string.language_german)
-                                currentLanguageTag.startsWith("en") -> stringResource(R.string.language_english)
-                                else -> stringResource(R.string.language_system_default)
-                            }
-                        SettingActionRow(
-                            icon = "🌐",
-                            title = stringResource(R.string.settings_title_language),
-                            description = stringResource(R.string.settings_desc_language),
-                            actionLabel = currentLanguageName,
-                            onClick = {
-                                soundManager.toggle()
-                                showLanguageDialog = true
-                            },
-                        )
-                        if (showLanguageDialog) {
-                            LanguagePickerDialog(
-                                currentLanguageTag = currentLanguageTag,
-                                onPick = { tag ->
-                                    showLanguageDialog = false
-                                    soundManager.toggle()
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val localeManager = context.getSystemService(LocaleManager::class.java)
-                                        if (tag.isEmpty()) {
-                                            localeManager.applicationLocales = LocaleList.getEmptyLocaleList()
-                                        } else {
-                                            localeManager.applicationLocales = LocaleList.forLanguageTags(tag)
-                                        }
-                                    } else {
-                                        if (tag.isEmpty()) {
-                                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
-                                        } else {
-                                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
-                                        }
-                                    }
-                                },
-                                onDismiss = { showLanguageDialog = false },
-                            )
-                        }
-                    }
-
-                    SettingsAdBanner(adsManager)
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── ACCOUNT ─────────────────────────────────────
-                    // Google sign-in + cloud save (BACKEND_TRACKER §7 B.3).
-                    SettingsSection(title = stringResource(R.string.settings_section_account)) {
-                        val authState by app.authRepository.state.collectAsStateWithLifecycle()
-                        val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
-                        val scope = rememberCoroutineScope()
-                        var showDeleteAccountDialog by remember { mutableStateOf(false) }
-                        when (val current = authState) {
-                            is AuthState.Google -> {
-                                SettingActionRow(
-                                    icon = stringResource(R.string.settings_icon_cloud),
-                                    title =
-                                        stringResource(
-                                            R.string.settings_title_signed_in,
-                                            current.displayName ?: current.email ?: "Google account",
-                                        ),
-                                    description = stringResource(R.string.settings_desc_signed_in),
-                                    actionLabel = stringResource(R.string.settings_action_sign_out),
-                                    onClick = {
-                                        soundManager.toggle()
-                                        app.analytics.log(AnalyticsEvents.SIGN_OUT)
-                                        scope.launch { app.authRepository.signOut() }
-                                    },
-                                )
-                                SettingDivider()
-                                SettingActionRow(
-                                    icon = stringResource(R.string.settings_icon_restore),
-                                    title = stringResource(R.string.settings_title_restore),
-                                    description = stringResource(R.string.settings_desc_restore),
-                                    onClick = {
-                                        soundManager.toggle()
-                                        scope.launch { app.cloudSyncRepository.restoreFromCloud(thenPush = true) }
-                                    },
-                                )
-                                SettingDivider()
-                                SettingActionRow(
-                                    icon = "🗑",
-                                    title = stringResource(R.string.settings_title_delete_account),
-                                    description = stringResource(R.string.settings_desc_delete_account),
-                                    onClick = {
-                                        soundManager.toggle()
-                                        showDeleteAccountDialog = true
-                                    },
-                                )
-                                if (showDeleteAccountDialog) {
-                                    AlertDialog(
-                                        onDismissRequest = { showDeleteAccountDialog = false },
-                                        title = { Text(stringResource(R.string.delete_account_dialog_title)) },
-                                        text = { Text(stringResource(R.string.delete_account_dialog_body)) },
-                                        confirmButton = {
-                                            TextButton(onClick = {
-                                                showDeleteAccountDialog = false
-                                                app.analytics.log(AnalyticsEvents.ACCOUNT_DELETION_REQUESTED, mapOf("uid" to current.uid))
-                                                val email = current.email ?: ""
-                                                val subject = context.getString(R.string.delete_account_email_subject)
-                                                val body =
-                                                    context.getString(
-                                                        R.string.delete_account_email_body,
-                                                        current.uid,
-                                                        email,
-                                                    )
-                                                val mailto =
-                                                    "mailto:${DELETION_REQUEST_EMAIL}?subject=" +
-                                                        Uri.encode(subject) + "&body=" + Uri.encode(body)
-                                                context.startActivity(
-                                                    Intent(Intent.ACTION_SENDTO, Uri.parse(mailto)),
-                                                )
-                                            }) {
-                                                Text(stringResource(R.string.delete_account_dialog_email))
-                                            }
-                                        },
-                                        dismissButton = {
-                                            TextButton(onClick = { showDeleteAccountDialog = false }) {
-                                                Text(stringResource(R.string.delete_account_dialog_cancel))
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                            else -> {
-                                SettingActionRow(
-                                    icon = stringResource(R.string.settings_icon_cloud),
-                                    title = stringResource(R.string.settings_title_sign_in),
-                                    description = stringResource(R.string.settings_desc_guest),
-                                    actionLabel = stringResource(R.string.settings_action_sign_in),
-                                    onClick = {
-                                        soundManager.toggle()
-                                        scope.launch {
-                                            when (val result = app.authRepository.signInWithGoogle(context)) {
-                                                is GoogleSignInResult.Success -> {
-                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "success"))
-                                                    toast(context.getString(R.string.toast_sign_in_success))
-                                                }
-                                                GoogleSignInResult.Cancelled ->
-                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "cancelled"))
-                                                GoogleSignInResult.BackendNotConfigured -> {
-                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "backend_not_configured"))
-                                                    toast(context.getString(R.string.toast_cloud_not_configured))
-                                                }
-                                                is GoogleSignInResult.Error -> {
-                                                    app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "error", "message" to (result.message)))
-                                                    toast(context.getString(R.string.toast_sign_in_failed, result.message))
-                                                }
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        SettingDivider()
-                        Text(
-                            text = syncLine(syncStatus),
-                            fontSize = 11.sp,
-                            color = InkSoft,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── WORLD ───────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_world_theme)) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                ThemeChip(
-                                    label = stringResource(R.string.theme_midnight),
-                                    gradient = listOf(worldThemeColors("midnight").top, worldThemeColors("midnight").bottom),
-                                    selected = state.theme == "midnight",
-                                    locked = false,
-                                    onClick = {
-                                        soundManager.toggle()
-                                        viewModel.setTheme("midnight")
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ThemeChip(
-                                    label = stringResource(R.string.theme_aurora),
-                                    gradient = listOf(worldThemeColors("aurora").top, worldThemeColors("aurora").bottom),
-                                    selected = state.theme == "aurora",
-                                    locked = state.completedWorlds < 1,
-                                    onClick = {
-                                        soundManager.toggle()
-                                        viewModel.setTheme("aurora")
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ThemeChip(
-                                    label = stringResource(R.string.theme_sunset),
-                                    gradient = listOf(worldThemeColors("sunset").top, worldThemeColors("sunset").bottom),
-                                    selected = state.theme == "sunset",
-                                    locked = state.completedWorlds < 3,
-                                    onClick = {
-                                        soundManager.toggle()
-                                        viewModel.setTheme("sunset")
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text =
-                                    when {
-                                        state.completedWorlds < 1 ->
-                                            stringResource(R.string.theme_unlock_hint_0)
-                                        state.completedWorlds < 3 ->
-                                            stringResource(R.string.theme_unlock_hint_sunset, 3 - state.completedWorlds)
-                                        else -> stringResource(R.string.theme_unlocked_all)
-                                    },
-                                fontSize = 11.sp,
-                                color = InkSoft,
-                            )
-                        }
-                    }
-
-                    SettingsAdBanner(adsManager)
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── DATA ────────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_data)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingIconBubble(stringResource(R.string.settings_icon_data))
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text =
-                                        stringResource(
-                                            R.string.settings_data_summary,
-                                            state.completedLevels,
-                                            state.totalStars,
-                                            state.skipTokens,
-                                        ),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Ink,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_data_turns, state.totalTurns),
-                                    fontSize = 11.sp,
-                                    color = InkSoft,
-                                )
-                            }
-                        }
-                        SettingDivider()
-                        SettingActionRow(
-                            icon = stringResource(R.string.settings_icon_reset),
-                            title = stringResource(R.string.settings_title_reset_progress),
-                            description = stringResource(R.string.settings_desc_reset_progress),
-                            destructive = true,
-                            onClick = { showResetDialog = true },
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // ── ABOUT ───────────────────────────────────────
-                    SettingsSection(title = stringResource(R.string.settings_section_about)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingIconBubble(stringResource(R.string.settings_icon_about))
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Ink,
-                                )
-                                Text(
-                                    text = stringResource(R.string.about_tagline),
-                                    fontSize = 11.sp,
-                                    color = InkSoft,
-                                )
-                            }
-                        }
-                        SettingDivider()
-                        SettingActionRow(
-                            icon = stringResource(R.string.settings_icon_privacy),
-                            title = stringResource(R.string.settings_title_privacy),
-                            description = stringResource(R.string.settings_desc_privacy),
-                            actionLabel = stringResource(R.string.settings_action_view),
-                            onClick = { openUrl(PRIVACY_POLICY_URL) },
-                        )
-                        SettingDivider()
-                        SettingActionRow(
-                            icon = stringResource(R.string.settings_icon_sound_credits),
-                            title = stringResource(R.string.settings_title_sound_credits),
-                            description = stringResource(R.string.settings_desc_sound_credits),
-                            actionLabel = stringResource(R.string.settings_action_view),
-                            onClick = { openUrl(SOUND_CREDITS_URL) },
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
+                SettingsSections(
+                    state = state,
+                    viewModel = viewModel,
+                    soundManager = soundManager,
+                    adsManager = adsManager,
+                    onCharactersClick = {
+                        soundManager.toggle()
+                        onCharactersClick()
+                    },
+                    onPremiumClick = {
+                        soundManager.toggle()
+                        onPremiumClick()
+                    },
+                    onResetClick = { showResetDialog = true },
+                )
                 SettingsAdBanner(adsManager)
             }
         }
@@ -780,9 +247,632 @@ private fun rememberSettingsViewModelFactory(): SettingsViewModelFactory {
     }
 }
 
+
+/** Every settings section, in reference order, with the ad slots. */
+@Composable
+private fun SettingsSections(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    soundManager: com.littlebridge.turn.ui.audio.SoundManager,
+    adsManager: AdsManager,
+    onCharactersClick: () -> Unit,
+    onPremiumClick: () -> Unit,
+    onResetClick: () -> Unit,
+) {
+            Column(modifier = Modifier.padding(horizontal = SettingsTheme.screenPadding)) {
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // ── FEEDBACK ────────────────────────────────────
+                FeedbackSection(state = state, viewModel = viewModel)
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── PERSONALIZE ─────────────────────────────────
+                PersonalizeSection(
+                    state = state,
+                    viewModel = viewModel,
+                    onCharactersClick = {
+                        soundManager.toggle()
+                        onCharactersClick()
+                    },
+                )
+
+                SettingsAdBanner(adsManager)
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── ACCESSIBILITY ───────────────────────────────
+                AccessibilitySection(state = state, viewModel = viewModel)
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── LANGUAGE ────────────────────────────────────
+                LanguageSection()
+
+                SettingsAdBanner(adsManager)
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── ACCOUNT ─────────────────────────────────────
+                AccountSection()
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── WORLD ───────────────────────────────────────
+                WorldThemeSection(state = state, viewModel = viewModel)
+
+                SettingsAdBanner(adsManager)
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── DATA ────────────────────────────────────────
+                DataSection(state = state, onResetClick = onResetClick)
+
+                Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+
+                // ── ABOUT ───────────────────────────────────────
+                AboutSection()
+
+                // ── PREMIUM ─────────────────────────────────────
+                PremiumGate(onPremiumClick = {
+                    soundManager.toggle()
+                    onPremiumClick()
+                })
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+}
+
 // ═══════════════════════════════════════════════════════════════════
-// TOP BAR
+// SECTIONS — one composable per card, handlers preserved verbatim
 // ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun FeedbackSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    val context = LocalContext.current
+    val app = context.turnApp
+    var showNotificationDisclosure by remember { mutableStateOf(false) }
+
+    // Runtime POST_NOTIFICATIONS request (Android 13+). Launched only after
+    // the in-app disclosure dialog is accepted, per Play policy.
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) {
+                DailyReminderScheduler.enable(context)
+                WeeklyRecapScheduler.enable(context)
+                viewModel.setDailyReminders(true)
+            } else {
+                viewModel.setDailyReminders(false)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.notification_blocked),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
+    SettingsSection(title = stringResource(R.string.settings_section_feedback)) {
+        SettingToggleRow(
+            icon = SettingIconKind.SOUND,
+            title = stringResource(R.string.settings_title_sound),
+            description = stringResource(R.string.settings_desc_sound),
+            checked = state.soundEnabled,
+            onCheckedChange = { checked ->
+                if (checked) app.soundManager.toggle()
+                viewModel.setSound(checked)
+                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "sound", "enabled" to checked))
+            },
+        )
+        SettingDivider()
+        SettingToggleRow(
+            icon = SettingIconKind.HAPTICS,
+            title = stringResource(R.string.settings_title_haptics),
+            description = stringResource(R.string.settings_desc_haptics),
+            checked = state.hapticsEnabled,
+            onCheckedChange = { checked ->
+                app.soundManager.toggle()
+                // Feel what you just switched on.
+                if (checked) app.hapticsManager.lock()
+                viewModel.setHaptics(checked)
+                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "haptics", "enabled" to checked))
+            },
+        )
+        SettingDivider()
+        SettingToggleRow(
+            icon = SettingIconKind.BELL,
+            title = stringResource(R.string.settings_title_daily_reminders),
+            description = stringResource(R.string.settings_desc_daily_reminders),
+            checked = state.dailyRemindersEnabled,
+            onCheckedChange = { checked ->
+                app.soundManager.toggle()
+                onDailyRemindersChange(
+                    context = context,
+                    viewModel = viewModel,
+                    checked = checked,
+                    onNeedsPermission = { showNotificationDisclosure = true },
+                )
+            },
+        )
+        if (showNotificationDisclosure) {
+            NotificationDisclosureDialog(
+                onAllow = {
+                    showNotificationDisclosure = false
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+                onDeny = {
+                    showNotificationDisclosure = false
+                    viewModel.setDailyReminders(false)
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Daily-reminders toggle write-through: on enable, Android 13+ first shows
+ * the in-app disclosure then the runtime permission prompt (Play policy);
+ * schedulers follow the stored preference either way.
+ */
+private fun onDailyRemindersChange(
+    context: android.content.Context,
+    viewModel: SettingsViewModel,
+    checked: Boolean,
+    onNeedsPermission: () -> Unit,
+) {
+    if (checked) {
+        val needsPermission =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            onNeedsPermission()
+        } else {
+            viewModel.setDailyReminders(true)
+            DailyReminderScheduler.enable(context)
+            WeeklyRecapScheduler.enable(context)
+        }
+    } else {
+        viewModel.setDailyReminders(false)
+        DailyReminderScheduler.disable(context)
+        WeeklyRecapScheduler.disable(context)
+    }
+}
+
+@Composable
+private fun PersonalizeSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    onCharactersClick: () -> Unit,
+) {
+    val app = LocalContext.current.turnApp
+    SettingsSection(title = stringResource(R.string.settings_section_personalize)) {
+        SettingActionRow(
+            icon = SettingIconKind.CHARACTER,
+            title = stringResource(R.string.settings_title_character),
+            description =
+                stringResource(
+                    R.string.settings_desc_equipped,
+                    CharacterId.from(state.selectedCharacter).displayName,
+                ),
+            actionLabel = stringResource(R.string.settings_action_change),
+            onClick = onCharactersClick,
+        )
+        SettingDivider()
+        SettingToggleRow(
+            icon = SettingIconKind.HAND,
+            title = stringResource(R.string.settings_title_left_handed),
+            description = stringResource(R.string.settings_desc_left_handed),
+            checked = state.leftHanded,
+            onCheckedChange = { checked ->
+                app.soundManager.toggle()
+                viewModel.setLeftHanded(checked)
+                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "left_handed", "enabled" to checked))
+            },
+        )
+        SettingDivider()
+        SettingActionRow(
+            icon = SettingIconKind.TUTORIAL,
+            title = stringResource(R.string.settings_title_tutorial),
+            description = stringResource(R.string.settings_desc_tutorial),
+            onClick = {
+                app.soundManager.toggle()
+                viewModel.resetTutorial()
+            },
+        )
+    }
+}
+
+@Composable
+private fun AccessibilitySection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    val app = LocalContext.current.turnApp
+    SettingsSection(title = stringResource(R.string.settings_section_accessibility)) {
+        SettingToggleRow(
+            icon = SettingIconKind.LEAF,
+            title = stringResource(R.string.settings_title_reduced_motion),
+            description = stringResource(R.string.settings_desc_reduced_motion),
+            checked = state.reducedMotion,
+            onCheckedChange = { checked ->
+                app.soundManager.toggle()
+                viewModel.setReducedMotion(checked)
+                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "reduced_motion", "enabled" to checked))
+            },
+        )
+        SettingDivider()
+        SettingToggleRow(
+            icon = SettingIconKind.CONTRAST,
+            title = stringResource(R.string.settings_title_high_contrast),
+            description = stringResource(R.string.settings_desc_high_contrast),
+            checked = state.highContrast,
+            onCheckedChange = { checked ->
+                app.soundManager.toggle()
+                viewModel.setHighContrast(checked)
+                app.analytics.log(AnalyticsEvents.SETTINGS_CHANGE, mapOf("setting" to "high_contrast", "enabled" to checked))
+            },
+        )
+    }
+}
+
+@Composable
+private fun LanguageSection() {
+    val app = LocalContext.current.turnApp
+    SettingsSection(title = stringResource(R.string.settings_section_language)) {
+        var showLanguageDialog by remember { mutableStateOf(false) }
+        // Per-app language switching:
+        // API 33+ (Android 13): use the framework LocaleManager directly —
+        //   it triggers a config change and activity recreation natively.
+        // API < 33: use AppCompatDelegate.setApplicationLocales which
+        //   provides a backward-compatible fallback via AppCompat's
+        //   configuration override. This split avoids NoClassDefFoundError
+        //   for android.app.LocaleManager on devices below Android 13.
+        val context = LocalContext.current
+        val currentLanguageTag = remember {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.getSystemService(LocaleManager::class.java)
+                    .applicationLocales.toLanguageTags()
+            } else {
+                AppCompatDelegate.getApplicationLocales().toLanguageTags()
+            }
+        }
+        val currentLanguageName =
+            when {
+                currentLanguageTag.isEmpty() -> stringResource(R.string.language_system_default)
+                currentLanguageTag.startsWith("es") -> stringResource(R.string.language_spanish)
+                currentLanguageTag.startsWith("de") -> stringResource(R.string.language_german)
+                currentLanguageTag.startsWith("en") -> stringResource(R.string.language_english)
+                else -> stringResource(R.string.language_system_default)
+            }
+        SettingActionRow(
+            icon = SettingIconKind.GLOBE,
+            title = stringResource(R.string.settings_title_language),
+            description = stringResource(R.string.settings_desc_language),
+            actionLabel = currentLanguageName,
+            showChevron = true,
+            onClick = {
+                app.soundManager.toggle()
+                showLanguageDialog = true
+            },
+        )
+        if (showLanguageDialog) {
+            LanguagePickerDialog(
+                currentLanguageTag = currentLanguageTag,
+                onPick = { tag ->
+                    showLanguageDialog = false
+                    app.soundManager.toggle()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val localeManager = context.getSystemService(LocaleManager::class.java)
+                        if (tag.isEmpty()) {
+                            localeManager.applicationLocales = LocaleList.getEmptyLocaleList()
+                        } else {
+                            localeManager.applicationLocales = LocaleList.forLanguageTags(tag)
+                        }
+                    } else {
+                        if (tag.isEmpty()) {
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                        } else {
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                        }
+                    }
+                },
+                onDismiss = { showLanguageDialog = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountSection() {
+    val context = LocalContext.current
+    val app = context.turnApp
+    SettingsSection(title = stringResource(R.string.settings_section_account)) {
+        val authState by app.authRepository.state.collectAsStateWithLifecycle()
+        val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
+        val scope = rememberCoroutineScope()
+        when (val current = authState) {
+            is AuthState.Google ->
+                SignedInAccountContent(
+                    current = current,
+                    onSignOut = {
+                        app.soundManager.toggle()
+                        app.analytics.log(AnalyticsEvents.SIGN_OUT)
+                        scope.launch { app.authRepository.signOut() }
+                    },
+                    onRestore = {
+                        app.soundManager.toggle()
+                        scope.launch { app.cloudSyncRepository.restoreFromCloud(thenPush = true) }
+                    },
+                    onDeleteRequested = { app.soundManager.toggle() },
+                )
+            else -> GuestSignInRow(onClick = {
+                app.soundManager.toggle()
+                scope.launch {
+                    when (val result = app.authRepository.signInWithGoogle(context)) {
+                        is GoogleSignInResult.Success -> {
+                            app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "success"))
+                            toast(context, context.getString(R.string.toast_sign_in_success))
+                        }
+                        GoogleSignInResult.Cancelled ->
+                            app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "cancelled"))
+                        GoogleSignInResult.BackendNotConfigured -> {
+                            app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "backend_not_configured"))
+                            toast(context, context.getString(R.string.toast_cloud_not_configured))
+                        }
+                        is GoogleSignInResult.Error -> {
+                            app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "error", "message" to (result.message)))
+                            toast(context, context.getString(R.string.toast_sign_in_failed, result.message))
+                        }
+                    }
+                }
+            })
+        }
+        SettingDivider()
+        Text(
+            text = syncLine(syncStatus),
+            style = SettingsTheme.metadata,
+            color = SettingsTheme.textSecondary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+}
+
+/** Signed-in rows: account, cloud restore and the guarded deletion request. */
+@Composable
+private fun SignedInAccountContent(
+    current: AuthState.Google,
+    onSignOut: () -> Unit,
+    onRestore: () -> Unit,
+    onDeleteRequested: () -> Unit,
+) {
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    SettingActionRow(
+        icon = SettingIconKind.CLOUD,
+        title =
+            stringResource(
+                R.string.settings_title_signed_in,
+                current.displayName ?: current.email ?: "Google account",
+            ),
+        description = stringResource(R.string.settings_desc_signed_in),
+        actionLabel = stringResource(R.string.settings_action_sign_out),
+        onClick = onSignOut,
+    )
+    SettingDivider()
+    SettingActionRow(
+        icon = SettingIconKind.RESTORE,
+        title = stringResource(R.string.settings_title_restore),
+        description = stringResource(R.string.settings_desc_restore),
+        onClick = onRestore,
+    )
+    SettingDivider()
+    SettingActionRow(
+        icon = SettingIconKind.TRASH,
+        title = stringResource(R.string.settings_title_delete_account),
+        description = stringResource(R.string.settings_desc_delete_account),
+        onClick = {
+            onDeleteRequested()
+            showDeleteAccountDialog = true
+        },
+    )
+    if (showDeleteAccountDialog) {
+        DeleteAccountDialog(
+            uid = current.uid,
+            email = current.email ?: "",
+            onDismiss = { showDeleteAccountDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun GuestSignInRow(onClick: () -> Unit) {
+    SettingActionRow(
+        icon = SettingIconKind.CLOUD,
+        title = stringResource(R.string.settings_title_sign_in),
+        description = stringResource(R.string.settings_desc_guest),
+        actionLabel = stringResource(R.string.settings_action_sign_in),
+        onClick = onClick,
+    )
+}
+
+/** One-line toast helper shared by the account flows. */
+private fun toast(context: android.content.Context, message: String) {
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+}
+
+@Composable
+private fun WorldThemeSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    val soundManager = LocalContext.current.turnApp.soundManager
+    SettingsSection(title = stringResource(R.string.settings_section_world_theme)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ThemeChip(
+                    label = stringResource(R.string.theme_midnight),
+                    gradient = listOf(worldThemeColors("midnight").top, worldThemeColors("midnight").bottom),
+                    selected = state.theme == "midnight",
+                    locked = false,
+                    onClick = {
+                        soundManager.toggle()
+                        viewModel.setTheme("midnight")
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeChip(
+                    label = stringResource(R.string.theme_aurora),
+                    gradient = listOf(worldThemeColors("aurora").top, worldThemeColors("aurora").bottom),
+                    selected = state.theme == "aurora",
+                    locked = state.completedWorlds < 1,
+                    onClick = {
+                        soundManager.toggle()
+                        viewModel.setTheme("aurora")
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeChip(
+                    label = stringResource(R.string.theme_sunset),
+                    gradient = listOf(worldThemeColors("sunset").top, worldThemeColors("sunset").bottom),
+                    selected = state.theme == "sunset",
+                    locked = state.completedWorlds < 3,
+                    onClick = {
+                        soundManager.toggle()
+                        viewModel.setTheme("sunset")
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text =
+                    when {
+                        state.completedWorlds < 1 ->
+                            stringResource(R.string.theme_unlock_hint_0)
+                        state.completedWorlds < 3 ->
+                            stringResource(R.string.theme_unlock_hint_sunset, 3 - state.completedWorlds)
+                        else -> stringResource(R.string.theme_unlocked_all)
+                    },
+                style = SettingsTheme.metadata,
+                color = SettingsTheme.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataSection(
+    state: SettingsUiState,
+    onResetClick: () -> Unit,
+) {
+    SettingsSection(title = stringResource(R.string.settings_section_data)) {
+        SettingInfoRow(
+            icon = SettingIconKind.CHART,
+            title =
+                stringResource(
+                    R.string.settings_data_summary,
+                    state.completedLevels,
+                    state.totalStars,
+                    state.skipTokens,
+                ),
+            description = stringResource(R.string.settings_data_turns, state.totalTurns),
+        )
+        SettingDivider()
+        SettingActionRow(
+            icon = SettingIconKind.WARNING,
+            title = stringResource(R.string.settings_title_reset_progress),
+            description = stringResource(R.string.settings_desc_reset_progress),
+            destructive = true,
+            onClick = onResetClick,
+        )
+    }
+}
+
+@Composable
+private fun AboutSection() {
+    val context = LocalContext.current
+
+    fun openUrl(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
+    SettingsSection(title = stringResource(R.string.settings_section_about)) {
+        SettingInfoRow(
+            icon = SettingIconKind.ABOUT,
+            title = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+            description = stringResource(R.string.about_tagline),
+        )
+        SettingDivider()
+        SettingActionRow(
+            icon = SettingIconKind.SHIELD,
+            title = stringResource(R.string.settings_title_privacy),
+            description = stringResource(R.string.settings_desc_privacy),
+            actionLabel = stringResource(R.string.settings_action_view),
+            onClick = { openUrl(PRIVACY_POLICY_URL) },
+        )
+        SettingDivider()
+        SettingActionRow(
+            icon = SettingIconKind.MUSIC,
+            title = stringResource(R.string.settings_title_sound_credits),
+            description = stringResource(R.string.settings_desc_sound_credits),
+            actionLabel = stringResource(R.string.settings_action_view),
+            onClick = { openUrl(SOUND_CREDITS_URL) },
+        )
+    }
+}
+
+/** Go Premium entry — rendered only for free users (entitlement gate). */
+@Composable
+private fun PremiumGate(onPremiumClick: () -> Unit) {
+    val context = LocalContext.current
+    val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+    val entitlementType by monetizationManager.entitlementType.collectAsStateWithLifecycle(
+        initialValue = EntitlementType.NONE,
+    )
+    if (entitlementType == EntitlementType.NONE) {
+        Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
+        PremiumUpgradeCard(onClick = onPremiumClick)
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// HEADER
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun SettingsHeader(onBack: () -> Unit) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsBackButton(onBack = onBack)
+        Spacer(modifier = Modifier.width(14.dp))
+        Column {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = SettingsTheme.screenTitle,
+                color = SettingsTheme.textPrimary,
+            )
+            Text(
+                text = stringResource(R.string.settings_subtitle),
+                style = SettingsTheme.screenSubtitle,
+                color = SettingsTheme.textSecondary,
+            )
+        }
+    }
+}
 
 @Composable
 private fun SettingsBackButton(onBack: () -> Unit) {
@@ -790,8 +880,8 @@ private fun SettingsBackButton(onBack: () -> Unit) {
     val backCd = stringResource(R.string.cd_back)
     Surface(
         shape = CircleShape,
-        color = CardLight.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, OutlineWarm),
+        color = SettingsTheme.headerBubble,
+        shadowElevation = 2.dp,
         modifier =
             Modifier
                 .size(48.dp)
@@ -813,7 +903,7 @@ private fun SettingsBackButton(onBack: () -> Unit) {
                     ),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(16.dp)) {
+            androidx.compose.foundation.Canvas(modifier = Modifier.size(16.dp)) {
                 val w = size.width
                 val h = size.height
                 drawPath(
@@ -841,14 +931,9 @@ private fun SettingsBackButton(onBack: () -> Unit) {
 // ═══════════════════════════════════════════════════════════════════
 
 @Composable
-private fun SettingsAdBanner(adsManager: com.littlebridge.turn.data.ads.core.AdsManager) {
+private fun SettingsAdBanner(adsManager: AdsManager) {
     if (!adsManager.canShow(AdPlacement.SETTINGS_BOTTOM)) return
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = CardLight.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, OutlineWarm),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp)) {
         AdsBanner(placement = AdPlacement.SETTINGS_BOTTOM)
     }
 }
@@ -856,22 +941,20 @@ private fun SettingsAdBanner(adsManager: com.littlebridge.turn.data.ads.core.Ads
 @Composable
 private fun SettingsSection(
     title: String,
-    accent: Color = Violet,
+    accent: Color = SettingsTheme.sectionAccent,
     content: @Composable () -> Unit,
 ) {
     Column {
         Text(
             text = title,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.5.sp,
+            style = SettingsTheme.sectionLabel,
             color = accent.copy(alpha = 0.95f),
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
         )
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = CardLight.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+            shape = RoundedCornerShape(SettingsTheme.cardCorner),
+            color = SettingsTheme.cardSurface,
+            border = BorderStroke(1.dp, SettingsTheme.cardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
@@ -887,31 +970,36 @@ private fun SettingDivider() {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp)
+                .padding(
+                    start = SettingsTheme.dividerIndent,
+                    end = SettingsTheme.rowPaddingHorizontal,
+                )
                 .height(1.dp)
-                .background(OutlineWarm.copy(alpha = 0.55f)),
+                .background(SettingsTheme.cardBorder.copy(alpha = 0.7f)),
     )
 }
 
+/** Tinted circular bubble carrying one row's vector glyph. */
 @Composable
-private fun SettingIconBubble(icon: String) {
-    Surface(
-        shape = CircleShape,
-        color = Violet.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, Violet.copy(alpha = 0.28f)),
+private fun SettingIconBubble(kind: SettingIconKind) {
+    Box(
+        modifier =
+            Modifier
+                .size(SettingsTheme.iconBubbleSize)
+                .background(kind.accent.copy(alpha = 0.13f), CircleShape)
+                .border(1.dp, kind.accent.copy(alpha = 0.22f), CircleShape),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.size(38.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = icon, fontSize = 16.sp)
-        }
+        SettingIcon(
+            kind = kind,
+            modifier = Modifier.size(SettingsTheme.iconSize),
+        )
     }
 }
 
 @Composable
 private fun SettingToggleRow(
-    icon: String,
+    icon: SettingIconKind,
     title: String,
     description: String,
     checked: Boolean,
@@ -926,7 +1014,10 @@ private fun SettingToggleRow(
                     indication = null,
                     onClick = { onCheckedChange(!checked) },
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = SettingsTheme.rowPaddingHorizontal,
+                    vertical = SettingsTheme.rowPaddingVertical,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIconBubble(icon)
@@ -934,15 +1025,13 @@ private fun SettingToggleRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Ink,
+                style = SettingsTheme.rowTitle,
+                color = SettingsTheme.textPrimary,
             )
             Text(
                 text = description,
-                fontSize = 11.sp,
-                color = InkSoft,
-                lineHeight = 14.sp,
+                style = SettingsTheme.rowDescription,
+                color = SettingsTheme.textSecondary,
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
@@ -951,11 +1040,11 @@ private fun SettingToggleRow(
             onCheckedChange = onCheckedChange,
             colors =
                 SwitchDefaults.colors(
-                    checkedThumbColor = CardLight,
-                    checkedTrackColor = Mint,
-                    uncheckedThumbColor = InkSoft,
-                    uncheckedTrackColor = CardLight,
-                    uncheckedBorderColor = InkSoft.copy(alpha = 0.4f),
+                    checkedThumbColor = SettingsTheme.switchThumb,
+                    checkedTrackColor = SettingsTheme.switchOnTrack,
+                    uncheckedThumbColor = SettingsTheme.switchThumb,
+                    uncheckedTrackColor = SettingsTheme.switchOffTrack,
+                    uncheckedBorderColor = Color.Transparent,
                 ),
         )
     }
@@ -963,12 +1052,13 @@ private fun SettingToggleRow(
 
 @Composable
 private fun SettingActionRow(
-    icon: String,
+    icon: SettingIconKind,
     title: String,
     description: String,
     onClick: () -> Unit,
     destructive: Boolean = false,
     actionLabel: String? = null,
+    showChevron: Boolean = false,
 ) {
     val interaction = rememberPressInteraction()
     Row(
@@ -981,7 +1071,10 @@ private fun SettingActionRow(
                     indication = null,
                     onClick = onClick,
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = SettingsTheme.rowPaddingHorizontal,
+                    vertical = SettingsTheme.rowPaddingVertical,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIconBubble(icon)
@@ -989,24 +1082,88 @@ private fun SettingActionRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (destructive) Coral else Ink,
+                style = SettingsTheme.rowTitle,
+                color = if (destructive) SettingsTheme.destructive else SettingsTheme.textPrimary,
             )
             Text(
                 text = description,
-                fontSize = 11.sp,
-                color = InkSoft,
-                lineHeight = 14.sp,
+                style = SettingsTheme.rowDescription,
+                color = SettingsTheme.textSecondary,
             )
         }
-        val label = actionLabel ?: if (destructive) "RESET" else "GO"
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
-            color = if (destructive) Coral.copy(alpha = 0.8f) else Mint,
+        Spacer(modifier = Modifier.width(10.dp))
+        if (actionLabel != null) {
+            Text(
+                text = actionLabel,
+                style = SettingsTheme.rowAction,
+                color =
+                    if (destructive) {
+                        SettingsTheme.destructive.copy(alpha = 0.8f)
+                    } else {
+                        SettingsTheme.actionGreen
+                    },
+            )
+        }
+        if (showChevron) {
+            ChevronGlyph(tint = SettingsTheme.actionGreen)
+        }
+    }
+}
+
+/** Static informational row (version, progress summary) — not clickable. */
+@Composable
+private fun SettingInfoRow(
+    icon: SettingIconKind,
+    title: String,
+    description: String,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = SettingsTheme.rowPaddingHorizontal,
+                    vertical = SettingsTheme.rowPaddingVertical,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingIconBubble(icon)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = SettingsTheme.rowTitle,
+                color = SettingsTheme.textPrimary,
+            )
+            Text(
+                text = description,
+                style = SettingsTheme.rowDescription,
+                color = SettingsTheme.textSecondary,
+            )
+        }
+    }
+}
+
+/** Small rounded chevron for navigation-affordance rows. */
+@Composable
+private fun ChevronGlyph(tint: Color) {
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(width = 8.dp, height = 14.dp)) {
+        val w = size.width
+        val h = size.height
+        drawPath(
+            path =
+                Path().apply {
+                    moveTo(w * 0.3f, h * 0.12f)
+                    lineTo(w * 0.82f, h * 0.5f)
+                    lineTo(w * 0.3f, h * 0.88f)
+                },
+            color = tint,
+            style =
+                Stroke(
+                    width = w * 0.32f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                ),
         )
     }
 }
@@ -1027,11 +1184,11 @@ private fun ThemeChip(
     val interaction = rememberPressInteraction()
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) Violet.copy(alpha = 0.16f) else Color.Transparent,
+        color = if (selected) SettingsTheme.sectionAccent.copy(alpha = 0.12f) else Color.Transparent,
         border =
             BorderStroke(
                 1.dp,
-                if (selected) Violet.copy(alpha = 0.8f) else OutlineWarm,
+                if (selected) SettingsTheme.sectionAccent.copy(alpha = 0.7f) else SettingsTheme.cardBorder,
             ),
         modifier = modifier.pressScale(interaction, pressedScale = 0.96f),
     ) {
@@ -1067,7 +1224,10 @@ private fun ThemeChip(
                                 .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = stringResource(R.string.theme_locked_icon), fontSize = 12.sp)
+                        SettingIcon(
+                            kind = SettingIconKind.LOCK,
+                            modifier = Modifier.size(14.dp),
+                        )
                     }
                 }
             }
@@ -1079,9 +1239,9 @@ private fun ThemeChip(
                 letterSpacing = 1.2.sp,
                 color =
                     when {
-                        locked -> InkSoft.copy(alpha = 0.5f)
-                        selected -> Ink
-                        else -> InkSoft
+                        locked -> SettingsTheme.textSecondary.copy(alpha = 0.5f)
+                        selected -> SettingsTheme.textPrimary
+                        else -> SettingsTheme.textSecondary
                     },
             )
         }
@@ -1089,149 +1249,3 @@ private fun ThemeChip(
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// LANGUAGE PICKER DIALOG
-// ═══════════════════════════════════════════════════════════════════
-
-@Composable
-private fun LanguagePickerDialog(
-    currentLanguageTag: String,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val options =
-        listOf(
-            "" to stringResource(R.string.language_system_default),
-            "en" to stringResource(R.string.language_english),
-            "es" to stringResource(R.string.language_spanish),
-            "de" to stringResource(R.string.language_german),
-        )
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = CardLight,
-            border = BorderStroke(1.dp, OutlineWarm),
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = stringResource(R.string.language_dialog_title),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp,
-                    color = Ink,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-                options.forEach { (tag, label) ->
-                    val selected =
-                        if (tag.isEmpty()) {
-                            currentLanguageTag.isEmpty()
-                        } else {
-                            currentLanguageTag.startsWith(tag.substring(0, 2))
-                        }
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(onClick = { onPick(tag) })
-                                .padding(vertical = 12.dp, horizontal = 4.dp)
-                                .semantics { role = Role.RadioButton },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (selected) "●" else "○",
-                            fontSize = 16.sp,
-                            color = if (selected) Mint else InkSoft,
-                            modifier = Modifier.width(28.dp),
-                        )
-                        Text(
-                            text = label,
-                            fontSize = 15.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) Ink else InkSoft,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// RESET CONFIRM DIALOG
-// ═══════════════════════════════════════════════════════════════════
-
-@Composable
-private fun ResetConfirmDialog(
-    completedLevels: Int,
-    totalStars: Int,
-    onCancel: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    Dialog(onDismissRequest = onCancel) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = CardLight,
-            border = BorderStroke(1.dp, OutlineWarm),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.reset_dialog_title),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.5.sp,
-                    color = Coral,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                val levelWord = pluralStringResource(R.plurals.levels_word, completedLevels)
-                Text(
-                    text = stringResource(R.string.reset_dialog_body, completedLevels, levelWord, totalStars),
-                    fontSize = 12.sp,
-                    color = InkSoft,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(18.dp))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Coral,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.reset_dialog_erase),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.5.sp,
-                        color = Color(0xFF2A0E14),
-                        textAlign = TextAlign.Center,
-                        modifier =
-                            Modifier
-                                .combinedClickable(
-                                    interactionSource = rememberPressInteraction(),
-                                    indication = null,
-                                    onClick = onConfirm,
-                                )
-                                .padding(vertical = 13.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.reset_dialog_keep),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                    color = InkSoft,
-                    modifier =
-                        Modifier
-                            .combinedClickable(
-                                interactionSource = rememberPressInteraction(),
-                                indication = null,
-                                onClick = onCancel,
-                            )
-                            .padding(vertical = 10.dp),
-                )
-            }
-        }
-    }
-}

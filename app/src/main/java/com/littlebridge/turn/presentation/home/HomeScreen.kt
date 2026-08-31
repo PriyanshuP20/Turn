@@ -61,6 +61,7 @@ import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
+import com.littlebridge.turn.ui.theme.CreamBackdrop
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.MiloMascot
@@ -145,7 +146,7 @@ fun HomeScreen(
         )
     }
 
-    HomeBackdrop {
+    CreamBackdrop {
         Column(
             modifier =
                 Modifier
@@ -352,7 +353,7 @@ fun HomeScreen(
             )
             if (entitlementType == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE) {
                 Spacer(modifier = Modifier.height(12.dp))
-                PremiumCard(onClick = {
+                PremiumUpgradeCard(onClick = {
                     soundManager.tap()
                     onPremiumClick()
                 })
@@ -815,103 +816,5 @@ private fun SecondaryAction(
             color = HomeTheme.textSecondary,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// PREMIUM CARD
-// ═══════════════════════════════════════════════════════════════════
-
-@Composable
-private fun PremiumCard(onClick: () -> Unit) {
-    val interaction = rememberPressInteraction()
-    Surface(
-        shape = RoundedCornerShape(HomeTheme.cardCorner),
-        color = HomeTheme.premiumSurface,
-        shadowElevation = 3.dp,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .pressScale(interaction, pressedScale = 0.98f)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Crown medallion.
-            Box(
-                modifier =
-                    Modifier
-                        .size(42.dp)
-                        .background(
-                            brush =
-                                Brush.verticalGradient(
-                                    listOf(HomeTheme.premiumCrownTop, HomeTheme.premiumCrownBottom),
-                                ),
-                            shape = CircleShape,
-                        ),
-            contentAlignment = Alignment.Center,
-            ) {
-                HomeIcon(
-                    kind = HomeIconKind.CROWN,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.premium_title),
-                    style = HomeTheme.premiumTitleStyle,
-                    color = HomeTheme.premiumTitle,
-                    maxLines = 1,
-                )
-                Text(
-                    text = stringResource(R.string.home_premium_subtitle),
-                    style = HomeTheme.premiumBodyStyle,
-                    color = HomeTheme.premiumBody,
-                    maxLines = 2,
-                )
-            }
-            // Upgrade pill.
-            UpgradePill()
-        }
-    }
-}
-
-@Composable
-private fun UpgradePill() {
-    Box(
-        modifier =
-            Modifier
-                .background(
-                    brush =
-                        Brush.verticalGradient(
-                            listOf(HomeTheme.premiumUpgradeTop, HomeTheme.premiumUpgradeBottom),
-                        ),
-                    shape = RoundedCornerShape(18.dp),
-                )
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            HomeIcon(
-                kind = HomeIconKind.CROWN,
-                tint = Color.White,
-                modifier = Modifier.size(12.dp),
-            )
-            Text(
-                text = stringResource(R.string.home_premium_upgrade),
-                style = HomeTheme.premiumUpgradeStyle,
-                color = Color.White,
-                maxLines = 1,
-            )
-        }
     }
 }
