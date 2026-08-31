@@ -48,6 +48,8 @@
     <string name="home_create_label">CREAR</string>
     <string name="home_stats_label">ESTADÍSTICAS</string>
     <string name="home_settings_label">AJUSTES</string>
+    <string name="home_premium_subtitle">¡Desbloquea todos los temas, quita los anuncios y consigue más recompensas!</string>
+    <string name="home_premium_upgrade">MEJORAR</string>
     <string name="secret_world_unlocked_toast">✨ MUNDO SECRETO DESBLOQUEADO</string>
     <string name="secret_already_known_toast">El vacío ya te conoce.</string>
 

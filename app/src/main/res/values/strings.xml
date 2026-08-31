@@ -48,6 +48,8 @@
     <string name="home_create_label">CREATE</string>
     <string name="home_stats_label">STATS</string>
     <string name="home_settings_label">SETTINGS</string>
+    <string name="home_premium_subtitle">Unlock all themes, remove ads and more exciting rewards!</string>
+    <string name="home_premium_upgrade">UPGRADE</string>
     <string name="secret_world_unlocked_toast">✨ SECRET WORLD UNLOCKED</string>
     <string name="secret_already_known_toast">The void already knows you.</string>
 

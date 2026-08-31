@@ -48,6 +48,8 @@
     <string name="home_create_label">ERSTELLEN</string>
     <string name="home_stats_label">STATISTIKEN</string>
     <string name="home_settings_label">EINSTELLUNGEN</string>
+    <string name="home_premium_subtitle">Schalte alle Designs frei, entferne Werbung und hole mehr spannende Belohnungen!</string>
+    <string name="home_premium_upgrade">UPGRADE</string>
     <string name="secret_world_unlocked_toast">✨ GEHEIME WELT FREIGESCHALTET</string>
     <string name="secret_already_known_toast">Die Leere kennt dich bereits.</string>
 
