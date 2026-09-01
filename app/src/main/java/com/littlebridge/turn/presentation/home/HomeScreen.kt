@@ -68,7 +68,6 @@ import com.littlebridge.turn.ui.theme.MiloMascot
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -133,17 +132,11 @@ fun HomeScreen(
             }
             return@LaunchedEffect
         }
-        logoAnim.animateTo(1f, tween(HomeTheme.ENTRY_LOGO_MS, easing = FastOutSlowInEasing))
-        boardAnim.animateTo(1f, tween(HomeTheme.ENTRY_BOARD_MS, easing = FastOutSlowInEasing))
-        delay(HomeTheme.ENTRY_STAGGER_MS.toLong())
-        ctaAnim.animateTo(1f, tween(HomeTheme.ENTRY_CTA_MS, easing = FastOutSlowInEasing))
-        delay(HomeTheme.ENTRY_STAGGER_MS.toLong())
-        modesAnim.animateTo(1f, tween(HomeTheme.ENTRY_MODES_MS, easing = FastOutSlowInEasing))
-        delay(HomeTheme.ENTRY_STAGGER_MS.toLong())
-        secondaryAnim.animateTo(
-            1f,
-            tween(HomeTheme.ENTRY_SECONDARY_MS, easing = FastOutSlowInEasing),
-        )
+        // Every section enters together — the options must never wait on a
+        // sequential stagger before becoming visible.
+        listOf(logoAnim, boardAnim, ctaAnim, modesAnim, secondaryAnim).forEach {
+            launch { it.animateTo(1f, tween(HomeTheme.ENTRY_BOARD_MS, easing = FastOutSlowInEasing)) }
+        }
     }
 
     CreamBackdrop {

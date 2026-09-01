@@ -367,6 +367,10 @@
     <string name="stats_view_trophies">VER VITRINA COMPLETA →</string>
     <string name="stats_seed_of_week">SEMILLA DE LA SEMANA</string>
     <string name="stats_seed_description">La misma semilla = el mismo puzzle para todos esta semana. Compártela.</string>
+    <string name="stats_view_all_worlds">VER LOS %1$d MUNDOS ⌄</string>
+    <string name="stats_show_less">VER MENOS ⌃</string>
+    <string name="stats_level_label">NIVEL</string>
+    <string name="stats_ribbon_format">%1$d / %2$d</string>
     <string name="achievement_unlocked_emoji">🏆</string>
     <string name="achievement_secret_emoji">❓</string>
     <string name="achievement_locked_emoji">🔒</string>

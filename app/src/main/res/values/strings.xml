@@ -379,6 +379,10 @@
     <string name="stats_view_trophies">VIEW FULL TROPHY CASE →</string>
     <string name="stats_seed_of_week">SEED OF WEEK</string>
     <string name="stats_seed_description">Same seed = same puzzle for everyone this week. Share it.</string>
+    <string name="stats_view_all_worlds">VIEW ALL %1$d WORLDS ⌄</string>
+    <string name="stats_show_less">SHOW LESS ⌃</string>
+    <string name="stats_level_label">LEVEL</string>
+    <string name="stats_ribbon_format">%1$d / %2$d</string>
     <string name="achievement_unlocked_emoji">🏆</string>
     <string name="achievement_secret_emoji">❓</string>
     <string name="achievement_locked_emoji">🔒</string>
