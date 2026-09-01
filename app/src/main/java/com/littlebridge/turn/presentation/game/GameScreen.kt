@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -53,13 +54,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,8 +76,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
@@ -97,7 +107,6 @@ import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.GameButton
-import com.littlebridge.turn.ui.theme.GameForestTheme
 import com.littlebridge.turn.ui.theme.GameGradients
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
@@ -107,8 +116,6 @@ import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.Night
 import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
-import com.littlebridge.turn.ui.theme.PlayBottom
-import com.littlebridge.turn.ui.theme.PlayTop
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.StatsBottom
 import com.littlebridge.turn.ui.theme.StatsTop
@@ -605,7 +612,7 @@ fun GameScreen(
         replayMoves = null
     }
 
-    TurnBackground(palette = GameForestTheme) {
+    com.littlebridge.turn.presentation.game.components.GameBackdrop {
         // Solution Cinema (doc: "Solution Cinema"): the UI vanishes while a
         // recorded/optimal run plays itself.
         val cinema = replayMoves != null
@@ -672,7 +679,11 @@ fun GameScreen(
                             )
                             Text(
                                 text = "%02d".format(state.levelNumber),
-                                style = MaterialTheme.typography.headlineMedium,
+                                style =
+                                    MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 30.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
                                 color = Snow,
                             )
                             // Milo opening beat (doc #15): narrative context per chapter.
@@ -694,8 +705,11 @@ fun GameScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             HintButton(
                                 enabled = state.status == GameStatus.PLAYING,
+                                hintLevel = state.hintLevel,
                                 onClick = {
-                                    if (state.hintLevel >= 1 && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
+                                    val premium =
+                                        com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
+                                    if (state.hintLevel >= 1 && isPremium != premium) {
                                         showPaywall = "hint_locked"
                                     } else {
                                         soundManager.tap()
@@ -723,25 +737,44 @@ fun GameScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(
-                            text =
-                                if (state.maxTurns > 0) {
-                                    stringResource(
-                                        R.string.game_turn_max_format,
-                                        pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount),
-                                        state.maxTurns,
-                                    )
-                                } else {
-                                    pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount)
-                                },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Violet,
-                            modifier =
-                                Modifier.semantics {
-                                    // Announce move counts as the board settles (task 3.4).
-                                    liveRegion = LiveRegionMode.Polite
-                                },
-                        )
+                        // Turn counter as a premium HUD pill.
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF221A4A).copy(alpha = 0.78f),
+                            shadowElevation = 6.dp,
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .border(
+                                            1.dp,
+                                            Brush.horizontalGradient(listOf(Color(0xFFB79CFF), Color(0xFF3EC8F0))),
+                                            RoundedCornerShape(50),
+                                        )
+                                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text =
+                                        if (state.maxTurns > 0) {
+                                            stringResource(
+                                                R.string.game_turn_max_format,
+                                                pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount),
+                                                state.maxTurns,
+                                            )
+                                        } else {
+                                            pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount)
+                                        },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Snow,
+                                    modifier =
+                                        Modifier.semantics {
+                                            // Announce move counts as the board settles (task 3.4).
+                                            liveRegion = LiveRegionMode.Polite
+                                        },
+                                )
+                            }
+                        }
 
                         if (mode == GameMode.ENDLESS && PendingGame.seedCode != null) {
                             val seedCode = PendingGame.seedCode!!
@@ -777,27 +810,36 @@ fun GameScreen(
                         // Stuck hint (doc #14): no ball can move under current
                         // gravity — the player must rotate to a different angle.
                         if (state.isStuck && state.status == GameStatus.PLAYING) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.game_stuck_hint),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Coral,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            // Milo story beat on stuck (doc #15).
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text =
-                                    com.littlebridge.turn.ui.character.MiloStory.beat(
-                                        state.levelNumber / 5,
-                                        com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
-                                    ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Mist,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Coral.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Coral.copy(alpha = 0.45f)),
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.game_stuck_hint),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Coral,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    // Milo story beat on stuck (doc #15).
+                                    Text(
+                                        text =
+                                            com.littlebridge.turn.ui.character.MiloStory.beat(
+                                                state.levelNumber / 5,
+                                                com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
+                                            ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Mist,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1723,14 +1765,15 @@ private fun TurnHistoryStrip(
 @Composable
 private fun HintButton(
     enabled: Boolean,
+    hintLevel: Int,
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
     val hintCd = stringResource(R.string.cd_hint)
     Surface(
         shape = CircleShape,
-        color = NightElevated.copy(alpha = if (enabled) 0.85f else 0.45f),
-        shadowElevation = if (enabled) 4.dp else 0.dp,
+        color = Color.Transparent,
+        shadowElevation = if (enabled) 8.dp else 0.dp,
         modifier =
             Modifier
                 .size(48.dp)
@@ -1752,10 +1795,45 @@ private fun HintButton(
                     ),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = stringResource(R.string.game_hint_emoji),
-                style = MaterialTheme.typography.titleMedium,
+            // Jewel surface with a gold rim — the hint is the premium tool.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF4A3A2A).copy(alpha = 0.92f), Color(0xFF2A2038).copy(alpha = 0.92f)),
+                            ),
+                        )
+                        .border(1.5.dp, Brush.verticalGradient(listOf(Gold, Color(0xFFE8930C))), CircleShape),
             )
+            Icon(
+                painter = painterResource(R.drawable.ic_prem_hint),
+                contentDescription = null,
+                tint = Gold,
+                modifier = Modifier.size(22.dp),
+            )
+            // Live hint level from game state — only when the player has
+            // already revealed something.
+            if (hintLevel > 0) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(Gold),
+                ) {
+                    Text(
+                        text = hintLevel.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF3A2B10),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -2287,6 +2365,7 @@ private fun FailOverlay(
     }
 }
 
+/** Premium circular HUD button: jewel surface, violet→pink rim, gold halo. */
 @Composable
 private fun CircleIconButton(
     icon: ImageVector,
@@ -2296,14 +2375,36 @@ private fun CircleIconButton(
     val interaction = rememberPressInteraction()
     Surface(
         shape = CircleShape,
-        color = NightElevated.copy(alpha = 0.85f),
-        shadowElevation = 4.dp,
+        color = Color.Transparent,
+        shadowElevation = 8.dp,
         modifier =
             Modifier
                 .size(48.dp)
                 .pressScale(interaction),
     ) {
         Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF3A2E6E).copy(alpha = 0.92f), Color(0xFF221A4A).copy(alpha = 0.92f)),
+                            ),
+                        )
+                        .border(
+                            1.5.dp,
+                            Brush.verticalGradient(listOf(Color(0xFFB79CFF), Color(0xFFFF6AC8))),
+                            CircleShape,
+                        ),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .border(0.5.dp, Gold.copy(alpha = 0.30f), CircleShape),
+            )
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
@@ -2346,7 +2447,7 @@ private fun ControlButton(
     Surface(
         shape = CircleShape,
         color = Color.Transparent,
-        shadowElevation = if (enabled) 6.dp else 0.dp,
+        shadowElevation = if (enabled) 10.dp else 0.dp,
         modifier =
             Modifier
                 .size(64.dp)
@@ -2365,35 +2466,76 @@ private fun ControlButton(
                 ),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Accent buttons wear the play gradient; neutral ones stay dark.
+            if (accent && enabled) {
+                // Soft outer glow behind the primary rotate controls.
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0.55f }
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFFF6AC8).copy(alpha = 0.55f), Color.Transparent),
+                                ),
+                            )
+                            .scale(1.35f),
+                )
+            }
+            ControlButtonSurface(accent = accent && enabled)
+            // Gloss highlight across the top half of accent buttons.
             if (accent && enabled) {
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .clip(CircleShape)
                             .background(
-                                Brush.verticalGradient(listOf(PlayTop, PlayBottom)),
-                                CircleShape,
-                            ),
-                )
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                if (enabled) NightElevated.copy(alpha = 0.85f) else NightElevated.copy(alpha = 0.45f),
-                                CircleShape,
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
+                                    startY = 0f,
+                                    endY = 999f,
+                                ),
                             ),
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.headlineMedium,
-                color = if (enabled) Snow else Mist,
+                color = if (enabled) Snow else Mist.copy(alpha = 0.6f),
             )
         }
     }
+}
+
+/** The control's jewel body: pink→violet gradient with gold rim, or dark. */
+@Composable
+private fun ControlButtonSurface(accent: Boolean) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(
+                    if (accent) {
+                        Brush.verticalGradient(listOf(Color(0xFFFF6AC8), Color(0xFF8A5CF6)))
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF3A2E6E).copy(alpha = 0.92f), Color(0xFF221A4A).copy(alpha = 0.92f)),
+                        )
+                    },
+                )
+                .border(
+                    width = if (accent) 2.dp else 1.5.dp,
+                    brush =
+                        if (accent) {
+                            Brush.verticalGradient(listOf(Color(0xFFFFD76A), Color(0xFFE8930C)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFFB79CFF), Color(0xFF6C4BF4)))
+                        },
+                    shape = CircleShape,
+                ),
+    )
 }
 
 @Composable

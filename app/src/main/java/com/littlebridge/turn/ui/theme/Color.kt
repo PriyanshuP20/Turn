@@ -137,6 +137,19 @@ val GameForestTheme =
         glowB = StatsGlow.copy(alpha = 0.08f),
     )
 
+/**
+ * GAMEPLAY — fantasy night: deep navy-violet sky lit by cyan and pink
+ * blooms with a warm gold note, so the board sits in a colorful magical
+ * world instead of a flat dark field.
+ */
+val GameFantasyTheme =
+    WorldThemeColors(
+        top = Color(0xFF171238),
+        bottom = Color(0xFF241A4D),
+        glowA = Cyan.copy(alpha = 0.16f),
+        glowB = Color(0xFFFF6AC8).copy(alpha = 0.14f),
+    )
+
 /** CHARACTERS — warm orchid: purple into pink with a peach glow. */
 val CharactersOrchardTheme =
     WorldThemeColors(
