@@ -1,17 +1,20 @@
 {
   "id": "level_004",
   "version": 1,
-  "name": "Detour",
+  "name": "Level 004",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#####",
     "#r..#",
-    "#R.##",
+    "#...#",
+    "#.R##",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 2, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

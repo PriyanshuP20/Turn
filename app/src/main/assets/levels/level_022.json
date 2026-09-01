@@ -1,17 +1,20 @@
 {
   "id": "level_022",
   "version": 1,
-  "name": "Danger Zone",
+  "name": "Level 022",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#O###",
-    "##r.#",
-    "##OR#",
+    "#r.C#",
+    "#..C#",
+    "#R#.#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

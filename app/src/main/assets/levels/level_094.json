@@ -1,21 +1,24 @@
 {
   "id": "level_094",
   "version": 1,
-  "name": "Echo III",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 094",
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#####",
-    "#.I.#",
-    "#.O.#",
-    "#.Rr#",
-    "#####"
+    "#########",
+    "##..r...#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.R#....#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 3,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 6,
+    "allowUndo": true
   }
 }

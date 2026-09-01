@@ -1,1 +1,21 @@
-{"id": "level_032", "version": 1, "name": "First Frost", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "##..#", "#...#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 3, "allowUndo": true}}
+{
+  "id": "level_032",
+  "version": 1,
+  "name": "Level 032",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#.#r.#",
+    "#....#",
+    "#....#",
+    "#..R##",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

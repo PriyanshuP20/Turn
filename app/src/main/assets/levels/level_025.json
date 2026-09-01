@@ -1,17 +1,20 @@
 {
   "id": "level_025",
   "version": 1,
-  "name": "Minefield",
+  "name": "Level 025",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#O#r#",
-    "#O..#",
-    "##RO#",
+    "#..r#",
+    "#C.C#",
+    "#.CR#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 4, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

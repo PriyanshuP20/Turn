@@ -1,23 +1,24 @@
 {
   "id": "level_076",
   "version": 1,
-  "name": "Shadow V",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 076",
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#######",
-    "#.ISD.#",
-    "#.OIO.#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "#########",
+    "#r......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#R......#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 10,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 2,
+    "allowUndo": true
   }
 }

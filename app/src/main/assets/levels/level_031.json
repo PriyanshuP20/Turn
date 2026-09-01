@@ -1,18 +1,21 @@
 {
   "id": "level_031",
   "version": 1,
-  "name": "THE VOID",
+  "name": "Level 031",
   "rows": 6,
   "columns": 6,
   "tiles": [
     "######",
+    "##r..#",
     "#....#",
-    "#...r#",
-    "#.#.##",
-    "#.RBb#",
+    "#....#",
+    "#.R#.#",
     "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 5, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

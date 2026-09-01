@@ -1,21 +1,23 @@
 {
   "id": "level_065",
   "version": 1,
-  "name": "Frost IV",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 065",
+  "rows": 8,
+  "columns": 8,
   "tiles": [
-    "#####",
-    "#.C.#",
-    "#...#",
-    "#.Rr#",
-    "#####"
+    "########",
+    "#..#r..#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#...R#.#",
+    "########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 4,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 2,
+    "allowUndo": true
   }
 }

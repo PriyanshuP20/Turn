@@ -1,1 +1,21 @@
-{"id": "level_046", "version": 1, "name": "Spring & Ice", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#.#.#.#", "#.....#", "#.#.#.#", "#.....#", "#R....#"], "objects": [], "targets": [], "rules": {"maxMoves": 10, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_046",
+  "version": 1,
+  "name": "Level 046",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#.C.r#",
+    "#.C..#",
+    "#....#",
+    "#...R#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

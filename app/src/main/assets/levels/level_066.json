@@ -1,21 +1,23 @@
 {
   "id": "level_066",
   "version": 1,
-  "name": "Frost V",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 066",
+  "rows": 8,
+  "columns": 8,
   "tiles": [
-    "#####",
-    "#.S.#",
-    "#.D.#",
-    "#.Rr#",
-    "#####"
+    "########",
+    "#...#r.#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#....R##",
+    "########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 5,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 2,
+    "allowUndo": true
   }
 }

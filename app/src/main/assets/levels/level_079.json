@@ -1,23 +1,21 @@
 {
   "id": "level_079",
   "version": 1,
-  "name": "Inferno III",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 079",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#######",
-    "#.OOO.#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "######",
+    "#.r#.#",
+    "#....#",
+    "#....#",
+    "#...R#",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 7,
-    "allowUndo": true,
-    "bounce": true
+    "maxMoves": 3,
+    "allowUndo": true
   }
 }

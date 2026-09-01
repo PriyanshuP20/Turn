@@ -97,7 +97,7 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onNextLevel = {
                     val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
-                    val nextLevelId = "level_%03d".format((levelNumber + 1).coerceAtMost(61))
+                    val nextLevelId = "level_%03d".format((levelNumber + 1).coerceAtMost(100))
                     navController.navigate(Routes.game(nextLevelId)) {
                         popUpTo(Routes.game(levelId)) { inclusive = true }
                     }

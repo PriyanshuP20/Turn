@@ -1,21 +1,24 @@
 {
   "id": "level_095",
   "version": 1,
-  "name": "Echo IV",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 095",
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#####",
-    "#.S.#",
-    "#.D.#",
-    "#.Rr#",
-    "#####"
+    "#########",
+    "#.#..r..#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#..R#...#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 4,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 6,
+    "allowUndo": true
   }
 }

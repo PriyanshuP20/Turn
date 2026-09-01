@@ -1,23 +1,24 @@
 {
   "id": "level_075",
   "version": 1,
-  "name": "Shadow IV",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 075",
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#######",
-    "#.C.C.#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "#########",
+    "#......r#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#......R#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 6,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 2,
+    "allowUndo": true
   }
 }

@@ -1,23 +1,20 @@
 {
   "id": "level_077",
   "version": 1,
-  "name": "Inferno I",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 077",
+  "rows": 5,
+  "columns": 5,
   "tiles": [
-    "#######",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "#####",
+    "#..r#",
+    "#...#",
+    "#R#.#",
+    "#####"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 4,
-    "allowUndo": true,
-    "bounce": true
+    "maxMoves": 3,
+    "allowUndo": true
   }
 }

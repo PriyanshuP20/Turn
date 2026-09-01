@@ -1,1 +1,22 @@
-{"id": "level_059", "version": 1, "name": "Master III", "rows": 7, "columns": 7, "tiles": ["#######", "#b#y#r#", "#D#.#.#", "#.#SO.#", "#.#.#.#", "#N#Y#R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 10, "allowUndo": true}}
+{
+  "id": "level_059",
+  "version": 1,
+  "name": "Level 059",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#....r#",
+    "#.....#",
+    "#.....#",
+    "#.....#",
+    "#....R#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

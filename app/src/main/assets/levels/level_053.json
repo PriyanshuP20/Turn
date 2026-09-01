@@ -1,1 +1,21 @@
-{"id": "level_053", "version": 1, "name": "Spring Ice", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#.....#", "#..O..#", "#.....#", "#..I..#", "#R....#"], "objects": [], "targets": [], "rules": {"maxMoves": 10, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_053",
+  "version": 1,
+  "name": "Level 053",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#..#r#",
+    "#.CCC#",
+    "#C...#",
+    "#...R#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}
