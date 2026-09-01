@@ -1,25 +1,21 @@
 {
   "id": "level_084",
   "version": 1,
-  "name": "Void III",
-  "rows": 9,
-  "columns": 9,
+  "name": "Level 084",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#########",
-    "#.OOOOO.#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.....Rr#",
-    "#########"
+    "######",
+    "#....#",
+    "#....#",
+    "#.#r.#",
+    "#..R##",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 8,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 5,
+    "allowUndo": true
   }
 }

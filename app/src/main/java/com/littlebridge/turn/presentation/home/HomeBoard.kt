@@ -28,14 +28,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.Violet
-import com.littlebridge.turn.ui.theme.VioletDeep
-import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
@@ -75,8 +69,8 @@ private val WALLS =
 // Ball starting positions (row, col) — both in open cells.
 private val BALL_STARTS =
     listOf(
-        BallSpec(1 to 1, Violet, VioletDeep, Snow),
-        BallSpec(1 to 3, Mint, Color(0xFF2BB888), Color(0xFFBEF8DD)),
+        BallSpec(1 to 1, Color(0xFF58C878), Color(0xFF2E9E63), Color(0xFFBFF5C0)),
+        BallSpec(1 to 3, Color(0xFF9B6BD8), Color(0xFF6C3FA8), Color(0xFFE2CCF8)),
     )
 
 private data class BallSpec(
@@ -225,67 +219,74 @@ private fun DrawScope.drawHomeBoard(
     ballPositions: List<Pair<Int, Int>>,
     settleProgress: Float,
 ) {
-    val cell = size.width / GRID
-    val cornerR = size.width * 0.10f
+    // Pink storybook frame around a deep purple face (reference art).
+    val frameInset = size.width * 0.055f
+    val faceSize = size.width - frameInset * 2
+    val cell = faceSize / GRID
+    val faceOrigin = frameInset
 
-    // Board body — deep gradient.
+    // Frame — coral-pink with a deeper bottom edge for gentle depth.
     drawRoundRect(
         brush =
             Brush.verticalGradient(
-                colors = listOf(BoardSurface, Color(0xFF1A1F38)),
+                colors = listOf(Color(0xFFF2808F), Color(0xFFD95A78)),
             ),
-        cornerRadius = CornerRadius(cornerR),
+        cornerRadius = CornerRadius(size.width * 0.16f),
     )
 
-    // Board outline.
+    // Board face — deep purple.
     drawRoundRect(
-        color = WallBase,
-        cornerRadius = CornerRadius(cornerR),
-        style = Stroke(width = size.width * 0.016f),
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFF402854), Color(0xFF2A1838)),
+            ),
+        topLeft = Offset(faceOrigin, faceOrigin),
+        size = Size(faceSize, faceSize),
+        cornerRadius = CornerRadius(size.width * 0.075f),
     )
 
-    // Subtle grid lines.
+    // Subtle grid lines inside the face.
     for (i in 1 until GRID) {
-        val pos = cell * i
+        val pos = faceOrigin + cell * i
         drawLine(
-            color = OutlineSoft.copy(alpha = 0.4f),
-            start = Offset(pos, cornerR * 0.5f),
-            end = Offset(pos, size.width - cornerR * 0.5f),
-            strokeWidth = size.width * 0.008f,
+            color = Color.White.copy(alpha = 0.05f),
+            start = Offset(pos, faceOrigin + cell * 0.15f),
+            end = Offset(pos, faceOrigin + faceSize - cell * 0.5f),
+            strokeWidth = size.width * 0.006f,
         )
         drawLine(
-            color = OutlineSoft.copy(alpha = 0.4f),
-            start = Offset(cornerR * 0.5f, pos),
-            end = Offset(size.width - cornerR * 0.5f, pos),
+            color = Color.White.copy(alpha = 0.05f),
+            start = Offset(faceOrigin + cell * 0.5f, pos),
+            end = Offset(faceOrigin + faceSize - cell * 0.5f, pos),
             strokeWidth = size.width * 0.008f,
         )
     }
 
-    // Walls — rounded squares with a soft top-light gradient.
+    // Walls — rounded purple squares with a soft top light.
     for ((row, col) in WALLS) {
-        val x = cell * col
-        val y = cell * row
-        val inset = cell * 0.06f
+        val x = faceOrigin + cell * col
+        val y = faceOrigin + cell * row
+        val inset = cell * 0.07f
         drawRoundRect(
             brush =
                 Brush.verticalGradient(
                     colors =
                         listOf(
-                            Color(0xFF3A4170),
-                            Color(0xFF252B50),
+                            Color(0xFF8A57A5),
+                            Color(0xFF6B3F88),
                         ),
                     startY = y + inset,
                     endY = y + cell - inset,
                 ),
             topLeft = Offset(x + inset, y + inset),
             size = Size(cell - inset * 2, cell - inset * 2),
-            cornerRadius = CornerRadius(cell * 0.12f),
+            cornerRadius = CornerRadius(cell * 0.16f),
         )
-        // Top highlight.
+        // Top highlight — a quiet bevel, not a gloss.
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.08f),
+            color = Color.White.copy(alpha = 0.10f),
             topLeft = Offset(x + inset, y + inset),
-            size = Size(cell - inset * 2, cell * 0.3f),
+            size = Size(cell - inset * 2, cell * 0.26f),
             cornerRadius = CornerRadius(cell * 0.12f),
         )
     }
@@ -301,7 +302,7 @@ private fun DrawScope.drawHomeBoard(
         val eased = easeOutBack(t)
         val row = start.first + (end.first - start.first) * eased
         val col = start.second + (end.second - start.second) * eased
-        val center = Offset(cell * (col + 0.5f), cell * (row + 0.5f))
+        val center = Offset(faceOrigin + cell * (col + 0.5f), faceOrigin + cell * (row + 0.5f))
         drawGlossyBall(center, ballR, spec.highlight, spec.mid, spec.deep)
     }
 }

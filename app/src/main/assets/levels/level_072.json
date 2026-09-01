@@ -1,23 +1,24 @@
 {
   "id": "level_072",
   "version": 1,
-  "name": "Shadow I",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 072",
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#######",
-    "#.I.I.#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "#########",
+    "##r.....#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#.R#....#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 6,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 2,
+    "allowUndo": true
   }
 }

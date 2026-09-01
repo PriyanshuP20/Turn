@@ -1,7 +1,7 @@
 {
   "id": "level_087",
   "version": 1,
-  "name": "Prism I",
+  "name": "Level 087",
   "rows": 9,
   "columns": 9,
   "tiles": [
@@ -11,15 +11,14 @@
     "#.......#",
     "#.......#",
     "#.......#",
-    "#.......#",
-    "#.....Rr#",
+    "#....#r.#",
+    "#.....R##",
     "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 7,
-    "allowUndo": true,
-    "bounce": true
+    "maxMoves": 5,
+    "allowUndo": true
   }
 }

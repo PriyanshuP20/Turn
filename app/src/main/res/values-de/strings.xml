@@ -8,6 +8,7 @@
 
     <!-- Common content descriptions -->
     <string name="cd_back">Zurück</string>
+    <string name="cd_close">Schließen</string>
     <string name="cd_settings">Einstellungen</string>
     <string name="cd_undo">Letzte Drehung rückgängig. Gedrückt halten, um den Verlauf zurückzuspulen</string>
     <string name="cd_rotate_clockwise">Die Welt im Uhrzeigersinn drehen</string>
@@ -48,6 +49,8 @@
     <string name="home_create_label">ERSTELLEN</string>
     <string name="home_stats_label">STATISTIKEN</string>
     <string name="home_settings_label">EINSTELLUNGEN</string>
+    <string name="home_premium_subtitle">Schalte alle Designs frei, entferne Werbung und hole mehr spannende Belohnungen!</string>
+    <string name="home_premium_upgrade">UPGRADE</string>
     <string name="secret_world_unlocked_toast">✨ GEHEIME WELT FREIGESCHALTET</string>
     <string name="secret_already_known_toast">Die Leere kennt dich bereits.</string>
 
@@ -244,7 +247,6 @@
     <string name="theme_midnight">MITTERNACHT</string>
     <string name="theme_aurora">AURORA</string>
     <string name="theme_sunset">SONNENUNTERGANG</string>
-    <string name="theme_locked_icon">🔒</string>
     <string name="theme_unlock_hint_0">Schließe 1 Welt ab, um AURORA freizuschalten · 3 Welten für SONNENUNTERGANG</string>
     <string name="theme_unlock_hint_sunset">SONNENUNTERGANG wird nach %1$d weiteren Welt(en) freigeschaltet</string>
     <string name="theme_unlocked_all">Alle Welten freigeschaltet — danke fürs Erkunden.</string>
@@ -273,20 +275,6 @@
     <string name="reset_dialog_keep">MEINEN FORTSCHRITT BEHALTEN</string>
 
     <!-- Settings: icons -->
-    <string name="settings_icon_sound">🔊</string>
-    <string name="settings_icon_haptics">📳</string>
-    <string name="settings_icon_character">⚪</string>
-    <string name="settings_icon_left_handed">🤚</string>
-    <string name="settings_icon_tutorial">👆</string>
-    <string name="settings_icon_reduced_motion">🍃</string>
-    <string name="settings_icon_high_contrast">◐</string>
-    <string name="settings_icon_cloud">☁️</string>
-    <string name="settings_icon_restore">⬇️</string>
-    <string name="settings_icon_data">📈</string>
-    <string name="settings_icon_reset">⚠️</string>
-    <string name="settings_icon_about">🌀</string>
-    <string name="settings_icon_privacy">🛡️</string>
-    <string name="settings_icon_sound_credits">🎵</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Level select screen
@@ -380,6 +368,10 @@
     <string name="stats_view_trophies">VOLLEN SCHRANK ANZEIGEN →</string>
     <string name="stats_seed_of_week">SEED DER WOCHE</string>
     <string name="stats_seed_description">Gleicher Seed = gleiches Puzzle für alle diese Woche. Teil es.</string>
+    <string name="stats_view_all_worlds">ALLE %1$d WELTEN ⌄</string>
+    <string name="stats_show_less">WENIGER ANZEIGEN ⌃</string>
+    <string name="stats_level_label">LEVEL</string>
+    <string name="stats_ribbon_format">%1$d / %2$d</string>
     <string name="achievement_unlocked_emoji">🏆</string>
     <string name="achievement_secret_emoji">❓</string>
     <string name="achievement_locked_emoji">🔒</string>
@@ -396,8 +388,12 @@
          Characters screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="characters_title">FIGUREN</string>
+    <string name="characters_tagline">Sammeln • Spielen • Reisen</string>
+    <string name="characters_unlocked_count">%1$d / %2$d FREIGESCHALTET</string>
+    <string name="characters_status_play">Spiele zum Freischalten</string>
     <string name="characters_equipped">AUSGERÜSTET</string>
     <string name="characters_collection">DEINE SAMMLUNG</string>
+    <string name="characters_unlocked_suffix">FREIGESCHALTET</string>
     <string name="characters_hint">Jede Figur spielt exakt gleich.\nWähl, wer dich begleitet.</string>
     <string name="characters_locked_name">\u003F</string>
     <string name="characters_status_free">KOSTENLOS</string>
@@ -706,6 +702,13 @@
     <string name="premium_perk_undo">Unbegrenztes Rückgängig</string>
     <string name="premium_perk_hints">Alle Hinweisstufen</string>
     <string name="premium_perk_future">Zukünftige Updates inklusive</string>
+    <string name="premium_perk_no_ads_sub">Genieße ungestörtes Gameplay.</string>
+    <string name="premium_perk_characters_sub">Greife jederzeit auf alle Charaktere zu.</string>
+    <string name="premium_perk_undo_sub">Lass dir Zeit. Mach so viele Rückgängig-Schritte, wie du brauchst.</string>
+    <string name="premium_perk_hints_sub">Schalte alle Hinweisstufen frei und spiele klüger.</string>
+    <string name="premium_perk_future_sub">Erhalte alle kommenden Inhalte &amp; Funktionen.</string>
+    <string name="premium_plans_pending_title">Die Pläne werden eingerichtet.</string>
+    <string name="premium_plans_pending_body">Schau bald wieder vorbei!</string>
     <string name="paywall_title">Mit Premium freischalten</string>
     <string name="paywall_upgrade">Premium holen →</string>
     <string name="purchase_success_title">Premium aktiviert!</string>

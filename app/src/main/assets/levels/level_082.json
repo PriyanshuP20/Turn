@@ -1,25 +1,24 @@
 {
   "id": "level_082",
   "version": 1,
-  "name": "Void I",
+  "name": "Level 082",
   "rows": 9,
   "columns": 9,
   "tiles": [
     "#########",
+    "#...#..r#",
     "#.......#",
     "#.......#",
     "#.......#",
     "#.......#",
     "#.......#",
-    "#.......#",
-    "#.....Rr#",
+    "#....R#.#",
     "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 5,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 3,
+    "allowUndo": true
   }
 }

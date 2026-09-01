@@ -1,17 +1,20 @@
 {
   "id": "level_029",
   "version": 1,
-  "name": "Combo 4",
+  "name": "Level 029",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#rb.#",
-    "#O#R#",
-    "#OOB#",
+    "#..r#",
+    "#.CC#",
+    "#CCR#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 5, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

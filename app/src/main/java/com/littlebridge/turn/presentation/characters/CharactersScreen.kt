@@ -5,31 +5,38 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,39 +44,49 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.monetization.entitlement.EntitlementType
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.character.drawCharacterPortrait
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.CharactersOrchardTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.Mist
-import com.littlebridge.turn.ui.theme.NightElevated
-import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlin.random.Random
 import kotlinx.coroutines.launch
 
 private val miloPupil = Color(0xFF141830)
+
+// Cosmic palette (reference: "character constellation").
+private val CosmicTop = Color(0xFF241A3E)
+private val CosmicBottom = Color(0xFF0D0A1F)
+private val CardSurfaceDeep = Color(0xFF1A1330)
+private val EquipTeal = Color(0xFF3ED6A0)
+private val EquipPink = Color(0xFFFF5E9E)
+private val GemPurple = Color(0xFFB76BFF)
+private val NebulaPink = Color(0xFFE0509A)
 
 /**
  * The collection's rainbow: every character owns a vivid hue so the
@@ -78,16 +95,16 @@ private val miloPupil = Color(0xFF141830)
  */
 private fun characterAccent(character: CharacterId): Color =
     when (character) {
-        CharacterId.CLASSIC_BALL -> Color(0xFFC77BE8)
-        CharacterId.MILO -> Color(0xFF7BF0C4)
-        CharacterId.WISP -> Color(0xFF8ADCF0)
-        CharacterId.SPROUT -> Color(0xFFC8E86A)
-        CharacterId.BOUNCE -> Color(0xFFFFE08A)
+        CharacterId.CLASSIC_BALL -> Color(0xFFFF6B8A)
+        CharacterId.MILO -> Color(0xFFFF5E7E)
+        CharacterId.WISP -> Color(0xFFB39AF5)
+        CharacterId.SPROUT -> Color(0xFF8FE86A)
+        CharacterId.BOUNCE -> Color(0xFFFFD166)
         CharacterId.MAGMA -> Color(0xFFFF8A5E)
-        CharacterId.FROST -> Color(0xFF6FE8FF)
-        CharacterId.GLOOP -> Color(0xFF9AF08A)
-        CharacterId.NOVA -> Color(0xFFFF8BD4)
-        CharacterId.UMBRA -> Color(0xFFB39AF5)
+        CharacterId.FROST -> Color(0xFF8ADCF0)
+        CharacterId.GLOOP -> Color(0xFF6FD66F)
+        CharacterId.NOVA -> Color(0xFFFFE08A)
+        CharacterId.UMBRA -> Color(0xFF4A5578)
         CharacterId.BIT -> Color(0xFF7A96F5)
         CharacterId.BUMBLE -> Color(0xFFF0C75E)
         CharacterId.BUBBLES -> Color(0xFF63D9C8)
@@ -95,11 +112,16 @@ private fun characterAccent(character: CharacterId): Color =
     }
 
 /**
- * The character collection (doc: "Character Menu").
+ * The character collection ("cosmic constellation" redesign).
  *
- * Not a store — a row of little inhabitants of the TURN world. Owned
- * characters equip on tap; locked slots stay quiet mysteries. Every
- * character is mechanically identical in gameplay (cosmetics only).
+ * Not a store — a constellation of little inhabitants of the TURN world.
+ * Owned characters equip on tap; locked slots stay quiet mysteries that
+ * unlock through a rewarded ad. Every character is mechanically identical
+ * in gameplay (cosmetics only).
+ *
+ * Layout: a fullscreen cosmic backdrop with a glowing podium hero, then a
+ * responsive adaptive grid — three columns on narrow phones, up to five on
+ * wide ones — so the roster never clips horizontally.
  */
 @Composable
 fun CharactersScreen(onBackClick: () -> Unit) {
@@ -110,7 +132,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     val adsManager = remember(context) { context.turnApp.adsManager }
     val monetizationManager = remember(context) { context.turnApp.monetizationManager }
     val isPremium by monetizationManager.entitlementType.collectAsState(
-        initial = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+        initial = EntitlementType.NONE,
     )
     val selectedRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
     val selected = CharacterId.from(selectedRaw)
@@ -136,202 +158,455 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    TurnBackground(palette = CharactersOrchardTheme) {
+        CosmicBackdrop()
+
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            CharactersHeader(
+                onBack = {
+                    soundManager.back()
+                    onBackClick()
+                },
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 96.dp),
+                state = rememberLazyGridState(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                val backInteraction = rememberPressInteraction()
-                Surface(
-                    shape = CircleShape,
-                    color = NightElevated.copy(alpha = 0.85f),
-                    shadowElevation = 4.dp,
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .pressScale(backInteraction),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_back),
-                        tint = Snow,
-                        modifier =
-                            Modifier
-                                .padding(12.dp)
-                                .clickable(
-                                    interactionSource = backInteraction,
-                                    indication = null,
-                                ) {
-                                    soundManager.back()
-                                    onBackClick()
-                                },
+                // ── Hero podium ─────────────────────────────────────
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    HeroPodium(
+                        selected = selected,
+                        adExpiry = adUnlocked[selected.name],
+                        now = now,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.characters_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Snow,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.size(46.dp))
+
+                // ── Collection header ───────────────────────────────
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 0.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            drawSparkleGlyph(
+                                center = Offset(size.width / 2f, size.height / 2f),
+                                size = size.width * 0.42f,
+                                color = GemPurple,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.characters_collection),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                            color = Snow,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val unlockedCount =
+                            CharacterId.entries.count { character ->
+                                character.unlocked ||
+                                    adUnlocked.containsKey(character.name) ||
+                                    isPremium == EntitlementType.PREMIUM
+                            }
+                        Text(
+                            text = "$unlockedCount / ${CharacterId.entries.size}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Snow,
+                        )
+                        Text(
+                            text = " " + stringResource(R.string.characters_unlocked_suffix),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.sp,
+                            color = Color(0xFF8E85AD),
+                        )
+                    }
+                }
+
+                // ── Roster ──────────────────────────────────────────
+                items(
+                    count = CharacterId.entries.size,
+                    key = { index -> CharacterId.entries[index].name },
+                ) { index ->
+                    val character = CharacterId.entries[index]
+                    val adExpiry = adUnlocked[character.name]
+                    val owned = character.unlocked || adExpiry != null ||
+                        isPremium == EntitlementType.PREMIUM
+                    val equipped = character == selected
+                    CollectionCard(
+                        character = character,
+                        owned = owned,
+                        equipped = equipped,
+                        canUnlockViaAd = !owned && isPremium != EntitlementType.PREMIUM,
+                        adTimeLeftMs = adExpiry?.let { it - now },
+                        onClick = {
+                            soundManager.toggle()
+                            haptics.target()
+                            scope.launch {
+                                settingsRepository.setSelectedCharacter(character.name)
+                            }
+                        },
+                        onWatchAd = {
+                            if (adInProgress) return@CollectionCard
+                            adInProgress = true
+                            soundManager.tap()
+                            scope.launch {
+                                try {
+                                    adsManager.showRewarded(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.CHARACTER_UNLOCK,
+                                        onReward = {
+                                            scope.launch {
+                                                settingsRepository.unlockCharacterAd(character.name, 3)
+                                                toastMessage = "${character.displayName} unlocked for 3 hours!"
+                                            }
+                                        },
+                                        onDismissed = { adInProgress = false },
+                                        onFailed = { adInProgress = false },
+                                    )
+                                } catch (e: Exception) {
+                                    adInProgress = false
+                                }
+                            }
+                        },
+                    )
+                }
+
+                // ── Info banner ─────────────────────────────────────
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    CollectionInfoBanner(modifier = Modifier.padding(top = 8.dp))
+                }
+
+                // ── Ad ──────────────────────────────────────────────
+                if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        com.littlebridge.turn.data.ads.ui.AdsBanner(
+                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                        )
+                    }
+                }
             }
+        }
 
-            Spacer(modifier = Modifier.height(18.dp))
+        // Toast-style message for unlock confirmation
+        toastMessage?.let { message ->
+            Snackbar(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                action = {
+                    TextButton(onClick = { toastMessage = null }) {
+                        Text("OK", color = Mint)
+                    }
+                },
+            ) {
+                Text(message)
+            }
+            LaunchedEffect(message) {
+                kotlinx.coroutines.delay(3000)
+                toastMessage = null
+            }
+        }
+    }
+}
 
-            // Interactive showcase: the equipped inhabitant on its slab,
-            // breathing and looking around (doc: "character preview").
+/** Screen header: back control, title and the gem currency chip. */
+@Composable
+private fun CharactersHeader(onBack: () -> Unit) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val backInteraction = rememberPressInteraction()
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White.copy(alpha = 0.08f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            shadowElevation = 4.dp,
+            modifier =
+                Modifier
+                    .size(46.dp)
+                    .pressScale(backInteraction, pressedScale = 0.9f),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = backInteraction,
+                            indication = null,
+                            onClick = onBack,
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(16.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    drawPath(
+                        path =
+                            Path().apply {
+                                moveTo(w * 0.62f, h * 0.14f)
+                                lineTo(w * 0.26f, h * 0.5f)
+                                lineTo(w * 0.62f, h * 0.86f)
+                            },
+                        color = Snow,
+                        style =
+                            Stroke(
+                                width = w * 0.16f,
+                                cap = StrokeCap.Round,
+                                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                            ),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            text = stringResource(R.string.characters_title),
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 2.sp,
+            color = Snow,
+        )
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// COSMIC BACKDROP
+// ═══════════════════════════════════════════════════════════════════
+
+/** Deep-space environment: indigo sky, stars, planets, nebula glow. */
+@Composable
+private fun CosmicBackdrop() {
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        drawRect(
+            brush =
+                Brush.verticalGradient(
+                    listOf(CosmicTop, Color(0xFF141026), CosmicBottom),
+                ),
+        )
+
+        // Deterministic star field.
+        val random = Random(4242)
+        val starCount = (w / 14f).toInt().coerceIn(30, 90)
+        repeat(starCount) {
+            val x = random.nextFloat() * w
+            val y = random.nextFloat() * h * 0.7f
+            val r = 0.8f + random.nextFloat() * 1.6f
+            drawCircle(Color.White.copy(alpha = 0.12f + random.nextFloat() * 0.4f), r, Offset(x, y))
+        }
+
+        // Two distant planets.
+        drawPlanet(Offset(w * 0.10f, h * 0.15f), w * 0.08f, Color(0xFF6E4A9E))
+        drawPlanet(Offset(w * 0.90f, h * 0.15f), w * 0.055f, Color(0xFF5A3E8E))
+
+        // Pink nebula glow behind the podium.
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(NebulaPink.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 0.22f),
+                    radius = w * 0.55f,
+                ),
+            radius = w * 0.75f,
+            center = Offset(w * 0.5f, h * 0.28f),
+        )
+    }
+}
+
+
+private fun DrawScope.drawPlanet(
+    center: Offset,
+    radius: Float,
+    base: Color,
+) {
+    drawCircle(
+        brush =
+            Brush.radialGradient(
+                colors = listOf(base.copy(alpha = 0.55f), Color.Transparent),
+                center = center,
+                radius = radius * 1.6f,
+            ),
+        radius = radius,
+        center = center,
+    )
+    drawCircle(Color(0xFF3A2A5E).copy(alpha = 0.85f), radius * 0.62f, center)
+    drawCircle(
+        color = Color.White.copy(alpha = 0.10f),
+        radius = radius * 0.16f,
+        center = center - Offset(radius * 0.3f, radius * 0.3f),
+    )
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// HERO PODIUM — equipped inhabitant on a neon-lit slab
+// ═══════════════════════════════════════════════════════════════════
+
+@Composable
+private fun HeroPodium(
+    selected: CharacterId,
+    adExpiry: Long?,
+    now: Long,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.BottomCenter) {
+            PodiumCanvas(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .size(width = 210.dp, height = 84.dp),
+            )
             CharacterPortrait(
                 character = selected,
                 animate = true,
                 modifier = Modifier.size(150.dp),
             )
+        }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = selected.displayName.uppercase(),
-                style = MaterialTheme.typography.titleMedium,
-                color = Snow,
-            )
-            Text(
-                text = stringResource(R.string.characters_equipped),
-                style = MaterialTheme.typography.labelMedium,
-                color = Mint,
-            )
-
-            // Countdown timer for ad-unlocked equipped character
-            val equippedAdExpiry = adUnlocked[selected.name]
-            if (equippedAdExpiry != null) {
-                val timeLeft = equippedAdExpiry - now
-                if (timeLeft > 0) {
-                    val hours = timeLeft / 3_600_000
-                    val minutes = (timeLeft % 3_600_000) / 60_000
-                    val seconds = (timeLeft % 60_000) / 1000
-                    val timerText = if (hours > 0) {
-                        String.format("%dh %02dm %02ds left", hours, minutes, seconds)
-                    } else {
-                        String.format("%dm %02ds left", minutes, seconds)
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = timerText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Mint.copy(alpha = 0.8f),
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = selected.displayName.uppercase(),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 2.sp,
+            color = Snow,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        // EQUIPPED pill — teal outline with a check.
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.Transparent,
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, EquipTeal),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+            ) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(10.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    drawLine(
+                        color = EquipTeal,
+                        start = Offset(w * 0.12f, h * 0.52f),
+                        end = Offset(w * 0.4f, h * 0.86f),
+                        strokeWidth = w * 0.2f,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = EquipTeal,
+                        start = Offset(w * 0.38f, h * 0.82f),
+                        end = Offset(w * 0.88f, h * 0.16f),
+                        strokeWidth = w * 0.22f,
+                        cap = StrokeCap.Round,
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Text(
-                text = stringResource(R.string.characters_collection),
-                style = MaterialTheme.typography.labelLarge,
-                color = Mist,
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Two rows of seven: the full roster fits without a scroller.
-            CharacterId.entries.chunked(7).forEach { row ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    row.forEach { character ->
-                        val adExpiry = adUnlocked[character.name]
-                        val owned = character.unlocked || adExpiry != null ||
-                            isPremium == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
-                        val equipped = character == selected
-                        CollectionCard(
-                            character = character,
-                            owned = owned,
-                            equipped = equipped,
-                            canUnlockViaAd = !owned && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM,
-                            adTimeLeftMs = adExpiry?.let { it - now },
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                if (!owned) return@CollectionCard
-                                soundManager.toggle()
-                                haptics.target()
-                                scope.launch {
-                                    settingsRepository.setSelectedCharacter(character.name)
-                                }
-                            },
-                            onWatchAd = {
-                                if (adInProgress) return@CollectionCard
-                                adInProgress = true
-                                soundManager.tap()
-                                scope.launch {
-                                    try {
-                                        adsManager.showRewarded(
-                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.CHARACTER_UNLOCK,
-                                            onReward = {
-                                                scope.launch {
-                                                    settingsRepository.unlockCharacterAd(character.name, 3)
-                                                    toastMessage = "${character.displayName} unlocked for 3 hours!"
-                                                }
-                                            },
-                                            onDismissed = { adInProgress = false },
-                                            onFailed = { adInProgress = false },
-                                        )
-                                    } catch (e: Exception) {
-                                        adInProgress = false
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = stringResource(R.string.characters_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = Mist,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
-                com.littlebridge.turn.data.ads.ui.AdsBanner(
-                    placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.characters_equipped),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = EquipTeal,
                 )
             }
         }
-    }
 
-    // Toast-style message for unlock confirmation
-    toastMessage?.let { message ->
-        Snackbar(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp),
-            action = {
-                androidx.compose.material3.TextButton(onClick = { toastMessage = null }) {
-                    Text("OK", color = Mint)
-                }
-            },
-        ) {
-            Text(message)
-        }
-        LaunchedEffect(message) {
-            kotlinx.coroutines.delay(3000)
-            toastMessage = null
-        }
+        // Countdown timer for ad-unlocked equipped character
+        AdUnlockCountdown(adExpiry = adExpiry, now = now)
+        Spacer(modifier = Modifier.height(6.dp))
     }
-    } // Box
+}
+
+/** Countdown label for an ad-unlocked equipped character. */
+@Composable
+private fun AdUnlockCountdown(adExpiry: Long?, now: Long) {
+    val timeLeft = adExpiry ?: return
+    if (timeLeft <= now) return
+    val hours = (timeLeft - now) / 3_600_000
+    val minutes = ((timeLeft - now) % 3_600_000) / 60_000
+    val seconds = ((timeLeft - now) % 60_000) / 1000
+    val timerText =
+        if (hours > 0) {
+            String.format("%dh %02dm %02ds left", hours, minutes, seconds)
+        } else {
+            String.format("%dm %02ds left", minutes, seconds)
+        }
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+        text = timerText,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = EquipTeal.copy(alpha = 0.85f),
+    )
+}
+
+/** Dark slab with a pink/cyan neon sweep ring and an under-glow. */
+@Composable
+private fun PodiumCanvas(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height * 0.62f
+        val rx = size.width * 0.40f
+        // Under-glow.
+        drawOval(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(NebulaPink.copy(alpha = 0.30f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = rx * 1.5f,
+                ),
+            topLeft = Offset(cx - rx * 1.3f, cy - rx * 0.30f),
+            size = Size(rx * 2f, rx * 0.7f),
+        )
+        // Podium body.
+        drawOval(
+            brush =
+                Brush.verticalGradient(listOf(Color(0xFF2A1F3E), Color(0xFF120C24))),
+            topLeft = Offset(cx - rx, cy),
+            size = Size(rx * 2f, rx * 0.42f),
+        )
+        // Neon ring.
+        drawOval(
+            brush =
+                Brush.sweepGradient(
+                    listOf(EquipPink, Color(0xFF63D9F0), EquipPink),
+                    center = Offset(cx, cy),
+                ),
+            topLeft = Offset(cx - rx, cy - rx * 0.17f),
+            size = Size(rx * 2f, rx * 0.34f),
+            style = Stroke(width = 3.5.dp.toPx()),
+        )
+        drawOval(
+            color = EquipPink.copy(alpha = 0.25f),
+            topLeft = Offset(cx - rx * 1.08f, cy - rx * 0.22f),
+            size = Size(rx * 2f, rx * 0.64f),
+            style = Stroke(width = 6.dp.toPx()),
+        )
+    }
 }
 
 @Composable
@@ -346,43 +621,29 @@ private fun CollectionCard(
     onWatchAd: () -> Unit = {},
 ) {
     val interaction = rememberPressInteraction()
-    // Every character owns a hue — cards read as a colorful collection,
-    // not a grid of identical blue tiles.
     val accent = characterAccent(character)
-    val border =
-        when {
-            equipped -> Mint.copy(alpha = 0.7f)
-            owned -> accent.copy(alpha = 0.55f)
-            canUnlockViaAd -> Mint.copy(alpha = 0.4f)
-            else -> OutlineSoft.copy(alpha = 0.5f)
-        }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = CardSurfaceDeep,
+        shadowElevation = 3.dp,
         modifier =
             modifier
-                .pressScale(interaction, pressedScale = 0.96f)
-                .clickable(
+                .pressScale(interaction, pressedScale = 0.95f)
+                .combinedClickable(
                     interactionSource = interaction,
                     indication = null,
-                    enabled = true,
                     onClick = {
-                        android.util.Log.d("CharactersScreen", "card tapped: owned=$owned canUnlock=$canUnlockViaAd char=${character.name}")
-                        if (owned) onClick()
-                        else if (canUnlockViaAd) onWatchAd()
-                        else android.util.Log.d("CharactersScreen", "no action for ${character.name}")
+                        if (owned) {
+                            onClick()
+                        } else if (canUnlockViaAd) {
+                            onWatchAd()
+                        }
                     },
                 ),
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color.Transparent,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .border(1.5.dp, border, RoundedCornerShape(20.dp)),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
+        Box {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -390,57 +651,302 @@ private fun CollectionCard(
                             brush =
                                 Brush.verticalGradient(
                                     listOf(
-                                        accent.copy(alpha = if (owned) 0.34f else 0.14f),
-                                        NightElevated.copy(alpha = if (owned) 0.92f else 0.55f),
+                                        accent.copy(alpha = if (owned) 0.30f else 0.12f),
+                                        CardSurfaceDeep.copy(alpha = 0.95f),
                                     ),
                                 ),
-                        ).padding(vertical = 14.dp),
+                        ),
             ) {
-                CharacterPortrait(
-                    character = character,
-                    animate = owned,
-                    modifier = Modifier.size(52.dp),
+                Spacer(modifier = Modifier.height(12.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    if (owned) {
+                        // Soft glow behind owned portraits.
+                        Canvas(modifier = Modifier.size(64.dp)) {
+                            drawCircle(
+                                brush =
+                                    Brush.radialGradient(
+                                        colors =
+                                            listOf(
+                                                accent.copy(alpha = 0.45f),
+                                                Color.Transparent,
+                                            ),
+                                        center = center,
+                                        radius = size.maxDimension / 2f,
+                                    ),
+                                radius = size.maxDimension / 2f,
+                                center = center,
+                            )
+                        }
+                    }
+                    CharacterPortrait(
+                        character = character,
+                        animate = owned,
+                        modifier = Modifier.size(52.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (owned) character.displayName else stringResource(R.string.characters_locked_name),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (owned) Snow else Color(0xFFB3A8CC),
+                    maxLines = 1,
+                )
+                val status =
+                    when {
+                        equipped -> stringResource(R.string.characters_equipped)
+                        character == CharacterId.CLASSIC_BALL -> stringResource(R.string.characters_status_free)
+                        owned -> stringResource(R.string.characters_status_tap_to_equip)
+                        else -> stringResource(R.string.ad_watch_unlock)
+                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
+                    if (!owned) {
+                        // Play glyph — the unlock is a rewarded ad.
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(7.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            drawPath(
+                                path =
+                                    Path().apply {
+                                        moveTo(w * 0.15f, h * 0.05f)
+                                        lineTo(w * 0.95f, h * 0.5f)
+                                        lineTo(w * 0.15f, h * 0.95f)
+                                        close()
+                                    },
+                                color = Mint.copy(alpha = 0.9f),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(3.dp))
+                    }
+                    Text(
+                        text = status.uppercase(),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        color =
+                            when {
+                                equipped -> EquipTeal
+                                owned -> EquipPink
+                                else -> Mint.copy(alpha = 0.9f)
+                            },
+                    )
+                }
+                // Time left on an ad-unlocked character.
+                if (adTimeLeftMs != null && adTimeLeftMs > 0) {
+                    val hours = adTimeLeftMs / 3_600_000
+                    val minutes = (adTimeLeftMs % 3_600_000) / 60_000
+                    Text(
+                        text = if (hours > 0) "${hours}h ${minutes}m left" else "${minutes}m left",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Mint.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+            }
+            // Padlock for locked slots.
+            if (!owned) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.35f),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(20.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(10.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            drawPath(
+                                path =
+                                    Path().apply {
+                                        moveTo(w * 0.28f, h * 0.52f)
+                                        lineTo(w * 0.28f, h * 0.38f)
+                                        cubicTo(w * 0.28f, h * 0.14f, w * 0.72f, h * 0.14f, w * 0.72f, h * 0.38f)
+                                        lineTo(w * 0.72f, h * 0.52f)
+                                    },
+                                color = Color.White.copy(alpha = 0.9f),
+                                style = Stroke(width = w * 0.16f, cap = StrokeCap.Round),
+                            )
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.95f),
+                                topLeft = Offset(w * 0.18f, h * 0.46f),
+                                size = Size(w * 0.6f, h * 0.44f),
+                                cornerRadius = CornerRadius(w * 0.12f),
+                            )
+                        }
+                    }
+                }
+            }
+            // Gradient border drawn over the card edges.
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .border(
+                            width = 1.5.dp,
+                            brush =
+                                when {
+                                    equipped ->
+                                        Brush.linearGradient(listOf(EquipTeal, Color(0xFF63D9F0)))
+                                    owned ->
+                                        Brush.linearGradient(listOf(accent, EquipPink))
+                                    else ->
+                                        Brush.linearGradient(
+                                            listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+                                        )
+                                },
+                            shape = RoundedCornerShape(16.dp),
+                        ),
+            )
+        }
+
+    }
+}
+
+/** Compass medallion + the "cosmetics only" note, with a mini vista. */
+@Composable
+private fun CollectionInfoBanner(modifier: Modifier = Modifier) {
+    val hint = stringResource(R.string.characters_hint)
+    val lines = hint.split("\n")
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF2A1F45),
+        border = androidx.compose.foundation.BorderStroke(1.dp, GemPurple.copy(alpha = 0.35f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            CompassBadge()
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = lines.getOrElse(0) { "" },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Snow,
+                )
+                Text(
+                    text = lines.getOrElse(1) { "" },
+                    fontSize = 11.sp,
+                    color = Color(0xFFB3A8CC),
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            // Mini landscape vignette.
+            Canvas(modifier = Modifier.size(width = 72.dp, height = 44.dp)) {
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFB76BFF).copy(alpha = 0.55f), Color(0xFFE8654F).copy(alpha = 0.6f)),
+                        ),
+                )
+                drawCircle(
+                    color = Color(0xFFFFE9B8).copy(alpha = 0.85f),
+                    radius = size.width * 0.09f,
+                    center = Offset(size.width * 0.72f, size.height * 0.34f),
+                )
+                drawPath(
+                    path =
+                        Path().apply {
+                            moveTo(0f, size.height)
+                            lineTo(0f, size.height * 0.72f)
+                            quadraticBezierTo(
+                                size.width * 0.5f,
+                                size.height * 0.40f,
+                                size.width,
+                                size.height * 0.80f,
+                            )
+                            lineTo(size.width, size.height)
+                            close()
+                        },
+                    color = Color(0xFF2E1B3E).copy(alpha = 0.92f),
                 )
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = if (owned) character.displayName else stringResource(R.string.characters_locked_name),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (owned) Snow else Mist.copy(alpha = 0.6f),
-        )
-        val status =
-            when {
-                equipped -> stringResource(R.string.characters_equipped)
-                character == CharacterId.CLASSIC_BALL -> stringResource(R.string.characters_status_free)
-                owned -> stringResource(R.string.characters_status_tap_to_equip)
-                canUnlockViaAd -> stringResource(R.string.ad_watch_unlock)
-                else -> stringResource(R.string.characters_status_locked)
-            }
-        Text(
-            text = status,
-            style = MaterialTheme.typography.labelSmall,
-            color =
-                when {
-                    equipped -> Mint
-                    canUnlockViaAd -> Mint.copy(alpha = 0.8f)
-                    owned -> Mist
-                    else -> Mist.copy(alpha = 0.5f)
-                },
-        )
-        // Countdown timer for ad-unlocked characters (always visible)
-        if (adTimeLeftMs != null && adTimeLeftMs > 0) {
-            val hours = adTimeLeftMs / 3_600_000
-            val minutes = (adTimeLeftMs % 3_600_000) / 60_000
-            val timerText = if (hours > 0) "${hours}h ${minutes}m left" else "${minutes}m left"
-            Text(
-                text = timerText,
-                style = MaterialTheme.typography.labelSmall,
-                color = Mint.copy(alpha = 0.7f),
+    }
+}
+
+/** Compass medallion in a purple gradient ring. */
+@Composable
+private fun CompassBadge() {
+    Box(
+        modifier =
+            Modifier
+                .size(40.dp)
+                .background(
+                    brush =
+                        Brush.linearGradient(
+                            listOf(Color(0xFFB76BFF), Color(0xFF7C4FD0)),
+                        ),
+                    shape = CircleShape,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                color = Color.White.copy(alpha = 0.9f),
+                radius = w * 0.42f,
+                center = Offset(w / 2f, h / 2f),
+                style = Stroke(width = w * 0.08f),
             )
+            drawPath(
+                path =
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.16f)
+                        lineTo(w * 0.62f, h * 0.5f)
+                        lineTo(w * 0.5f, h * 0.8f)
+                        lineTo(w * 0.38f, h * 0.5f)
+                        close()
+                    },
+                color = Color(0xFFFF5E7E),
+            )
+            drawCircle(Color.White, w * 0.07f, Offset(w * 0.5f, h * 0.5f))
         }
     }
 }
+
+/** Small four-point sparkle used beside section titles. */
+private fun DrawScope.drawSparkleGlyph(
+    center: Offset,
+    size: Float,
+    color: Color,
+) {
+    val path =
+        Path().apply {
+            moveTo(center.x, center.y - size)
+            quadraticBezierTo(
+                center.x + size * 0.18f,
+                center.y - size * 0.18f,
+                center.x + size,
+                center.y,
+            )
+            quadraticBezierTo(center.x + size * 0.18f, center.y + size * 0.18f, center.x, center.y + size)
+            quadraticBezierTo(center.x - size * 0.18f, center.y + size * 0.18f, center.x - size, center.y)
+            quadraticBezierTo(center.x - size * 0.18f, center.y - size * 0.18f, center.x, center.y - size)
+            close()
+        }
+    drawPath(path, color.copy(alpha = 0.85f))
+}
+
+private fun Color.lighten(factor: Float): Color =
+    Color(
+        red = (red * 1f + (1f - red) * factor).coerceAtMost(1f),
+        green = (green * (1f + factor)).coerceAtMost(1f),
+        blue = (blue * (1f + factor * 0.5f)).coerceAtMost(1f),
+        alpha = alpha,
+    )
+
+private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)
 
 /**
  * A living portrait: the classic glossy ball, or Milo blinking and
@@ -611,13 +1117,3 @@ fun CharacterPortrait(
         }
     }
 }
-
-private fun Color.lighten(factor: Float): Color =
-    Color(
-        red = (red * factor).coerceAtMost(1f),
-        green = (green * factor).coerceAtMost(1f),
-        blue = (blue * factor).coerceAtMost(1f),
-        alpha = alpha,
-    )
-
-private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)

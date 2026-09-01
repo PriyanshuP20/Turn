@@ -1,1 +1,21 @@
-{"id": "level_049", "version": 1, "name": "Wildcard", "rows": 7, "columns": 7, "tiles": ["#######", "#n###r#", "#.###.#", "#.###.#", "#.###.#", "#N###R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{
+  "id": "level_049",
+  "version": 1,
+  "name": "Level 049",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#..#r#",
+    "#C.C.#",
+    "#C...#",
+    "#...R#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

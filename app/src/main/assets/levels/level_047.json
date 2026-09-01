@@ -1,1 +1,21 @@
-{"id": "level_047", "version": 1, "name": "Two Colors", "rows": 5, "columns": 6, "tiles": ["######", "#r#b##", "#.#.##", "#.#.##", "#R#B##"], "objects": [], "targets": [], "rules": {"maxMoves": 3, "allowUndo": true}}
+{
+  "id": "level_047",
+  "version": 1,
+  "name": "Level 047",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "##r..#",
+    "#C.C.#",
+    "#C...#",
+    "#.R#.#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

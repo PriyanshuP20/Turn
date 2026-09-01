@@ -8,6 +8,7 @@
 
     <!-- Common content descriptions -->
     <string name="cd_back">Atrás</string>
+    <string name="cd_close">Cerrar</string>
     <string name="cd_settings">Ajustes</string>
     <string name="cd_undo">Deshacer el último giro. Mantén pulsado para rebobinar el historial</string>
     <string name="cd_rotate_clockwise">Girar el mundo en sentido horario</string>
@@ -48,6 +49,8 @@
     <string name="home_create_label">CREAR</string>
     <string name="home_stats_label">ESTADÍSTICAS</string>
     <string name="home_settings_label">AJUSTES</string>
+    <string name="home_premium_subtitle">¡Desbloquea todos los temas, quita los anuncios y consigue más recompensas!</string>
+    <string name="home_premium_upgrade">MEJORAR</string>
     <string name="secret_world_unlocked_toast">✨ MUNDO SECRETO DESBLOQUEADO</string>
     <string name="secret_already_known_toast">El vacío ya te conoce.</string>
 
@@ -244,7 +247,6 @@
     <string name="theme_midnight">MEDIANOCHE</string>
     <string name="theme_aurora">AURORA</string>
     <string name="theme_sunset">OCASO</string>
-    <string name="theme_locked_icon">🔒</string>
     <string name="theme_unlock_hint_0">Completa 1 mundo para desbloquear AURORA · 3 mundos para OCASO</string>
     <string name="theme_unlock_hint_sunset">OCASO se desbloquea tras %1$d mundo(s) más</string>
     <string name="theme_unlocked_all">Todos los mundos desbloqueados — gracias por explorar.</string>
@@ -273,20 +275,6 @@
     <string name="reset_dialog_keep">CONSERVAR MI PROGRESO</string>
 
     <!-- Settings: icons -->
-    <string name="settings_icon_sound">🔊</string>
-    <string name="settings_icon_haptics">📳</string>
-    <string name="settings_icon_character">⚪</string>
-    <string name="settings_icon_left_handed">🤚</string>
-    <string name="settings_icon_tutorial">👆</string>
-    <string name="settings_icon_reduced_motion">🍃</string>
-    <string name="settings_icon_high_contrast">◐</string>
-    <string name="settings_icon_cloud">☁️</string>
-    <string name="settings_icon_restore">⬇️</string>
-    <string name="settings_icon_data">📈</string>
-    <string name="settings_icon_reset">⚠️</string>
-    <string name="settings_icon_about">🌀</string>
-    <string name="settings_icon_privacy">🛡️</string>
-    <string name="settings_icon_sound_credits">🎵</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Level select screen
@@ -380,6 +368,10 @@
     <string name="stats_view_trophies">VER VITRINA COMPLETA →</string>
     <string name="stats_seed_of_week">SEMILLA DE LA SEMANA</string>
     <string name="stats_seed_description">La misma semilla = el mismo puzzle para todos esta semana. Compártela.</string>
+    <string name="stats_view_all_worlds">VER LOS %1$d MUNDOS ⌄</string>
+    <string name="stats_show_less">VER MENOS ⌃</string>
+    <string name="stats_level_label">NIVEL</string>
+    <string name="stats_ribbon_format">%1$d / %2$d</string>
     <string name="achievement_unlocked_emoji">🏆</string>
     <string name="achievement_secret_emoji">❓</string>
     <string name="achievement_locked_emoji">🔒</string>
@@ -396,8 +388,12 @@
          Characters screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="characters_title">PERSONAJES</string>
+    <string name="characters_tagline">Colecciona • Juega • Viaja</string>
+    <string name="characters_unlocked_count">%1$d / %2$d DESBLOQUEADOS</string>
+    <string name="characters_status_play">Juega para desbloquear</string>
     <string name="characters_equipped">EQUIPADO</string>
     <string name="characters_collection">TU COLECCIÓN</string>
+    <string name="characters_unlocked_suffix">DESBLOQUEADOS</string>
     <string name="characters_hint">Cada personaje juega exactamente igual.\nElige quién te acompaña.</string>
     <string name="characters_locked_name">\u003F</string>
     <string name="characters_status_free">GRATIS</string>
@@ -706,6 +702,13 @@
     <string name="premium_perk_undo">Deshacer ilimitado</string>
     <string name="premium_perk_hints">Todos los niveles de pistas</string>
     <string name="premium_perk_future">Actualizaciones futuras incluidas</string>
+    <string name="premium_perk_no_ads_sub">Disfruta de una partida sin interrupciones.</string>
+    <string name="premium_perk_characters_sub">Accede a todos los personajes, siempre.</string>
+    <string name="premium_perk_undo_sub">Tómate tu tiempo. Deshaz todo lo que necesites.</string>
+    <string name="premium_perk_hints_sub">Desbloquea todos los niveles de pistas y juega mejor.</string>
+    <string name="premium_perk_future_sub">Recibe todo el contenido y funciones futuras.</string>
+    <string name="premium_plans_pending_title">Los planes se están preparando.</string>
+    <string name="premium_plans_pending_body">¡Vuelve pronto!</string>
     <string name="paywall_title">Desbloquear con Premium</string>
     <string name="paywall_upgrade">Hazte Premium →</string>
     <string name="purchase_success_title">¡Premium activado!</string>

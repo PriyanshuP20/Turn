@@ -1,23 +1,22 @@
 {
   "id": "level_080",
   "version": 1,
-  "name": "Inferno IV",
+  "name": "Level 080",
   "rows": 7,
   "columns": 7,
   "tiles": [
     "#######",
-    "#.SSS.#",
-    "#.DDD.#",
+    "#.#..r#",
     "#.....#",
     "#.....#",
-    "#...Rr#",
+    "#.....#",
+    "#..R#.#",
     "#######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 8,
-    "allowUndo": true,
-    "bounce": true
+    "maxMoves": 3,
+    "allowUndo": true
   }
 }

@@ -1,1 +1,21 @@
-{"id": "level_034", "version": 1, "name": "Thin Ice", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "##.I#", "#...#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{
+  "id": "level_034",
+  "version": 1,
+  "name": "Level 034",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#...r#",
+    "#....#",
+    "#....#",
+    "#...R#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

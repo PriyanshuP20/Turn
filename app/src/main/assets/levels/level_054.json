@@ -1,1 +1,21 @@
-{"id": "level_054", "version": 1, "name": "Switch Spectrum", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#D###.#", "#.#S#.#", "#.###.#", "#B###R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 7, "allowUndo": true}}
+{
+  "id": "level_054",
+  "version": 1,
+  "name": "Level 054",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#...r#",
+    "#CCCC#",
+    "#....#",
+    "#...R#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

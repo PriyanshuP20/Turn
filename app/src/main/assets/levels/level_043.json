@@ -1,1 +1,21 @@
-{"id": "level_043", "version": 1, "name": "Bank Shot", "rows": 6, "columns": 6, "tiles": ["######", "#r...#", "#....#", "#....#", "#....#", "#R...#"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_043",
+  "version": 1,
+  "name": "Level 043",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "##r.C#",
+    "#..C.#",
+    "#....#",
+    "#.R#.#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

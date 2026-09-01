@@ -8,58 +8,67 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Centralized design system for the world map (doc: "premium atmospheric
- * puzzle-game world map").  All colors, dimensions, and typography live
- * here so the map renderer never scatters magic values.
+ * Centralized design system for the world map ("sunset journey" redesign).
+ *
+ * The chrome (header, hero card, chips) uses the shared storybook cream
+ * language; the map itself trades the old midnight palette for bright,
+ * warm region skies painted per world in [worldThemes]. All colors,
+ * dimensions and typography live here so the map renderer never scatters
+ * magic values.
  */
 object MapTheme {
-    // ── Background layers (warm plum — the space between worlds) ───
-    val bgTop = Color(0xFF241A38)
-    val bgMid = Color(0xFF201732)
-    val bgBot = Color(0xFF150E22)
+    // ── Chrome (storybook cream) ────────────────────────────────────
+    val screenBg = Color(0xFFFDF3E3)
+    val headerBubble = Color(0xFFF9E9CD)
+    val heroCardBg = Color(0xFFFBEED3)
+    val heroCardBorder = Color(0xFFF0DFC0)
+
+    // Glass morphism — bars float over the fullscreen sky.
+    val glassFill = Color(0xFFFFF6E3)
+    val glassBorder = Color(0xFFFFFFFF)
+
+    // ── Ink ─────────────────────────────────────────────────────────
+    val textPrimary = Color(0xFF4A3A2C)
+    val textMuted = Color(0xFFB49B7E)
+    val accentViolet = Color(0xFF8B5CC9)
+
+    // ── Hero CTA (coral → amber, matches the home screen) ──────────
+    val heroCtaTop = Color(0xFFFF8A4C)
+    val heroCtaBottom = Color(0xFFFFB03A)
+    val heroCtaText = Color(0xFFFFFFFF)
+
+    // ── Progress ────────────────────────────────────────────────────
+    val progressTrack = Color(0xFFEFE3C8)
+    val progressFill = Color(0xFF5FBF6B)
+    val progressText = Color(0xFF3F9E5E)
 
     // ── Path ────────────────────────────────────────────────────────
-    val pathBase = Color(0xFF30395F)
-    val pathCompleted = Color(0xFFC99E43)
-    val pathGlow = Color(0xFF4A5588)
-
-    // Deluxe map: conquered path glows gold, future path stays muted.
-    val pathProgress = Color(0xFFE8B03C)
-    val pathProgressGlow = Color(0xFFC99E43)
-    val pathFuture = Color(0xFF2C3357)
+    // The road ahead is a warm plum dash; conquered stretches turn gold.
+    val pathFuture = Color(0xFF96606E)
+    val pathProgress = Color(0xFFF0A83C)
+    val pathProgressGlow = Color(0xFFFFC85C)
+    val pathGlow = Color(0xFFFFC85C)
 
     // ── Node states ────────────────────────────────────────────────
-    val nodeLocked = Color(0xFF39415E)
-    val nodeLockedRing = Color(0xFF2A3050)
-    val nodeAvailable = Color(0xFF7C6CFF)
-    val nodeAvailableDeep = Color(0xFF5B4BD4)
-    val nodeCurrent = Color(0xFFFFD978)
-    val nodeCurrentDeep = Color(0xFFE8B03C)
-    val nodeCompleted = Color(0xFF3ED6A0)
-    val nodeCompletedDeep = Color(0xFF2BB888)
-    val nodePerfect = Color(0xFFFFD166)
-    val nodePerfectDeep = Color(0xFFE8B03C)
+    val nodeFace = Color(0xFFFFC85C)
+    val nodeFaceDeep = Color(0xFFF0A03C)
+    val nodeLocked = Color(0xFF9A6B7A)
+    val nodeLockedRing = Color(0xFF7A5060)
+    val nodeCurrentRing = Color(0xFFFFFFFF)
+    val nodePerfectRing = Color(0xFFFFE08A)
 
-    // ── Deluxe map chrome ──────────────────────────────────────────
-    // Hero journey card + world banners + play pill.
-    val heroCardBg = Color(0xFF3A2038)
-    val heroCtaTop = Color(0xFFFFD978)
-    val heroCtaBottom = Color(0xFFE8A93C)
-    val heroCtaText = Color(0xFF1A1E38)
-    val playPillBg = Color(0xFF48E0A4)
-    val playPillText = Color(0xFF0A2A1C)
-    val worldBadgeLocked = Color(0xFF3A4268)
-    val ribbonGold = Color(0xFFFFD166)
-    val sparkleGold = Color(0xFFFFE9B0)
+    // ── Play pill ──────────────────────────────────────────────────
+    val playPillBg = Color(0xFF3FBF5F)
+    val playPillText = Color(0xFFFFFFFF)
 
     // ── Stars ───────────────────────────────────────────────────────
-    val starFilled = Color(0xFFFFD166)
-    val starEmpty = Color(0xFF3A4268)
+    val starFilled = Color(0xFFF5B93D)
+    val starEmpty = Color(0xFFE8D9BC)
 
-    // ── Text ────────────────────────────────────────────────────────
-    val textPrimary = Color(0xFFF4F6FA)
-    val textMuted = Color(0xFF8991AD)
-    val textWorldNumber = Color(0xFF6B7399)
+    // ── Misc chrome ────────────────────────────────────────────────
+    val ribbonGold = Color(0xFFF5B93D)
+    val sparkleGold = Color(0xFFFFC85C)
+    val worldBadgeLocked = Color(0xFFB4A793)
 
     // ── Dimensions ──────────────────────────────────────────────────
     val nodeRadius: Dp = 26.dp
@@ -88,12 +97,12 @@ object MapTheme {
 }
 
 /**
- * Per-world visual identity.  Each world owns a vivid hue AND its own sky
- * gradient, so scrolling the campaign reads as travelling through genuinely
- * different regions — dawn gold, terracotta canyons, green meadows, sunset
- * deserts, violet voids, arctic skies, blossom pink and beyond. The accent
- * drives the banner, badge, path glow and scenery; the sky paints the
- * section's atmosphere.
+ * Per-world visual identity. Each world owns a vivid accent AND a bright
+ * region sky (top → horizon), so scrolling the campaign reads as travelling
+ * through genuinely different times of day and terrains. Accents reuse the
+ * game's multi-color language — gold, terracotta, green, coral, violet,
+ * sky, frost, lime, blossom, periwinkle, twilight, magenta, rose — so no
+ * single hue dominates the journey.
  */
 data class WorldTheme(
     val number: Int,
@@ -113,8 +122,8 @@ val worldThemes =
             "The world wakes. Gravity is yours.",
             accent = Color(0xFFF0C75E),
             ambientTint = Color(0xFF2A2410),
-            skyTop = Color(0xFF2E2140),
-            skyBottom = Color(0xFF54301F),
+            skyTop = Color(0xFFF2B084),
+            skyBottom = Color(0xFFC47B96),
         ),
         WorldTheme(
             2,
@@ -122,8 +131,8 @@ val worldThemes =
             "Stone rises. Paths narrow.",
             accent = Color(0xFFE09A62),
             ambientTint = Color(0xFF2A1C10),
-            skyTop = Color(0xFF33202E),
-            skyBottom = Color(0xFF5E3420),
+            skyTop = Color(0xFFEFA984),
+            skyBottom = Color(0xFFC4756A),
         ),
         WorldTheme(
             3,
@@ -131,8 +140,8 @@ val worldThemes =
             "Every turn moves everything.",
             accent = Color(0xFF63D98F),
             ambientTint = Color(0xFF0F2A1A),
-            skyTop = Color(0xFF1C3226),
-            skyBottom = Color(0xFF2E5530),
+            skyTop = Color(0xFFB8D8A0),
+            skyBottom = Color(0xFF7FB886),
         ),
         WorldTheme(
             4,
@@ -140,8 +149,8 @@ val worldThemes =
             "Two balls. One world. Choose carefully.",
             accent = Color(0xFFF08A5A),
             ambientTint = Color(0xFF2A150C),
-            skyTop = Color(0xFF3A2020),
-            skyBottom = Color(0xFF6E3E1E),
+            skyTop = Color(0xFFF2A084),
+            skyBottom = Color(0xFFD8708A),
         ),
         WorldTheme(
             5,
@@ -149,8 +158,8 @@ val worldThemes =
             "The void watches. Do not fall.",
             accent = Color(0xFFA97CF0),
             ambientTint = Color(0xFF170F2E),
-            skyTop = Color(0xFF1E1434),
-            skyBottom = Color(0xFF3E2258),
+            skyTop = Color(0xFFB08CC8),
+            skyBottom = Color(0xFF8A5CA8),
         ),
         WorldTheme(
             6,
@@ -158,8 +167,8 @@ val worldThemes =
             "All you've learned, at once.",
             accent = Color(0xFF6AC5F0),
             ambientTint = Color(0xFF0C2230),
-            skyTop = Color(0xFF182A42),
-            skyBottom = Color(0xFF2C4E6E),
+            skyTop = Color(0xFF8FC4E8),
+            skyBottom = Color(0xFF6FA8D8),
         ),
         WorldTheme(
             7,
@@ -167,8 +176,8 @@ val worldThemes =
             "Ice remembers nothing. You slide or you stop.",
             accent = Color(0xFF8ADCF0),
             ambientTint = Color(0xFF0C2430),
-            skyTop = Color(0xFF162C40),
-            skyBottom = Color(0xFF305872),
+            skyTop = Color(0xFFA8DCE8),
+            skyBottom = Color(0xFF7FB8D0),
         ),
         WorldTheme(
             8,
@@ -176,8 +185,8 @@ val worldThemes =
             "Switches hold the doors. Hold the switches.",
             accent = Color(0xFFC8E86A),
             ambientTint = Color(0xFF1E2A0C),
-            skyTop = Color(0xFF223016),
-            skyBottom = Color(0xFF3E5622),
+            skyTop = Color(0xFFC8E08A),
+            skyBottom = Color(0xFFA8C468),
         ),
         WorldTheme(
             9,
@@ -185,8 +194,8 @@ val worldThemes =
             "The world pushes back. Predict the rebound.",
             accent = Color(0xFFF078AC),
             ambientTint = Color(0xFF2A0F1E),
-            skyTop = Color(0xFF361C2C),
-            skyBottom = Color(0xFF62304A),
+            skyTop = Color(0xFFF0A8C0),
+            skyBottom = Color(0xFFE088A8),
         ),
         WorldTheme(
             10,
@@ -194,8 +203,8 @@ val worldThemes =
             "Every color has a home. Find them all.",
             accent = Color(0xFF7A96F5),
             ambientTint = Color(0xFF101C3A),
-            skyTop = Color(0xFF182440),
-            skyBottom = Color(0xFF304872),
+            skyTop = Color(0xFFA8B0F0),
+            skyBottom = Color(0xFF8890D8),
         ),
         WorldTheme(
             11,
@@ -203,8 +212,8 @@ val worldThemes =
             "Frost, gates, springs, color — together.",
             accent = Color(0xFF9A8AF5),
             ambientTint = Color(0xFF161238),
-            skyTop = Color(0xFF1E1E3C),
-            skyBottom = Color(0xFF363662),
+            skyTop = Color(0xFF9890D0),
+            skyBottom = Color(0xFF7870B0),
         ),
         WorldTheme(
             12,
@@ -212,8 +221,8 @@ val worldThemes =
             "You know the world. Now master it.",
             accent = Color(0xFFD07AF0),
             ambientTint = Color(0xFF220F30),
-            skyTop = Color(0xFF281638),
-            skyBottom = Color(0xFF482862),
+            skyTop = Color(0xFFD890E0),
+            skyBottom = Color(0xFFB870C8),
         ),
         WorldTheme(
             13,
@@ -221,7 +230,70 @@ val worldThemes =
             "Beyond the pattern. Only the devoted arrive.",
             accent = Color(0xFFF07A96),
             ambientTint = Color(0xFF300F1A),
-            skyTop = Color(0xFF301624),
-            skyBottom = Color(0xFF58263A),
+            skyTop = Color(0xFFC87890),
+            skyBottom = Color(0xFFA85878),
+        ),
+        WorldTheme(
+            14,
+            "THE LABYRINTH",
+            "Walls wake. Choose your turn well.",
+            accent = Color(0xFFE0B05A),
+            ambientTint = Color(0xFF2A2010),
+            skyTop = Color(0xFFF2C484),
+            skyBottom = Color(0xFFD89A6A),
+        ),
+        WorldTheme(
+            15,
+            "SUNSET FIELDS",
+            "Long light. Long turns.",
+            accent = Color(0xFFF09A5A),
+            ambientTint = Color(0xFF2A180C),
+            skyTop = Color(0xFFF2B084),
+            skyBottom = Color(0xFFD88070),
+        ),
+        WorldTheme(
+            16,
+            "THE ORCHARD",
+            "Ripe paths. Easy mistakes.",
+            accent = Color(0xFF7CC96B),
+            ambientTint = Color(0xFF12260F),
+            skyTop = Color(0xFFB8D8A0),
+            skyBottom = Color(0xFF8FC48E),
+        ),
+        WorldTheme(
+            17,
+            "EMBER PEAKS",
+            "The higher you climb, the further it falls.",
+            accent = Color(0xFFE8756B),
+            ambientTint = Color(0xFF2A100C),
+            skyTop = Color(0xFFF2A08A),
+            skyBottom = Color(0xFFC86878),
+        ),
+        WorldTheme(
+            18,
+            "MIRROR LAKE",
+            "Still water. Moving world.",
+            accent = Color(0xFF5ABFB0),
+            ambientTint = Color(0xFF0C2622),
+            skyTop = Color(0xFFA0D8CC),
+            skyBottom = Color(0xFF78B8B0),
+        ),
+        WorldTheme(
+            19,
+            "THE SPIRE",
+            "One tower. Every trick.",
+            accent = Color(0xFFA97CF0),
+            ambientTint = Color(0xFF170F2E),
+            skyTop = Color(0xFFB09CE0),
+            skyBottom = Color(0xFF8A6CC8),
+        ),
+        WorldTheme(
+            20,
+            "DAYBREAK",
+            "The journey ends where it began.",
+            accent = Color(0xFFF5C75E),
+            ambientTint = Color(0xFF2A2410),
+            skyTop = Color(0xFFFFD9A0),
+            skyBottom = Color(0xFFE8A87C),
         ),
     )

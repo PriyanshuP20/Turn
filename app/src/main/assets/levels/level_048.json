@@ -1,1 +1,21 @@
-{"id": "level_048", "version": 1, "name": "Spectrum", "rows": 7, "columns": 7, "tiles": ["#######", "#r#b#g#", "#.#.#.#", "#.#.#.#", "#.#.#.#", "#R#B#G#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 3, "allowUndo": true}}
+{
+  "id": "level_048",
+  "version": 1,
+  "name": "Level 048",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#.#r.#",
+    "#C.C.#",
+    "#C...#",
+    "#..R##",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

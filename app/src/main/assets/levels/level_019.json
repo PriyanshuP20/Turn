@@ -1,19 +1,20 @@
 {
   "id": "level_019",
   "version": 1,
-  "name": "Trio",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 019",
+  "rows": 5,
+  "columns": 5,
   "tiles": [
-    "#######",
-    "#..#r.#",
-    "#..r.##",
-    "#....##",
-    "###..R#",
-    "##rR.R#",
-    "#######"
+    "#####",
+    "#r..#",
+    "#C.C#",
+    "#.R##",
+    "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 4, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

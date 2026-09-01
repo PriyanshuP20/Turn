@@ -1,1 +1,21 @@
-{"id": "level_038", "version": 1, "name": "Hold the Door", "rows": 6, "columns": 6, "tiles": ["######", "#r...#", "#D#..#", "#.S..#", "#....#", "#R...#"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true}}
+{
+  "id": "level_038",
+  "version": 1,
+  "name": "Level 038",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "##rC.#",
+    "#....#",
+    "#....#",
+    "#.R#.#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
+}

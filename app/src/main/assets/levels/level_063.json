@@ -1,21 +1,23 @@
 {
   "id": "level_063",
   "version": 1,
-  "name": "Frost II",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 063",
+  "rows": 8,
+  "columns": 8,
   "tiles": [
-    "#####",
-    "#.I.#",
-    "#...#",
-    "#.Rr#",
-    "#####"
+    "########",
+    "##r....#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#.R#...#",
+    "########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 3,
-    "allowUndo": true,
-    "bounce": false
+    "maxMoves": 2,
+    "allowUndo": true
   }
 }

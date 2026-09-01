@@ -1,19 +1,20 @@
 {
   "id": "level_030",
   "version": 1,
-  "name": "Finale",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 030",
+  "rows": 5,
+  "columns": 5,
   "tiles": [
-    "#######",
-    "#r....#",
-    "#b#R.##",
-    "##.B#.#",
-    "#O.#O##",
-    "#..#..#",
-    "#######"
+    "#####",
+    "#r..#",
+    "#.CC#",
+    "#RCC#",
+    "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 5, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true
+  }
 }

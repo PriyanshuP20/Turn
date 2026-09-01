@@ -11,6 +11,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +23,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,8 +65,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,12 +90,8 @@ import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.MapTheme
-import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.Mist
-import com.littlebridge.turn.ui.theme.NightElevated
-import com.littlebridge.turn.ui.theme.OutlineSoft
+import com.littlebridge.turn.ui.theme.worldThemes
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -98,25 +101,80 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Deluxe world map — the campaign rendered as a living journey.
+ * Painted region art for every world (4K sources downscaled to 1080px
+ * WebP in drawable-nodpi). Worlds without art fall back to the procedural
+ * [buildWorldScenery] diorama. Add entries here as new art is dropped in.
+ */
+private val worldBackgroundArt =
+    mapOf(
+        0 to R.drawable.map_bg_w01,
+        1 to R.drawable.map_bg_w02,
+        2 to R.drawable.map_bg_w03,
+        3 to R.drawable.map_bg_w04,
+        4 to R.drawable.map_bg_w05,
+        5 to R.drawable.map_bg_w06,
+        6 to R.drawable.map_bg_w07,
+        7 to R.drawable.map_bg_w08,
+        8 to R.drawable.map_bg_w09,
+        9 to R.drawable.map_bg_w10,
+        10 to R.drawable.map_bg_w11,
+        11 to R.drawable.map_bg_w12,
+        12 to R.drawable.map_bg_w13,
+        13 to R.drawable.map_bg_w14,
+        14 to R.drawable.map_bg_w15,
+        15 to R.drawable.map_bg_w16,
+        16 to R.drawable.map_bg_w17,
+        17 to R.drawable.map_bg_w18,
+        18 to R.drawable.map_bg_w19,
+        19 to R.drawable.map_bg_w20,
+    )
+
+private val worldBannerArt =
+    mapOf(
+        0 to R.drawable.map_banner_w01,
+        1 to R.drawable.map_banner_w02,
+        2 to R.drawable.map_banner_w03,
+        3 to R.drawable.map_banner_w04,
+        4 to R.drawable.map_banner_w05,
+        5 to R.drawable.map_banner_w06,
+        6 to R.drawable.map_banner_w07,
+        7 to R.drawable.map_banner_w08,
+        8 to R.drawable.map_banner_w09,
+        9 to R.drawable.map_banner_w10,
+        10 to R.drawable.map_banner_w11,
+        11 to R.drawable.map_banner_w12,
+        12 to R.drawable.map_banner_w13,
+        13 to R.drawable.map_banner_w14,
+        14 to R.drawable.map_banner_w15,
+        15 to R.drawable.map_banner_w16,
+        16 to R.drawable.map_banner_w17,
+        17 to R.drawable.map_banner_w18,
+        18 to R.drawable.map_banner_w19,
+        19 to R.drawable.map_banner_w20,
+    )
+
+/**
+ * Sunset journey map — the campaign rendered as a walk through bright,
+ * warm regions (reference: "sunset journey" map).
  *
  * Structure (top → bottom):
- *  1. [MapTopBar] — back, title, global star tally.
- *  2. [JourneyHeroCard] — "you are here" position, campaign progress and a
- *     gold CONTINUE button that launches the current level directly.
- *  3. One [WorldBanner] + [WorldMapSection] per world: a themed region with
- *     a progress-aware winding path, milestone sparkles on conquered
- *     stretches, stateful level nodes (locked / available / current /
- *     completed / perfect) and Milo bobbing beside the next challenge.
+ *  1. [MapTopBar] — cream header: back, title, gold star tally.
+ *  2. [JourneyHeroCard] — "UP NEXT" position, campaign progress and an
+ *     orange CONTINUE pill that launches the current level directly.
+ *  3. Per world: an unlocked region renders a [WorldBanner] over its own
+ *     bright sky plus a [WorldMapSection] (winding dashed path, gold level
+ *     nodes with crowns, Milo perched on the current level, green PLAY
+ *     pill); a locked region collapses into a compact [WorldCard].
  *
  * Architecture (doc §38 "Data-Driven UI") is unchanged:
  *  - [LevelSelectViewModel] owns all state; the screen renders one
  *    immutable [MapUiState] snapshot and never touches repositories.
  *  - A [LazyColumn] with one section per world means only visible worlds
  *    are composed and drawn — 60+ levels scroll without hitching.
- *  - Ambient motion (node pulse, Milo bob) lives only in the section
- *    holding the current level, is gated by reduced-motion and app-lifecycle,
- *    and is read during the draw phase so it never triggers recomposition.
+ *  - Ambient motion (node pulse, Milo bob, cloud drift) lives only in the
+ *    section holding the current level, is gated by reduced-motion and
+ *    app-lifecycle, and is read during the draw phase so it never triggers
+ *    recomposition.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -146,48 +204,10 @@ fun LevelSelectScreen(
     var skipNode by remember { mutableStateOf<MapNode?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
-    // ── Entry animation ─────────────────────────────────────────────
-    val entry = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (reducedMotion) {
-            entry.snapTo(1f)
-        } else {
-            entry.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
-        }
-    }
-
-    // ── Auto-scroll to the current world once, after data loads ─────
-    val autoScrolled = remember { mutableStateOf(false) }
-    LaunchedEffect(state.isLoading, state.currentWorldIndex) {
-        if (!state.isLoading && !autoScrolled.value) {
-            autoScrolled.value = true
-            if (state.currentWorldIndex > 0) {
-                // Item 0 = hero card; each world contributes header + map.
-                listState.animateScrollToItem(1 + state.currentWorldIndex * 2)
-            }
-        }
-    }
-
-    LaunchedEffect(toast) {
-        toast?.let { message ->
-            android.widget.Toast
-                .makeText(context, message, android.widget.Toast.LENGTH_SHORT)
-                .show()
-            toast = null
-        }
-    }
-
-    // Scroll parallax source: each world section's viewport position in
-    // [-1, 1]. Read during the draw phase by the scenery canvas — scrolling
-    // repaints anyway, so this never triggers recomposition.
-    fun sectionParallax(index: Int): Float {
-        val layout = listState.layoutInfo
-        val info = layout.visibleItemsInfo.firstOrNull { it.key == "map_$index" } ?: return 0f
-        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-        if (viewportCenter <= 0) return 0f
-        val itemCenter = info.offset + info.size / 2f
-        return ((itemCenter - viewportCenter) / viewportCenter).coerceIn(-1f, 1f)
-    }
+    // ── Entry animation / auto-scroll / toasts (extracted effects) ──
+    val entry = rememberMapEntry(reducedMotion)
+    AutoScrollToCurrentWorldEffect(state, listState)
+    MapToastEffect(toast) { toast = null }
 
     fun playLevel(node: MapNode) {
         soundManager.tap()
@@ -211,6 +231,20 @@ fun LevelSelectScreen(
         }
     }
 
+    // A locked world card funnels into the same skip-token flow as a
+    // locked node, so branching progression stays reachable.
+    fun onLockedWorldTap(section: WorldSection) {
+        val gate = section.nodes.first()
+        if (state.skipTokens > 0) {
+            soundManager.toggle()
+            skipNode = gate
+        } else {
+            soundManager.tap()
+            hapticsManager.fail()
+            toast = context.getString(R.string.toast_level_locked, gate.levelNumber - 1)
+        }
+    }
+
     // The level the CONTINUE button launches — the current node, or the
     // final level once the campaign is complete.
     val continueNode =
@@ -220,98 +254,119 @@ fun LevelSelectScreen(
                 .firstOrNull { it.level.id == state.currentNodeId }
         }
 
-    TurnBackground {
-        Scaffold(containerColor = Color.Transparent) { padding ->
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-            ) {
-                MapTopBar(
-                    totalStars = state.totalStars,
-                    maxStars = state.maxStars,
-                    onBack = {
-                        soundManager.back()
-                        onBackClick()
-                    },
-                    modifier =
-                        Modifier.graphicsLayer {
-                            alpha = entry.value
-                            translationY = (1f - entry.value) * -12f
-                        },
-                )
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Fullscreen environment — the expanded world's landscape fills the
+        // whole screen, including the area behind the glass bars.
+        FullscreenEnvironment(
+            worldIndex = state.currentWorldIndex,
+            reducedMotion = reducedMotion,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = entry.value },
+        )
 
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+        MapTopBar(
+            totalStars = state.totalStars,
+            maxStars = state.maxStars,
+            onBack = {
+                soundManager.back()
+                onBackClick()
+            },
+            modifier =
+                Modifier.graphicsLayer {
+                    alpha = entry.value
+                    translationY = (1f - entry.value) * -12f
+                },
+        )
+
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
+        ) {
+            item(key = "hero") {
+                JourneyHeroCard(
+                    state = state,
+                    continueNode = continueNode,
+                    onContinue = { node -> playLevel(node) },
                     modifier =
                         Modifier
-                            .weight(1f)
-                            .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
-                ) {
-                    item(key = "hero") {
-                        JourneyHeroCard(
-                            state = state,
-                            continueNode = continueNode,
-                            onContinue = { node -> playLevel(node) },
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .graphicsLayer {
+                                alpha = entry.value
+                                translationY = (1f - entry.value) * 14f
+                            },
+                )
+            }
+
+            state.sections.forEachIndexed { index, section ->
+                val worldLocked = !state.nodeState(section.nodes.first().level.id).isUnlocked
+                if (worldLocked) {
+                    item(key = "card_$index") {
+                        WorldCard(
+                            section = section,
+                            onClick = { onLockedWorldTap(section) },
                             modifier =
                                 Modifier
-                                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                                    .graphicsLayer {
-                                        alpha = entry.value
-                                        translationY = (1f - entry.value) * 14f
-                                    },
+                                    .padding(horizontal = 20.dp, vertical = 7.dp)
+                                    .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                         )
                     }
-
-                    state.sections.forEachIndexed { index, section ->
-                        stickyHeader(key = "header_$index") {
-                            WorldBanner(
-                                section = section,
-                                state = state,
-                                isCurrentWorld = index == state.currentWorldIndex,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors =
-                                                    listOf(
-                                                        section.theme.skyTop.copy(alpha = 0.97f),
-                                                        section.theme.skyTop.copy(alpha = 0.80f),
-                                                        Color.Transparent,
-                                                    ),
+                } else {
+                    item(key = "header_$index") {
+                        WorldBanner(
+                            section = section,
+                            isCurrentWorld = index == state.currentWorldIndex,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors =
+                                                listOf(
+                                                    Color.Black.copy(alpha = 0.26f),
+                                                    Color.Black.copy(alpha = 0.12f),
+                                                    Color.Transparent,
+                                                ),
                                             ),
-                                        ).padding(top = 18.dp, bottom = 10.dp),
-                            )
-                        }
-                        item(key = "map_$index") {
-                            WorldMapSection(
-                                section = section,
-                                state = state,
-                                reducedMotion = reducedMotion,
-                                motion =
-                                    MapMotion(
-                                        entryProgress = { entry.value },
-                                        parallax = { sectionParallax(section.index) },
-                                    ),
-                                onNodeTap = ::onNodeTap,
-                                onNodeLongPress = { node ->
-                                    if (state.nodeState(node.level.id).isUnlocked) {
-                                        soundManager.toggle()
-                                        challengeNode = node
-                                    }
-                                },
-                            )
-                        }
+                                    ).padding(top = 18.dp, bottom = 10.dp),
+                        )
+                    }
+                    item(key = "map_$index") {
+                        WorldMapSection(
+                            section = section,
+                            state = state,
+                            reducedMotion = reducedMotion,
+                            motion =
+                                MapMotion(
+                                    entryProgress = { entry.value },
+                                ),
+                            onNodeTap = ::onNodeTap,
+                            onNodeLongPress = { node ->
+                                if (state.nodeState(node.level.id).isUnlocked) {
+                                    soundManager.toggle()
+                                    challengeNode = node
+                                }
+                            },
+                        )
                     }
                 }
-
-                if (adsManager.canShow(AdPlacement.LEVEL_SELECT_BOTTOM)) {
-                    AdsBanner(placement = AdPlacement.LEVEL_SELECT_BOTTOM)
-                }
             }
+        }
+
+        if (adsManager.canShow(AdPlacement.LEVEL_SELECT_BOTTOM)) {
+            AdsBanner(placement = AdPlacement.LEVEL_SELECT_BOTTOM)
+        }
         }
     }
 
@@ -351,8 +406,119 @@ fun LevelSelectScreen(
     }
 }
 
+/** Shared screen-entry fade/rise, honoring reduced motion. */
+@Composable
+private fun rememberMapEntry(reducedMotion: Boolean): Animatable<Float, *> {
+    val entry = remember { Animatable(0f) }
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            entry.snapTo(1f)
+        } else {
+            entry.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+        }
+    }
+    return entry
+}
+
+/** Jumps to the current world once, after data loads. */
+@Composable
+private fun AutoScrollToCurrentWorldEffect(
+    state: MapUiState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+) {
+    val autoScrolled = remember { mutableStateOf(false) }
+    LaunchedEffect(state.isLoading, state.currentWorldIndex, state.sections) {
+        if (state.isLoading || autoScrolled.value) return@LaunchedEffect
+        autoScrolled.value = true
+        if (state.currentWorldIndex <= 0) return@LaunchedEffect
+        // Item 0 = hero card; unlocked worlds contribute a sticky header +
+        // map, locked worlds a single compact card.
+        var index = 1
+        for (i in 0 until state.currentWorldIndex) {
+            val section = state.sections.getOrNull(i) ?: break
+            val locked = !state.nodeState(section.nodes.first().level.id).isUnlocked
+            index += if (locked) 1 else 2
+        }
+        listState.animateScrollToItem(index)
+    }
+}
+
+/** Surfaces one-shot map messages as toasts. */
+@Composable
+private fun MapToastEffect(
+    toast: String?,
+    onConsumed: () -> Unit,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(toast) {
+        toast?.let { message ->
+            android.widget.Toast
+                .makeText(context, message, android.widget.Toast.LENGTH_SHORT)
+                .show()
+            onConsumed()
+        }
+    }
+}
+
+/**
+ * The expanded world's landscape as a fullscreen backdrop. The same art
+ * that a collapsed world shows inside its card, expanded to fill the
+ * screen — sky, sun, clouds, mesas, river, hills and corner foliage.
+ * Clouds drift only where ambient motion is allowed.
+ */
+@Composable
+private fun FullscreenEnvironment(
+    worldIndex: Int,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberAmbientTransition(enabled = !reducedMotion, label = "mapBg")
+    val breath =
+        transition?.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+            label = "bgBreath",
+        )
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val sceneryWidth = with(density) { maxWidth.toPx() }
+        val sceneryHeight = with(density) { maxHeight.toPx() }
+        val theme = worldThemes.getOrElse(worldIndex) { worldThemes.last() }
+        val scenery =
+            remember(worldIndex, sceneryWidth, sceneryHeight) {
+                buildWorldScenery(worldIndex, sceneryWidth, sceneryHeight)
+            }
+        val backgroundArt = worldBackgroundArt[worldIndex]
+        if (backgroundArt != null) {
+            Image(
+                painter = painterResource(backgroundArt),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            listOf(theme.skyTop, theme.skyBottom),
+                        ),
+                )
+                drawWorldScenery(
+                    scenery = scenery,
+                    skyTop = theme.skyTop,
+                    skyBottom = theme.skyBottom,
+                    breath = breath?.value,
+                    parallax = 0f,
+                )
+            }
+        }
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════
-// TOP BAR
+// TOP BAR — cream header with gold star tally
 // ═══════════════════════════════════════════════════════════════════
 
 @Composable
@@ -367,17 +533,18 @@ private fun MapTopBar(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .background(MapTheme.glassFill.copy(alpha = 0.60f))
+                .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Back button.
+        // Back button — cream circle, warm ink chevron.
         Surface(
             shape = CircleShape,
-            color = NightElevated.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, OutlineSoft),
+            color = MapTheme.headerBubble.copy(alpha = 0.92f),
+            shadowElevation = 2.dp,
             modifier =
                 Modifier
-                    .size(42.dp)
+                    .size(46.dp)
                     .pressScale(interaction, pressedScale = 0.9f),
         ) {
             Box(
@@ -418,35 +585,38 @@ private fun MapTopBar(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.level_select_title),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 4.sp,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 2.sp,
                 color = MapTheme.textPrimary,
             )
             Text(
                 text = stringResource(R.string.level_select_subtitle),
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 0.6.sp,
+                letterSpacing = 0.4.sp,
                 color = MapTheme.textMuted,
             )
         }
 
-        // Star tally chip — filled stars shine, the cap keeps ambition visible.
+        // Star tally chip — cream pill, gold star, warm ink numbers.
         Surface(
             shape = RoundedCornerShape(50),
-            color = NightElevated.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.35f)),
+            color = MapTheme.headerBubble.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, MapTheme.glassBorder.copy(alpha = 0.6f)),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.star_filled),
-                    fontSize = 13.sp,
-                    color = MapTheme.starFilled,
-                )
+                Canvas(modifier = Modifier.size(14.dp)) {
+                    drawStarShape(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = size.width * 0.46f,
+                        color = MapTheme.starFilled,
+                        filled = true,
+                    )
+                }
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = "$totalStars",
@@ -486,14 +656,16 @@ private fun JourneyHeroCard(
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MapTheme.heroCardBg.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, OutlineSoft),
+        color = MapTheme.glassFill.copy(alpha = 0.66f),
+        border = BorderStroke(1.dp, MapTheme.glassBorder.copy(alpha = 0.55f)),
+        shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box {
+            Row(
+                modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             Column(modifier = Modifier.weight(1f)) {
                 // Up-next label — or the victory line once everything is done.
                 Text(
@@ -510,7 +682,7 @@ private fun JourneyHeroCard(
                         if (campaignComplete) {
                             MapTheme.ribbonGold
                         } else {
-                            MapTheme.textMuted
+                            MapTheme.accentViolet
                         },
                 )
                 Spacer(modifier = Modifier.height(3.dp))
@@ -524,17 +696,17 @@ private fun JourneyHeroCard(
                             )
                         } ?: stringResource(R.string.campaign_label),
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
                     color = MapTheme.textPrimary,
                     maxLines = 1,
                 )
                 Text(
                     text = continueNode?.let { stringResource(R.string.journey_level_number, it.levelNumber) } ?: "",
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp,
-                    color = MapTheme.textMuted,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    color = MapTheme.accentViolet,
                 )
                 Spacer(modifier = Modifier.height(9.dp))
 
@@ -545,19 +717,14 @@ private fun JourneyHeroCard(
                             Modifier
                                 .weight(1f)
                                 .height(6.dp)
-                                .background(MapTheme.nodeLocked, RoundedCornerShape(50)),
+                                .background(MapTheme.progressTrack, RoundedCornerShape(50)),
                     ) {
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth(state.campaignProgress.coerceIn(0.02f, 1f))
                                     .height(6.dp)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(MapTheme.nodeAvailable, MapTheme.nodeCompleted),
-                                        ),
-                                        RoundedCornerShape(50),
-                                    ),
+                                    .background(MapTheme.progressFill, RoundedCornerShape(50)),
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -565,7 +732,7 @@ private fun JourneyHeroCard(
                         text = "${(state.campaignProgress * 100).toInt()}%",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MapTheme.textMuted,
+                        color = MapTheme.progressText,
                     )
                 }
                 Spacer(modifier = Modifier.height(7.dp))
@@ -582,28 +749,46 @@ private fun JourneyHeroCard(
 
             // CONTINUE — the one prominent action on the screen.
             if (continueNode != null) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                Box(
                     modifier =
                         Modifier
-                            .pressScale(interaction, pressedScale = 0.93f),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(MapTheme.heroCtaTop, MapTheme.heroCtaBottom),
+                                ),
+                                RoundedCornerShape(50),
+                            ).combinedClickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                onClick = { onContinue(continueNode) },
+                            ).padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(MapTheme.heroCtaTop, MapTheme.heroCtaBottom),
-                                    ),
-                                    RoundedCornerShape(50),
-                                ).combinedClickable(
-                                    interactionSource = interaction,
-                                    indication = null,
-                                    onClick = { onContinue(continueNode) },
-                                ).padding(horizontal = 20.dp, vertical = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Play glyph in a bright disc — instantly readable.
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(26.dp)
+                                    .background(Color.White, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Canvas(modifier = Modifier.size(10.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                drawPath(
+                                    path =
+                                        Path().apply {
+                                            moveTo(w * 0.22f, h * 0.08f)
+                                            lineTo(w * 0.92f, h * 0.5f)
+                                            lineTo(w * 0.22f, h * 0.92f)
+                                            close()
+                                        },
+                                    color = MapTheme.heroCtaTop,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.journey_continue),
                             fontSize = 12.sp,
@@ -615,146 +800,231 @@ private fun JourneyHeroCard(
                 }
             }
         }
+
+        // Gold sparkles framing the card, as in the reference art.
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawSparkle(Offset(size.width * 0.60f, size.height * 0.16f), size = 6.dp.toPx(), color = MapTheme.sparkleGold)
+            drawSparkle(Offset(size.width * 0.97f, size.height * 0.42f), size = 4.5.dp.toPx(), color = MapTheme.sparkleGold)
+            drawSparkle(Offset(size.width * 0.55f, size.height * 0.90f), size = 4.dp.toPx(), color = MapTheme.sparkleGold)
+        }
+        }
     }
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// WORLD BANNER (sticky) — badge, name, star chip, state
+// WORLD CARD — compact locked-region row
 // ═══════════════════════════════════════════════════════════════════
 
-private enum class WorldBannerState { LOCKED, ACTIVE, COMPLETE }
+@Composable
+private fun WorldCard(
+    section: WorldSection,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = rememberPressInteraction()
+    val accent = section.theme.accent
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 4.dp,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .pressScale(interaction, pressedScale = 0.98f),
+    ) {
+        Box {
+            CardBackdrop(section = section, modifier = Modifier.matchParentSize())
+            // Quiet scrim so the white label stays readable.
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.34f)),
+                            ),
+                        ),
+            )
+            Row(
+                modifier =
+                    Modifier
+                        .combinedClickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            // Number medallion — white disc, accent numeral.
+            Box(
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${section.theme.number}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.world_header, section.theme.number),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+                Text(
+                    text = section.theme.name,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = Color.White,
+                )
+                Text(
+                    text = stringResource(R.string.world_locked_hint),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            LockMedallion()
+            }
+        }
+    }
+}
+
+/** Card backdrop: painted banner art when shipped, else the diorama. */
+@Composable
+private fun CardBackdrop(
+    section: WorldSection,
+    modifier: Modifier = Modifier,
+) {
+    val bannerArt = worldBannerArt[section.index]
+    if (bannerArt != null) {
+        Image(
+            painter = painterResource(bannerArt),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        CardLandscape(section = section, modifier = modifier)
+    }
+}
+
+/**
+ * The region's own landscape, miniaturized — the same art that expands to
+ * the fullscreen background when the world opens.
+ */
+@Composable
+private fun CardLandscape(
+    section: WorldSection,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val sceneryWidth = with(density) { maxWidth.toPx() }
+        val sceneryHeight = with(density) { maxHeight.toPx() }
+        val cardScenery =
+            remember(section.index, sceneryWidth, sceneryHeight) {
+                buildWorldScenery(section.index, sceneryWidth, sceneryHeight)
+            }
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawRect(
+                brush =
+                    Brush.verticalGradient(
+                        listOf(section.theme.skyTop, section.theme.skyBottom),
+                    ),
+            )
+            drawWorldScenery(
+                scenery = cardScenery,
+                skyTop = section.theme.skyTop,
+                skyBottom = section.theme.skyBottom,
+                breath = null,
+                parallax = 0f,
+            )
+        }
+    }
+}
+
+/** Dark translucent circle with a white padlock — the locked-region mark. */
+@Composable
+private fun LockMedallion() {
+    Box(
+        modifier =
+            Modifier
+                .size(34.dp)
+                .background(Color.Black.copy(alpha = 0.28f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(14.dp)) {
+            val w = size.width
+            val h = size.height
+            // Shackle.
+            drawPath(
+                path =
+                    Path().apply {
+                        moveTo(w * 0.28f, h * 0.52f)
+                        lineTo(w * 0.28f, h * 0.38f)
+                        cubicTo(w * 0.28f, h * 0.16f, w * 0.72f, h * 0.16f, w * 0.72f, h * 0.38f)
+                        lineTo(w * 0.72f, h * 0.52f)
+                    },
+                color = Color.White,
+                style = Stroke(width = w * 0.14f, cap = StrokeCap.Round),
+            )
+            // Body.
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(w * 0.18f, h * 0.48f),
+                size = Size(w * 0.64f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.12f),
+            )
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// WORLD BANNER (sticky) — badge, chips, name over the region sky
+// ═══════════════════════════════════════════════════════════════════
 
 @Composable
 private fun WorldBanner(
     section: WorldSection,
-    state: MapUiState,
     isCurrentWorld: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // A world is locked while its first gate level is still locked.
-    val bannerState =
-        when {
-            section.isComplete -> WorldBannerState.COMPLETE
-            state.nodeState(section.nodes.first().level.id).isUnlocked -> WorldBannerState.ACTIVE
-            else -> WorldBannerState.LOCKED
-        }
-    val accent =
-        when (bannerState) {
-            WorldBannerState.COMPLETE -> MapTheme.ribbonGold
-            WorldBannerState.ACTIVE -> section.theme.accent
-            WorldBannerState.LOCKED -> MapTheme.worldBadgeLocked
-        }
+    val accent = section.theme.accent
     val maxWorldStars = section.levelCount * 3
 
     Column(
-        modifier = modifier.alpha(if (bannerState == WorldBannerState.LOCKED) 0.72f else 1f),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // ── Badge row: diamond number + status chip + star chip ──────
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Diamond world-number badge.
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(26.dp)
-                            .graphicsLayer { rotationZ = 45f }
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.45f)),
-                                ),
-                                RoundedCornerShape(7.dp),
-                            ).border(1.dp, accent.copy(alpha = 0.9f), RoundedCornerShape(7.dp)),
-                )
-                Text(
-                    text = "${section.theme.number}",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color =
-                        if (bannerState == WorldBannerState.LOCKED) {
-                            MapTheme.textMuted
-                        } else {
-                            Color(0xFF10142A)
-                        },
-                )
-            }
-
-            // Status chip.
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = accent.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
-            ) {
-                Text(
-                    text =
-                        when (bannerState) {
-                            WorldBannerState.COMPLETE -> stringResource(R.string.world_complete_badge)
-                            WorldBannerState.ACTIVE -> stringResource(R.string.world_active_badge)
-                            WorldBannerState.LOCKED ->
-                                stringResource(R.string.world_header, section.theme.number)
-                        },
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                    color = accent.copy(alpha = 0.95f),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-
-            // Per-world star tally (hidden while locked — no spoilers).
-            if (bannerState != WorldBannerState.LOCKED) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = NightElevated.copy(alpha = 0.6f),
-                    border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.3f)),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.star_filled),
-                            fontSize = 9.sp,
-                            color = MapTheme.starFilled,
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = stringResource(R.string.world_stars_chip, section.totalStars, maxWorldStars),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MapTheme.textPrimary,
-                        )
-                    }
-                }
-            }
-        }
+        BannerBadgeRow(section = section, isCurrentWorld = isCurrentWorld)
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = section.theme.name,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 23.sp,
+            fontWeight = FontWeight.ExtraBold,
             letterSpacing = 4.sp,
-            color =
-                MapTheme.textPrimary.copy(
-                    alpha = if (isCurrentWorld && bannerState != WorldBannerState.LOCKED) 1f else 0.75f,
-                ),
+            color = Color.White.copy(alpha = if (isCurrentWorld) 1f else 0.85f),
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text =
-                if (bannerState == WorldBannerState.LOCKED) {
-                    stringResource(R.string.world_locked_hint)
-                } else {
-                    section.theme.subtitle
-                },
+            text = section.theme.subtitle,
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.5.sp,
-            color = MapTheme.textMuted.copy(alpha = 0.85f),
+            color = Color.White.copy(alpha = 0.9f),
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -770,12 +1040,96 @@ private fun WorldBanner(
                             .background(
                                 color =
                                     if (done) {
-                                        accent
+                                        MapTheme.ribbonGold
                                     } else {
-                                        MapTheme.textMuted.copy(alpha = 0.22f)
+                                        Color.White.copy(alpha = 0.35f)
                                     },
                                 shape = RoundedCornerShape(50),
                             ),
+                )
+            }
+        }
+    }
+}
+
+/** Diamond world number, status chip and per-world star tally. */
+@Composable
+private fun BannerBadgeRow(
+    section: WorldSection,
+    isCurrentWorld: Boolean,
+) {
+    val accent = section.theme.accent
+    val maxWorldStars = section.levelCount * 3
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Diamond world-number badge.
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(26.dp)
+                        .graphicsLayer { rotationZ = 45f }
+                        .background(
+                            Brush.linearGradient(
+                                listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.6f)),
+                            ),
+                            RoundedCornerShape(7.dp),
+                        ).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(7.dp)),
+            )
+            Text(
+                text = "${section.theme.number}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+        }
+
+        // Status chip — "you are here" on the live region.
+        val chipColor = if (isCurrentWorld) MapTheme.accentViolet else accent
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = chipColor.copy(alpha = 0.9f),
+        ) {
+            Text(
+                text =
+                    when {
+                        section.isComplete -> stringResource(R.string.world_complete_badge)
+                        isCurrentWorld -> stringResource(R.string.world_active_badge)
+                        else -> stringResource(R.string.world_header, section.theme.number)
+                    },
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+
+        // Per-world star tally — dark pill, gold star, white numbers.
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MapTheme.textPrimary.copy(alpha = 0.72f),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Canvas(modifier = Modifier.size(10.dp)) {
+                    drawStarShape(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = size.width * 0.46f,
+                        color = MapTheme.starFilled,
+                        filled = true,
+                    )
+                }
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = stringResource(R.string.world_stars_chip, section.totalStars, maxWorldStars),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
                 )
             }
         }
@@ -790,10 +1144,9 @@ private val MILO_HEADROOM = 64.dp
 private val NODE_TOUCH = 60.dp
 private val NODE_FOOTER = 22.dp // star row / PLAY pill below the circle
 
-/** Draw-phase value providers for the map's scroll/entry motion. */
+/** Draw-phase value provider for the map's entry motion. */
 private data class MapMotion(
     val entryProgress: () -> Float,
-    val parallax: () -> Float,
 )
 
 @Composable
@@ -810,7 +1163,6 @@ private fun WorldMapSection(
     val amplitude = MapTheme.pathAmplitude
     val canvasHeight = MILO_HEADROOM + nodeSpacing * section.levelCount + NODE_FOOTER + 16.dp
     val containsCurrent = section.index == state.currentWorldIndex
-    val worldLocked = !state.nodeState(section.nodes.first().level.id).isUnlocked
 
     // Ambient motion exists ONLY where the current level lives. The
     // animated values are passed as State and read during the draw
@@ -837,53 +1189,22 @@ private fun WorldMapSection(
             label = "sway",
         )
 
-    // Deterministic per-world diorama, built once per size.
-    val density = LocalDensity.current
-    val sceneryHeightPx = with(density) { canvasHeight.toPx() }
-
     BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
-                .alpha(if (worldLocked) 0.5f else 1f)
                 .height(canvasHeight),
     ) {
         val halfWidth = maxWidth / 2
-        val sceneryWidthPx = with(density) { maxWidth.toPx() }
-        val scenery =
-            remember(section.index, sceneryWidthPx, sceneryHeightPx) {
-                buildWorldScenery(section.index, sceneryWidthPx, sceneryHeightPx)
-            }
 
-        // ── Scenery + progress-aware path ───────────────────────────
+        // ── Progress-aware path over the fullscreen environment ─────
         Canvas(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .alpha(0.98f),
+            modifier = Modifier.matchParentSize(),
         ) {
             val densityPx = MILO_HEADROOM.toPx()
             val spacingPx = nodeSpacing.toPx()
             val amplitudePx = amplitude.toPx()
             val cx = size.width / 2f
-
-            // This world's own sky — every region paints its atmosphere.
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        listOf(section.theme.skyTop, section.theme.skyBottom),
-                    ),
-            )
-
-            // Layered world diorama with scroll parallax.
-            drawWorldScenery(
-                scenery = scenery,
-                accent = section.theme.accent,
-                skyTop = section.theme.skyTop,
-                skyBottom = section.theme.skyBottom,
-                breath = breathState?.value,
-                parallax = motion.parallax(),
-            )
 
             val points =
                 section.nodes.map { node ->
@@ -922,7 +1243,7 @@ private fun WorldMapSection(
             )
         }
 
-        // ── Milo bobs beside the current level ──────────────────────
+        // ── Milo perches on the current level ───────────────────────
         if (containsCurrent) {
             val currentNode =
                 section.nodes.firstOrNull {
@@ -932,7 +1253,7 @@ private fun WorldMapSection(
                 val miloX = halfWidth + amplitude * currentNode.xRatio - 26.dp
                 val miloY =
                     MILO_HEADROOM + nodeSpacing * currentNode.indexInWorld +
-                        nodeSpacing / 2 - NODE_TOUCH / 2 - 44.dp
+                        nodeSpacing / 2 - NODE_TOUCH / 2 - 42.dp
                 MapMilo(
                     swayPhase = swayState,
                     breathPhase = breathState,
@@ -1053,31 +1374,77 @@ private fun MapNodeButton(
                 fontWeight = MapTheme.levelNumberWeight,
                 color =
                     if (visualState == NodeVisualState.LOCKED) {
-                        MapTheme.textMuted.copy(alpha = 0.55f)
+                        Color.White.copy(alpha = 0.75f)
                     } else {
-                        MapTheme.textPrimary
+                        Color.White
                     },
-                modifier = Modifier.alpha(if (visualState == NodeVisualState.LOCKED) 0.5f else 1f),
             )
         }
 
         // Footer: PLAY pill under the current node, stars under solved ones.
         when {
             isCurrent -> {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MapTheme.playPillBg,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                    modifier = Modifier.padding(top = 3.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.node_play_hint),
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        color = MapTheme.playPillText,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    )
+                val pillInteraction = rememberPressInteraction()
+                Box(contentAlignment = Alignment.Center) {
+                    // Soft green glow radiating from the pill.
+                    Canvas(modifier = Modifier.size(width = 110.dp, height = 46.dp)) {
+                        drawCircle(
+                            brush =
+                                Brush.radialGradient(
+                                    colors =
+                                        listOf(
+                                            MapTheme.playPillBg.copy(alpha = 0.45f),
+                                            Color.Transparent,
+                                        ),
+                                    center = center,
+                                    radius = size.maxDimension / 2f,
+                                ),
+                            radius = size.maxDimension / 2f,
+                            center = center,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MapTheme.playPillBg,
+                        shadowElevation = 3.dp,
+                        modifier =
+                            Modifier
+                                .padding(top = 3.dp)
+                                .pressScale(pillInteraction, pressedScale = 0.92f)
+                                .combinedClickable(
+                                    interactionSource = pillInteraction,
+                                    indication = null,
+                                    onClick = { onUnlockedTap(node) },
+                                ),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                        Canvas(modifier = Modifier.size(7.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            drawPath(
+                                path =
+                                    Path().apply {
+                                        moveTo(w * 0.2f, h * 0.06f)
+                                        lineTo(w * 0.94f, h * 0.5f)
+                                        lineTo(w * 0.2f, h * 0.94f)
+                                        close()
+                                    },
+                                color = MapTheme.playPillText,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.node_play_hint),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp,
+                            color = MapTheme.playPillText,
+                        )
+                    }
+                    }
                 }
             }
             nodeState.isCompleted -> {
@@ -1100,7 +1467,7 @@ private fun MapNodeButton(
 
 /**
  * The winding journey path. Conquered stretches glow gold; the road ahead
- * is a quiet dashed line. Milestone sparkles mark the middle of every
+ * is a warm plum dashed line. Milestone sparkles mark the middle of every
  * conquered stretch.
  */
 private fun DrawScope.drawJourneyPath(
@@ -1109,14 +1476,7 @@ private fun DrawScope.drawJourneyPath(
 ) {
     if (points.size < 2) return
 
-    // Soft under-glow along the whole route.
-    drawPath(
-        path = buildWindingPath(points),
-        MapTheme.pathGlow.copy(alpha = 0.12f),
-        style = Stroke(width = MapTheme.pathGlowWidth.toPx(), cap = StrokeCap.Round),
-    )
-
-    // Segment-by-segment: history is gold, the future is dashed slate.
+    // Segment-by-segment: history is gold, the future is a plum dash.
     for (i in 0 until points.size - 1) {
         val segPath =
             buildWindingPath(listOf(points[i], points[i + 1]))
@@ -1141,7 +1501,7 @@ private fun DrawScope.drawJourneyPath(
         } else {
             drawPath(
                 segPath,
-                MapTheme.pathFuture,
+                MapTheme.pathFuture.copy(alpha = 0.85f),
                 style =
                     Stroke(
                         width = 2.5.dp.toPx(),
@@ -1176,106 +1536,99 @@ private fun DrawScope.drawMapNode(
     state: NodeVisualState,
     breath: Float,
 ) {
-    val (mainColor, deepColor) =
-        when (state) {
-            NodeVisualState.LOCKED -> MapTheme.nodeLocked to MapTheme.nodeLockedRing
-            NodeVisualState.AVAILABLE -> MapTheme.nodeAvailable to MapTheme.nodeAvailableDeep
-            NodeVisualState.CURRENT -> MapTheme.nodeCurrent to MapTheme.nodeCurrentDeep
-            NodeVisualState.COMPLETED -> MapTheme.nodeCompleted to MapTheme.nodeCompletedDeep
-            NodeVisualState.PERFECT -> MapTheme.nodePerfect to MapTheme.nodePerfectDeep
-        }
-    val alpha = if (state == NodeVisualState.LOCKED) 0.55f else 1f
     val c = center
+    val locked = state == NodeVisualState.LOCKED
+    val face = if (locked) MapTheme.nodeLocked else MapTheme.nodeFace
+    val deep = if (locked) MapTheme.nodeLockedRing else MapTheme.nodeFaceDeep
+    val alpha = if (locked) 0.92f else 1f
 
-    // Current node: two expanding halo rings driven by the ambient breath.
+    // Current node: a white ring plus breathing halo — the strongest
+    // emphasis on the map, as in the reference art.
     if (state == NodeVisualState.CURRENT) {
         val phase = (breath % 1f)
         drawCircle(
-            MapTheme.nodeCurrent.copy(alpha = 0.22f * (1f - phase)),
-            radius * (1.15f + 0.45f * phase),
+            Color.White.copy(alpha = 0.35f * (1f - phase)),
+            radius * (1.2f + 0.4f * phase),
             c,
             style = Stroke(width = 2.dp.toPx()),
         )
-        drawCircle(MapTheme.nodeCurrent.copy(alpha = 0.10f), radius * 1.45f, c)
+        drawCircle(Color.White.copy(alpha = 0.18f), radius * 1.42f, c)
+        drawCircle(MapTheme.nodeCurrentRing, radius + 2.5.dp.toPx(), c)
+    }
+
+    // Warm glow behind every reachable level — the map feels alive.
+    if (!locked) {
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(MapTheme.nodeFace.copy(alpha = 0.38f), Color.Transparent),
+                    center = c,
+                    radius = radius * 1.7f,
+                ),
+            radius = radius * 1.7f,
+            center = c,
+        )
     }
 
     // Contact shadow.
-    drawCircle(Color.Black.copy(alpha = 0.3f), radius * 1.01f, c + Offset(radius * 0.04f, radius * 0.07f))
-    // Base + gradient face.
-    drawCircle(deepColor.copy(alpha = alpha * 0.85f), radius, c)
+    drawCircle(Color.Black.copy(alpha = 0.22f), radius * 1.01f, c + Offset(radius * 0.04f, radius * 0.07f))
+    // Base + gradient face — gold for every reachable level.
+    drawCircle(deep.copy(alpha = alpha), radius, c)
     drawCircle(
         brush =
             Brush.radialGradient(
-                colors = listOf(mainColor.copy(alpha = alpha), deepColor.copy(alpha = alpha * 0.7f)),
+                colors = listOf(face.copy(alpha = alpha), deep.copy(alpha = alpha * 0.85f)),
                 center = c - Offset(radius * 0.3f, radius * 0.3f),
                 radius = radius * 1.4f,
             ),
-        radius = radius - 2.dp.toPx(),
+        radius = radius - 1.5.dp.toPx(),
         center = c,
     )
     // Specular highlight.
     drawCircle(
-        Color.White.copy(alpha = if (state == NodeVisualState.LOCKED) 0.05f else 0.16f),
+        Color.White.copy(alpha = if (locked) 0.08f else 0.30f),
         radius * 0.22f,
         c - Offset(radius * 0.32f, radius * 0.32f),
     )
 
-    // Perfect nodes wear a gold ring and a tiny crown.
+    // Perfect nodes wear a bright gold ring.
     if (state == NodeVisualState.PERFECT) {
         drawCircle(
-            MapTheme.ribbonGold.copy(alpha = 0.9f),
+            MapTheme.nodePerfectRing,
             radius + 2.dp.toPx(),
             c,
             style = Stroke(width = 2.dp.toPx()),
         )
+    }
+
+    // Completed levels wear a small crown, as in the reference art.
+    if (state == NodeVisualState.COMPLETED || state == NodeVisualState.PERFECT) {
         drawCrown(
-            center = Offset(c.x, c.y - radius - 5.dp.toPx()),
-            width = radius * 0.7f,
+            center = Offset(c.x, c.y - radius - 4.dp.toPx()),
+            width = radius * 0.72f,
             color = MapTheme.ribbonGold,
         )
     }
 
-    when (state) {
-        NodeVisualState.LOCKED -> {
-            val lockR = radius * 0.26f
-            val lockY = c.y + radius * 0.06f
-            drawCircle(
-                MapTheme.textMuted.copy(alpha = 0.6f),
-                lockR * 0.62f,
-                Offset(c.x, lockY - lockR * 0.45f),
-                style = Stroke(width = radius * 0.07f),
-            )
-            drawRoundRect(
-                MapTheme.textMuted.copy(alpha = 0.6f),
-                Offset(c.x - lockR, lockY),
-                Size(lockR * 2, lockR * 1.35f),
-                CornerRadius(lockR * 0.3f),
-            )
-        }
-        NodeVisualState.COMPLETED, NodeVisualState.PERFECT -> {
-            val checkR = radius * 0.38f
-            val sw = radius * 0.09f
-            val checkColor = Color.White.copy(alpha = 0.75f)
-            drawLine(
-                checkColor,
-                Offset(c.x - checkR * 0.55f, c.y + checkR * 0.02f),
-                Offset(c.x - checkR * 0.12f, c.y + checkR * 0.42f),
-                sw,
-                StrokeCap.Round,
-            )
-            drawLine(
-                checkColor,
-                Offset(c.x - checkR * 0.12f, c.y + checkR * 0.42f),
-                Offset(c.x + checkR * 0.58f, c.y - checkR * 0.32f),
-                sw,
-                StrokeCap.Round,
-            )
-        }
-        else -> Unit
+    if (locked) {
+        val lockR = radius * 0.26f
+        val lockY = c.y + radius * 0.06f
+        drawCircle(
+            Color.White.copy(alpha = 0.95f),
+            lockR * 0.62f,
+            Offset(c.x, lockY - lockR * 0.45f),
+            style = Stroke(width = radius * 0.08f),
+        )
+        drawRoundRect(
+            Color.White.copy(alpha = 0.95f),
+            Offset(c.x - lockR, lockY),
+            Size(lockR * 2, lockR * 1.35f),
+            CornerRadius(lockR * 0.3f),
+        )
     }
 }
 
-/** Tiny three-spike crown — the mark of a 3-star level. */
+/** Tiny three-spike crown — the mark of a conquered level. */
 private fun DrawScope.drawCrown(
     center: Offset,
     width: Float,
@@ -1296,7 +1649,7 @@ private fun DrawScope.drawCrown(
     drawPath(path, color)
 }
 
-/** Small four-point sparkle used as a path milestone. */
+/** Small four-point sparkle used as a path milestone / card decoration. */
 private fun DrawScope.drawSparkle(
     center: Offset,
     size: Float,
@@ -1347,12 +1700,21 @@ private fun DrawScope.drawStarShape(
     }
     path.close()
     if (filled) {
-        drawPath(path, color.copy(alpha = 0.25f), style = Stroke(width = radius * 0.5f))
-        drawPath(path, color)
+        // Shiny gold: bright face, deep rim, specular sparkle.
+        drawPath(path, color.copy(alpha = 0.55f), style = Stroke(width = radius * 0.5f))
+        drawPath(
+            path,
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFE08A), color),
+                    center = center - Offset(radius * 0.35f, radius * 0.35f),
+                    radius = radius * 1.7f,
+                ),
+        )
         drawCircle(
-            Color.White.copy(alpha = 0.4f),
-            radius * 0.16f,
-            center - Offset(radius * 0.22f, radius * 0.22f),
+            Color.White.copy(alpha = 0.75f),
+            radius * 0.18f,
+            center - Offset(radius * 0.28f, radius * 0.34f),
         )
     } else {
         drawPath(path, color, style = Stroke(width = radius * 0.16f))
@@ -1360,13 +1722,13 @@ private fun DrawScope.drawStarShape(
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// MILO — companion on the map
+// MILO — companion perched on the current level
 // ═══════════════════════════════════════════════════════════════════
 
-private val miloBody = Color(0xFF7C6CFF)
-private val miloBodyDeep = Color(0xFF5B4BD4)
+private val miloBody = Color(0xFF8B5CC9)
+private val miloBodyDeep = Color(0xFF6E42B0)
 private val miloRibbon = Color(0xFF48E0A4)
-private val miloPupil = Color(0xFF141830)
+private val miloPupil = Color(0xFF2A1838)
 
 @Composable
 private fun MapMilo(
@@ -1385,21 +1747,9 @@ private fun MapMilo(
         val breath = 1f + 0.02f * sin(breathValue * PI.toFloat() * 2)
         val sway = sin(swayValue * PI.toFloat() * 2).toFloat() * 0.15f
 
-        // Pointer: a small triangle nudging the player toward the node.
-        val pointerBase = Offset(cx, size.height * 0.86f)
-        drawPath(
-            Path().apply {
-                moveTo(pointerBase.x - radius * 0.22f, pointerBase.y - radius * 0.28f)
-                lineTo(pointerBase.x + radius * 0.22f, pointerBase.y - radius * 0.28f)
-                lineTo(pointerBase.x, pointerBase.y + radius * 0.1f)
-                close()
-            },
-            miloBody.copy(alpha = 0.85f),
-        )
-
         // Contact shadow.
         drawOval(
-            color = Color.Black.copy(alpha = 0.25f),
+            color = Color.Black.copy(alpha = 0.22f),
             topLeft = Offset(cx - radius * 0.9f, cy + radius * 0.72f),
             size = Size(radius * 1.8f, radius * 0.45f),
         )
@@ -1426,7 +1776,7 @@ private fun MapMilo(
         drawOval(
             brush =
                 Brush.radialGradient(
-                    colors = listOf(miloBody.copy(alpha = 0.9f), miloBody, miloBodyDeep),
+                    colors = listOf(miloBody.copy(alpha = 0.95f), miloBody, miloBodyDeep),
                     center = Offset(cx - radius * 0.3f, cy - radius * 0.4f),
                     radius = radius * 1.6f,
                 ),
@@ -1478,8 +1828,8 @@ private fun ChallengeDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = NightElevated,
-            border = BorderStroke(1.dp, OutlineSoft),
+            color = MapTheme.heroCardBg,
+            border = BorderStroke(1.dp, MapTheme.heroCardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -1488,13 +1838,13 @@ private fun ChallengeDialog(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 3.sp,
-                    color = MapTheme.starFilled,
+                    color = MapTheme.accentViolet,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(R.string.challenge_dialog_body, levelNumber),
                     fontSize = 11.sp,
-                    color = Mist,
+                    color = MapTheme.textMuted,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Column(
@@ -1507,8 +1857,8 @@ private fun ChallengeDialog(
                     Challenge.entries.forEach { challenge ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color.White.copy(alpha = 0.035f),
-                            border = BorderStroke(1.dp, OutlineSoft.copy(alpha = 0.7f)),
+                            color = Color.White.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MapTheme.heroCardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -1525,13 +1875,13 @@ private fun ChallengeDialog(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.5.sp,
-                                    color = Mint,
+                                    color = MapTheme.progressText,
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = challenge.description,
                                     fontSize = 11.sp,
-                                    color = Mist,
+                                    color = MapTheme.textMuted,
                                 )
                             }
                         }
@@ -1569,8 +1919,8 @@ private fun SkipTokenDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = NightElevated,
-            border = BorderStroke(1.dp, OutlineSoft),
+            color = MapTheme.heroCardBg,
+            border = BorderStroke(1.dp, MapTheme.heroCardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -1588,21 +1938,21 @@ private fun SkipTokenDialog(
                 Text(
                     text = stringResource(R.string.skip_token_body, levelNumber - 1),
                     fontSize = 12.sp,
-                    color = Mist,
+                    color = MapTheme.textMuted,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MapTheme.starFilled.copy(alpha = 0.1f),
-                    border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.35f)),
+                    color = MapTheme.starFilled.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MapTheme.starFilled.copy(alpha = 0.4f)),
                 ) {
                     Text(
                         text = pluralStringResource(R.plurals.skip_tokens_available, tokensLeft, tokensLeft),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = MapTheme.starFilled,
+                        color = MapTheme.ribbonGold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 }
@@ -1620,7 +1970,7 @@ private fun SkipTokenDialog(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.5.sp,
-                        color = Color(0xFF1A1E38),
+                        color = Color(0xFF3A2A14),
                         textAlign = TextAlign.Center,
                         modifier =
                             Modifier
