@@ -395,8 +395,12 @@
          Characters screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="characters_title">CHARACTERS</string>
+    <string name="characters_tagline">Collect • Play • Travel</string>
+    <string name="characters_unlocked_count">%1$d / %2$d UNLOCKED</string>
+    <string name="characters_status_play">Play to unlock</string>
     <string name="characters_equipped">EQUIPPED</string>
     <string name="characters_collection">YOUR COLLECTION</string>
+    <string name="characters_unlocked_suffix">UNLOCKED</string>
     <string name="characters_hint">Every character plays exactly the same.\nPick who travels with you.</string>
     <string name="characters_locked_name">\u003F</string>
     <string name="characters_status_free">FREE</string>

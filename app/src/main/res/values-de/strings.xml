@@ -383,8 +383,12 @@
          Characters screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="characters_title">FIGUREN</string>
+    <string name="characters_tagline">Sammeln • Spielen • Reisen</string>
+    <string name="characters_unlocked_count">%1$d / %2$d FREIGESCHALTET</string>
+    <string name="characters_status_play">Spiele zum Freischalten</string>
     <string name="characters_equipped">AUSGERÜSTET</string>
     <string name="characters_collection">DEINE SAMMLUNG</string>
+    <string name="characters_unlocked_suffix">FREIGESCHALTET</string>
     <string name="characters_hint">Jede Figur spielt exakt gleich.\nWähl, wer dich begleitet.</string>
     <string name="characters_locked_name">\u003F</string>
     <string name="characters_status_free">KOSTENLOS</string>

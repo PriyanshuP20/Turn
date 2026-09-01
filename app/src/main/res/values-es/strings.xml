@@ -383,8 +383,12 @@
          Characters screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="characters_title">PERSONAJES</string>
+    <string name="characters_tagline">Colecciona • Juega • Viaja</string>
+    <string name="characters_unlocked_count">%1$d / %2$d DESBLOQUEADOS</string>
+    <string name="characters_status_play">Juega para desbloquear</string>
     <string name="characters_equipped">EQUIPADO</string>
     <string name="characters_collection">TU COLECCIÓN</string>
+    <string name="characters_unlocked_suffix">DESBLOQUEADOS</string>
     <string name="characters_hint">Cada personaje juega exactamente igual.\nElige quién te acompaña.</string>
     <string name="characters_locked_name">\u003F</string>
     <string name="characters_status_free">GRATIS</string>
