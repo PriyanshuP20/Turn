@@ -299,7 +299,9 @@ private fun SettingsSections(
                 Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
 
                 // ── WORLD ───────────────────────────────────────
-                WorldThemeSection(state = state, viewModel = viewModel)
+                // World theme section is hidden for now — the game uses a
+                // single fantasy look. WorldThemeSection(state, viewModel)
+                // returns here when themes ship.
 
                 SettingsAdBanner(adsManager)
 
@@ -707,6 +709,9 @@ private fun toast(context: android.content.Context, message: String) {
     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
 
+// World theme section — hidden for now until themes ship. Kept intact so it
+// can be re-enabled in the WORLD settings block.
+@Suppress("UnusedPrivateMember")
 @Composable
 private fun WorldThemeSection(
     state: SettingsUiState,
