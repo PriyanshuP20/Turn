@@ -8,6 +8,7 @@
 
     <!-- Common content descriptions -->
     <string name="cd_back">Atrás</string>
+    <string name="cd_close">Cerrar</string>
     <string name="cd_settings">Ajustes</string>
     <string name="cd_undo">Deshacer el último giro. Mantén pulsado para rebobinar el historial</string>
     <string name="cd_rotate_clockwise">Girar el mundo en sentido horario</string>
@@ -701,6 +702,13 @@
     <string name="premium_perk_undo">Deshacer ilimitado</string>
     <string name="premium_perk_hints">Todos los niveles de pistas</string>
     <string name="premium_perk_future">Actualizaciones futuras incluidas</string>
+    <string name="premium_perk_no_ads_sub">Disfruta de una partida sin interrupciones.</string>
+    <string name="premium_perk_characters_sub">Accede a todos los personajes, siempre.</string>
+    <string name="premium_perk_undo_sub">Tómate tu tiempo. Deshaz todo lo que necesites.</string>
+    <string name="premium_perk_hints_sub">Desbloquea todos los niveles de pistas y juega mejor.</string>
+    <string name="premium_perk_future_sub">Recibe todo el contenido y funciones futuras.</string>
+    <string name="premium_plans_pending_title">Los planes se están preparando.</string>
+    <string name="premium_plans_pending_body">¡Vuelve pronto!</string>
     <string name="paywall_title">Desbloquear con Premium</string>
     <string name="paywall_upgrade">Hazte Premium →</string>
     <string name="purchase_success_title">¡Premium activado!</string>

@@ -8,6 +8,7 @@
 
     <!-- Common content descriptions -->
     <string name="cd_back">Zurück</string>
+    <string name="cd_close">Schließen</string>
     <string name="cd_settings">Einstellungen</string>
     <string name="cd_undo">Letzte Drehung rückgängig. Gedrückt halten, um den Verlauf zurückzuspulen</string>
     <string name="cd_rotate_clockwise">Die Welt im Uhrzeigersinn drehen</string>
@@ -701,6 +702,13 @@
     <string name="premium_perk_undo">Unbegrenztes Rückgängig</string>
     <string name="premium_perk_hints">Alle Hinweisstufen</string>
     <string name="premium_perk_future">Zukünftige Updates inklusive</string>
+    <string name="premium_perk_no_ads_sub">Genieße ungestörtes Gameplay.</string>
+    <string name="premium_perk_characters_sub">Greife jederzeit auf alle Charaktere zu.</string>
+    <string name="premium_perk_undo_sub">Lass dir Zeit. Mach so viele Rückgängig-Schritte, wie du brauchst.</string>
+    <string name="premium_perk_hints_sub">Schalte alle Hinweisstufen frei und spiele klüger.</string>
+    <string name="premium_perk_future_sub">Erhalte alle kommenden Inhalte &amp; Funktionen.</string>
+    <string name="premium_plans_pending_title">Die Pläne werden eingerichtet.</string>
+    <string name="premium_plans_pending_body">Schau bald wieder vorbei!</string>
     <string name="paywall_title">Mit Premium freischalten</string>
     <string name="paywall_upgrade">Premium holen →</string>
     <string name="purchase_success_title">Premium aktiviert!</string>

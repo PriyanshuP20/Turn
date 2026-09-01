@@ -8,6 +8,7 @@
 
     <!-- Common content descriptions -->
     <string name="cd_back">Back</string>
+    <string name="cd_close">Close</string>
     <string name="cd_settings">Settings</string>
     <string name="cd_undo">Undo last turn. Hold to rewind through history</string>
     <string name="cd_rotate_clockwise">Rotate the world clockwise</string>
@@ -722,6 +723,13 @@
     <string name="premium_perk_undo">Unlimited undo</string>
     <string name="premium_perk_hints">All hint levels</string>
     <string name="premium_perk_future">Future updates included</string>
+    <string name="premium_perk_no_ads_sub">Enjoy uninterrupted gameplay.</string>
+    <string name="premium_perk_characters_sub">Access every character, anytime.</string>
+    <string name="premium_perk_undo_sub">Take your time. Undo as much as you need.</string>
+    <string name="premium_perk_hints_sub">Unlock every hint level and play smarter.</string>
+    <string name="premium_perk_future_sub">Get all upcoming content &amp; features.</string>
+    <string name="premium_plans_pending_title">Plans are being set up.</string>
+    <string name="premium_plans_pending_body">Please check back soon!</string>
     <!-- Paywall -->
     <string name="paywall_title">Unlock with Premium</string>
     <string name="paywall_upgrade">Go Premium →</string>
