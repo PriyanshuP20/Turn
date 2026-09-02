@@ -47,6 +47,7 @@ internal class WorldScenery(
     val sun: Sun,
     val clouds: List<Cloud>,
     val foliage: List<Leaf>,
+    val foliagePaths: List<Pair<Path, Color>>,
 ) {
     /** The world's sun — big, cream, low over the horizon. */
     internal data class Sun(val cx: Float, val cy: Float, val r: Float)
@@ -140,8 +141,9 @@ internal fun buildWorldScenery(
         }
 
     val foliage = buildCornerFoliage(width, height)
+    val foliagePaths = foliage.map { leaf -> buildLeafPath(leaf) to leaf.color.copy(alpha = 0.92f) }
 
-    return WorldScenery(mesasPath, hillsPath, riverPath, width * 0.05f, sun, clouds, foliage)
+    return WorldScenery(mesasPath, hillsPath, riverPath, width * 0.05f, sun, clouds, foliage, foliagePaths)
 }
 
 /** A small fan of broad tropical leaves on each bottom corner. */
@@ -256,7 +258,7 @@ internal fun DrawScope.drawWorldScenery(
     drawRiver(scenery.riverPath, scenery.riverWidth, riverColor, parallax * 20f)
     drawRidge(scenery.hillsPath, hillFar, parallax * 26f)
     drawRidge(scenery.hillsPath, hillNear, parallax * 30f)
-    drawFoliage(scenery.foliage, parallax * 30f)
+    drawFoliage(scenery.foliagePaths, parallax * 30f)
     drawDepthFog(skyBottom)
 }
 
@@ -342,42 +344,43 @@ private fun DrawScope.drawRiver(
     }
 }
 
+/** Precomputes the quadratic-bezier leaf path so the draw phase never allocates. */
+private fun buildLeafPath(leaf: WorldScenery.Leaf): Path {
+    val rad = Math.toRadians(leaf.angleDeg.toDouble())
+    val dir = Offset(cos(rad).toFloat(), -sin(rad).toFloat())
+    val tip = Offset(leaf.cornerX, leaf.baseY) + dir * leaf.length
+    val delta = tip - Offset(leaf.cornerX, leaf.baseY)
+    val len = kotlin.math.sqrt(delta.x * delta.x + delta.y * delta.y)
+    if (len <= 0f) return Path()
+    val unit = delta / len
+    val perp = Offset(-unit.y, unit.x)
+    val mid = Offset(leaf.cornerX, leaf.baseY) + unit * (len * 0.5f)
+    return Path().apply {
+        moveTo(leaf.cornerX, leaf.baseY)
+        quadraticBezierTo(
+            mid.x + perp.x * leaf.width,
+            mid.y + perp.y * leaf.width,
+            tip.x,
+            tip.y,
+        )
+        quadraticBezierTo(
+            mid.x - perp.x * leaf.width,
+            mid.y - perp.y * leaf.width,
+            leaf.cornerX,
+            leaf.baseY,
+        )
+        close()
+    }
+}
+
 /** Broad tropical leaves fanning up from the bottom corners. */
 private fun DrawScope.drawFoliage(
-    leaves: List<WorldScenery.Leaf>,
+    foliagePaths: List<Pair<Path, Color>>,
     parallaxShift: Float,
 ) {
     translate(0f, -parallaxShift) {
-        leaves.forEach { leaf ->
-            val rad = Math.toRadians(leaf.angleDeg.toDouble())
-            val dir = Offset(cos(rad).toFloat(), -sin(rad).toFloat())
-            val tip = Offset(leaf.cornerX, leaf.baseY) + dir * leaf.length
-            val delta = tip - Offset(leaf.cornerX, leaf.baseY)
-            val len = kotlin.math.sqrt(delta.x * delta.x + delta.y * delta.y)
-            if (len <= 0f) return@forEach
-            val unit = delta / len
-            val perp = Offset(-unit.y, unit.x)
-            val mid = Offset(leaf.cornerX, leaf.baseY) + unit * (len * 0.5f)
-            drawPath(
-                path =
-                    Path().apply {
-                        moveTo(leaf.cornerX, leaf.baseY)
-                        quadraticBezierTo(
-                            mid.x + perp.x * leaf.width,
-                            mid.y + perp.y * leaf.width,
-                            tip.x,
-                            tip.y,
-                        )
-                        quadraticBezierTo(
-                            mid.x - perp.x * leaf.width,
-                            mid.y - perp.y * leaf.width,
-                            leaf.cornerX,
-                            leaf.baseY,
-                        )
-                        close()
-                    },
-                color = leaf.color.copy(alpha = 0.92f),
-            )
+        foliagePaths.forEach { (path, color) ->
+            drawPath(path, color)
         }
     }
 }

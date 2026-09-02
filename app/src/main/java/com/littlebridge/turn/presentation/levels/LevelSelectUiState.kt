@@ -53,6 +53,7 @@ data class WorldSection(
     val nodes: List<MapNode>,
     val completedCount: Int,
     val totalStars: Int,
+    val comingSoon: Boolean = false,
 ) {
     val levelCount: Int get() = nodes.size
     val isComplete: Boolean get() = completedCount == levelCount && levelCount > 0

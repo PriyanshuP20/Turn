@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.littlebridge.turn.R
 import com.littlebridge.turn.ui.theme.JourneyTheme
 import kotlin.math.cos
@@ -69,6 +70,17 @@ internal fun ExplorerProgressCard(state: StatsUiState) {
                     CountUpText(target = state.totalStars, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
                     Text(
                         text = stringResource(R.string.stats_max_stars, state.maxStars),
+                        style = JourneyTheme.label,
+                        color = JourneyTheme.textSecondary,
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = "●", style = JourneyTheme.statNumber, color = JourneyTheme.starGold, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    CountUpText(target = state.totalCoins, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
+                    Text(
+                        text = " coins collected",
                         style = JourneyTheme.label,
                         color = JourneyTheme.textSecondary,
                     )

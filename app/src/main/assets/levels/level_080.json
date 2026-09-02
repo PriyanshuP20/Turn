@@ -2,21 +2,24 @@
   "id": "level_080",
   "version": 1,
   "name": "Level 080",
-  "rows": 7,
-  "columns": 7,
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#######",
-    "#.#..r#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#..R#.#",
-    "#######"
+    "#########",
+    "#Dr.SD..#",
+    "#..#....#",
+    "#....#..#",
+    "#....S..#",
+    "##..#.#.#",
+    "#r.#....#",
+    "#R..#.RI#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 3,
-    "allowUndo": true
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": false
   }
 }

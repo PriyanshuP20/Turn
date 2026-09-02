@@ -2,6 +2,7 @@ package com.littlebridge.turn.presentation.stats
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.littlebridge.turn.R
 import com.littlebridge.turn.ui.theme.JourneyTheme
 
@@ -97,17 +100,49 @@ private fun HexGrid(
     }
 }
 
-/** One hexagon world badge: painted art when unlocked, lock when sealed. */
+/** One hexagon world badge: painted art when unlocked, lock when sealed, dimmed for coming-soon. */
 @Composable
 private fun WorldHexBadge(
     world: WorldProgress,
     currentWorldIndex: Int,
     size: Dp,
 ) {
-    val locked = world.index > currentWorldIndex && world.solved == 0
+    val locked = !world.comingSoon && world.index > currentWorldIndex && world.solved == 0
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = Modifier.size(size).clip(HexShape)) {
-            if (locked) {
+            if (world.comingSoon) {
+                // Coming-soon: dimmed art teaser with a soft tint.
+                Image(
+                    painter = painterResource(journeyWorldArt(world.index - 1)),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .clip(RoundedCornerShape(50))
+                            .background(JourneyTheme.violet.copy(alpha = 0.30f))
+                            .border(1.dp, JourneyTheme.violet.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .padding(horizontal = size * 0.12f, vertical = size * 0.06f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.world_coming_soon),
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.90f),
+                        letterSpacing = 0.5.sp,
+                        maxLines = 1,
+                    )
+                }
+            } else if (locked) {
                 Box(
                     modifier =
                         Modifier
@@ -155,12 +190,21 @@ private fun WorldHexBadge(
             }
         }
         Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = "★ ${world.stars}/${world.maxStars}",
-            style = JourneyTheme.label,
-            color = if (locked) JourneyTheme.textMuted else JourneyTheme.starGold,
-            maxLines = 1,
-        )
+        if (world.comingSoon) {
+            Text(
+                text = stringResource(R.string.world_coming_soon),
+                style = JourneyTheme.label,
+                color = JourneyTheme.textMuted,
+                maxLines = 1,
+            )
+        } else {
+            Text(
+                text = "★ ${world.stars}/${world.maxStars}",
+                style = JourneyTheme.label,
+                color = if (locked) JourneyTheme.textMuted else JourneyTheme.starGold,
+                maxLines = 1,
+            )
+        }
     }
 }
 

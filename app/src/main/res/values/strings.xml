@@ -33,8 +33,8 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">ROTATE. THINK. SOLVE.</string>
-    <string name="home_cta_continue">CONTINUE</string>
-    <string name="home_cta_start">START YOUR JOURNEY</string>
+    <string name="home_cta_continue">RESUME</string>
+    <string name="home_cta_start">LET\'S GO</string>
     <string name="home_progress_begin">BEGIN YOUR JOURNEY</string>
     <string name="home_progress_level_format">LEVEL %1$02d · %2$s</string>
     <string name="home_levels_title">LEVELS</string>
@@ -298,6 +298,7 @@
     <string name="journey_campaign_complete">CAMPAIGN COMPLETE</string>
     <string name="world_stars_chip">%1$d/%2$d</string>
     <string name="world_locked_hint">Finish the previous world to open this region</string>
+    <string name="world_coming_soon">Coming Soon</string>
     <string name="world_complete_badge">COMPLETE</string>
     <string name="world_active_badge">YOU ARE HERE</string>
     <string name="node_play_hint">PLAY</string>
@@ -677,7 +678,7 @@
     <!-- ═══ App Update System (PRD: Remote-Controlled App Update System) ═══ -->
     <!-- Force update -->
     <string name="force_update_title">Update Required</string>
-    <string name="force_update_description">A new version of LittleBridge is available with important improvements and fixes. Please update to continue using the app.</string>
+    <string name="force_update_description">A new version of LittleBridge is available with important improvements and fixes.</string>
     <string name="force_update_footer">Update is required to continue</string>
     <string name="force_update_returned_message">Your app hasn\'t been updated yet. Please install the latest version to continue using LittleBridge.</string>
     <!-- Force update — loading state -->
@@ -692,9 +693,12 @@
     <string name="soft_update_description">We\'ve made LittleBridge better with new improvements, performance updates, and bug fixes.</string>
     <!-- Perks -->
     <string name="update_perk_features">New features</string>
+    <string name="update_perk_features_desc">Exciting new features to enhance your experience.</string>
     <string name="update_perk_performance">Performance improvements</string>
+    <string name="update_perk_performance_desc">Smoother, faster and more stable than ever.</string>
     <string name="update_perk_improvements">New improvements</string>
     <string name="update_perk_bugs">Important bug fixes</string>
+    <string name="update_perk_bugs_desc">We\'ve squashed bugs for a better experience.</string>
     <!-- Version info -->
     <string name="update_version_current">Your version</string>
     <string name="update_version_latest">Latest version</string>

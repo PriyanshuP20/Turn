@@ -2,21 +2,24 @@
   "id": "level_089",
   "version": 1,
   "name": "Level 089",
-  "rows": 7,
-  "columns": 7,
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#######",
-    "##..r.#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#.R#..#",
-    "#######"
+    "#########",
+    "#.#.#..C#",
+    "#.rC#.###",
+    "##....r.#",
+    "#..#.S..#",
+    "#.......#",
+    "#..#....#",
+    "#RD.#.R##",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 6,
-    "allowUndo": true
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": true
   }
 }

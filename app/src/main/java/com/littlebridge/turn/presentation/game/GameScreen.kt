@@ -21,6 +21,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,11 +36,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.ui.AdsBanner
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -149,6 +154,7 @@ fun GameScreen(
             factory =
                 GameViewModelFactory(
                     ProgressRepository(LocalContext.current),
+                    LocalContext.current.turnApp.analytics,
                 ),
         ),
 ) {
@@ -174,6 +180,7 @@ fun GameScreen(
     )
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
+    val seenElementsFlow by settingsRepository.seenElements.collectAsState(initial = emptySet())
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
     val leftHanded by settingsRepository.leftHanded.collectAsState(initial = false)
     val character = com.littlebridge.turn.ui.character.CharacterId.from(selectedCharacterRaw)
@@ -192,6 +199,11 @@ fun GameScreen(
     // recompose the whole screen with the recovered challenge.
     var challenge by remember { mutableStateOf(PendingGame.challenge) }
     var showModifierInfo by remember { mutableStateOf(false) }
+    // Element info dialog (info icon) and new-element tutorial dialog.
+    var showElementInfo by remember { mutableStateOf(false) }
+    var newElementIntro by remember { mutableStateOf<Set<ElementInfo>?>(null) }
+    // Elements the player has already encountered (loaded from settings).
+    var seenElements by remember { mutableStateOf<Set<String>>(emptySet()) }
     var dailyStreak by remember { mutableStateOf(0) }
     var endlessSolvedThisRun by remember { mutableStateOf(0) }
     var endlessSolvedTotal by remember { mutableStateOf(0) }
@@ -487,6 +499,37 @@ fun GameScreen(
         )
     }
 
+    // Element info popup — lists all special elements in the current level.
+    if (showElementInfo && state.board != null) {
+        val boardElements = ElementInfo.elementsInBoard(state.board!!)
+        analytics.log(
+            AnalyticsEvents.ELEMENT_INFO_OPENED,
+            mapOf("level" to state.levelId, "element_count" to boardElements.size),
+        )
+        ElementInfoDialog(
+            elements = boardElements,
+            onDismiss = { showElementInfo = false },
+        )
+    }
+
+    // New-element tutorial — auto-shown the first time an element appears.
+    // Shows ALL elements in the level, with new ones highlighted as "New!"
+    newElementIntro?.let { newElements ->
+        val allBoardElements = state.board?.let { ElementInfo.elementsInBoard(it) } ?: emptySet()
+        analytics.log(
+            AnalyticsEvents.NEW_ELEMENT_DIALOG_SHOWN,
+            mapOf("level" to state.levelId, "new_elements" to newElements.size),
+        )
+        NewElementDialog(
+            allElements = allBoardElements,
+            newElements = newElements,
+            onDismiss = {
+                analytics.log(AnalyticsEvents.NEW_ELEMENT_DIALOG_DISMISSED, mapOf("level" to state.levelId))
+                newElementIntro = null
+            },
+        )
+    }
+
     // Premium paywall (undo limit, hint locked)
     showPaywall?.let { trigger ->
         com.littlebridge.turn.presentation.monetization.Paywall(
@@ -505,6 +548,23 @@ fun GameScreen(
                 AnalyticsEvents.LEVEL_FAIL,
                 mapOf("mode" to mode.name, "level" to state.levelId, "moves" to state.moveCount),
             )
+        }
+    }
+
+    // New-element tutorial: when a campaign level loads its board, check which
+    // special elements it contains. Any element the player has never seen
+    // before triggers an auto-shown introduction dialog. Seen elements are
+    // persisted so the dialog never repeats for the same element.
+    LaunchedEffect(state.board, state.levelId) {
+        val board = state.board ?: return@LaunchedEffect
+        if (mode != GameMode.CAMPAIGN) return@LaunchedEffect
+        val elementsInLevel = ElementInfo.elementsInBoard(board)
+        if (elementsInLevel.isEmpty()) return@LaunchedEffect
+        seenElements = seenElementsFlow
+        val newOnes = ElementInfo.newElements(elementsInLevel, seenElements)
+        if (newOnes.isNotEmpty()) {
+            newElementIntro = newOnes
+            settingsRepository.markElementsSeen(newOnes.map { it.name }.toSet())
         }
     }
 
@@ -635,10 +695,11 @@ fun GameScreen(
             ).coerceIn(0f, 1f)
         val hudAlpha = 1f - (1f - GameMotion.UI_AMBIENT_ALPHA) * ambientUi
 
+        Column(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .weight(1f)
                     .padding(top = 12.dp, bottom = 20.dp)
                     .pointerInput(Unit) {
                         awaitEachGesture {
@@ -703,6 +764,17 @@ fun GameScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Element info icon — shows what special elements are in this level.
+                            if (state.board != null && ElementInfo.elementsInBoard(state.board!!).isNotEmpty()) {
+                                CircleIconButton(
+                                    icon = Icons.Filled.Info,
+                                    contentDescription = "Element info",
+                                    onClick = {
+                                        soundManager.tap()
+                                        showElementInfo = true
+                                    },
+                                )
+                            }
                             HintButton(
                                 enabled = state.status == GameStatus.PLAYING,
                                 hintLevel = state.hintLevel,
@@ -969,6 +1041,7 @@ fun GameScreen(
                                         }
                                     },
                                 bouncePaths = state.bouncePaths,
+                                collectedCoins = state.collectedCoins,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -1491,6 +1564,7 @@ fun GameScreen(
                     onReplay = {
                         soundManager.tap()
                         analytics.log(AnalyticsEvents.LEVEL_RESTART, mapOf("mode" to mode.name, "level" to state.levelId))
+                        analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "replay", "level" to state.levelId))
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },
@@ -1498,6 +1572,7 @@ fun GameScreen(
                         if (mode != GameMode.ENDLESS) {
                             {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "experiment", "level" to state.levelId))
                                 viewModel.beginExperiment()
                             }
                         } else {
@@ -1507,6 +1582,7 @@ fun GameScreen(
                         if (mode == GameMode.CAMPAIGN) {
                             {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "watch_replay", "level" to state.levelId))
                                 scope.launch {
                                     val encoded = progressRepository.getReplay(state.levelId).first()
                                     if (!encoded.isNullOrEmpty()) {
@@ -1525,6 +1601,7 @@ fun GameScreen(
                         if (mode != GameMode.SANDBOX) {
                             {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "show_optimal", "level" to state.levelId))
                                 val solution = viewModel.optimalSolution()
                                 if (solution.isNotEmpty()) {
                                     replayLabel = optimalSolutionLabelText
@@ -1536,6 +1613,7 @@ fun GameScreen(
                         },
                     onShare = {
                         soundManager.tap()
+                        analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "share", "level" to state.levelId))
                         val title =
                             when (mode) {
                                 GameMode.DAILY -> shareTitleDaily
@@ -1676,7 +1754,7 @@ fun GameScreen(
             }
 
             // "What If?" mode bar (doc: "What If? Mode").
-            AnimatedVisibility(visible = state.experimental) {
+            androidx.compose.animation.AnimatedVisibility(visible = state.experimental) {
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = Violet.copy(alpha = 0.9f),
@@ -1714,6 +1792,19 @@ fun GameScreen(
                     }
                 }
             }
+        }
+
+        // Banner ad — fixed at the bottom of the game screen.
+        // The game content above uses weight(1f) so it shifts up to
+        // make room. Premium users never see this (canShow returns false).
+        if (adsManager.canShow(AdPlacement.GAME_BOTTOM)) {
+            Surface(
+                color = Color(0xFF0D0A1F),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AdsBanner(placement = AdPlacement.GAME_BOTTOM)
+            }
+        }
         }
     }
 }
@@ -2064,7 +2155,11 @@ private fun WinOverlay(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 if (onExperiment != null) {
                     OverlayLink(stringResource(R.string.win_link_experiment), onExperiment)
                 }
@@ -2074,11 +2169,6 @@ private fun WinOverlay(
                 if (onShowOptimal != null) {
                     OverlayLink(stringResource(R.string.win_link_show_optimal), onShowOptimal)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OverlayLink(stringResource(R.string.win_link_replay_level), onReplay)
                 if (onShare != null) {
                     OverlayLink(stringResource(R.string.win_link_share), onShare)
@@ -2121,6 +2211,10 @@ private fun LevelDifficultyRating(levelId: String) {
                             .clickable(interactionSource = interaction, indication = null) {
                                 scope.launch {
                                     ratingRepo.setRating(levelId, i)
+                                    context.turnApp.analytics.log(
+                                        AnalyticsEvents.DIFFICULTY_RATED,
+                                        mapOf("level" to levelId, "rating" to i),
+                                    )
                                 }
                             },
                 )
@@ -2143,15 +2237,26 @@ private fun OverlayLink(
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = Mist,
+    Box(
         modifier =
             Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(Mist.copy(alpha = 0.08f))
+                .border(
+                    width = 1.dp,
+                    color = Mist.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(20.dp),
+                )
                 .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-    )
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Mist.copy(alpha = 0.85f),
+        )
+    }
 }
 
 /** Share card (doc: "Share Result", "Can You Beat This?"): board image + solution. */
@@ -2580,10 +2685,11 @@ private fun PillButton(
 
 private class GameViewModelFactory(
     private val progressRepository: ProgressRepository,
+    private val analytics: Analytics,
 ) : androidx.lifecycle.ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-        return GameViewModel(progressRepository) as T
+        return GameViewModel(progressRepository, analytics) as T
     }
 }
 
@@ -2690,6 +2796,146 @@ private fun ModifierInfoDialog(
                     text = stringResource(R.string.modifier_info_got_it),
                     color = Mint,
                 )
+            }
+        },
+    )
+}
+
+/**
+ * Info-icon dialog: lists every special element present in the current level
+ * with a 1–2 line description. Shown when the player taps the info icon.
+ */
+@Composable
+private fun ElementInfoDialog(
+    elements: Set<ElementInfo>,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NightElevated,
+        title = {
+            Column {
+                Text(
+                    text = "Level Elements",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mist,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "What's in this level",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Gold,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                elements.sortedBy { it.ordinal }.forEach { element ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        // Miniature board element icon — exact visual match
+                        ElementIcon(
+                            element = element,
+                            modifier = Modifier.padding(end = 10.dp),
+                            size = 36.dp,
+                        )
+                        Column {
+                            Text(
+                                text = element.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Snow,
+                            )
+                            Text(
+                                text = element.shortDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Mist,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Got it", color = Mint)
+            }
+        },
+    )
+}
+
+/**
+ * Auto-shown tutorial dialog: appears the first time a new element is
+ * encountered in a campaign level. Shows ALL elements in the level, with
+ * newly introduced ones highlighted with a "New!" badge.
+ */
+@Composable
+private fun NewElementDialog(
+    allElements: Set<ElementInfo>,
+    newElements: Set<ElementInfo>,
+    onDismiss: () -> Unit,
+) {
+    val title = if (newElements.size == 1) "New Element!" else "New Elements!"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NightElevated,
+        title = {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mint,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (newElements.size == 1) newElements.first().displayName
+                           else "${newElements.size} new elements appeared",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Gold,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                allElements.sortedBy { it.ordinal }.forEach { element ->
+                    val isNew = element in newElements
+                    Row(verticalAlignment = Alignment.Top) {
+                        // Miniature board element icon — exact visual match
+                        ElementIcon(
+                            element = element,
+                            modifier = Modifier.padding(end = 10.dp),
+                            size = 36.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = element.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (isNew) Snow else Mist,
+                                )
+                                if (isNew) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "NEW",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = Mint,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = element.shortDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Mist,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Got it", color = Mint)
             }
         },
     )

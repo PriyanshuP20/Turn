@@ -55,6 +55,7 @@ object DefaultAdConfig {
         AdPlacement.LEVEL_SELECT_BOTTOM to bannerConfig(),
         AdPlacement.SETTINGS_BOTTOM to bannerConfig(),
         AdPlacement.STATS_BOTTOM to bannerConfig(),
+        AdPlacement.GAME_BOTTOM to bannerConfig(),
         AdPlacement.LEVEL_COMPLETE to interstitialConfig(cooldown = 120, maxSession = 4, maxDay = 12),
         AdPlacement.DAILY_COMPLETE to interstitialConfig(cooldown = 180, maxSession = 1, maxDay = 3),
         AdPlacement.ENDLESS_RUN_END to interstitialConfig(cooldown = 120, maxSession = 3, maxDay = 10),

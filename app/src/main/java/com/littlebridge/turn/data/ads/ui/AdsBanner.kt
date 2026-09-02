@@ -61,7 +61,7 @@ fun AdsBanner(
     val adUnitId = if (com.littlebridge.turn.BuildConfig.DEBUG) {
         "ca-app-pub-3940256099942544/6300978111"
     } else {
-        "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX"
+        "ca-app-pub-3483434340240364/5563021668"
     }
 
     // Create the AdView in the factory — destroyed in onRelease to prevent leaks

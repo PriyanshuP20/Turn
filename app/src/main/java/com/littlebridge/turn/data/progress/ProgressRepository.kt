@@ -34,6 +34,7 @@ class ProgressRepository(private val context: Context) {
     private fun levelSkippedKey(levelId: String) = stringPreferencesKey("${levelId}_skipped")
 
     private val skipTokensKey = intPreferencesKey("skip_tokens")
+    private val totalCoinsKey = intPreferencesKey("total_coins_collected")
 
     /** Last winning rotation sequence, "C"/"W" per turn (doc: "Replay"). */
     fun getReplay(levelId: String): Flow<String?> =
@@ -98,6 +99,17 @@ class ProgressRepository(private val context: Context) {
 
     /** Skip tokens available (doc #9: branching progression). Earned per world. */
     val skipTokens: Flow<Int> = context.dataStore.data.map { it[skipTokensKey] ?: 0 }
+
+    /** Total coins collected across all levels (doc #6: collectibles). */
+    val totalCoinsCollected: Flow<Int> = context.dataStore.data.map { it[totalCoinsKey] ?: 0 }
+
+    /** Add [count] coins to the user's lifetime total. Called on level win. */
+    suspend fun addCoinsCollected(count: Int) {
+        if (count <= 0) return
+        context.dataStore.edit { prefs ->
+            prefs[totalCoinsKey] = (prefs[totalCoinsKey] ?: 0) + count
+        }
+    }
 
     fun isLevelUnlocked(levelId: String): Flow<Boolean> {
         return context.dataStore.data.map { prefs ->

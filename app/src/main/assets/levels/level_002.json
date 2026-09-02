@@ -6,7 +6,7 @@
   "columns": 5,
   "tiles": [
     "#####",
-    "#.#r#",
+    "#..r#",
     "#...#",
     "#..R#",
     "#####"
@@ -15,6 +15,7 @@
   "targets": [],
   "rules": {
     "maxMoves": 2,
-    "allowUndo": true
+    "allowUndo": true,
+    "bounce": false
   }
 }

@@ -90,7 +90,10 @@ The `tiles` array is the board. Each string is one **row** (top to bottom). Each
 | `C` | **Coin** | Collectible — balls pass through. Collected for bonus score. |
 | `P` | **Portal** | Teleports a ball to the other portal tile on the board. |
 | `M` | **Magnet** | Pulls each ball one cell toward the nearest magnet before gravity acts. |
-| `W` | **Wind** | Pushes a ball one cell in the wind's direction. |
+| `^` | **Wind (up)** | Pushes a ball one cell UP before gravity acts. |
+| `v` | **Wind (down)** | Pushes a ball one cell DOWN before gravity acts. |
+| `<` | **Wind (left)** | Pushes a ball one cell LEFT before gravity acts. |
+| `>` | **Wind (right)** | Pushes a ball one cell RIGHT before gravity acts. |
 
 ### Rules for placing elements
 
@@ -214,10 +217,13 @@ Design pattern: Place a switch in a path that a ball will roll over, and a door 
 - The pull only happens if the destination cell is passable and unoccupied.
 - The pull prefers the axis (row or column) with the larger distance to the magnet.
 
-### Wind (`W`)
+### Wind (`^`, `v`, `<`, `>`)
 
-- Pushes a ball one cell in the wind's direction.
-- Applied before gravity (like magnets).
+- Wind tiles are **directional** — each tile encodes its push direction:
+  - `^` pushes UP, `v` pushes DOWN, `<` pushes LEFT, `>` pushes RIGHT.
+- When a ball is sitting on a wind tile at the start of a physics step, it is pushed one cell in the wind's direction **before gravity acts**.
+- The push only happens if the destination cell is passable and unoccupied (same rules as magnet pull).
+- Applied after magnet pull, so both pre-gravity effects can stack.
 
 ### Bounce physics (`rules.bounce: true`)
 
@@ -727,7 +733,8 @@ TILE CHARACTERS
   O  hole           I  ice
   S  switch         D  door
   C  coin           P  portal
-  M  magnet         W  wind
+  M  magnet         ^  wind up
+  v  wind down      <  wind left    >  wind right
 
 GRAVITY BY ROTATION
   0°   → DOWN   (balls fall to higher row numbers)

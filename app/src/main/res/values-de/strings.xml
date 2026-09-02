@@ -34,7 +34,7 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
     <string name="home_cta_continue">WEITER</string>
-    <string name="home_cta_start">BEGINNE DEINE REISE</string>
+    <string name="home_cta_start">LOS GEHT\'S</string>
     <string name="home_progress_begin">BEGINNE DEINE REISE</string>
     <string name="home_progress_level_format">LEVEL %1$02d · %2$s</string>
     <string name="home_levels_title">LEVEL</string>
@@ -664,7 +664,7 @@
 
     <!-- App Update System -->
     <string name="force_update_title">Aktualisierung erforderlich</string>
-    <string name="force_update_description">Eine neue Version von LittleBridge ist mit wichtigen Verbesserungen und Fehlerbehebungen verfügbar. Bitte aktualisiere, um die App weiter zu nutzen.</string>
+    <string name="force_update_description">Eine neue Version von LittleBridge ist mit wichtigen Verbesserungen und Fehlerbehebungen verfügbar.</string>
     <string name="force_update_footer">Aktualisierung ist erforderlich, um fortzufahren</string>
     <string name="force_update_returned_message">Deine App wurde noch nicht aktualisiert. Bitte installiere die neueste Version, um LittleBridge weiter zu nutzen.</string>
     <string name="force_update_loading_title">Aktualisierung wird geöffnet…</string>
@@ -675,9 +675,12 @@
     <string name="soft_update_title">Eine neue Version ist da</string>
     <string name="soft_update_description">Wir haben LittleBridge mit neuen Funktionen, Leistungsverbesserungen und Fehlerbehebungen verbessert.</string>
     <string name="update_perk_features">Neue Funktionen</string>
+    <string name="update_perk_features_desc">Aufregende neue Funktionen für ein noch besseres Erlebnis.</string>
     <string name="update_perk_performance">Leistungsverbesserungen</string>
+    <string name="update_perk_performance_desc">Reibungsloser, schneller und stabiler denn je.</string>
     <string name="update_perk_improvements">Neue Verbesserungen</string>
     <string name="update_perk_bugs">Wichtige Fehlerbehebungen</string>
+    <string name="update_perk_bugs_desc">Wir haben Fehler behoben für ein besseres Erlebnis.</string>
     <string name="update_version_current">Deine Version</string>
     <string name="update_version_latest">Neueste Version</string>
     <string name="update_version_new">Neu</string>
@@ -718,4 +721,5 @@
     <string name="purchase_pending_title">Wird verarbeitet…</string>
     <string name="purchase_pending_message">Deine Zahlung wird verarbeitet. Premium wird nach Bestätigung aktiviert.</string>
     <string name="purchase_done">Fertig</string>
+    <string name="world_coming_soon">Bald verfügbar</string>
 </resources>

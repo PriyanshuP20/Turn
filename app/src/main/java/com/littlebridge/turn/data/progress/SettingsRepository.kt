@@ -37,11 +37,16 @@ class SettingsRepository(private val context: Context) {
 
         // Ad-unlocked characters with expiry timestamps (PRD §11 — rewarded unlock, 3h).
         val adUnlockedCharacters = stringSetPreferencesKey("ad_unlocked_characters")
+
+        // Element introduction tracking — names of ElementInfo entries the
+        // player has already encountered. Used to auto-show a tutorial dialog
+        // only the first time a new element appears in a campaign level.
+        val seenElements = stringSetPreferencesKey("seen_elements")
     }
 
     companion object {
-        /** Levels per world (doc: worlds of 5 levels each). */
-        const val LEVELS_PER_WORLD = 5
+        /** Levels per world (doc: worlds of 10 levels each). */
+        const val LEVELS_PER_WORLD = 10
 
         /** Worlds completed given a set of completed level numbers. Shared by
          *  MainActivity (theme unlock) and Settings (theme chips + summary). */
@@ -181,6 +186,20 @@ class SettingsRepository(private val context: Context) {
             // Remove any existing entry for this character, then add fresh
             val filtered = current.filterNot { it.startsWith("$name:") }
             prefs[Keys.adUnlockedCharacters] = (filtered + "$name:$expiry").toSet()
+        }
+    }
+
+    /** Element names the player has already encountered in any campaign level.
+     *  Used to suppress the new-element tutorial dialog for already-seen elements. */
+    val seenElements: Flow<Set<String>> =
+        context.settingsStore.data.map { it[Keys.seenElements] ?: emptySet() }
+
+    /** Mark the given element names as seen so their tutorial dialog won't show again. */
+    suspend fun markElementsSeen(names: Set<String>) {
+        if (names.isEmpty()) return
+        context.settingsStore.edit { prefs ->
+            val current = prefs[Keys.seenElements] ?: emptySet()
+            prefs[Keys.seenElements] = (current + names).toSet()
         }
     }
 

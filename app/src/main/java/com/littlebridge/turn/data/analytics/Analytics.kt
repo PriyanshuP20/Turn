@@ -82,6 +82,72 @@ object AnalyticsEvents {
     const val NUDGE_CANCELLED = "local_notification_cancelled"
     const val NUDGE_FIRED = "local_notification_fired"
     const val NUDGE_OPENED = "local_notification_opened"
+
+    // ── Screen engagement & navigation tracking ─────────────────────
+    /** A screen became visible. Params: screen_name, source (where the user came from). */
+    const val SCREEN_VIEW = "screen_view"
+
+    /** A screen was left. Params: screen_name, duration_seconds (time spent). */
+    const val SCREEN_EXIT = "screen_exit"
+
+    /** A navigation button was tapped. Params: action (e.g. "home_play", "levels_back"). */
+    const val NAVIGATION_TAP = "navigation_tap"
+
+    /** A home screen mode card was tapped. Params: mode ("levels", "daily", "endless"). */
+    const val HOME_MODE_TAP = "home_mode_tap"
+
+    /** A secondary bar item was tapped. Params: item ("characters", "create", "stats", "settings"). */
+    const val HOME_SECONDARY_TAP = "home_secondary_tap"
+
+    /** The hero board on home was tapped (entering play). */
+    const val HOME_BOARD_TAP = "home_board_tap"
+
+    // ── Gameplay interaction tracking ───────────────────────────────
+    /** A rotation was made. Params: direction ("cw" / "ccw"), level, move_number. */
+    const val ROTATION = "rotation"
+
+    /** Undo was used. Params: level, move_number (which move was undone). */
+    const val UNDO_USED = "undo_used"
+
+    /** The player became stuck (no ball can move). Params: level, rotation, move_number. */
+    const val STUCK_DETECTED = "stuck_detected"
+
+    /** The player was stuck for a prolonged period. Params: level, stuck_seconds. */
+    const val STUCK_PERSISTED = "stuck_persisted"
+
+    /** The player left a level while stuck (gave up). Params: level, stuck_seconds. */
+    const val STUCK_ABANDONED = "stuck_abandoned"
+
+    // ── Win overlay interaction tracking ────────────────────────────
+    /** A win overlay link was tapped. Params: action ("experiment", "watch_replay", "show_optimal", "replay", "share"). */
+    const val WIN_OVERLAY_TAP = "win_overlay_tap"
+
+    /** The next-level CTA was tapped from the win overlay. Params: level (the level just won). */
+    const val NEXT_LEVEL_TAP = "next_level_tap"
+
+    /** The difficulty rating was submitted. Params: level, rating (1-5). */
+    const val DIFFICULTY_RATED = "difficulty_rated"
+
+    // ── Level select tracking ───────────────────────────────────────
+    /** A level was selected from the level select screen. Params: level, world, is_locked. */
+    const val LEVEL_SELECTED = "level_selected"
+
+    /** A world was scrolled to in the level select. Params: world. */
+    const val WORLD_SCROLLED = "world_scrolled"
+
+    // ── Dialog / info interaction ───────────────────────────────────
+    /** The element info dialog was opened. Params: level, element_count. */
+    const val ELEMENT_INFO_OPENED = "element_info_opened"
+
+    /** The new element introduction dialog was shown. Params: level, new_elements. */
+    const val NEW_ELEMENT_DIALOG_SHOWN = "new_element_dialog_shown"
+
+    /** The new element introduction dialog was dismissed. Params: level, duration_seconds. */
+    const val NEW_ELEMENT_DIALOG_DISMISSED = "new_element_dialog_dismissed"
+
+    // ── Coin collection tracking ────────────────────────────────────
+    /** A coin was collected. Params: level, total_collected (this run), remaining. */
+    const val COIN_COLLECTED = "coin_collected"
 }
 
 private val Context.analyticsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_analytics")
@@ -178,11 +244,82 @@ class Analytics(context: Context) {
         crashlytics?.setUserId(userId)
     }
 
+    /**
+     * Set a single custom key on Crashlytics for crash debugging.
+     * These persist across the session and appear in every crash report.
+     */
+    fun setCrashlyticsKey(key: String, value: Any?) {
+        val crash = crashlytics ?: return
+        when (value) {
+            null -> crash.setCustomKey(key, "")
+            is String -> crash.setCustomKey(key, value)
+            is Boolean -> crash.setCustomKey(key, value)
+            is Int -> crash.setCustomKey(key, value)
+            is Long -> crash.setCustomKey(key, value)
+            is Float -> crash.setCustomKey(key, value)
+            is Double -> crash.setCustomKey(key, value)
+            else -> crash.setCustomKey(key, value.toString())
+        }
+    }
+
+    /**
+     * Batch-set multiple custom keys at once — convenient for updating
+     * session state that changes over time (progress, settings, etc.).
+     */
+    fun setCrashlyticsKeys(keys: Map<String, Any?>) {
+        keys.forEach { (k, v) -> setCrashlyticsKey(k, v) }
+    }
+
     /** Compact, readable one-line encoding (JSON-ish, dependency-free). */
     private fun jsonLine(map: Map<String, Any>): String =
         map.entries.joinToString(separator = ",") { (k, v) -> "$k=${v.toString().replace('"', '\'')}" }
 
     companion object {
         private const val TAG = "TurnAnalytics"
+    }
+}
+
+/**
+ * Tracks screen view duration. Call [enter] when a screen appears and
+ * [exit] when it disappears — the elapsed time is logged as a
+ * [AnalyticsEvents.SCREEN_EXIT] event.
+ *
+ * Usage from a Composable:
+ * ```
+ * val tracker = rememberScreenTracker("home")
+ * DisposableEffect(Unit) {
+ *     tracker.enter()
+ *     onDispose { tracker.exit() }
+ * }
+ * ```
+ */
+class ScreenTracker(
+    private val analytics: Analytics,
+    private val screenName: String,
+) {
+    private var enterTimeMs: Long = 0L
+
+    fun enter(source: String? = null) {
+        enterTimeMs = System.currentTimeMillis()
+        analytics.log(
+            AnalyticsEvents.SCREEN_VIEW,
+            buildMap {
+                put("screen_name", screenName)
+                if (source != null) put("source", source)
+            },
+        )
+    }
+
+    fun exit() {
+        if (enterTimeMs == 0L) return
+        val durationSeconds = (System.currentTimeMillis() - enterTimeMs) / 1000
+        analytics.log(
+            AnalyticsEvents.SCREEN_EXIT,
+            mapOf(
+                "screen_name" to screenName,
+                "duration_seconds" to durationSeconds.toInt(),
+            ),
+        )
+        enterTimeMs = 0L
     }
 }

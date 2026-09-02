@@ -6,16 +6,17 @@
   "columns": 6,
   "tiles": [
     "######",
+    "#..#r#",
     "##r..#",
-    "#....#",
-    "#....#",
-    "#.R#.#",
+    "#..#.#",
+    "#R..R#",
     "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 2,
-    "allowUndo": true
+    "maxMoves": 5,
+    "allowUndo": true,
+    "bounce": false
   }
 }

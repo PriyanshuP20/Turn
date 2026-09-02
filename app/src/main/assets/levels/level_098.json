@@ -2,21 +2,21 @@
   "id": "level_098",
   "version": 1,
   "name": "Level 098",
-  "rows": 7,
-  "columns": 7,
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#######",
-    "#.r...#",
-    "##....#",
-    "#....##",
-    "#.....#",
-    "#.R...#",
-    "#######"
+    "######",
+    "#rgyb#",
+    "#.#..#",
+    "#....#",
+    "#BGYR#",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 8,
-    "allowUndo": true
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": true
   }
 }

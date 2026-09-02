@@ -2,19 +2,21 @@
   "id": "level_018",
   "version": 1,
   "name": "Level 018",
-  "rows": 5,
-  "columns": 5,
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#####",
-    "#.Cr#",
-    "#..C#",
-    "#..R#",
-    "#####"
+    "######",
+    "#.####",
+    "#C##r#",
+    "#..C.#",
+    "##.R##",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 2,
-    "allowUndo": true
+    "maxMoves": 4,
+    "allowUndo": true,
+    "bounce": false
   }
 }
