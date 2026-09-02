@@ -34,6 +34,7 @@ import com.littlebridge.turn.data.notifications.nudge.LocalNudgeScheduler
 import com.littlebridge.turn.data.notifications.nudge.NotificationAnalytics
 import com.littlebridge.turn.data.notifications.nudge.NotificationConfigRepository
 import com.littlebridge.turn.data.notifications.nudge.NotificationPersistence
+import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.sync.CloudSyncRepository
 import com.littlebridge.turn.ui.audio.HapticsManager
@@ -49,6 +50,8 @@ class TurnApplication : Application() {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(this) }
+
+    val progressRepository: ProgressRepository by lazy { ProgressRepository(this) }
 
     /** Guest/Google identity (BACKEND_TRACKER §7 Phase B). */
     val authRepository: AuthRepository by lazy { AuthRepository(this) }
@@ -181,6 +184,88 @@ class TurnApplication : Application() {
         if (BuildConfig.DEBUG) {
             com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
                 .setCrashlyticsCollectionEnabled(false)
+        }
+
+        // ── Global Crashlytics custom keys ───────────────────────────
+        // These persist across the session and appear in every crash
+        // report, giving context without requiring PII.
+        analytics.setCrashlyticsKeys(
+            mapOf(
+                "app_version" to BuildConfig.VERSION_NAME,
+                "build_type" to if (BuildConfig.DEBUG) "debug" else "release",
+                "device_refresh_rate" to refreshRate,
+                "is_low_end_device" to isLowEnd,
+                "android_api" to Build.VERSION.SDK_INT,
+            ),
+        )
+
+        // Progress keys — updated as the player advances.
+        applicationScope.launch {
+            progressRepository.completedLevelNumbers.collect { completed ->
+                val count = completed.size
+                val currentWorld = ((count) / SettingsRepository.LEVELS_PER_WORLD) + 1
+                analytics.setCrashlyticsKeys(
+                    mapOf(
+                        "progress_completed" to count,
+                        "progress_current_world" to currentWorld,
+                    ),
+                )
+            }
+        }
+        applicationScope.launch {
+            progressRepository.totalCoinsCollected.collect { coins ->
+                analytics.setCrashlyticsKey("total_coins", coins)
+            }
+        }
+
+        // Settings keys — reflect user preferences that could affect rendering/audio.
+        applicationScope.launch {
+            settingsRepository.soundEnabled.collect { v ->
+                analytics.setCrashlyticsKey("sound_enabled", v)
+            }
+        }
+        applicationScope.launch {
+            settingsRepository.hapticsEnabled.collect { v ->
+                analytics.setCrashlyticsKey("haptics_enabled", v)
+            }
+        }
+        applicationScope.launch {
+            settingsRepository.reducedMotion.collect { v ->
+                analytics.setCrashlyticsKey("reduced_motion", v)
+            }
+        }
+        applicationScope.launch {
+            settingsRepository.highContrast.collect { v ->
+                analytics.setCrashlyticsKey("high_contrast", v)
+            }
+        }
+        applicationScope.launch {
+            settingsRepository.selectedCharacter.collect { v ->
+                analytics.setCrashlyticsKey("selected_character", v ?: "classic")
+            }
+        }
+
+        // Auth state key — distinguishes anonymous, Google, or signed-out users.
+        applicationScope.launch {
+            authRepository.state.collect { state ->
+                val authLabel =
+                    when (state) {
+                        is AuthState.Anonymous -> "anonymous"
+                        is AuthState.Google -> "google"
+                        AuthState.SignedOut -> "signed_out"
+                    }
+                analytics.setCrashlyticsKey("auth_state", authLabel)
+            }
+        }
+
+        // Premium entitlement key — helps diagnose monetization-related crashes.
+        applicationScope.launch {
+            monetizationManager.entitlementType.collect { type ->
+                analytics.setCrashlyticsKey(
+                    "entitlement",
+                    type.name.lowercase(),
+                )
+            }
         }
 
         // Ads: fetch remote config on startup (best-effort, never blocks)

@@ -2,19 +2,24 @@
   "id": "level_083",
   "version": 1,
   "name": "Level 083",
-  "rows": 5,
-  "columns": 5,
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "#####",
-    "#...#",
-    "##r.#",
-    "#.R##",
-    "#####"
+    "#########",
+    "#r#.....#",
+    "#.......#",
+    "##...C..#",
+    "##......#",
+    "#...C...#",
+    "#.......#",
+    "#..##..R#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 5,
-    "allowUndo": true
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": true
   }
 }

@@ -34,7 +34,7 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">GIRA. PIENSA. RESUELVE.</string>
     <string name="home_cta_continue">CONTINUAR</string>
-    <string name="home_cta_start">COMIENZA TU VIAJE</string>
+    <string name="home_cta_start">¡VAMOS!</string>
     <string name="home_progress_begin">INICIA TU VIAJE</string>
     <string name="home_progress_level_format">NIVEL %1$02d · %2$s</string>
     <string name="home_levels_title">NIVELES</string>

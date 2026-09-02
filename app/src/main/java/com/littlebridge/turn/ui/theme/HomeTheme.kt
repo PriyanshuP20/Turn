@@ -115,7 +115,7 @@ object HomeTheme {
     val progressTopSpacing: Dp = 12.dp
     val modesTopSpacing: Dp = 18.dp
     val secondaryTopSpacing: Dp = 14.dp
-    val bottomSpacing: Dp = 16.dp
+    val bottomSpacing: Dp = 32.dp
     val cardHeight: Dp = 112.dp
     val cardCorner: Dp = 20.dp
     val cardSpacing: Dp = 12.dp

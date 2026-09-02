@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transparent foreground — the app icon image is entirely in the
+     background layer so launcher masks (circle, squircle, etc.) crop
+     the full image cleanly.  Kept as a 108dp vector to satisfy the
+     adaptive-icon foreground contract. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108" />

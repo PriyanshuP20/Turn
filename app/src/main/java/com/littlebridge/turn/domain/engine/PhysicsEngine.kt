@@ -138,36 +138,87 @@ class PhysicsEngine {
         // Task 6.7: MAGNET — pull each ball one cell toward the nearest
         // magnet before gravity acts.  Only one cell per step so the pull
         // is gentle and doesn't override gravity entirely.
+        // Collision-aware: tracks claimed positions so multiple balls
+        // pulled simultaneously never overlap on the same cell.
         val magnetPositions = findAllTiles(state.board, TileType.MAGNET)
         val magnetAdjustedBalls =
             if (magnetPositions.isNotEmpty()) {
-                balls.associate { ball ->
+                val claimedPositions = mutableMapOf<String, Position>()
+                // Initialize with all balls' current positions (minus the one being moved).
+                balls.forEach { claimedPositions[it.id] = it.position }
+                val result = mutableMapOf<String, Position>()
+                for (ball in balls) {
                     val nearest = magnetPositions.minBy { it.distanceTo(ball.position) }
                     val pulled = pullToward(ball.position, nearest)
-                    // Only pull if the destination is passable and unoccupied.
+                    // Check passability against the board AND against other
+                    // balls' already-pulled positions (not just originals).
+                    val blockedByBall = claimedPositions.entries.any {
+                        it.key != ball.id && it.value == pulled
+                    }
                     if (pulled != ball.position &&
+                        !blockedByBall &&
                         isPassable(pulled, state.board, state.objects, ball.id, state.rotation, switchesActive) == PassableResult.OPEN
                     ) {
-                        ball.id to pulled
+                        result[ball.id] = pulled
+                        claimedPositions[ball.id] = pulled
                     } else {
-                        ball.id to ball.position
+                        result[ball.id] = ball.position
                     }
                 }
+                result
             } else {
                 balls.associate { it.id to it.position }
             }
 
+        // WIND — push each ball one cell in the wind's direction before
+        // gravity acts (design guide: "Pushes a ball one cell in the wind's
+        // direction. Applied before gravity (like magnets).").  A ball
+        // sitting on a wind tile is nudged one cell in that tile's direction.
+        // Applied after magnet pull so both pre-gravity effects can stack.
+        // Collision-aware: uses magnet-adjusted positions and tracks claims.
+        val windClaimed = magnetAdjustedBalls.toMutableMap()
+        val windAdjustedBalls =
+            magnetAdjustedBalls.mapValues { (ballId, pos) ->
+                val tile = state.board.tileAt(pos)
+                val windDir = tile?.type?.windDirection()
+                if (windDir != null) {
+                    val pushed = windDir.step(pos)
+                    val blockedByBall = windClaimed.entries.any {
+                        it.key != ballId && it.value == pushed
+                    }
+                    if (!blockedByBall &&
+                        isPassable(pushed, state.board, state.objects, ballId, state.rotation, switchesActive) == PassableResult.OPEN
+                    ) {
+                        windClaimed[ballId] = pushed
+                        pushed
+                    } else {
+                        pos
+                    }
+                } else {
+                    pos
+                }
+            }
+
         val desiredMovements = mutableMapOf<String, Position>()
         val newBouncePaths = mutableMapOf<String, List<Position>>()
+        // Build an adjusted objects list that reflects magnet+wind pre-gravity
+        // positions, so gravity slides see the correct ball positions.
+        val adjustedObjects = state.objects.map { obj ->
+            if (obj is Ball) {
+                obj.copy(position = windAdjustedBalls[obj.id] ?: obj.position)
+            } else {
+                obj
+            }
+        }
         for (ball in balls) {
-            // Use the magnet-adjusted position as the starting point for gravity.
-            val adjustedBall = ball.copy(position = magnetAdjustedBalls[ball.id] ?: ball.position)
+            // Use the magnet+wind-adjusted position as the starting point for gravity.
+            val adjustedBall = ball.copy(position = windAdjustedBalls[ball.id] ?: ball.position)
             val path =
                 calculateBouncePath(
                     adjustedBall,
                     gravity,
                     state.board,
-                    state.objects,
+                    adjustedObjects,
                     state.rotation,
                     bounce,
                     switchesActive,
@@ -188,13 +239,22 @@ class PhysicsEngine {
         // and each path already stops at any ball's current cell. Desired cells
         // are therefore unique and never belong to a stationary ball, so all
         // desired movements can be applied simultaneously.
+        // Safety: if two balls somehow target the same cell (e.g. via portal
+        // teleport), keep only the first and cancel the other's movement.
+        val seenDestinations = mutableSetOf<Position>()
+        val safeMovements = desiredMovements.filter { (_, dest) ->
+            if (dest in seenDestinations) false else { seenDestinations.add(dest); true }
+        }
+        if (safeMovements.isEmpty()) {
+            return StepResult(state = state, changed = false)
+        }
 
         var fellIntoHole = false
         val newCollected = state.collectedCoins.toMutableSet()
         val newObjects =
             state.objects.mapNotNull { obj ->
-                if (obj is Ball && obj.id in desiredMovements) {
-                    var newPos = desiredMovements.getValue(obj.id)
+                if (obj is Ball && obj.id in safeMovements) {
+                    var newPos = safeMovements.getValue(obj.id)
                     // Task 6.7: PORTAL — if the ball lands on a portal tile,
                     // teleport it to the matching portal exit (the other
                     // portal tile on the board).
@@ -248,12 +308,9 @@ class PhysicsEngine {
         val tile = board.tileAt(next) ?: return PassableResult.BLOCKED
         return when (tile.type) {
             TileType.WALL -> PassableResult.BLOCKED
-            // Doors: open on vertical gravity, closed on horizontal —
-            // UNLESS a switch is pressed (doc #3), which opens all doors.
+            // Doors: blocked unless a switch is pressed (doc #3 / design guide).
             TileType.DOOR ->
-                if (switchesActive ||
-                    (rotation != BoardRotation.DEG_90 && rotation != BoardRotation.DEG_270)
-                ) {
+                if (switchesActive) {
                     PassableResult.OPEN
                 } else {
                     PassableResult.BLOCKED
@@ -264,7 +321,8 @@ class PhysicsEngine {
             // Task 6.7: portals, magnets, and wind are passable terrain.
             TileType.PORTAL -> PassableResult.OPEN
             TileType.MAGNET -> PassableResult.OPEN
-            TileType.WIND -> PassableResult.OPEN
+            TileType.WIND_UP, TileType.WIND_DOWN,
+            TileType.WIND_LEFT, TileType.WIND_RIGHT -> PassableResult.OPEN
             else -> {
                 val blockedByObject = objects.any { it.position == next && it.id != ballId }
                 if (blockedByObject) PassableResult.BLOCKED else PassableResult.OPEN

@@ -65,22 +65,25 @@ class LevelParserTest {
     }
 
     @Test
-    fun `parses portal magnet and wind tiles`() {
+    fun `parses portal magnet and directional wind tiles`() {
         val parsed =
             LevelParser.parse(
                 listOf(
-                    "#######",
-                    "#R.P.#",
-                    "#.M.W#",
-                    "#.r..#",
-                    "#######",
+                    "#########",
+                    "#R.P...>#",
+                    "#.M.^.<.#",
+                    "#.r.v...#",
+                    "#########",
                 ),
             )
 
         val board = parsed.board
         assertEquals(TileType.PORTAL, board.tileAt(1, 3)?.type)
         assertEquals(TileType.MAGNET, board.tileAt(2, 2)?.type)
-        assertEquals(TileType.WIND, board.tileAt(2, 4)?.type)
+        assertEquals(TileType.WIND_RIGHT, board.tileAt(1, 7)?.type)
+        assertEquals(TileType.WIND_UP, board.tileAt(2, 4)?.type)
+        assertEquals(TileType.WIND_LEFT, board.tileAt(2, 6)?.type)
+        assertEquals(TileType.WIND_DOWN, board.tileAt(3, 4)?.type)
     }
 
     @Test

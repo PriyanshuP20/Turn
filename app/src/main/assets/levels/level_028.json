@@ -2,19 +2,21 @@
   "id": "level_028",
   "version": 1,
   "name": "Level 028",
-  "rows": 5,
-  "columns": 5,
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#####",
-    "#r..#",
-    "#C.C#",
-    "#R.C#",
-    "#####"
+    "######",
+    "#rr..#",
+    "#.#.##",
+    "#...##",
+    "#.#RR#",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 2,
-    "allowUndo": true
+    "maxMoves": 5,
+    "allowUndo": true,
+    "bounce": false
   }
 }

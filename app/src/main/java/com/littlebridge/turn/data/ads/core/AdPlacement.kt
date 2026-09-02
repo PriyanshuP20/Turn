@@ -19,6 +19,7 @@ enum class AdPlacement {
     LEVEL_SELECT_BOTTOM,
     SETTINGS_BOTTOM,
     STATS_BOTTOM,
+    GAME_BOTTOM,
 
     // Interstitials — natural transitions only (PRD §9)
     LEVEL_COMPLETE,
@@ -42,6 +43,7 @@ val AdPlacement.adType: AdType
         AdPlacement.LEVEL_SELECT_BOTTOM,
         AdPlacement.SETTINGS_BOTTOM,
         AdPlacement.STATS_BOTTOM,
+        AdPlacement.GAME_BOTTOM,
         -> AdType.BANNER
 
         AdPlacement.LEVEL_COMPLETE,

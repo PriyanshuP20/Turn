@@ -55,6 +55,7 @@ data class StatsUiState(
     /** Last 7 days of daily-puzzle completion, oldest first. */
     val weekCompleted: List<Boolean> = emptyList(),
     val endlessBest: Int = 0,
+    val totalCoins: Int = 0,
     val unlockedAchievements: Int = 0,
     val totalAchievements: Int = 0,
     val unlockedIds: Set<String> = emptySet(),
@@ -151,6 +152,7 @@ class StatsViewModel(
                             .first()
                             .map { it.completed },
                     endlessBest = endlessBest,
+                    totalCoins = progressRepository.totalCoinsCollected.first(),
                     unlockedAchievements = unlocked.size,
                     totalAchievements = Achievements.ALL.size,
                     unlockedIds = unlocked,

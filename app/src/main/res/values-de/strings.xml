@@ -34,7 +34,7 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
     <string name="home_cta_continue">WEITER</string>
-    <string name="home_cta_start">BEGINNE DEINE REISE</string>
+    <string name="home_cta_start">LOS GEHT\'S</string>
     <string name="home_progress_begin">BEGINNE DEINE REISE</string>
     <string name="home_progress_level_format">LEVEL %1$02d · %2$s</string>
     <string name="home_levels_title">LEVEL</string>

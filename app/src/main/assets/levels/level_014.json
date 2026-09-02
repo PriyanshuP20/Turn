@@ -6,15 +6,16 @@
   "columns": 5,
   "tiles": [
     "#####",
-    "##r.#",
-    "#.C.#",
-    "#CR##",
+    "#Cr##",
+    "##.C#",
+    "###R#",
     "#####"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 2,
-    "allowUndo": true
+    "maxMoves": 4,
+    "allowUndo": true,
+    "bounce": false
   }
 }

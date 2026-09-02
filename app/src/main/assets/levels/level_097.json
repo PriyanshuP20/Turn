@@ -2,23 +2,21 @@
   "id": "level_097",
   "version": 1,
   "name": "Level 097",
-  "rows": 9,
-  "columns": 9,
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#########",
-    "#..r....#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#R#.....#",
-    "#########"
+    "######",
+    "##g###",
+    "#y.Cb#",
+    "#r.#C#",
+    "#YGRB#",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 6,
-    "allowUndo": true
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": false
   }
 }

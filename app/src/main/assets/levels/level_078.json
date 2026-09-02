@@ -2,20 +2,24 @@
   "id": "level_078",
   "version": 1,
   "name": "Level 078",
-  "rows": 6,
-  "columns": 6,
+  "rows": 9,
+  "columns": 9,
   "tiles": [
-    "######",
-    "##..r#",
-    "#....#",
-    "#....#",
-    "#.R#.#",
-    "######"
+    "#########",
+    "#rD.....#",
+    "##..#S..#",
+    "#...r...#",
+    "#....I..#",
+    "#.I.....#",
+    "#.......#",
+    "#..R.DR.#",
+    "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 3,
-    "allowUndo": true
+    "maxMoves": 10,
+    "allowUndo": true,
+    "bounce": false
   }
 }
