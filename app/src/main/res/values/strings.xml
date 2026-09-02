@@ -677,7 +677,7 @@
     <!-- ═══ App Update System (PRD: Remote-Controlled App Update System) ═══ -->
     <!-- Force update -->
     <string name="force_update_title">Update Required</string>
-    <string name="force_update_description">A new version of LittleBridge is available with important improvements and fixes. Please update to continue using the app.</string>
+    <string name="force_update_description">A new version of LittleBridge is available with important improvements and fixes.</string>
     <string name="force_update_footer">Update is required to continue</string>
     <string name="force_update_returned_message">Your app hasn\'t been updated yet. Please install the latest version to continue using LittleBridge.</string>
     <!-- Force update — loading state -->
@@ -692,9 +692,12 @@
     <string name="soft_update_description">We\'ve made LittleBridge better with new improvements, performance updates, and bug fixes.</string>
     <!-- Perks -->
     <string name="update_perk_features">New features</string>
+    <string name="update_perk_features_desc">Exciting new features to enhance your experience.</string>
     <string name="update_perk_performance">Performance improvements</string>
+    <string name="update_perk_performance_desc">Smoother, faster and more stable than ever.</string>
     <string name="update_perk_improvements">New improvements</string>
     <string name="update_perk_bugs">Important bug fixes</string>
+    <string name="update_perk_bugs_desc">We\'ve squashed bugs for a better experience.</string>
     <!-- Version info -->
     <string name="update_version_current">Your version</string>
     <string name="update_version_latest">Latest version</string>

@@ -664,7 +664,7 @@
 
     <!-- App Update System -->
     <string name="force_update_title">Actualización requerida</string>
-    <string name="force_update_description">Hay una nueva versión de LittleBridge con mejoras y correcciones importantes. Actualiza para seguir usando la app.</string>
+    <string name="force_update_description">Hay una nueva versión de LittleBridge con mejoras y correcciones importantes.</string>
     <string name="force_update_footer">Es necesario actualizar para continuar</string>
     <string name="force_update_returned_message">Tu app no se ha actualizado todavía. Instala la última versión para seguir usando LittleBridge.</string>
     <string name="force_update_loading_title">Abriendo actualización…</string>
@@ -675,9 +675,12 @@
     <string name="soft_update_title">Hay una nueva versión disponible</string>
     <string name="soft_update_description">Hemos mejorado LittleBridge con nuevas funciones, mejoras de rendimiento y correcciones de errores.</string>
     <string name="update_perk_features">Nuevas funciones</string>
+    <string name="update_perk_features_desc">Nuevas funciones emocionantes para mejorar tu experiencia.</string>
     <string name="update_perk_performance">Mejoras de rendimiento</string>
+    <string name="update_perk_performance_desc">Más fluido, rápido y estable que nunca.</string>
     <string name="update_perk_improvements">Nuevas mejoras</string>
     <string name="update_perk_bugs">Correcciones importantes</string>
+    <string name="update_perk_bugs_desc">Hemos corregido errores para una mejor experiencia.</string>
     <string name="update_version_current">Tu versión</string>
     <string name="update_version_latest">Última versión</string>
     <string name="update_version_new">Nueva</string>

@@ -472,7 +472,15 @@ private fun FullscreenEnvironment(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberAmbientTransition(enabled = !reducedMotion, label = "mapBg")
+    val backgroundArt = worldBackgroundArt[worldIndex]
+    // Only animate the procedural fallback — painted art is static and
+    // needs zero animation frames. Skipping the transition entirely avoids
+    // continuous redraws of the fullscreen background.
+    val transition =
+        rememberAmbientTransition(
+            enabled = backgroundArt == null && !reducedMotion,
+            label = "mapBg",
+        )
     val breath =
         transition?.animateFloat(
             initialValue = 0f,
@@ -489,7 +497,6 @@ private fun FullscreenEnvironment(
             remember(worldIndex, sceneryWidth, sceneryHeight) {
                 buildWorldScenery(worldIndex, sceneryWidth, sceneryHeight)
             }
-        val backgroundArt = worldBackgroundArt[worldIndex]
         if (backgroundArt != null) {
             Image(
                 painter = painterResource(backgroundArt),
@@ -1149,6 +1156,39 @@ private data class MapMotion(
     val entryProgress: () -> Float,
 )
 
+/**
+ * Precomputed journey path geometry — avoids per-frame Path, Brush, and
+ * PathEffect allocations in the draw phase. All segments are built once
+ * from the section's stable node layout; only the done/not-done flag is
+ * consulted at draw time.
+ */
+private class JourneyPathCache(
+    val segments: List<JourneySegment>,
+    val dashEffect: PathEffect,
+)
+
+private class JourneySegment(
+    val path: Path,
+    val doneBrush: Brush,
+    val midpoint: Offset,
+    val sparklePath: Path,
+)
+
+/**
+ * Cached radial-gradient brushes for node drawing. Since every node Canvas
+ * is the same [NODE_TOUCH] size, the brush geometry (center, radius) is
+ * identical for all nodes — only the colors differ per [NodeVisualState].
+ * Precomputing these eliminates 2–3 gradient allocations per node per frame.
+ */
+private class NodeBrushCache(
+    val radius: Float,
+    val center: Offset,
+    val glowBrush: Brush,
+    val faceBrushUnlocked: Brush,
+    val faceBrushLocked: Brush,
+    val crownPath: Path,
+)
+
 @Composable
 private fun WorldMapSection(
     section: WorldSection,
@@ -1196,29 +1236,103 @@ private fun WorldMapSection(
                 .height(canvasHeight),
     ) {
         val halfWidth = maxWidth / 2
+        val density = LocalDensity.current
+
+        // ── Precompute journey path geometry (once per section/size) ──
+        val pathCache =
+            remember(section, halfWidth, density) {
+                val cx = with(density) { halfWidth.toPx() }
+                val headroomPx = with(density) { MILO_HEADROOM.toPx() }
+                val spacingPx = with(density) { nodeSpacing.toPx() }
+                val amplitudePx = with(density) { amplitude.toPx() }
+                val points =
+                    section.nodes.map { node ->
+                        Offset(
+                            cx + node.xRatio * amplitudePx,
+                            headroomPx + spacingPx / 2f + node.indexInWorld * spacingPx,
+                        )
+                    }
+                val dashPx = with(density) { 7.dp.toPx() }
+                val sparkleSize = with(density) { 5.dp.toPx() }
+                val segments =
+                    (0 until points.size - 1).map { i ->
+                        val mid =
+                            Offset(
+                                (points[i].x + points[i + 1].x) / 2f,
+                                (points[i].y + points[i + 1].y) / 2f,
+                            )
+                        JourneySegment(
+                            path = buildWindingPath(listOf(points[i], points[i + 1])),
+                            doneBrush =
+                                Brush.linearGradient(
+                                    listOf(MapTheme.pathProgressGlow, MapTheme.pathProgress),
+                                    start = points[i],
+                                    end = points[i + 1],
+                                ),
+                            midpoint = mid,
+                            sparklePath = buildSparklePath(mid, sparkleSize),
+                        )
+                    }
+                JourneyPathCache(segments, PathEffect.dashPathEffect(floatArrayOf(dashPx, dashPx), 0f))
+            }
+
+        // ── Cached node brushes (same radius/center for all nodes) ──
+        val nodeBrushes =
+            remember(density) {
+                val touchPx = with(density) { NODE_TOUCH.toPx() }
+                val r = touchPx / 2f - with(density) { 2.dp.toPx() }
+                val c = Offset(touchPx / 2f, touchPx / 2f)
+                val crownCenter = Offset(c.x, c.y - r - with(density) { 4.dp.toPx() })
+                val crownW = r * 0.72f
+                val crownH = crownW * 0.62f
+                NodeBrushCache(
+                    radius = r,
+                    center = c,
+                    glowBrush =
+                        Brush.radialGradient(
+                            colors = listOf(MapTheme.nodeFace.copy(alpha = 0.38f), Color.Transparent),
+                            center = c,
+                            radius = r * 1.7f,
+                        ),
+                    faceBrushUnlocked =
+                        Brush.radialGradient(
+                            colors = listOf(MapTheme.nodeFace, MapTheme.nodeFaceDeep.copy(alpha = 0.85f)),
+                            center = c - Offset(r * 0.3f, r * 0.3f),
+                            radius = r * 1.4f,
+                        ),
+                    faceBrushLocked =
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    MapTheme.nodeLocked.copy(alpha = 0.92f),
+                                    MapTheme.nodeLockedRing.copy(alpha = 0.92f * 0.85f),
+                                ),
+                            center = c - Offset(r * 0.3f, r * 0.3f),
+                            radius = r * 1.4f,
+                        ),
+                    crownPath =
+                        Path().apply {
+                            moveTo(crownCenter.x - crownW / 2f, crownCenter.y + crownH / 2f)
+                            lineTo(crownCenter.x - crownW / 2f, crownCenter.y - crownH / 4f)
+                            lineTo(crownCenter.x - crownW / 4f, crownCenter.y + crownH * 0.05f)
+                            lineTo(crownCenter.x, crownCenter.y - crownH / 2f)
+                            lineTo(crownCenter.x + crownW / 4f, crownCenter.y + crownH * 0.05f)
+                            lineTo(crownCenter.x + crownW / 2f, crownCenter.y - crownH / 4f)
+                            lineTo(crownCenter.x + crownW / 2f, crownCenter.y + crownH / 2f)
+                            close()
+                        },
+                )
+            }
 
         // ── Progress-aware path over the fullscreen environment ─────
         Canvas(
             modifier = Modifier.matchParentSize(),
         ) {
-            val densityPx = MILO_HEADROOM.toPx()
-            val spacingPx = nodeSpacing.toPx()
-            val amplitudePx = amplitude.toPx()
-            val cx = size.width / 2f
-
-            val points =
-                section.nodes.map { node ->
-                    Offset(
-                        cx + node.xRatio * amplitudePx,
-                        densityPx + spacingPx / 2f + node.indexInWorld * spacingPx,
-                    )
-                }
-            // A segment counts as conquered when its starting node is done.
             val segmentDone =
                 section.nodes.dropLast(1).map { node ->
                     state.nodeState(node.level.id).isCompleted
                 }
-            drawJourneyPath(points, segmentDone)
+            drawJourneyPathCached(pathCache, segmentDone)
         }
 
         // ── Nodes ───────────────────────────────────────────────────
@@ -1236,6 +1350,7 @@ private fun WorldMapSection(
                 isCurrent = isCurrent,
                 breathPhase = breathState,
                 entryProgress = motion.entryProgress,
+                nodeBrushes = nodeBrushes,
                 onUnlockedTap = onNodeTap,
                 onLockedTap = onNodeTap,
                 onLongPress = onNodeLongPress,
@@ -1280,6 +1395,7 @@ private fun MapNodeButton(
     isCurrent: Boolean,
     breathPhase: State<Float>?,
     entryProgress: () -> Float,
+    nodeBrushes: NodeBrushCache,
     onUnlockedTap: (MapNode) -> Unit,
     onLockedTap: (MapNode) -> Unit,
     onLongPress: (MapNode) -> Unit,
@@ -1363,9 +1479,14 @@ private fun MapNodeButton(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawMapNode(
-                    radius = size.minDimension / 2f - 2.dp.toPx(),
+                    radius = nodeBrushes.radius,
+                    center = nodeBrushes.center,
                     state = visualState,
                     breath = breath?.value ?: 0f,
+                    glowBrush = nodeBrushes.glowBrush,
+                    faceBrushUnlocked = nodeBrushes.faceBrushUnlocked,
+                    faceBrushLocked = nodeBrushes.faceBrushLocked,
+                    crownPath = nodeBrushes.crownPath,
                 )
             }
             Text(
@@ -1468,49 +1589,30 @@ private fun MapNodeButton(
 /**
  * The winding journey path. Conquered stretches glow gold; the road ahead
  * is a warm plum dashed line. Milestone sparkles mark the middle of every
- * conquered stretch.
+ * conquered stretch. Uses precomputed [JourneyPathCache] to avoid per-frame
+ * Path/Brush/PathEffect allocations.
  */
-private fun DrawScope.drawJourneyPath(
-    points: List<Offset>,
+private fun DrawScope.drawJourneyPathCached(
+    cache: JourneyPathCache,
     segmentDone: List<Boolean>,
 ) {
-    if (points.size < 2) return
-
-    // Segment-by-segment: history is gold, the future is a plum dash.
-    for (i in 0 until points.size - 1) {
-        val segPath =
-            buildWindingPath(listOf(points[i], points[i + 1]))
+    cache.segments.forEachIndexed { i, seg ->
         if (segmentDone.getOrElse(i) { false }) {
             drawPath(
-                segPath,
-                brush =
-                    Brush.linearGradient(
-                        listOf(MapTheme.pathProgressGlow, MapTheme.pathProgress),
-                        start = points[i],
-                        end = points[i + 1],
-                    ),
+                seg.path,
+                brush = seg.doneBrush,
                 style = Stroke(width = MapTheme.pathStrokeWidth.toPx(), cap = StrokeCap.Round),
             )
-            // Milestone sparkle at the segment midpoint.
-            val mid =
-                Offset(
-                    (points[i].x + points[i + 1].x) / 2f,
-                    (points[i].y + points[i + 1].y) / 2f,
-                )
-            drawSparkle(mid, size = 5.dp.toPx(), color = MapTheme.sparkleGold)
+            drawSparklePath(seg.sparklePath, color = MapTheme.sparkleGold)
         } else {
             drawPath(
-                segPath,
+                seg.path,
                 MapTheme.pathFuture.copy(alpha = 0.85f),
                 style =
                     Stroke(
                         width = 2.5.dp.toPx(),
                         cap = StrokeCap.Round,
-                        pathEffect =
-                            PathEffect.dashPathEffect(
-                                floatArrayOf(7.dp.toPx(), 7.dp.toPx()),
-                                0f,
-                            ),
+                        pathEffect = cache.dashEffect,
                     ),
             )
         }
@@ -1533,12 +1635,16 @@ private fun buildWindingPath(points: List<Offset>): Path {
 
 private fun DrawScope.drawMapNode(
     radius: Float,
+    center: Offset,
     state: NodeVisualState,
     breath: Float,
+    glowBrush: Brush,
+    faceBrushUnlocked: Brush,
+    faceBrushLocked: Brush,
+    crownPath: Path,
 ) {
     val c = center
     val locked = state == NodeVisualState.LOCKED
-    val face = if (locked) MapTheme.nodeLocked else MapTheme.nodeFace
     val deep = if (locked) MapTheme.nodeLockedRing else MapTheme.nodeFaceDeep
     val alpha = if (locked) 0.92f else 1f
 
@@ -1558,16 +1664,7 @@ private fun DrawScope.drawMapNode(
 
     // Warm glow behind every reachable level — the map feels alive.
     if (!locked) {
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(MapTheme.nodeFace.copy(alpha = 0.38f), Color.Transparent),
-                    center = c,
-                    radius = radius * 1.7f,
-                ),
-            radius = radius * 1.7f,
-            center = c,
-        )
+        drawCircle(brush = glowBrush, radius = radius * 1.7f, center = c)
     }
 
     // Contact shadow.
@@ -1575,12 +1672,7 @@ private fun DrawScope.drawMapNode(
     // Base + gradient face — gold for every reachable level.
     drawCircle(deep.copy(alpha = alpha), radius, c)
     drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(face.copy(alpha = alpha), deep.copy(alpha = alpha * 0.85f)),
-                center = c - Offset(radius * 0.3f, radius * 0.3f),
-                radius = radius * 1.4f,
-            ),
+        brush = if (locked) faceBrushLocked else faceBrushUnlocked,
         radius = radius - 1.5.dp.toPx(),
         center = c,
     )
@@ -1603,11 +1695,7 @@ private fun DrawScope.drawMapNode(
 
     // Completed levels wear a small crown, as in the reference art.
     if (state == NodeVisualState.COMPLETED || state == NodeVisualState.PERFECT) {
-        drawCrown(
-            center = Offset(c.x, c.y - radius - 4.dp.toPx()),
-            width = radius * 0.72f,
-            color = MapTheme.ribbonGold,
-        )
+        drawPath(crownPath, MapTheme.ribbonGold)
     }
 
     if (locked) {
@@ -1664,6 +1752,22 @@ private fun DrawScope.drawSparkle(
             quadraticBezierTo(center.x - size * 0.18f, center.y - size * 0.18f, center.x, center.y - size)
             close()
         }
+    drawPath(path, color.copy(alpha = 0.85f))
+}
+
+/** Builds a sparkle [Path] once so the draw phase never allocates. */
+private fun buildSparklePath(center: Offset, size: Float): Path =
+    Path().apply {
+        moveTo(center.x, center.y - size)
+        quadraticBezierTo(center.x + size * 0.18f, center.y - size * 0.18f, center.x + size, center.y)
+        quadraticBezierTo(center.x + size * 0.18f, center.y + size * 0.18f, center.x, center.y + size)
+        quadraticBezierTo(center.x - size * 0.18f, center.y + size * 0.18f, center.x - size, center.y)
+        quadraticBezierTo(center.x - size * 0.18f, center.y - size * 0.18f, center.x, center.y - size)
+        close()
+    }
+
+/** Draws a precomputed sparkle path. */
+private fun DrawScope.drawSparklePath(path: Path, color: Color) {
     drawPath(path, color.copy(alpha = 0.85f))
 }
 

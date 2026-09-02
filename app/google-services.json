@@ -30,6 +30,14 @@
           }
         },
         {
+          "client_id": "336935560964-mo5k5hgdlmh2gv2h4nc4drh0ieq66mrb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.littlebridge.turn",
+            "certificate_hash": "a10ae731bde03f37ff36d160a98db8593d13e423"
+          }
+        },
+        {
           "client_id": "336935560964-26cug0juqmkadn0300tsrcbtdijmmkid.apps.googleusercontent.com",
           "client_type": 3
         }
