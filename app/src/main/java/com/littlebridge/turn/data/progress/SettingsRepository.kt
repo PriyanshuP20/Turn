@@ -40,8 +40,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     companion object {
-        /** Levels per world (doc: worlds of 5 levels each). */
-        const val LEVELS_PER_WORLD = 5
+        /** Levels per world (doc: worlds of 10 levels each). */
+        const val LEVELS_PER_WORLD = 10
 
         /** Worlds completed given a set of completed level numbers. Shared by
          *  MainActivity (theme unlock) and Settings (theme chips + summary). */

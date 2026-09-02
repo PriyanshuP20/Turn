@@ -298,6 +298,7 @@
     <string name="journey_campaign_complete">CAMPAIGN COMPLETE</string>
     <string name="world_stars_chip">%1$d/%2$d</string>
     <string name="world_locked_hint">Finish the previous world to open this region</string>
+    <string name="world_coming_soon">Coming Soon</string>
     <string name="world_complete_badge">COMPLETE</string>
     <string name="world_active_badge">YOU ARE HERE</string>
     <string name="node_play_hint">PLAY</string>

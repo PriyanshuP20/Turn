@@ -721,4 +721,5 @@
     <string name="purchase_pending_title">Procesando…</string>
     <string name="purchase_pending_message">Tu pago se está procesando. Premium se activará una vez confirmado.</string>
     <string name="purchase_done">Hecho</string>
+    <string name="world_coming_soon">Próximamente</string>
 </resources>

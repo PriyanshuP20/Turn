@@ -25,6 +25,7 @@ data class WorldProgress(
     val total: Int,
     val stars: Int,
     val maxStars: Int,
+    val comingSoon: Boolean = false,
 )
 
 /**
@@ -83,7 +84,7 @@ class StatsViewModel(
             fun completed(levelId: String): Boolean = progress["${levelId}_completed"]?.asString() == "true"
 
             val chapters = levelRepository.getLevelsByChapter()
-            val worlds =
+            val playableWorlds =
                 chapters.toSortedMap().map { (index, levels) ->
                     WorldProgress(
                         index = index,
@@ -93,10 +94,23 @@ class StatsViewModel(
                         maxStars = levels.size * 3,
                     )
                 }
+            // Append coming-soon worlds (11–20) — no levels, not playable.
+            val comingSoonWorlds =
+                (playableWorlds.size + 1..20).map { i ->
+                    WorldProgress(
+                        index = i,
+                        solved = 0,
+                        total = 0,
+                        stars = 0,
+                        maxStars = 0,
+                        comingSoon = true,
+                    )
+                }
+            val worlds = playableWorlds + comingSoonWorlds
 
-            val levelsSolved = worlds.sumOf { it.solved }
-            val totalStars = worlds.sumOf { it.stars }
-            val maxStars = worlds.sumOf { it.maxStars }
+            val levelsSolved = playableWorlds.sumOf { it.solved }
+            val totalStars = playableWorlds.sumOf { it.stars }
+            val maxStars = playableWorlds.sumOf { it.maxStars }
             val perfectLevels =
                 progress.entries.count {
                     it.key.endsWith("_stars") && runCatching { it.value.asInt() }.getOrDefault(0) == 3
@@ -114,13 +128,13 @@ class StatsViewModel(
                 StatsUiState(
                     isLoading = false,
                     levelsSolved = levelsSolved,
-                    totalLevels = worlds.sumOf { it.total },
+                    totalLevels = playableWorlds.sumOf { it.total },
                     totalStars = totalStars,
                     maxStars = maxStars,
                     perfectLevels = perfectLevels,
                     perfectRate = perfectRate,
                     worlds = worlds,
-                    worldsCompleted = worlds.count { it.solved >= it.total },
+                    worldsCompleted = playableWorlds.count { it.solved >= it.total && it.total > 0 },
                     totalTurns = totalTurns,
                     clockwise = clockwise,
                     counterClockwise = counterClockwise,

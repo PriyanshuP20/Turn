@@ -71,10 +71,10 @@ object MapTheme {
     val worldBadgeLocked = Color(0xFFB4A793)
 
     // ── Dimensions ──────────────────────────────────────────────────
-    val nodeRadius: Dp = 26.dp
+    val nodeRadius: Dp = 23.dp
     val nodeRingWidth: Dp = 2.5.dp
-    val nodeSpacing: Dp = 118.dp
-    val pathAmplitude: Dp = 58.dp
+    val nodeSpacing: Dp = 92.dp
+    val pathAmplitude: Dp = 52.dp
     val chapterHeaderHeight: Dp = 96.dp
     val topPadding: Dp = 24.dp
     val bottomPadding: Dp = 80.dp
