@@ -1879,5 +1879,1486 @@ Move 8: rotated CCW (gravity=UP): ball 1 slid 2 cells up from (6,1) to (4,1); ba
 
 **Moves:**
 
-Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (6,3) to (6,4); ball 2 slid 1 cells right from (6,4) to (6,5); ball 3 slid 1 cells right from (6,5) to (6,6) [UI: [desc:Undo last turn. Hold to rewind through history]]
-Move 2: rotated CW (gravity=UP): ball 1 slid 1 cells up from (6,4) to (5,4); ball 2 slid 5 cells up from (6,5) to (1,5) through coin; ball 3 slid 1 cells up from (6,6) to (5,6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (6, 3) to (6, 4); ball 2 slid 1 cells right from (6, 4) to (6, 5); ball 3 slid 1 cells right from (6, 5) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 1 cells up from (6, 4) to (5, 4); ball 2 slid 5 cells up from (6, 5) to (1, 5); ball 3 slid 1 cells up from (6, 6) to (5, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (5, 4) to (5, 5); ball 2 stayed at (1, 5); ball 3 stayed at (5, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (5, 5) to (6, 5); ball 2 slid 4 cells down from (1, 5) to (5, 5); ball 3 slid 1 cells down from (5, 6) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (6, 5) to (6, 1); ball 2 slid 1 cells left from (5, 5) to (5, 4); ball 3 slid 4 cells left from (6, 6) to (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 stayed at (6, 1); ball 2 stayed at (5, 4); ball 3 slid 1 cells up from (6, 2) to (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (6, 1) to (6, 6); ball 2 slid 2 cells right from (5, 4) to (5, 6); ball 3 stayed at (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 stayed at (6, 6); ball 2 stayed at (5, 6); ball 3 slid 1 cells down from (5, 2) to (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 8 moves (par=8)
+
+---
+
+## Level 061
+
+**Board:** 8×8 | **Par:** 8 | **Balls:** 1 | **Bounce:** False
+
+**Grid:**
+```
+########
+#......#
+#II#...#
+##..#..#
+##I..#.#
+#r...#.#
+#..#.R.#
+########
+```
+
+**Solution:** CW → CW → CW → CW → CW → CCW → CCW → CCW
+
+**Initial state:** 1 ball(s) at [(6, 5)], targets at [(5, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (6, 5) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 5 cells up from (6, 6) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 5 cells left from (1, 6) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (1, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 4 cells down from (2, 1) to (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 stayed at (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (6, 2) to (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (6, 1) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 8 moves (par=8)
+
+---
+
+## Level 062
+
+**Board:** 8×8 | **Par:** 8 | **Balls:** 1 | **Bounce:** False
+
+**Grid:**
+```
+########
+#......#
+#.#....#
+#....#.#
+#...#..#
+#...r.##
+#R.#..I#
+########
+```
+
+**Solution:** CCW → CCW → CCW → CCW → CCW → CW → CCW → CCW
+
+**Initial state:** 1 ball(s) at [(6, 1)], targets at [(5, 4)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 5 cells up from (6, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (1, 1) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=DOWN): ball 1 slid 3 cells down from (1, 6) to (4, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (4, 6) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 2 cells down from (4, 5) to (6, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (6, 5) to (6, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (6, 4) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 8 moves (par=8)
+
+---
+
+## Level 063
+
+**Board:** 8×8 | **Par:** 8 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+##.r.I.#
+#r....##
+#.#.I.I#
+#.###.##
+#...#..#
+#.RR...#
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CW → CW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(6, 2), (6, 3)], targets at [(1, 3), (2, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 3 cells right from (6, 2) to (6, 5); ball 2 slid 3 cells right from (6, 3) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 5 cells up from (6, 5) to (1, 6); ball 2 slid 1 cells up from (6, 6) to (5, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (1, 6) to (1, 2); ball 2 slid 1 cells left from (5, 6) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 2); ball 2 slid 4 cells up from (5, 5) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 stayed at (1, 2); ball 2 slid 3 cells left from (1, 6) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (1, 2) to (2, 2); ball 2 slid 2 cells down from (1, 3) to (3, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (2, 2) to (2, 1); ball 2 stayed at (3, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 stayed at (2, 1); ball 2 slid 2 cells up from (3, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 8 moves (par=8)
+
+---
+
+## Level 064
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#..rr#.#
+#I..#..#
+#...#..#
+#.....I#
+#.....##
+##IO#RR#
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CCW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(6, 5), (6, 6)], targets at [(1, 3), (1, 4)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 5); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 4 cells up from (6, 5) to (2, 5); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (2, 5); ball 2 slid 1 cells left from (6, 6) to (6, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (2, 5); ball 2 slid 3 cells up from (6, 5) to (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (2, 5) to (2, 6); ball 2 slid 1 cells right from (3, 5) to (3, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 4 cells down from (2, 6) to (6, 2); ball 2 slid 5 cells down from (3, 6) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 5 cells up from (6, 2) to (1, 1); ball 2 stayed at (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 4 cells up from (5, 1) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (1, 1) to (1, 3); ball 2 slid 1 cells right from (1, 3) to (1, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 065
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 1 | **Bounce:** False
+
+**Grid:**
+```
+########
+#......#
+#.#..I.#
+#..I#r.#
+#..I..##
+##..I..#
+#...O#R#
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CW → CCW → CCW → CCW → CCW
+
+**Initial state:** 1 ball(s) at [(6, 6)], targets at [(3, 5)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 1 cells up from (6, 6) to (5, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (5, 6) to (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 slid 2 cells up from (5, 2) to (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (3, 2) to (3, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 slid 2 cells up from (3, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (1, 1) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 slid 2 cells down from (1, 6) to (3, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (3, 6) to (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 066
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#.#..###
+#.O....#
+#.#O#.I#
+#r...#.#
+#..#...#
+#rR.#.R#
+########
+```
+
+**Solution:** CCW → CCW → CW → CCW → CW → CW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(6, 2), (6, 6)], targets at [(4, 1), (6, 1)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (6, 2) to (6, 1); ball 2 slid 1 cells left from (6, 6) to (6, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 5 cells up from (6, 1) to (1, 1); ball 2 slid 1 cells up from (6, 5) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 1 cells left from (5, 5) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 1 cells up from (5, 4) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 3 cells left from (4, 4) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 4 cells down from (1, 1) to (5, 1); ball 2 slid 2 cells down from (4, 1) to (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (5, 1) to (5, 2); ball 2 slid 2 cells right from (6, 1) to (6, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 1 cells up from (5, 2) to (4, 2); ball 2 stayed at (6, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (4, 2) to (4, 1); ball 2 slid 2 cells left from (6, 3) to (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 067
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#r.....#
+#.#....#
+#.#.#..#
+#....###
+#r....##
+#R#R..I#
+########
+```
+
+**Solution:** CCW → CCW → CW → CW → CCW → CW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(6, 1), (6, 3)], targets at [(1, 1), (5, 1)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (6, 1); ball 2 stayed at (6, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 5 cells up from (6, 1) to (1, 1); ball 2 slid 5 cells up from (6, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 1 cells left from (1, 3) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 5 cells down from (1, 1) to (6, 1); ball 2 stayed at (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 stayed at (6, 1); ball 2 slid 1 cells left from (1, 2) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 stayed at (6, 1); ball 2 slid 4 cells down from (1, 1) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 1); ball 2 slid 4 cells right from (5, 1) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 5 cells up from (6, 1) to (1, 1); ball 2 stayed at (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 4 cells left from (5, 5) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 068
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#..I.rr#
+#.#.#..#
+#.O###.#
+#.....I#
+#I....##
+#...IRR#
+########
+```
+
+**Solution:** CW → CW → CW → CW → CCW → CCW → CCW → CW → CCW
+
+**Initial state:** 2 ball(s) at [(6, 5), (6, 6)], targets at [(1, 5), (1, 6)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 5); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 2 cells up from (6, 5) to (4, 5); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (4, 5) to (4, 1); ball 2 slid 5 cells left from (6, 6) to (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (4, 1) to (5, 1); ball 2 stayed at (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 4 cells up from (5, 1) to (1, 1); ball 2 stayed at (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 4 cells up from (6, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (1, 1) to (1, 6); ball 2 stayed at (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 stayed at (1, 6); ball 2 slid 1 cells up from (2, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 stayed at (1, 6); ball 2 slid 4 cells right from (1, 1) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 069
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+##.I...#
+#....r##
+#.....r#
+#....#.#
+#.....##
+#RR#I.##
+########
+```
+
+**Solution:** CW → CW → CCW → CW → CW → CW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(6, 1), (6, 2)], targets at [(2, 5), (3, 6)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 1); ball 2 stayed at (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 4 cells up from (6, 1) to (2, 1); ball 2 slid 5 cells up from (6, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 4 cells right from (2, 1) to (2, 5); ball 2 slid 4 cells right from (1, 2) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=UP): ball 1 slid 1 cells up from (2, 5) to (1, 5); ball 2 stayed at (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 slid 3 cells left from (1, 5) to (1, 2); ball 2 slid 3 cells left from (1, 6) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 5 cells down from (1, 2) to (6, 2); ball 2 slid 4 cells down from (1, 3) to (5, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (6, 2) to (6, 1); ball 2 slid 2 cells left from (5, 3) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (6, 1) to (3, 1); ball 2 slid 3 cells up from (5, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (3, 1) to (3, 6); ball 2 slid 4 cells right from (2, 1) to (2, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 070
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#.#r...#
+#....#.#
+##I.#..#
+#r.....#
+#OI#.I##
+##.IRR.#
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(6, 4), (6, 5)], targets at [(1, 3), (4, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (6, 4) to (6, 5); ball 2 slid 1 cells right from (6, 5) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 3 cells up from (6, 5) to (3, 5); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (3, 5); ball 2 slid 4 cells left from (6, 6) to (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (3, 5); ball 2 slid 4 cells up from (6, 2) to (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (3, 5) to (3, 6); ball 2 slid 2 cells right from (2, 2) to (2, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 slid 2 cells up from (3, 6) to (1, 6); ball 2 slid 1 cells up from (2, 4) to (1, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 stayed at (1, 6); ball 2 slid 1 cells right from (1, 4) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 slid 3 cells down from (1, 6) to (4, 6); ball 2 stayed at (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=LEFT): ball 1 slid 5 cells left from (4, 6) to (4, 1); ball 2 slid 2 cells left from (1, 5) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 071
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#r.S...#
+#.S....#
+#...#.D#
+#..#.#.#
+#r.....#
+#.R.R.##
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CCW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(6, 2), (6, 4)], targets at [(1, 1), (5, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (6, 2) to (6, 4); ball 2 slid 1 cells right from (6, 4) to (6, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 2 cells up from (6, 4) to (4, 4); ball 2 slid 1 cells up from (6, 5) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (4, 4); ball 2 slid 4 cells left from (5, 5) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (4, 4); ball 2 slid 4 cells up from (5, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 stayed at (4, 4); ball 2 slid 5 cells right from (1, 1) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 2 cells down from (4, 4) to (6, 4); ball 2 slid 1 cells down from (1, 6) to (2, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (6, 4) to (6, 5); ball 2 stayed at (2, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 1 cells up from (6, 5) to (5, 5); ball 2 slid 1 cells up from (2, 6) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (5, 5) to (5, 1); ball 2 slid 5 cells left from (1, 6) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 072
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#.....r#
+##.#.###
+#....S.#
+#..r#..#
+##D...##
+##DRR..#
+########
+```
+
+**Solution:** CCW → CCW → CW → CCW → CW → CCW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(6, 3), (6, 4)], targets at [(1, 6), (4, 3)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (6, 3); ball 2 stayed at (6, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (6, 3) to (3, 3); ball 2 slid 1 cells up from (6, 4) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 2 cells left from (3, 3) to (3, 1); ball 2 slid 1 cells left from (5, 4) to (5, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (3, 1); ball 2 slid 2 cells up from (5, 3) to (3, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 stayed at (3, 1); ball 2 slid 1 cells left from (3, 3) to (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 stayed at (3, 1); ball 2 slid 2 cells up from (3, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=LEFT): ball 1 stayed at (3, 1); ball 2 slid 1 cells left from (1, 2) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (3, 1) to (4, 1); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (4, 1) to (4, 3); ball 2 slid 5 cells right from (1, 1) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 073
+
+**Board:** 8×8 | **Par:** 9 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#......#
+#.#D...#
+#...S.r#
+#...####
+##.....#
+#DR.r#R#
+########
+```
+
+**Solution:** CCW → CCW → CW → CCW → CW → CW → CW → CCW → CW
+
+**Initial state:** 2 ball(s) at [(6, 2), (6, 6)], targets at [(3, 6), (6, 4)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (6, 2); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (6, 2) to (3, 2); ball 2 slid 1 cells up from (6, 6) to (5, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (3, 2) to (3, 1); ball 2 slid 4 cells left from (5, 6) to (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 slid 2 cells up from (3, 1) to (1, 1); ball 2 slid 2 cells up from (5, 2) to (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 1 cells left from (3, 2) to (3, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 2 cells down from (1, 1) to (3, 1); ball 2 slid 1 cells down from (3, 1) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 5 cells right from (3, 1) to (3, 6); ball 2 slid 2 cells right from (4, 1) to (4, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 stayed at (3, 6); ball 2 slid 2 cells down from (4, 3) to (6, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 stayed at (3, 6); ball 2 slid 1 cells right from (6, 3) to (6, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 9 moves (par=9)
+
+---
+
+## Level 074
+
+**Board:** 8×8 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#.##Srr#
+#I....D#
+##.....#
+#......#
+#......#
+#R...R.#
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CW → CCW → CCW → CCW → CW → CW
+
+**Initial state:** 2 ball(s) at [(6, 1), (6, 5)], targets at [(1, 5), (1, 6)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 4 cells right from (6, 1) to (6, 5); ball 2 slid 1 cells right from (6, 5) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 5 cells up from (6, 5) to (1, 5); ball 2 slid 3 cells up from (6, 6) to (3, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (1, 5) to (1, 4); ball 2 slid 4 cells left from (3, 6) to (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 4); ball 2 slid 1 cells up from (3, 2) to (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 stayed at (1, 4); ball 2 slid 1 cells up from (2, 2) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 stayed at (1, 4); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (1, 4) to (1, 6); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 stayed at (1, 6); ball 2 slid 1 cells down from (1, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 stayed at (1, 6); ball 2 slid 4 cells right from (2, 1) to (2, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 stayed at (1, 6); ball 2 slid 1 cells up from (2, 5) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 075
+
+**Board:** 8×8 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+########
+#...II.#
+#S..#.##
+#r.##r.#
+##...D.#
+##....##
+#..#RRS#
+########
+```
+
+**Solution:** CW → CW → CW → CCW → CW → CCW → CCW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(6, 4), (6, 5)], targets at [(3, 1), (3, 5)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (6, 4) to (6, 5); ball 2 slid 1 cells right from (6, 5) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 5 cells up from (6, 5) to (1, 6); ball 2 stayed at (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 5 cells left from (1, 6) to (1, 1); ball 2 slid 2 cells left from (6, 6) to (6, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 2 cells up from (6, 4) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 2 cells left from (4, 4) to (4, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 3 cells up from (4, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells down from (1, 1) to (3, 6); ball 2 slid 4 cells right from (1, 2) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 stayed at (3, 6); ball 2 stayed at (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (3, 6) to (3, 5); ball 2 slid 5 cells left from (1, 6) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=DOWN): ball 1 stayed at (3, 5); ball 2 slid 2 cells down from (1, 1) to (3, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 076
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#DS.S..D#
+#...#.r.#
+#.....#.#
+#....#.r#
+###....##
+#.......#
+#.R.#R..#
+#########
+```
+
+**Solution:** CW → CW → CCW → CCW → CCW → CCW → CW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 2), (7, 5)], targets at [(2, 6), (4, 7)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (7, 2) to (7, 3); ball 2 slid 2 cells right from (7, 5) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 6 cells up from (7, 3) to (1, 3); ball 2 slid 1 cells up from (7, 7) to (6, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 3 cells right from (1, 3) to (1, 6); ball 2 stayed at (6, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (1, 6) to (2, 6); ball 2 slid 1 cells down from (6, 7) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (2, 6) to (2, 5); ball 2 slid 2 cells left from (7, 7) to (7, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (2, 5) to (1, 5); ball 2 slid 2 cells up from (7, 5) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (1, 5) to (1, 1); ball 2 slid 2 cells left from (5, 5) to (5, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 4 cells up from (5, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (1, 1) to (1, 6); ball 2 slid 4 cells right from (1, 3) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (1, 6) to (2, 6); ball 2 slid 3 cells down from (1, 7) to (4, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 077
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#...#..S#
+#.S...rr#
+#.....###
+#.##....#
+#....#..#
+#....O..#
+#....RDR#
+#########
+```
+
+**Solution:** CCW → CCW → CW → CCW → CCW → CCW → CW → CW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 5), (7, 7)], targets at [(2, 6), (2, 7)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (7, 5) to (7, 1); ball 2 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 6 cells up from (7, 1) to (1, 1); ball 2 slid 3 cells up from (7, 7) to (4, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 3 cells left from (4, 7) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 2 cells up from (4, 4) to (2, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (1, 1) to (1, 3); ball 2 slid 3 cells right from (2, 4) to (2, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 2 cells down from (1, 3) to (3, 3); ball 2 stayed at (2, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (3, 3) to (3, 5); ball 2 stayed at (2, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 2 cells up from (3, 5) to (1, 5); ball 2 slid 1 cells up from (2, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (1, 5) to (1, 6); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (1, 6) to (2, 6); ball 2 slid 1 cells down from (1, 7) to (2, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 078
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#rD.....#
+##..#S..#
+#...r...#
+#....I..#
+#.I.....#
+#.......#
+#..R.DR.#
+#########
+```
+
+**Solution:** CW → CW → CCW → CW → CW → CW → CCW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(7, 3), (7, 6)], targets at [(1, 1), (3, 4)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (7, 3) to (7, 4); ball 2 slid 1 cells right from (7, 6) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 4 cells up from (7, 4) to (3, 4); ball 2 slid 6 cells up from (7, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 3 cells right from (3, 4) to (3, 7); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=UP): ball 1 slid 1 cells up from (3, 7) to (2, 7); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 slid 2 cells left from (2, 7) to (2, 5); ball 2 slid 6 cells left from (1, 7) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 5 cells down from (2, 5) to (7, 5); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (7, 5) to (7, 1); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=DOWN): ball 1 stayed at (7, 1); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 slid 3 cells right from (7, 1) to (7, 4); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 4 cells up from (7, 4) to (3, 4); ball 2 stayed at (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 079
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#......r#
+##.....S#
+#...D...#
+#.O##...#
+#D.Or...#
+#S....#.#
+#.R#.R..#
+#########
+```
+
+**Solution:** CCW → CCW → CCW → CW → CCW → CCW → CW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 2), (7, 5)], targets at [(1, 7), (5, 4)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (7, 2) to (7, 1); ball 2 slid 1 cells left from (7, 5) to (7, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 4 cells up from (7, 1) to (3, 1); ball 2 slid 2 cells up from (7, 4) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (3, 1) to (3, 3); ball 2 slid 3 cells right from (5, 4) to (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=UP): ball 1 slid 2 cells up from (3, 3) to (1, 3); ball 2 slid 4 cells up from (5, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 3 cells right from (1, 3) to (1, 6); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 4 cells down from (1, 6) to (5, 6); ball 2 slid 6 cells down from (1, 7) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (5, 6) to (5, 7); ball 2 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (5, 7) to (6, 7); ball 2 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=LEFT): ball 1 stayed at (6, 7); ball 2 slid 3 cells left from (7, 7) to (7, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 slid 5 cells up from (6, 7) to (1, 7); ball 2 slid 2 cells up from (7, 4) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 080
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#Dr.SD..#
+#..#....#
+#....#..#
+#....S..#
+##..#.#.#
+#r.#....#
+#R..#.RI#
+#########
+```
+
+**Solution:** CCW → CCW → CW → CCW → CCW → CCW → CW → CW → CW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 1), (7, 6)], targets at [(1, 2), (6, 1)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (7, 1); ball 2 slid 1 cells left from (7, 6) to (7, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (7, 1) to (6, 1); ball 2 slid 3 cells up from (7, 5) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (6, 1); ball 2 slid 4 cells left from (4, 5) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (6, 1); ball 2 slid 2 cells up from (4, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (6, 1) to (6, 2); ball 2 slid 1 cells right from (2, 1) to (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (6, 2) to (7, 2); ball 2 slid 4 cells down from (2, 2) to (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (7, 2) to (7, 3); ball 2 stayed at (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 stayed at (7, 3); ball 2 slid 5 cells up from (6, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 2 cells left from (7, 3) to (7, 1); ball 2 stayed at (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (7, 1) to (6, 1); ball 2 stayed at (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 081
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 1 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#..#....#
+#..rC##.#
+##..#..C#
+###..C..#
+#.......#
+#C......#
+#R......#
+#########
+```
+
+**Solution:** CW → CW → CW → CW → CCW → CCW → CCW → CCW → CW → CW
+
+**Initial state:** 1 ball(s) at [(7, 1)], targets at [(2, 3)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 6 cells right from (7, 1) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 6 cells up from (7, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 3 cells left from (1, 7) to (1, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (1, 4) to (2, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 3 cells left from (2, 4) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (2, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (1, 1) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 slid 2 cells down from (1, 2) to (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (3, 2) to (3, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 1 cells up from (3, 3) to (2, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 082
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 1 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#..#..#r#
+#....#..#
+#......##
+#..C..#.#
+##....#.#
+#....C..#
+#.R#..#.#
+#########
+```
+
+**Solution:** CW → CW → CW → CW → CW → CW → CCW → CW → CCW → CW
+
+**Initial state:** 1 ball(s) at [(7, 2)], targets at [(1, 7)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (7, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 6 cells up from (7, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (1, 2) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 3 cells down from (1, 1) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 4 cells right from (4, 1) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 slid 1 cells up from (4, 5) to (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (3, 5) to (3, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 1 cells up from (3, 6) to (2, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (2, 6) to (2, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 1 cells up from (2, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 083
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 1 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#r#.....#
+#.......#
+##...C..#
+##......#
+#...C...#
+#.......#
+#..##..R#
+#########
+```
+
+**Solution:** CW → CW → CW → CW → CCW → CW → CW → CW → CW → CCW
+
+**Initial state:** 1 ball(s) at [(7, 7)], targets at [(1, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 6 cells up from (7, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (1, 7) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 5 cells down from (1, 3) to (6, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 2 cells left from (6, 3) to (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (6, 1) to (7, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (7, 1) to (7, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 5 cells up from (7, 2) to (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (2, 2) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (2, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 084
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#.r.....#
+#.......#
+##...#C.#
+#..#...##
+#..#...r#
+#...#...#
+#RR...#.#
+#########
+```
+
+**Solution:** CW → CW → CW → CW → CW → CCW → CCW → CCW → CCW → CW
+
+**Initial state:** 2 ball(s) at [(7, 1), (7, 2)], targets at [(1, 2), (5, 7)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 3 cells right from (7, 1) to (7, 4); ball 2 slid 3 cells right from (7, 2) to (7, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 stayed at (7, 4); ball 2 slid 3 cells up from (7, 5) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 3 cells left from (7, 4) to (7, 1); ball 2 slid 1 cells left from (4, 5) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 stayed at (7, 1); ball 2 slid 1 cells down from (4, 4) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 4 cells right from (7, 1) to (7, 5); ball 2 slid 3 cells right from (5, 4) to (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 stayed at (7, 5); ball 2 slid 2 cells down from (5, 7) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (7, 5) to (7, 1); ball 2 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (7, 1) to (4, 1); ball 2 slid 2 cells up from (7, 7) to (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (4, 1) to (4, 2); ball 2 stayed at (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 3 cells up from (4, 2) to (1, 2); ball 2 stayed at (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 085
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#..##..##
+#C..#...#
+#....C.##
+#.r....##
+#.#.....#
+#.#.C.#.#
+##CrR.R.#
+#########
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CW → CW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 4), (7, 6)], targets at [(4, 2), (7, 3)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (7, 4) to (7, 6); ball 2 slid 1 cells right from (7, 6) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 stayed at (7, 6); ball 2 slid 2 cells up from (7, 7) to (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (7, 6) to (7, 2); ball 2 slid 4 cells left from (5, 7) to (5, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (7, 2); ball 2 slid 3 cells up from (5, 3) to (2, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 5 cells right from (7, 2) to (7, 7); ball 2 stayed at (2, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 slid 2 cells up from (7, 7) to (5, 7); ball 2 stayed at (2, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=LEFT): ball 1 slid 4 cells left from (5, 7) to (5, 3); ball 2 slid 2 cells left from (2, 3) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (5, 3) to (2, 3); ball 2 slid 1 cells up from (2, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 stayed at (2, 3); ball 2 slid 1 cells right from (1, 1) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=DOWN): ball 1 slid 5 cells down from (2, 3) to (7, 3); ball 2 slid 3 cells down from (1, 2) to (4, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 086
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 1 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#.r.#...#
+#.....#O#
+#...#C.##
+##...#..#
+#..#.#..#
+#...#..C#
+#...C.#R#
+#########
+```
+
+**Solution:** CW → CW → CW → CW → CCW → CW → CCW → CCW → CCW → CW
+
+**Initial state:** 1 ball(s) at [(7, 7)], targets at [(1, 2)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 3 cells up from (7, 7) to (4, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (4, 7) to (4, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 2 cells down from (4, 6) to (6, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (6, 6) to (6, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (6, 5) to (7, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (7, 5) to (7, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 2 cells up from (7, 1) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (5, 1) to (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 4 cells up from (5, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 087
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#....##.#
+#..#....#
+#.......#
+#.....#r#
+#......##
+#...#O..#
+#R.R..Cr#
+#########
+```
+
+**Solution:** CCW → CCW → CCW → CCW → CCW → CW → CW → CW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 1), (7, 3)], targets at [(4, 7), (7, 7)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (7, 1); ball 2 slid 1 cells left from (7, 3) to (7, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 6 cells up from (7, 1) to (1, 1); ball 2 slid 6 cells up from (7, 2) to (1, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (1, 1) to (1, 3); ball 2 slid 2 cells right from (1, 2) to (1, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=DOWN): ball 1 stayed at (1, 3); ball 2 slid 4 cells down from (1, 4) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 slid 2 cells left from (1, 3) to (1, 1); ball 2 slid 3 cells left from (5, 4) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 5 cells down from (1, 1) to (6, 1); ball 2 slid 2 cells down from (5, 1) to (7, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (6, 1) to (6, 3); ball 2 slid 6 cells right from (7, 1) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 3 cells up from (6, 3) to (3, 3); ball 2 slid 1 cells up from (7, 7) to (6, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 4 cells right from (3, 3) to (3, 7); ball 2 stayed at (6, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (3, 7) to (4, 7); ball 2 slid 1 cells down from (6, 7) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 088
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#...I#..#
+#......##
+#r#.C#.C#
+##.#.#..#
+#C....I.#
+#.....#C#
+#r#.#.RR#
+#########
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CW → CW → CCW → CW → CW
+
+**Initial state:** 2 ball(s) at [(7, 6), (7, 7)], targets at [(3, 1), (7, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (7, 6); ball 2 stayed at (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 stayed at (7, 6); ball 2 slid 4 cells up from (7, 7) to (3, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (7, 6) to (7, 5); ball 2 slid 1 cells left from (3, 7) to (3, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 slid 2 cells up from (7, 5) to (5, 5); ball 2 slid 2 cells up from (3, 6) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (5, 5) to (5, 7); ball 2 slid 1 cells right from (1, 6) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 slid 2 cells up from (5, 7) to (3, 7); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (3, 7) to (3, 6); ball 2 slid 1 cells left from (1, 7) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (3, 6) to (2, 6); ball 2 stayed at (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 5 cells left from (2, 6) to (2, 1); ball 2 stayed at (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (2, 1) to (3, 1); ball 2 slid 6 cells down from (1, 6) to (7, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 089
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#.#.#..C#
+#.rC#.###
+##....r.#
+#..#.S..#
+#.......#
+#..#....#
+#RD.#.R##
+#########
+```
+
+**Solution:** CCW → CCW → CCW → CW → CCW → CCW → CCW → CW → CW → CW
+
+**Initial state:** 2 ball(s) at [(7, 1), (7, 6)], targets at [(2, 2), (3, 6)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (7, 1); ball 2 slid 1 cells left from (7, 6) to (7, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (7, 1) to (4, 1); ball 2 slid 6 cells up from (7, 5) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (4, 1) to (4, 2); ball 2 slid 2 cells right from (1, 5) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=UP): ball 1 slid 2 cells up from (4, 2) to (2, 2); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (2, 2) to (2, 3); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (2, 3) to (3, 3); ball 2 stayed at (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (3, 3) to (3, 2); ball 2 slid 2 cells left from (1, 7) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=DOWN): ball 1 slid 3 cells down from (3, 2) to (6, 2); ball 2 slid 6 cells down from (1, 5) to (7, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 2); ball 2 slid 1 cells right from (7, 5) to (7, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 4 cells up from (6, 2) to (2, 2); ball 2 slid 4 cells up from (7, 6) to (3, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 090
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** True
+
+**Grid:**
+```
+#########
+#r#...Or#
+#C##...C#
+#..##.C.#
+#....##.#
+#.......#
+#...C...#
+##RR.#..#
+#########
+```
+
+**Solution:** CCW → CCW → CW → CW → CW → CCW → CCW → CCW → CCW → CW
+
+**Initial state:** 2 ball(s) at [(7, 2), (7, 3)], targets at [(1, 1), (1, 7)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (7, 2); ball 2 stayed at (7, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 4 cells up from (7, 2) to (3, 2); ball 2 slid 3 cells up from (7, 3) to (4, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (3, 2) to (3, 1); ball 2 slid 2 cells left from (4, 3) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 2 cells down from (3, 1) to (5, 1); ball 2 slid 2 cells down from (4, 1) to (6, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 6 cells right from (5, 1) to (5, 7); ball 2 slid 6 cells right from (6, 1) to (6, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (5, 7) to (6, 7); ball 2 slid 1 cells down from (6, 7) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 6 cells left from (6, 7) to (6, 1); ball 2 slid 1 cells left from (7, 7) to (7, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 5 cells up from (6, 1) to (1, 1); ball 2 slid 2 cells up from (7, 6) to (5, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 stayed at (1, 1); ball 2 slid 1 cells right from (5, 6) to (5, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 stayed at (1, 1); ball 2 slid 4 cells up from (5, 7) to (1, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 091
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#y......#
+#.......#
+#.....#.#
+#.......#
+#.......#
+#.#...#.#
+#.g.#YG.#
+#########
+```
+
+**Solution:** CCW → CCW → CCW → CW → CW → CW → CW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 5), (7, 6)], targets at [(1, 1), (7, 2)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (7, 5); ball 2 stayed at (7, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 6 cells up from (7, 5) to (1, 5); ball 2 stayed at (7, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (1, 5) to (1, 7); ball 2 slid 1 cells right from (7, 6) to (7, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=UP): ball 1 stayed at (1, 7); ball 2 slid 5 cells up from (7, 7) to (2, 7) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 slid 6 cells left from (1, 7) to (1, 1); ball 2 slid 6 cells left from (2, 7) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 5 cells down from (1, 1) to (6, 1); ball 2 slid 5 cells down from (2, 1) to (7, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 stayed at (6, 1); ball 2 slid 2 cells right from (7, 1) to (7, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (6, 1) to (7, 1); ball 2 stayed at (7, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=LEFT): ball 1 stayed at (7, 1); ball 2 slid 1 cells left from (7, 3) to (7, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 slid 6 cells up from (7, 1) to (1, 1); ball 2 stayed at (7, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 092
+
+**Board:** 9×9 | **Par:** 10 | **Balls:** 2 | **Bounce:** False
+
+**Grid:**
+```
+#########
+#..r....#
+#.......#
+#.#.....#
+#.......#
+#.#.....#
+##b.....#
+##..R..B#
+#########
+```
+
+**Solution:** CCW → CCW → CW → CW → CW → CW → CCW → CCW → CCW → CCW
+
+**Initial state:** 2 ball(s) at [(7, 4), (7, 7)], targets at [(1, 3), (6, 2)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 slid 2 cells left from (7, 4) to (7, 2); ball 2 slid 4 cells left from (7, 7) to (7, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (7, 2) to (6, 2); ball 2 slid 6 cells up from (7, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (6, 2); ball 2 slid 2 cells left from (1, 3) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (6, 2) to (7, 2); ball 2 slid 4 cells down from (1, 1) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 5 cells right from (7, 2) to (7, 7); ball 2 stayed at (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 slid 6 cells up from (7, 7) to (1, 7); ball 2 slid 4 cells up from (5, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=RIGHT): ball 1 stayed at (1, 7); ball 2 slid 5 cells right from (1, 1) to (1, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=DOWN): ball 1 slid 6 cells down from (1, 7) to (7, 7); ball 2 slid 6 cells down from (1, 6) to (7, 6) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (7, 7) to (7, 3); ball 2 slid 4 cells left from (7, 6) to (7, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 slid 6 cells up from (7, 3) to (1, 3); ball 2 slid 1 cells up from (7, 2) to (6, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 093
+
+**Board:** 7×7 | **Par:** 10 | **Balls:** 3 | **Bounce:** False
+
+**Grid:**
+```
+#######
+#....g#
+#...ry#
+#...###
+#.....#
+#G.RY.#
+#######
+```
+
+**Solution:** CW → CW → CW → CW → CW → CW → CW → CCW → CCW → CCW
+
+**Initial state:** 3 ball(s) at [(5, 1), (5, 3), (5, 4)], targets at [(1, 5), (2, 4), (2, 5)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (5, 1) to (5, 3); ball 2 slid 1 cells right from (5, 3) to (5, 4); ball 3 slid 1 cells right from (5, 4) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 4 cells up from (5, 3) to (1, 3); ball 2 slid 1 cells up from (5, 4) to (4, 4); ball 3 slid 1 cells up from (5, 5) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 slid 2 cells left from (1, 3) to (1, 1); ball 2 slid 3 cells left from (4, 4) to (4, 1); ball 3 slid 3 cells left from (4, 5) to (4, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 3 cells down from (1, 1) to (4, 1); ball 2 slid 1 cells down from (4, 1) to (5, 1); ball 3 slid 1 cells down from (4, 2) to (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 4 cells right from (4, 1) to (4, 5); ball 2 slid 3 cells right from (5, 1) to (5, 4); ball 3 slid 3 cells right from (5, 2) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 stayed at (4, 5); ball 2 slid 1 cells up from (5, 4) to (4, 4); ball 3 stayed at (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=LEFT): ball 1 slid 3 cells left from (4, 5) to (4, 2); ball 2 slid 3 cells left from (4, 4) to (4, 1); ball 3 slid 4 cells left from (5, 5) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (4, 2) to (1, 2); ball 2 slid 3 cells up from (4, 1) to (1, 1); ball 3 slid 3 cells up from (5, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 3 cells right from (1, 2) to (1, 5); ball 2 slid 3 cells right from (1, 1) to (1, 4); ball 3 slid 4 cells right from (2, 1) to (2, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=DOWN): ball 1 stayed at (1, 5); ball 2 slid 1 cells down from (1, 4) to (2, 4); ball 3 stayed at (2, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 094
+
+**Board:** 7×7 | **Par:** 10 | **Balls:** 3 | **Bounce:** False
+
+**Grid:**
+```
+#######
+#r.g.##
+#.#..y#
+#.....#
+#.....#
+#Y#G#R#
+#######
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CCW → CCW → CW → CW → CW
+
+**Initial state:** 3 ball(s) at [(5, 1), (5, 3), (5, 5)], targets at [(1, 1), (1, 3), (2, 5)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (5, 1); ball 2 stayed at (5, 3); ball 3 stayed at (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 4 cells up from (5, 1) to (1, 1); ball 2 slid 4 cells up from (5, 3) to (1, 3); ball 3 slid 3 cells up from (5, 5) to (2, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 1 cells left from (1, 3) to (1, 2); ball 3 slid 2 cells left from (2, 5) to (2, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 stayed at (1, 2); ball 3 slid 1 cells up from (2, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (1, 1) to (1, 2); ball 2 slid 1 cells right from (1, 2) to (1, 3); ball 3 slid 1 cells right from (1, 3) to (1, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 stayed at (1, 2); ball 2 slid 4 cells down from (1, 3) to (5, 3); ball 3 slid 3 cells down from (1, 4) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 1 cells left from (1, 2) to (1, 1); ball 2 stayed at (5, 3); ball 3 slid 3 cells left from (4, 4) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=DOWN): ball 1 slid 3 cells down from (1, 1) to (4, 1); ball 2 stayed at (5, 3); ball 3 slid 1 cells down from (4, 1) to (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 slid 4 cells right from (4, 1) to (4, 5); ball 2 stayed at (5, 3); ball 3 stayed at (5, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 2 cells up from (4, 5) to (2, 5); ball 2 slid 4 cells up from (5, 3) to (1, 3); ball 3 slid 4 cells up from (5, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 095
+
+**Board:** 7×7 | **Par:** 10 | **Balls:** 3 | **Bounce:** False
+
+**Grid:**
+```
+#######
+#r#.#O#
+#.g..##
+#...#y#
+#.....#
+#RYG..#
+#######
+```
+
+**Solution:** CCW → CCW → CCW → CCW → CCW → CW → CW → CW → CW → CCW
+
+**Initial state:** 3 ball(s) at [(5, 1), (5, 2), (5, 3)], targets at [(1, 1), (2, 2), (3, 5)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (5, 1); ball 2 stayed at (5, 2); ball 3 stayed at (5, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 slid 4 cells up from (5, 1) to (1, 1); ball 2 slid 3 cells up from (5, 2) to (2, 2); ball 3 slid 4 cells up from (5, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 stayed at (1, 1); ball 2 slid 2 cells right from (2, 2) to (2, 4); ball 3 stayed at (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=DOWN): ball 1 slid 4 cells down from (1, 1) to (5, 1); ball 2 stayed at (2, 4); ball 3 slid 4 cells down from (1, 3) to (5, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=LEFT): ball 1 stayed at (5, 1); ball 2 slid 3 cells left from (2, 4) to (2, 1); ball 3 slid 1 cells left from (5, 3) to (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 stayed at (5, 1); ball 2 slid 2 cells down from (2, 1) to (4, 1); ball 3 stayed at (5, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 3 cells right from (5, 1) to (5, 4); ball 2 slid 4 cells right from (4, 1) to (4, 5); ball 3 slid 3 cells right from (5, 2) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 slid 1 cells up from (5, 4) to (4, 4); ball 2 slid 1 cells up from (4, 5) to (3, 5); ball 3 slid 1 cells up from (5, 5) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 3 cells left from (4, 4) to (4, 1); ball 2 stayed at (3, 5); ball 3 slid 3 cells left from (4, 5) to (4, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 slid 3 cells up from (4, 1) to (1, 1); ball 2 stayed at (3, 5); ball 3 slid 2 cells up from (4, 2) to (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 096
+
+**Board:** 7×7 | **Par:** 10 | **Balls:** 3 | **Bounce:** False
+
+**Grid:**
+```
+#######
+#r..I.#
+#....##
+#.#..y#
+#....g#
+#R#G#Y#
+#######
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CCW → CCW → CW → CW → CW
+
+**Initial state:** 3 ball(s) at [(5, 1), (5, 3), (5, 5)], targets at [(1, 1), (3, 5), (4, 5)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (5, 1); ball 2 stayed at (5, 3); ball 3 stayed at (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 4 cells up from (5, 1) to (1, 1); ball 2 slid 4 cells up from (5, 3) to (1, 3); ball 3 slid 2 cells up from (5, 5) to (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 1 cells left from (1, 3) to (1, 2); ball 3 slid 2 cells left from (3, 5) to (3, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (1, 1); ball 2 stayed at (1, 2); ball 3 slid 2 cells up from (3, 3) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 4 cells down from (1, 1) to (3, 5); ball 2 slid 3 cells down from (1, 2) to (4, 5); ball 3 slid 2 cells right from (1, 3) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 slid 1 cells down from (3, 5) to (4, 5); ball 2 slid 1 cells down from (4, 5) to (5, 5); ball 3 stayed at (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (4, 5) to (4, 1); ball 2 stayed at (5, 5); ball 3 slid 4 cells left from (1, 5) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=DOWN): ball 1 slid 1 cells down from (4, 1) to (5, 1); ball 2 stayed at (5, 5); ball 3 slid 3 cells down from (1, 1) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 stayed at (5, 1); ball 2 stayed at (5, 5); ball 3 slid 4 cells right from (4, 1) to (4, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 4 cells up from (5, 1) to (1, 1); ball 2 slid 1 cells up from (5, 5) to (4, 5); ball 3 slid 1 cells up from (4, 5) to (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 097
+
+**Board:** 6×6 | **Par:** 10 | **Balls:** 4 | **Bounce:** False
+
+**Grid:**
+```
+######
+##g###
+#y.Cb#
+#r.#C#
+#YGRB#
+######
+```
+
+**Solution:** CW → CW → CW → CCW → CCW → CCW → CW → CW → CW → CCW
+
+**Initial state:** 4 ball(s) at [(4, 1), (4, 2), (4, 3), (4, 4)], targets at [(1, 2), (2, 1), (2, 4), (3, 1)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (4, 1); ball 2 stayed at (4, 2); ball 3 stayed at (4, 3); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 2 cells up from (4, 1) to (2, 1); ball 2 slid 3 cells up from (4, 2) to (1, 2); ball 3 stayed at (4, 3); ball 4 slid 2 cells up from (4, 4) to (2, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (2, 1); ball 2 stayed at (1, 2); ball 3 slid 2 cells left from (4, 3) to (4, 1); ball 4 slid 2 cells left from (2, 4) to (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=UP): ball 1 stayed at (2, 1); ball 2 stayed at (1, 2); ball 3 slid 1 cells up from (4, 1) to (3, 1); ball 4 stayed at (2, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (2, 1) to (2, 3); ball 2 stayed at (1, 2); ball 3 slid 1 cells right from (3, 1) to (3, 2); ball 4 slid 2 cells right from (2, 2) to (2, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 stayed at (2, 3); ball 2 slid 2 cells down from (1, 2) to (3, 2); ball 3 slid 1 cells down from (3, 2) to (4, 2); ball 4 slid 2 cells down from (2, 4) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=RIGHT): ball 1 slid 1 cells right from (2, 3) to (2, 4); ball 2 stayed at (3, 2); ball 3 slid 1 cells right from (4, 2) to (4, 3); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=UP): ball 1 stayed at (2, 4); ball 2 slid 2 cells up from (3, 2) to (1, 2); ball 3 stayed at (4, 3); ball 4 slid 1 cells up from (4, 4) to (3, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=LEFT): ball 1 slid 3 cells left from (2, 4) to (2, 1); ball 2 stayed at (1, 2); ball 3 slid 2 cells left from (4, 3) to (4, 1); ball 4 stayed at (3, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CCW (gravity=UP): ball 1 stayed at (2, 1); ball 2 stayed at (1, 2); ball 3 slid 1 cells up from (4, 1) to (3, 1); ball 4 slid 1 cells up from (3, 4) to (2, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 098
+
+**Board:** 6×6 | **Par:** 10 | **Balls:** 4 | **Bounce:** True
+
+**Grid:**
+```
+######
+#rgyb#
+#.#..#
+#....#
+#BGYR#
+######
+```
+
+**Solution:** CW → CW → CW → CW → CW → CW → CW → CCW → CCW → CW
+
+**Initial state:** 4 ball(s) at [(4, 1), (4, 2), (4, 3), (4, 4)], targets at [(1, 1), (1, 2), (1, 3), (1, 4)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (4, 1); ball 2 stayed at (4, 2); ball 3 stayed at (4, 3); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 3 cells up from (4, 1) to (1, 1); ball 2 slid 1 cells up from (4, 2) to (3, 2); ball 3 slid 3 cells up from (4, 3) to (1, 3); ball 4 slid 3 cells up from (4, 4) to (1, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CW (gravity=LEFT): ball 1 stayed at (1, 1); ball 2 slid 1 cells left from (3, 2) to (3, 1); ball 3 slid 1 cells left from (1, 3) to (1, 2); ball 4 slid 1 cells left from (1, 4) to (1, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=DOWN): ball 1 slid 2 cells down from (1, 1) to (3, 1); ball 2 slid 1 cells down from (3, 1) to (4, 1); ball 3 stayed at (1, 2); ball 4 slid 3 cells down from (1, 3) to (4, 3) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 slid 3 cells right from (3, 1) to (3, 4); ball 2 slid 2 cells right from (4, 1) to (4, 3); ball 3 slid 2 cells right from (1, 2) to (1, 4); ball 4 slid 1 cells right from (4, 3) to (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=UP): ball 1 slid 1 cells up from (3, 4) to (2, 4); ball 2 slid 3 cells up from (4, 3) to (1, 3); ball 3 stayed at (1, 4); ball 4 slid 1 cells up from (4, 4) to (3, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CW (gravity=LEFT): ball 1 slid 1 cells left from (2, 4) to (2, 3); ball 2 slid 2 cells left from (1, 3) to (1, 1); ball 3 slid 2 cells left from (1, 4) to (1, 2); ball 4 slid 3 cells left from (3, 4) to (3, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (2, 3) to (1, 3); ball 2 stayed at (1, 1); ball 3 stayed at (1, 2); ball 4 slid 1 cells up from (3, 1) to (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 slid 1 cells right from (1, 3) to (1, 4); ball 2 slid 1 cells right from (1, 1) to (1, 2); ball 3 slid 1 cells right from (1, 2) to (1, 3); ball 4 stayed at (2, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 stayed at (1, 4); ball 2 stayed at (1, 2); ball 3 stayed at (1, 3); ball 4 slid 1 cells up from (2, 1) to (1, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 099
+
+**Board:** 7×7 | **Par:** 10 | **Balls:** 4 | **Bounce:** False
+
+**Grid:**
+```
+#######
+#C.g.y#
+#...#b#
+#O#.#r#
+##.CI.#
+#GRY.B#
+#######
+```
+
+**Solution:** CCW → CCW → CCW → CCW → CW → CCW → CCW → CW → CW → CW
+
+**Initial state:** 4 ball(s) at [(5, 1), (5, 2), (5, 3), (5, 5)], targets at [(1, 3), (1, 5), (2, 5), (3, 5)]
+
+**Moves:**
+
+Move 1: rotated CCW (gravity=LEFT): ball 1 stayed at (5, 1); ball 2 stayed at (5, 2); ball 3 stayed at (5, 3); ball 4 slid 1 cells left from (5, 5) to (5, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CCW (gravity=UP): ball 1 stayed at (5, 1); ball 2 slid 1 cells up from (5, 2) to (4, 2); ball 3 slid 4 cells up from (5, 3) to (1, 3); ball 4 slid 4 cells up from (5, 4) to (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 4 cells right from (5, 1) to (5, 5); ball 2 slid 3 cells right from (4, 2) to (4, 5); ball 3 slid 1 cells right from (1, 3) to (1, 4); ball 4 stayed at (1, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CCW (gravity=DOWN): ball 1 stayed at (5, 5); ball 2 stayed at (4, 5); ball 3 stayed at (1, 4); ball 4 slid 2 cells down from (1, 5) to (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=RIGHT): ball 1 stayed at (5, 5); ball 2 stayed at (4, 5); ball 3 slid 1 cells right from (1, 4) to (1, 5); ball 4 stayed at (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CCW (gravity=DOWN): ball 1 stayed at (5, 5); ball 2 stayed at (4, 5); ball 3 slid 1 cells down from (1, 5) to (2, 5); ball 4 stayed at (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 slid 4 cells left from (5, 5) to (5, 1); ball 2 slid 3 cells left from (4, 5) to (4, 2); ball 3 stayed at (2, 5); ball 4 stayed at (3, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CW (gravity=DOWN): ball 1 stayed at (5, 1); ball 2 slid 1 cells down from (4, 2) to (5, 2); ball 3 slid 2 cells down from (2, 5) to (4, 5); ball 4 slid 2 cells down from (3, 5) to (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CW (gravity=RIGHT): ball 1 slid 2 cells right from (5, 1) to (5, 3); ball 2 slid 2 cells right from (5, 2) to (5, 4); ball 3 stayed at (4, 5); ball 4 stayed at (5, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 4 cells up from (5, 3) to (1, 3); ball 2 slid 2 cells up from (5, 4) to (3, 5); ball 3 slid 3 cells up from (4, 5) to (1, 5); ball 4 slid 3 cells up from (5, 5) to (2, 5) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+
+## Level 100
+
+**Board:** 6×6 | **Par:** 10 | **Balls:** 4 | **Bounce:** False
+
+**Grid:**
+```
+######
+#b.yr#
+#.#.O#
+#.g.##
+#BYRG#
+######
+```
+
+**Solution:** CW → CW → CCW → CW → CW → CW → CCW → CCW → CCW → CW
+
+**Initial state:** 4 ball(s) at [(4, 1), (4, 2), (4, 3), (4, 4)], targets at [(1, 1), (1, 3), (1, 4), (3, 2)]
+
+**Moves:**
+
+Move 1: rotated CW (gravity=RIGHT): ball 1 stayed at (4, 1); ball 2 stayed at (4, 2); ball 3 stayed at (4, 3); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 2: rotated CW (gravity=UP): ball 1 slid 3 cells up from (4, 1) to (1, 1); ball 2 slid 1 cells up from (4, 2) to (3, 2); ball 3 slid 3 cells up from (4, 3) to (1, 3); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 3: rotated CCW (gravity=RIGHT): ball 1 slid 2 cells right from (1, 1) to (1, 3); ball 2 slid 1 cells right from (3, 2) to (3, 3); ball 3 slid 1 cells right from (1, 3) to (1, 4); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 4: rotated CW (gravity=UP): ball 1 stayed at (1, 3); ball 2 slid 1 cells up from (3, 3) to (2, 3); ball 3 stayed at (1, 4); ball 4 stayed at (4, 4) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 5: rotated CW (gravity=LEFT): ball 1 slid 2 cells left from (1, 3) to (1, 1); ball 2 stayed at (2, 3); ball 3 slid 2 cells left from (1, 4) to (1, 2); ball 4 slid 3 cells left from (4, 4) to (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 6: rotated CW (gravity=DOWN): ball 1 slid 2 cells down from (1, 1) to (3, 1); ball 2 slid 2 cells down from (2, 3) to (4, 3); ball 3 stayed at (1, 2); ball 4 stayed at (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 7: rotated CCW (gravity=LEFT): ball 1 stayed at (3, 1); ball 2 slid 1 cells left from (4, 3) to (4, 2); ball 3 slid 1 cells left from (1, 2) to (1, 1); ball 4 stayed at (4, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 8: rotated CCW (gravity=UP): ball 1 slid 1 cells up from (3, 1) to (2, 1); ball 2 slid 1 cells up from (4, 2) to (3, 2); ball 3 stayed at (1, 1); ball 4 slid 1 cells up from (4, 1) to (3, 1) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 9: rotated CCW (gravity=RIGHT): ball 1 stayed at (2, 1); ball 2 slid 1 cells right from (3, 2) to (3, 3); ball 3 slid 3 cells right from (1, 1) to (1, 4); ball 4 slid 1 cells right from (3, 1) to (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+Move 10: rotated CW (gravity=UP): ball 1 slid 1 cells up from (2, 1) to (1, 1); ball 2 slid 2 cells up from (3, 3) to (1, 3); ball 3 stayed at (1, 4); ball 4 stayed at (3, 2) [UI: [desc:Undo last turn. Hold to rewind through history]]
+
+**RESULT: LEVEL SOLVED** in 10 moves (par=10)
+
+---
+

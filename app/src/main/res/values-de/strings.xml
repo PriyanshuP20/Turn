@@ -722,4 +722,14 @@
     <string name="purchase_pending_message">Deine Zahlung wird verarbeitet. Premium wird nach Bestätigung aktiviert.</string>
     <string name="purchase_done">Fertig</string>
     <string name="world_coming_soon">Bald verfügbar</string>
+    <string name="journey_up_next">ALS NÄCHSTES</string>
+    <string name="journey_continue">WEITER</string>
+    <string name="journey_world_position">WELT %1$02d · %2$s</string>
+    <string name="journey_level_number">LEVEL %1$02d</string>
+    <string name="journey_campaign_complete">KAMPAGNE ABGESCHLOSSEN</string>
+    <string name="world_stars_chip">%1$d/%2$d</string>
+    <string name="world_locked_hint">Schließe die vorherige Welt ab, um diese Region zu öffnen</string>
+    <string name="world_complete_badge">ABGESCHLOSSEN</string>
+    <string name="world_active_badge">DU BIST HIER</string>
+    <string name="node_play_hint">SPIELEN</string>
 </resources>

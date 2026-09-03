@@ -145,7 +145,9 @@ class LocalNudgeScheduler(
                 .setContentIntent(pendingIntent)
                 .build()
 
-            androidx.core.app.NotificationManagerCompat.from(appContext).notify(notificationId, notification)
+            if (androidx.core.app.NotificationManagerCompat.from(appContext).areNotificationsEnabled()) {
+                androidx.core.app.NotificationManagerCompat.from(appContext).notify(notificationId, notification)
+            }
             persistence.recordNotification(index)
             analytics.logFired(index, "local_nudge_debug")
             Log.d(TAG, "Debug notification fired: messageIndex=$index")

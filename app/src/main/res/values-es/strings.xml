@@ -722,4 +722,14 @@
     <string name="purchase_pending_message">Tu pago se está procesando. Premium se activará una vez confirmado.</string>
     <string name="purchase_done">Hecho</string>
     <string name="world_coming_soon">Próximamente</string>
+    <string name="journey_up_next">SIGUIENTE</string>
+    <string name="journey_continue">CONTINUAR</string>
+    <string name="journey_world_position">MUNDO %1$02d · %2$s</string>
+    <string name="journey_level_number">NIVEL %1$02d</string>
+    <string name="journey_campaign_complete">CAMPANA COMPLETADA</string>
+    <string name="world_stars_chip">%1$d/%2$d</string>
+    <string name="world_locked_hint">Completa el mundo anterior para abrir esta región</string>
+    <string name="world_complete_badge">COMPLETADO</string>
+    <string name="world_active_badge">ESTÁS AQUÍ</string>
+    <string name="node_play_hint">JUGAR</string>
 </resources>

@@ -156,7 +156,9 @@ class LocalNudgeWorker(
             .setContentIntent(pendingIntent)
             .build()
 
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        }
     }
 
     internal fun scheduleNext(context: Context, intervalMinutes: Long) {

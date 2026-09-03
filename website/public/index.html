@@ -783,6 +783,49 @@
             line-height: 1.4;
             display: block;
         }
+        .world-card.coming-soon {
+            opacity: 0.55;
+        }
+        .world-card.coming-soon .world-art {
+            filter: grayscale(0.4) brightness(0.6);
+        }
+        .world-card.coming-soon .world-meta h3 {
+            color: #7A6E96;
+        }
+        .coming-soon-pill {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(168, 120, 255, 0.18);
+            border: 1px solid rgba(168, 120, 255, 0.3);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            color: #A99CC8;
+            text-transform: uppercase;
+        }
+        .world-divider {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 8px 0 4px;
+        }
+        .world-divider .line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(168, 120, 255, 0.3), transparent);
+        }
+        .world-divider .label {
+            font-family: var(--font-display);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #7A6E96;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
 
         /* ── CTA ──────────────────────────────────────────── */
         .cta-panel {
@@ -2373,7 +2416,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>FIRST LIGHT</h3><span>1 – 5</span><span class="desc">The world wakes. Gravity is yours.</span></div>
+                <div class="world-meta"><h3>FIRST LIGHT</h3><span>1 – 10</span><span class="desc">The world wakes. Gravity is yours.</span></div>
             </div>
 
             <div class="world-card">
@@ -2397,7 +2440,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>STONEWORKS</h3><span>6 – 10</span><span class="desc">Stone rises. Paths narrow.</span></div>
+                <div class="world-meta"><h3>STONEWORKS</h3><span>11 – 20</span><span class="desc">Stone rises. Paths narrow.</span></div>
             </div>
 
             <div class="world-card">
@@ -2421,7 +2464,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE CROSSING</h3><span>11 – 15</span><span class="desc">Every turn moves everything.</span></div>
+                <div class="world-meta"><h3>THE CROSSING</h3><span>21 – 30</span><span class="desc">Every turn moves everything.</span></div>
             </div>
 
             <div class="world-card">
@@ -2446,7 +2489,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>CROWD</h3><span>16 – 20</span><span class="desc">Two balls. One world. Choose carefully.</span></div>
+                <div class="world-meta"><h3>CROWD</h3><span>31 – 40</span><span class="desc">Two balls. One world. Choose carefully.</span></div>
             </div>
 
             <div class="world-card">
@@ -2474,7 +2517,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE ABYSS</h3><span>21 – 25</span><span class="desc">The void watches. Do not fall.</span></div>
+                <div class="world-meta"><h3>THE ABYSS</h3><span>41 – 50</span><span class="desc">The void watches. Do not fall.</span></div>
             </div>
 
             <div class="world-card">
@@ -2498,7 +2541,7 @@
                         <path d="M0 150h300v40H0z" fill="#0E0E28"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>CONVERGENCE</h3><span>26 – 30</span><span class="desc">All you've learned, at once.</span></div>
+                <div class="world-meta"><h3>CONVERGENCE</h3><span>51 – 60</span><span class="desc">All you've learned, at once.</span></div>
             </div>
 
             <div class="world-card">
@@ -2527,7 +2570,7 @@
                         <path d="M0 160h300v30H0z" fill="#0C2030"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>FROST</h3><span>31 – 35</span><span class="desc">Ice remembers nothing. You slide or you stop.</span></div>
+                <div class="world-meta"><h3>FROST</h3><span>61 – 70</span><span class="desc">Ice remembers nothing. You slide or you stop.</span></div>
             </div>
 
             <div class="world-card">
@@ -2554,7 +2597,7 @@
                         <path d="M0 155h300v35H0z" fill="#1C200E"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE GATE</h3><span>36 – 40</span><span class="desc">Switches hold the doors. Hold the switches.</span></div>
+                <div class="world-meta"><h3>THE GATE</h3><span>71 – 80</span><span class="desc">Switches hold the doors. Hold the switches.</span></div>
             </div>
 
             <div class="world-card">
@@ -2579,7 +2622,7 @@
                         <path d="M0 150h300v40H0z" fill="#280E1E"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>SPRING</h3><span>41 – 45</span><span class="desc">The world pushes back. Predict the rebound.</span></div>
+                <div class="world-meta"><h3>SPRING</h3><span>81 – 90</span><span class="desc">The world pushes back. Predict the rebound.</span></div>
             </div>
 
             <div class="world-card">
@@ -2603,11 +2646,18 @@
                         <path d="M0 150h300v40H0z" fill="#0E1C2A"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>SPECTRUM</h3><span>46 – 50</span><span class="desc">Every color has a home. Find them all.</span></div>
+                <div class="world-meta"><h3>SPECTRUM</h3><span>91 – 100</span><span class="desc">Every color has a home. Find them all.</span></div>
+            </div>
+
+            <!-- ── Coming Soon ── -->
+            <div class="world-divider">
+                <div class="line"></div>
+                <div class="label">Coming Soon</div>
+                <div class="line"></div>
             </div>
 
             <!-- THE DEEP -->
-            <div class="world-card">
+            <div class="world-card coming-soon">
                 <div class="world-art">
                     <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                         <rect width="300" height="188" fill="#0A1A2E"/>
@@ -2621,11 +2671,11 @@
                         <path d="M0 160h300v28H0z" fill="#06122A"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE DEEP</h3><span>51 – 55</span><span class="desc">Frost, gates, springs, color — together.</span></div>
+                <div class="world-meta"><h3>THE DEEP</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">Frost, gates, springs, color — together.</span></div>
             </div>
 
             <!-- MASTERY -->
-            <div class="world-card">
+            <div class="world-card coming-soon">
                 <div class="world-art">
                     <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                         <rect width="300" height="188" fill="#1A1430"/>
@@ -2637,11 +2687,11 @@
                         <path d="M0 160h300v28H0z" fill="#100828"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>MASTERY</h3><span>56 – 60</span><span class="desc">You know the world. Now master it.</span></div>
+                <div class="world-meta"><h3>MASTERY</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">You know the world. Now master it.</span></div>
             </div>
 
             <!-- THE VOID -->
-            <div class="world-card">
+            <div class="world-card coming-soon">
                 <div class="world-art">
                     <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                         <rect width="300" height="188" fill="#050818"/>
@@ -2653,7 +2703,104 @@
                         <path d="M0 160h300v28H0z" fill="#030510"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE VOID</h3><span>61 – 100</span><span class="desc">Beyond the pattern. Only the devoted arrive.</span></div>
+                <div class="world-meta"><h3>THE VOID</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">Beyond the pattern. Only the devoted arrive.</span></div>
+            </div>
+
+            <!-- THE LABYRINTH -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#2A2010"/>
+                        <g stroke="#E0B05A" stroke-width="3" fill="none" opacity="0.4">
+                            <path d="M40 40h80v40h-80zM160 40h100v60h-60v-20h40M40 120h60v40h100v-40h-80"/>
+                        </g>
+                        <circle cx="150" cy="94" r="6" fill="#E0B05A"/>
+                        <path d="M0 160h300v28H0z" fill="#1A1408"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>THE LABYRINTH</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">Walls wake. Choose your turn well.</span></div>
+            </div>
+
+            <!-- SUNSET FIELDS -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs><linearGradient id="wcs-sunset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A180C"/><stop offset="0.6" stop-color="#F09A5A"/><stop offset="1" stop-color="#F2B084"/></linearGradient></defs>
+                        <rect width="300" height="188" fill="url(#wcs-sunset)"/>
+                        <circle cx="150" cy="80" r="30" fill="#FFD898" opacity="0.6"/>
+                        <path d="M0 130h300v58H0z" fill="#D88070" opacity="0.5"/>
+                        <path d="M0 150h300v38H0z" fill="#2A180C"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>SUNSET FIELDS</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">Long light. Long turns.</span></div>
+            </div>
+
+            <!-- THE ORCHARD -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#12260F"/>
+                        <g fill="#7CC96B" opacity="0.4"><circle cx="80" cy="80" r="20"/><circle cx="200" cy="90" r="22"/><circle cx="150" cy="70" r="18"/></g>
+                        <g fill="#52E19F" opacity="0.5"><circle cx="80" cy="80" r="8"/><circle cx="200" cy="90" r="9"/><circle cx="150" cy="70" r="7"/></g>
+                        <path d="M0 150h300v38H0z" fill="#0C1A08"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>THE ORCHARD</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">Ripe paths. Easy mistakes.</span></div>
+            </div>
+
+            <!-- EMBER PEAKS -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#2A100C"/>
+                        <path d="M0 140L80 60l60 50 60-70 100 100z" fill="#E8756B" opacity="0.4"/>
+                        <path d="M0 160l100-80 60 50 60-60 80 90z" fill="#C86878" opacity="0.5"/>
+                        <path d="M0 170h300v18H0z" fill="#1A0808"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>EMBER PEAKS</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">The higher you climb, the further it falls.</span></div>
+            </div>
+
+            <!-- MIRROR LAKE -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#0C2622"/>
+                        <path d="M0 94h300v94H0z" fill="#5ABFB0" opacity="0.2"/>
+                        <path d="M0 94L80 50l60 30 60-44 100 58z" fill="#A0D8CC" opacity="0.3"/>
+                        <path d="M0 94L80 138l60-30 60 44 100-58z" fill="#78B8B0" opacity="0.2"/>
+                        <path d="M0 160h300v28H0z" fill="#06181A"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>MIRROR LAKE</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">Still water. Moving world.</span></div>
+            </div>
+
+            <!-- THE SPIRE -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#170F2E"/>
+                        <path d="M150 20l20 160h-40z" fill="#A97CF0" opacity="0.3"/>
+                        <path d="M150 20l12 160h-24z" fill="#B09CE0" opacity="0.4"/>
+                        <circle cx="150" cy="30" r="5" fill="#A97CF0"/>
+                        <path d="M0 160h300v28H0z" fill="#100A20"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>THE SPIRE</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">One tower. Every trick.</span></div>
+            </div>
+
+            <!-- DAYBREAK -->
+            <div class="world-card coming-soon">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs><linearGradient id="wcs-daybreak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2410"/><stop offset="0.5" stop-color="#F5C75E"/><stop offset="1" stop-color="#FFD9A0"/></linearGradient></defs>
+                        <rect width="300" height="188" fill="url(#wcs-daybreak)"/>
+                        <circle cx="150" cy="100" r="40" fill="#FFE8B0" opacity="0.5"/>
+                        <path d="M0 140h300v48H0z" fill="#E8A87C" opacity="0.4"/>
+                        <path d="M0 160h300v28H0z" fill="#2A2410"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>DAYBREAK</h3><span class="coming-soon-pill">Coming Soon</span><span class="desc">The journey ends where it began.</span></div>
             </div>
 
         </div>
@@ -2670,8 +2817,8 @@
             </div>
             <div class="char-info">
                 <h3>EVERY CHARACTER PLAYS EXACTLY THE SAME</h3>
-                <p>Pick who travels with you. All 14 travelers share the same physics — it's purely a visual choice.</p>
-                <div class="char-progress">14 / 14 UNLOCKED</div>
+                <p>Pick who travels with you. All 14 travelers share the same physics — it's purely a visual choice. 2 are free, 12 unlock via rewarded ads or the premium upgrade.</p>
+                <div class="char-progress">2 / 14 FREE — UNLOCK THE REST</div>
             </div>
             <div class="char-grid">
                 <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 50%, #C22C48)" title="Classic"></div>
@@ -2859,7 +3006,7 @@
                     Is Turn free to play?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Yes. Turn is free to download and play. The full campaign of 100 levels across 13 worlds is available at no cost.</p></div>
+                <div class="faq-a"><p>Yes. Turn is free to download and play. The campaign has 100 levels across 10 worlds (with 10 more coming soon). The game is ad-supported — banner, interstitial, and rewarded ads. A one-time premium upgrade via Google Play Billing removes all ads and unlocks all 14 characters.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
@@ -2915,7 +3062,7 @@
                     Are there advertisements?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Turn does not use advertising SDKs. There are no ads in the game. See our <a href="privacy-policy.html">Privacy Policy</a> for details.</p></div>
+                <div class="faq-a"><p>Yes. Turn uses Google AdMob to show banner, interstitial, and rewarded ads. Rewarded ads unlock characters for 3 hours. A one-time premium upgrade removes all ads and permanently unlocks all characters. In regions requiring consent (EEA, UK), a consent form is shown before personalized ads. See our <a href="privacy-policy.html">Privacy Policy</a> for details.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">

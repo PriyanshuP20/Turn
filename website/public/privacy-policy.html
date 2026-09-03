@@ -332,7 +332,7 @@
             </div>
             <p class="hero-intro">This Privacy Policy describes how <strong>Turn</strong> ("the App", "we", "us") handles your information. The App is developed by <strong>Littlebridge</strong> and is available on the Google Play Store.</p>
             <div class="chips">
-                <span class="chip">No ads</span>
+                <span class="chip">Ad-supported</span>
                 <span class="chip">No data selling</span>
                 <span class="chip">Optional sign-in</span>
                 <span class="chip violet">Cloud save</span>
@@ -343,7 +343,7 @@
         <div class="layout">
             <div class="main">
                 <div class="highlight">
-                    <p><strong>The short version:</strong> Turn is designed to be playable without an account. All gameplay data is stored on your device first. If you choose to sign in with Google, your email address and display name are used to enable cloud save and daily leaderboards. We use Firebase Analytics and Crashlytics to understand app usage and fix crashes. We do not sell your data and we do not show ads.</p>
+                    <p><strong>The short version:</strong> Turn is designed to be playable without an account. All gameplay data is stored on your device first. If you choose to sign in with Google, your email address and display name are used to enable cloud save and daily leaderboards. We use Firebase Analytics and Crashlytics to understand app usage and fix crashes. The App is ad-supported via Google AdMob (banner, interstitial, and rewarded ads). We do not sell your data. A premium upgrade is available via Google Play Billing that removes ads and unlocks all characters.</p>
                 </div>
 
                 <div class="section" id="delete">
@@ -433,7 +433,7 @@
                         <li><strong>POST_NOTIFICATIONS</strong> — used, only if you enable daily reminders in Settings, to send a once-daily reminder notification and an optional streak-saver nudge. Notifications are never sent unless you turn this on.</li>
                         <li><strong>VIBRATE</strong> — used to provide haptic feedback during gameplay. This does not involve any data collection or transmission.</li>
                     </ul>
-                    <p>The App also receives the <strong>ACCESS_NETWORK_STATE</strong> permission automatically via Firebase SDKs to determine whether a network connection is available.</p>
+                    <p>The App also receives the <strong>ACCESS_NETWORK_STATE</strong> permission automatically via Firebase SDKs to determine whether a network connection is available. The <strong>AD_ID</strong> permission is declared by the Google Mobile Ads SDK and Firebase Analytics for ad serving and analytics purposes.</p>
                 </div>
 
                 <div class="section" id="sharing">
@@ -446,7 +446,7 @@
                         <li><strong>With Google Firebase</strong> — to provide authentication, cloud storage, leaderboards, community features, analytics, and crash reporting. Firebase processes this data as a processor on our behalf under Google's terms. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</li>
                         <li><strong>With other players</strong> — your display name and daily-puzzle scores are visible on the daily leaderboard to other signed-in players, as described in section 2.</li>
                     </ul>
-                    <p>We do not share data with any advertising networks, data brokers, or other third parties.</p>
+                    <p>We do not share data with any data brokers or other third parties. We do share limited data with advertising partners as described in section 5 below.</p>
                 </div>
 
                 <div class="section" id="thirdparty">
@@ -462,12 +462,26 @@
                         <li><strong>Firebase Crashlytics</strong> — for crash reporting. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
                         <li><strong>Firebase Installations</strong> — provides a per-installation identifier used by Firebase Analytics and Crashlytics. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
                         <li><strong>Google Play services / Credential Manager</strong> — for the Google Sign-In button. <a href="https://policies.google.com/privacy">Privacy</a></li>
+                        <li><strong>Google Mobile Ads SDK (AdMob)</strong> — to display banner, interstitial, and rewarded ads. The SDK may collect device identifiers (including advertising ID), coarse location, and interaction data (ad impressions, clicks) to serve and measure ads. <a href="https://policies.google.com/technologies/ads">Google Ads Privacy</a></li>
+                        <li><strong>Google User Messaging Platform (UMP)</strong> — to present consent choices for ads in regions where required (e.g. EEA, UK). <a href="https://developers.google.com/admob/ump">UMP Documentation</a></li>
+                        <li><strong>Google Play Billing</strong> — for processing premium upgrade purchases. <a href="https://policies.google.com/privacy">Privacy</a></li>
                     </ul>
                     <p>The App does <strong>not</strong> use:</p>
                     <ul>
-                        <li>Advertising SDKs (e.g., Google AdMob)</li>
                         <li>Social media integrations other than Google Sign-In</li>
                     </ul>
+
+                    <h3>Advertising — What We Collect and Share</h3>
+                    <p>To serve ads, the Google Mobile Ads SDK may automatically collect and share the following data with Google:</p>
+                    <ul>
+                        <li><strong>Advertising ID</strong> — used to serve relevant ads and measure ad performance. You can reset this in your device settings (Settings > Google > Ads > Reset advertising ID).</li>
+                        <li><strong>Coarse/fine location</strong> — approximated from IP address for ad targeting. We do not request GPS location permissions.</li>
+                        <li><strong>Ad interaction data</strong> — impressions, clicks, and conversions, used to measure ad effectiveness.</li>
+                        <li><strong>Device information</strong> — model, OS version, language, and other technical details for ad serving.</li>
+                    </ul>
+                    <p><strong>Consent:</strong> If you are in the European Economic Area (EEA), UK, or other regions requiring consent, the App will show a consent form before serving personalized ads. You can change your consent choices at any time in Settings > Privacy choices. If you do not consent, you will still see non-personalized ads or no ads.</p>
+                    <p><strong>Premium:</strong> A one-time upgrade via Google Play Billing removes all ads and unlocks all 14 characters. Premium users do not see ads and the AdMob SDK does not collect advertising data from premium sessions.</p>
+                    <p><strong>Child-directed:</strong> The App is not directed at children under 13 (or the applicable age in your region). We do not knowingly collect personal data from children.</p>
                 </div>
 
                 <div class="section" id="security">
