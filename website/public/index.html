@@ -415,34 +415,22 @@
         /* Board — mirrors PuzzleBoard.kt slab + drawWallBlock/drawTarget/drawBall */
         .board-frame {
             position: relative;
-            border-radius: 20px;
-            padding: 9px;
-            background: linear-gradient(155deg, #C9A050 0%, #7A5A20 26%, #4A3312 50%, #8A6828 74%, #3A2A0E 100%);
+            border-radius: 18px;
+            padding: 8px;
+            background: linear-gradient(180deg, #242A45 0%, #1A1F38 100%);
             box-shadow:
                 0 10px 30px rgba(0, 0, 0, 0.55),
-                inset 0 1px 1px rgba(255, 235, 180, 0.55),
-                inset 0 -1px 2px rgba(0, 0, 0, 0.6);
+                0 4px 8px rgba(0, 0, 0, 0.3),
+                inset 0 1px 1px rgba(255, 255, 255, 0.08);
         }
-        .frame-gem {
-            position: absolute;
-            width: 13px; height: 13px;
-            transform: rotate(45deg);
-            background: linear-gradient(135deg, #FFE08A 0%, #E8A62E 60%, #B87A1E 100%);
-            border-radius: 3px;
-            box-shadow: 0 0 10px rgba(255, 210, 74, 0.8), inset 0 1px 1px rgba(255,255,255,0.6);
-            z-index: 3;
-        }
-        .gem-n { top: -7px; left: 34%; }
-        .gem-e { right: -7px; top: 26%; }
-        .gem-s { bottom: -7px; right: 30%; }
-        .gem-w { left: -7px; bottom: 24%; }
+        .frame-gem { display: none; }
 
         .board {
             position: relative;
-            border-radius: 13px;
-            background: linear-gradient(180deg, #33205E 0%, #241347 100%);
-            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55);
-            padding: 7px;
+            border-radius: 12px;
+            background: #242A45;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+            padding: 6px;
         }
         .board-grid {
             display: grid;
@@ -452,29 +440,29 @@
         .cell {
             aspect-ratio: 1;
             border-radius: 22%;
-            background: linear-gradient(180deg, #8A4FD6 0%, #6B36B4 55%, #592A9C 100%);
+            background: linear-gradient(180deg, #2F365A 0%, #2B3150 55%, #252A48 100%);
             box-shadow:
-                inset 0 2px 2px rgba(255, 255, 255, 0.28),
-                inset 0 -3px 4px rgba(20, 4, 50, 0.55),
-                0 2px 3px rgba(0, 0, 0, 0.35);
+                inset 0 1px 2px rgba(255, 255, 255, 0.10),
+                inset 0 -2px 4px rgba(7, 9, 26, 0.5),
+                0 1px 2px rgba(0, 0, 0, 0.3);
         }
-        .cell.dark { background: linear-gradient(180deg, #4A2A88 0%, #381E6C 100%); box-shadow: inset 0 2px 6px rgba(0,0,0,0.4); }
+        .cell.dark { background: linear-gradient(180deg, #4B5274 0%, #3F4664 100%); box-shadow: inset 0 2px 4px rgba(0,0,0,0.35), inset 0 -1px 2px rgba(0,0,0,0.4); }
 
         .piece-ball {
             position: absolute;
             width: 21%;
             aspect-ratio: 1;
             border-radius: 50%;
-            background: radial-gradient(circle at 34% 30%, #FFC9D4 0%, #FF7A92 38%, #F04A68 72%, #C22C48 100%);
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5), inset -3px -4px 8px rgba(120, 10, 40, 0.55);
+            background: radial-gradient(circle at 34% 30%, #FFB8C4 0%, #FF647C 40%, #E04860 72%, #B8344A 100%);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.45), inset -2px -3px 6px rgba(100, 10, 30, 0.5);
             left: 39%; top: 30%;
         }
         .piece-ball::after {
             content: '';
             position: absolute;
-            width: 24%; height: 24%;
+            width: 22%; height: 22%;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.75);
+            background: rgba(245, 247, 255, 0.7);
             left: 22%; top: 18%;
             filter: blur(0.5px);
         }
@@ -483,9 +471,9 @@
             width: 24%;
             aspect-ratio: 1;
             border-radius: 50%;
-            border: 3px solid rgba(255, 90, 120, 0.9);
-            background: radial-gradient(circle, rgba(255, 90, 120, 0.14) 30%, rgba(0, 0, 0, 0.28) 68%);
-            box-shadow: 0 0 14px rgba(255, 90, 120, 0.35);
+            border: 3px solid rgba(255, 100, 124, 0.9);
+            background: radial-gradient(circle, rgba(255, 100, 124, 0.12) 30%, rgba(0, 0, 0, 0.25) 68%);
+            box-shadow: 0 0 12px rgba(255, 100, 124, 0.3);
             left: 57%; top: 52%;
             animation: targetPulse 2.4s ease-in-out infinite;
         }
@@ -494,13 +482,13 @@
             position: absolute;
             width: 26%; height: 26%;
             border-radius: 50%;
-            background: rgba(255, 90, 120, 0.75);
+            background: rgba(255, 100, 124, 0.7);
             left: 50%; top: 50%;
             transform: translate(-50%, -50%);
         }
         @keyframes targetPulse {
-            0%, 100% { box-shadow: 0 0 10px rgba(255, 90, 120, 0.3); }
-            50% { box-shadow: 0 0 20px rgba(255, 90, 120, 0.6); }
+            0%, 100% { box-shadow: 0 0 8px rgba(255, 100, 124, 0.25); }
+            50% { box-shadow: 0 0 18px rgba(255, 100, 124, 0.5); }
         }
 
         /* Control buttons — mirrors GameScreen ControlButton */
@@ -1065,20 +1053,16 @@
                     <div class="game-hud">
                         <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
                         <div class="hud-title">
-                            <div class="lv">LEVEL 20</div>
-                            <div class="wn">DAYBREAK</div>
+                            <div class="lv">LEVEL 01</div>
+                            <div class="wn">FIRST LIGHT</div>
                         </div>
                         <span class="hud-stars">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="#FFD24A" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
-                            15/15
+                            0/15
                         </span>
                     </div>
 
                     <div class="board-frame">
-                        <span class="frame-gem gem-n" aria-hidden="true"></span>
-                        <span class="frame-gem gem-e" aria-hidden="true"></span>
-                        <span class="frame-gem gem-s" aria-hidden="true"></span>
-                        <span class="frame-gem gem-w" aria-hidden="true"></span>
                         <div class="board">
                             <div class="board-grid" aria-hidden="true">
                                 <div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div>
@@ -1148,7 +1132,7 @@
                     </svg>
                 </div>
                 <h3>BEAUTIFUL WORLDS</h3>
-                <p>Explore 20+ stunning and unique worlds.</p>
+                <p>Explore 10 stunning and unique worlds.</p>
             </div>
             <div class="why-item">
                 <div class="why-icon">
@@ -1174,7 +1158,7 @@
                     </svg>
                 </div>
                 <h3>CHALLENGE YOURSELF</h3>
-                <p>Hundreds of handcrafted puzzles await.</p>
+                <p>100 handcrafted puzzles await.</p>
             </div>
         </div>
     </section>
@@ -1554,30 +1538,12 @@
                         </defs>
                     </svg>
                 </a>
-                <p class="copyright">© 2025 Little Bridge Studio. All rights reserved.</p>
+                <p class="copyright">© 2026 Littlebridge. All rights reserved.</p>
             </div>
             <nav class="footer-links">
                 <a href="privacy-policy.html">Privacy Policy</a>
-                <a href="privacy-policy.html">Terms of Service</a>
-                <a href="mailto:priyanshupatel007@gmail.com">Contact Us</a>
+                <a href="mailto:littlebridge.team@gmail.com">Contact Us</a>
             </nav>
-            <div class="footer-social">
-                <span class="label">FOLLOW US</span>
-                <div class="social-row">
-                    <a href="#home" aria-label="Discord">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-                    </a>
-                    <a href="#home" aria-label="Instagram">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.16c3.2 0 3.58.01 4.85.07 3.25.15 4.77 1.69 4.92 4.92.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.15 3.23-1.66 4.77-4.92 4.92-1.27.06-1.64.07-4.85.07s-3.58-.01-4.85-.07c-3.26-.15-4.77-1.7-4.92-4.92-.06-1.27-.07-1.64-.07-4.85s.01-3.58.07-4.85C2.38 3.92 3.9 2.38 7.15 2.23 8.42 2.17 8.8 2.16 12 2.16zM12 0C8.74 0 8.33.01 7.05.07 2.7.27.27 2.69.07 7.05.01 8.33 0 8.74 0 12s.01 3.67.07 4.95c.2 4.36 2.62 6.78 6.98 6.98 1.28.06 1.69.07 4.95.07s3.67-.01 4.95-.07c4.35-.2 6.78-2.62 6.98-6.98.06-1.28.07-1.69.07-4.95s-.01-3.67-.07-4.95C23.73 2.7 21.31.27 16.95.07 15.67.01 15.26 0 12 0zm0 5.84A6.16 6.16 0 1 0 18.16 12 6.16 6.16 0 0 0 12 5.84zm0 10.15A4 4 0 1 1 16 12a4 4 0 0 1-4 3.99zm6.41-11.85a1.44 1.44 0 1 0 1.44 1.44 1.44 1.44 0 0 0-1.44-1.44z"/></svg>
-                    </a>
-                    <a href="#home" aria-label="YouTube">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.87.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.81zM9.55 15.57V8.43L15.82 12z"/></svg>
-                    </a>
-                    <a href="#home" aria-label="Facebook">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.49h-2.8V24C19.61 23.09 24 18.1 24 12.07z"/></svg>
-                    </a>
-                </div>
-            </div>
         </div>
     </footer>
 
