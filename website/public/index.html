@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Turn — Rotate the world. Guide them home. A minimalist puzzle game of gravity, rotation, and thought.">
+    <meta name="theme-color" content="#1B1440">
+    <meta property="og:title" content="Turn — Rotate the world. Guide them home.">
+    <meta property="og:description" content="A minimalist puzzle game of gravity, rotation, and thought. 100 levels across 10 worlds.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="og-image.png">
+    <title>Turn — Rotate the world. Guide them home.</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-deep: #0D0A1F;
+            --bg-slab: #1B1440;
+            --bg-slab-top: #332A5E;
+            --violet: #7C52E0;
+            --violet-dark: #5430B8;
+            --violet-glow: rgba(124, 82, 224, 0.3);
+            --gold: #FFD040;
+            --gold-dark: #C08020;
+            --mist: #B8B5D0;
+            --snow: #F5F2FF;
+            --coral: #FF6B6B;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-deep);
+            color: var(--snow);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* ── Hero ─────────────────────────────────────────── */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            background:
+                radial-gradient(ellipse at 50% 40%, var(--violet-glow) 0%, transparent 60%),
+                linear-gradient(180deg, var(--bg-slab) 0%, var(--bg-deep) 100%);
+            padding: 2rem;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.4) 100%);
+            pointer-events: none;
+        }
+
+        .logo {
+            width: 120px;
+            height: 120px;
+            margin-bottom: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .logo-circle {
+            width: 100%;
+            height: 100%;
+            border-radius: 28%;
+            background: linear-gradient(135deg, var(--violet) 0%, var(--violet-dark) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow:
+                0 8px 32px var(--violet-glow),
+                inset 0 2px 4px rgba(255,255,255,0.2),
+                inset 0 -2px 4px rgba(0,0,0,0.3);
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .logo-circle svg {
+            width: 60px;
+            height: 60px;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .hero h1 {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--snow) 0%, var(--mist) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero .tagline {
+            font-size: clamp(1.1rem, 3vw, 1.5rem);
+            color: var(--mist);
+            margin-bottom: 0.5rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero .subtitle {
+            font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+            color: var(--mist);
+            opacity: 0.7;
+            margin-bottom: 3rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-row {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.9rem 2rem;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--violet) 0%, var(--violet-dark) 100%);
+            color: var(--snow);
+            box-shadow: 0 4px 20px var(--violet-glow);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 8px 30px var(--violet-glow);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.08);
+            color: var(--snow);
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.12);
+        }
+
+        /* ── Features ─────────────────────────────────────── */
+        .features {
+            padding: 5rem 2rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .features h2 {
+            text-align: center;
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            margin-bottom: 3rem;
+            color: var(--snow);
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+        }
+
+        .feature-card {
+            background: linear-gradient(135deg, var(--bg-slab) 0%, var(--bg-deep) 100%);
+            border: 1px solid rgba(124, 82, 224, 0.15);
+            border-radius: 20px;
+            padding: 2rem;
+            text-align: center;
+            transition: border-color 0.3s, transform 0.3s;
+        }
+
+        .feature-card:hover {
+            border-color: var(--violet);
+            transform: translateY(-4px);
+        }
+
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 1.2rem;
+            border-radius: 16px;
+            background: var(--violet-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+        }
+
+        .feature-card h3 {
+            font-size: 1.2rem;
+            margin-bottom: 0.6rem;
+            color: var(--snow);
+        }
+
+        .feature-card p {
+            color: var(--mist);
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+
+        /* ── Worlds ───────────────────────────────────────── */
+        .worlds {
+            padding: 5rem 2rem;
+            text-align: center;
+            background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-slab) 100%);
+        }
+
+        .worlds h2 {
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            margin-bottom: 1rem;
+            color: var(--snow);
+        }
+
+        .worlds p {
+            color: var(--mist);
+            margin-bottom: 3rem;
+            font-size: 1.1rem;
+        }
+
+        .world-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .world-chip {
+            background: rgba(124, 82, 224, 0.1);
+            border: 1px solid rgba(124, 82, 224, 0.2);
+            border-radius: 14px;
+            padding: 1.2rem 1rem;
+            text-align: center;
+        }
+
+        .world-chip .num {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--violet);
+            margin-bottom: 0.3rem;
+        }
+
+        .world-chip .name {
+            font-size: 0.85rem;
+            color: var(--mist);
+        }
+
+        /* ── Footer ───────────────────────────────────────── */
+        footer {
+            padding: 3rem 2rem;
+            text-align: center;
+            background: var(--bg-deep);
+            border-top: 1px solid rgba(124, 82, 224, 0.1);
+        }
+
+        footer .links {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        footer a {
+            color: var(--mist);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        footer a:hover {
+            color: var(--violet);
+        }
+
+        footer .copyright {
+            color: var(--mist);
+            opacity: 0.5;
+            font-size: 0.85rem;
+        }
+
+        /* ── Responsive ───────────────────────────────────── */
+        @media (max-width: 600px) {
+            .hero { padding: 1.5rem; }
+            .features { padding: 3rem 1rem; }
+            .worlds { padding: 3rem 1rem; }
+            .feature-grid { gap: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ── Hero ────────────────────────────────────────── -->
+    <section class="hero">
+        <div class="logo">
+            <div class="logo-circle">
+                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="32" cy="32" r="20" stroke="white" stroke-width="3" stroke-dasharray="10 6" opacity="0.9"/>
+                    <circle cx="32" cy="32" r="8" fill="white" opacity="0.9"/>
+                </svg>
+            </div>
+        </div>
+        <h1>TURN</h1>
+        <p class="tagline">Rotate the world. Guide them home.</p>
+        <p class="subtitle">A minimalist puzzle game of gravity, rotation, and thought.</p>
+        <div class="cta-row">
+            <a href="https://play.google.com/store/apps/details?id=com.littlebridge.turn" class="btn btn-primary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5c0-.6.4-1 .9-1.1l13.5 8.6L3 20.5zm10.8-7.9L5.9 21.5l9.9-5.9-1.9-3zm6.6-3.8l-3.1 2 2.4 3.8 3.1-2c.9-.6.9-1.8 0-2.4l-2.4-1.4zM5.9 2.5l8 8.1 1.9-3-8-5.1c-.7-.4-1.5-.4-1.9 0z"/></svg>
+                Get on Google Play
+            </a>
+            <a href="#features" class="btn btn-secondary">Learn more</a>
+        </div>
+    </section>
+
+    <!-- ── Features ────────────────────────────────────── -->
+    <section class="features" id="features">
+        <h2>Why you'll love Turn</h2>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🔄</div>
+                <h3>Rotate to Solve</h3>
+                <p>Turn the entire world to shift gravity. Every rotation opens new paths and possibilities. Think in 90-degree turns.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🌍</div>
+                <h3>10 Worlds, 100 Levels</h3>
+                <p>From the gentle dawn of First Light to the depths of The Abyss. Each world introduces new mechanics — ice, portals, magnets, wind, and more.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">⭐</div>
+                <h3>Perfect Runs</h3>
+                <p>Solve in the optimal number of turns. Collect every coin. Earn three stars. No undos, no hints — just you and the puzzle.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🎯</div>
+                <h3>Color Matching</h3>
+                <p>Guide each ball to its matching colored target. Red to red, blue to blue. Simple rules, deep consequences.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🧊</div>
+                <h3>Unique Mechanics</h3>
+                <p>Ice that sends balls sliding. Holes that swallow them. Doors that open with switches. Portals that teleport. Wind that pushes.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🧘</div>
+                <h3>No Time Pressure</h3>
+                <p>Turn is a thinking game, not a speed game. Take your time. Experiment. There's no clock — just you and the puzzle.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Worlds ──────────────────────────────────────── -->
+    <section class="worlds">
+        <h2>10 Worlds to Explore</h2>
+        <p>Each world brings new mechanics and bigger challenges</p>
+        <div class="world-grid">
+            <div class="world-chip"><div class="num">01</div><div class="name">First Light</div></div>
+            <div class="world-chip"><div class="num">02</div><div class="name">The Garden</div></div>
+            <div class="world-chip"><div class="num">03</div><div class="name">Frost</div></div>
+            <div class="world-chip"><div class="num">04</div><div class="name">The Forge</div></div>
+            <div class="world-chip"><div class="num">05</div><div class="name">The Abyss</div></div>
+            <div class="world-chip"><div class="num">06</div><div class="name">Magnetic Fields</div></div>
+            <div class="world-chip"><div class="num">07</div><div class="name">The Winds</div></div>
+            <div class="world-chip"><div class="num">08</div><div class="name">The Clockwork</div></div>
+            <div class="world-chip"><div class="num">09</div><div class="name">The Mirror</div></div>
+            <div class="world-chip"><div class="num">10</div><div class="name">The Convergence</div></div>
+        </div>
+    </section>
+
+    <!-- ── Footer ──────────────────────────────────────── -->
+    <footer>
+        <div class="links">
+            <a href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">Google Play</a>
+            <a href="privacy-policy.html">Privacy Policy</a>
+            <a href="mailto:priyanshupatel007@gmail.com">Contact</a>
+        </div>
+        <p class="copyright">© 2026 Little Bridge. Turn is a trademark of Little Bridge. All rights reserved.</p>
+    </footer>
+
+</body>
+</html>
