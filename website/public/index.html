@@ -775,6 +775,14 @@
             letter-spacing: 1.6px;
             color: #A99CC8;
         }
+        .world-meta .desc {
+            font-size: 10px;
+            color: #7A6E96;
+            font-style: italic;
+            margin-top: 5px;
+            line-height: 1.4;
+            display: block;
+        }
 
         /* ── CTA ──────────────────────────────────────────── */
         .cta-panel {
@@ -1123,6 +1131,736 @@
             justify-content: center;
         }
 
+        /* ── Sticky mobile CTA ─────────────────────────────── */
+        .sticky-cta {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(18, 6, 35, 0.96);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(168, 120, 255, 0.2);
+            padding: 10px 16px;
+            display: none;
+            justify-content: center;
+            z-index: 200;
+        }
+        .sticky-cta a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            justify-content: center;
+            background: linear-gradient(135deg, #FFD24A, #E8A62E);
+            color: #1A0C30;
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 12px 24px;
+            border-radius: 999px;
+            text-decoration: none;
+        }
+
+        /* ── Nav dropdown ──────────────────────────────────── */
+        .nav-dropdown { position: relative; }
+        .nav-dropdown > a::after {
+            content: '▾';
+            font-size: 0.7em;
+            margin-left: 4px;
+            opacity: 0.6;
+        }
+        .nav-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: 100%; left: 50%;
+            transform: translateX(-50%);
+            background: #1A0C30;
+            border: 1px solid rgba(168, 120, 255, 0.25);
+            border-radius: 12px;
+            padding: 8px;
+            min-width: 180px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+            z-index: 50;
+        }
+        .nav-dropdown:hover .nav-dropdown-menu { display: block; }
+        .nav-dropdown-menu a {
+            display: block;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            color: #B4A9D4;
+            text-decoration: none;
+            transition: background 0.15s, color 0.15s;
+        }
+        .nav-dropdown-menu a:hover { background: rgba(168,120,255,0.1); color: #F7F3FF; }
+
+        /* ── Stats strip ───────────────────────────────────── */
+        .stats-strip {
+            display: flex;
+            justify-content: center;
+            gap: 0;
+            padding: 36px 0;
+            background: linear-gradient(180deg, #0D0420 0%, #120623 100%);
+            border-top: 1px solid rgba(168,120,255,0.1);
+            border-bottom: 1px solid rgba(168,120,255,0.1);
+        }
+        .stat-item {
+            text-align: center;
+            padding: 0 28px;
+            position: relative;
+        }
+        .stat-item:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            right: 0; top: 20%;
+            width: 1px; height: 60%;
+            background: linear-gradient(180deg, transparent, rgba(255,210,74,0.3), transparent);
+        }
+        .stat-num {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.4rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #A06BFF, #48E0A4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+        .stat-label {
+            font-size: 0.72rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #9A8EBC;
+            margin-top: 6px;
+        }
+
+        /* ── Interactive board (How Turn Works) ────────────── */
+        .how-works {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 50px;
+            align-items: center;
+        }
+        .interactive-board-wrap {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .interactive-board {
+            width: 280px; height: 280px;
+            perspective: 600px;
+            position: relative;
+        }
+        .ib-scene {
+            width: 100%; height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .ib-board {
+            width: 100%; height: 100%;
+            background: #242A45;
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 2px 8px rgba(0,0,0,0.3);
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 4px;
+        }
+        .ib-cell {
+            border-radius: 22%;
+            background: linear-gradient(180deg, #2F365A, #2B3150);
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.08), inset 0 -2px 3px rgba(7,9,26,0.4);
+        }
+        .ib-cell.wall { background: linear-gradient(180deg, #4B5274, #3F4664); }
+        .ib-ball {
+            position: absolute;
+            width: 14%; height: 14%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 50%, #C22C48);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            transition: left 0.5s ease, top 0.5s ease;
+            z-index: 5;
+        }
+        .ib-ball::after {
+            content: '';
+            position: absolute;
+            width: 28%; height: 28%;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.6);
+            left: 22%; top: 18%;
+        }
+        .ib-target {
+            position: absolute;
+            width: 16%; height: 16%;
+            border-radius: 50%;
+            border: 3px solid rgba(255,100,124,0.8);
+            background: radial-gradient(circle, rgba(255,100,124,0.1), rgba(0,0,0,0.2));
+            z-index: 3;
+        }
+        .ib-target::after {
+            content: '';
+            position: absolute;
+            width: 30%; height: 30%;
+            border-radius: 50%;
+            background: rgba(255,100,124,0.6);
+            left: 50%; top: 50%;
+            transform: translate(-50%,-50%);
+        }
+        .gravity-indicators {
+            position: absolute;
+            inset: -30px;
+            pointer-events: none;
+        }
+        .grav-arrow {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            background: rgba(18,6,35,0.8);
+            border: 1px solid rgba(168,120,255,0.2);
+            opacity: 0.3;
+            transition: opacity 0.3s, border-color 0.3s, box-shadow 0.3s;
+        }
+        .grav-arrow.active {
+            opacity: 1;
+            border-color: #A06BFF;
+            box-shadow: 0 0 12px rgba(160,107,255,0.5);
+        }
+        .grav-arrow svg { width: 14px; height: 14px; }
+        .grav-up { top: 0; left: 50%; transform: translateX(-50%); }
+        .grav-right { right: 0; top: 50%; transform: translateY(-50%); }
+        .grav-down { bottom: 0; left: 50%; transform: translateX(-50%); }
+        .grav-left { left: 0; top: 50%; transform: translateY(-50%); }
+        .ib-controls {
+            display: flex;
+            gap: 16px;
+            margin-top: 24px;
+        }
+        .ib-btn {
+            width: 52px; height: 52px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2A1A50, #1E1240);
+            border: 1px solid rgba(168,120,255,0.3);
+            color: #C9B4FF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+        .ib-btn:hover {
+            transform: scale(1.08);
+            border-color: #A06BFF;
+            box-shadow: 0 4px 16px rgba(160,107,255,0.3);
+        }
+        .ib-btn:active { transform: scale(0.95); }
+        .how-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .how-step-item {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+        }
+        .how-step-num {
+            flex-shrink: 0;
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #A06BFF, #7C52E0);
+            color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .how-step-item h3 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.1rem;
+            margin-bottom: 4px;
+            color: #F7F3FF;
+        }
+        .how-step-item p { font-size: 0.88rem; color: #B4A9D4; line-height: 1.6; }
+
+        /* ── Cinematic banner ──────────────────────────────── */
+        .cinematic-banner {
+            position: relative;
+            height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: radial-gradient(ellipse at center, #1E1244 0%, #0D0420 70%);
+        }
+        .cinematic-board {
+            width: 200px; height: 200px;
+            background: #242A45;
+            border-radius: 16px;
+            padding: 12px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 4px;
+            animation: cinRotate 8s ease-in-out infinite;
+        }
+        @keyframes cinRotate {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(90deg); }
+            50% { transform: rotate(180deg); }
+            75% { transform: rotate(270deg); }
+        }
+        .cinematic-board .cell {
+            border-radius: 22%;
+            background: linear-gradient(180deg, #2F365A, #2B3150);
+        }
+        .cinematic-board .cell.wall { background: linear-gradient(180deg, #4B5274, #3F4664); }
+        .cinematic-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            z-index: 2;
+            background: radial-gradient(ellipse at center, rgba(13,4,32,0.3) 0%, rgba(13,4,32,0.7) 60%);
+        }
+        .cinematic-overlay p {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #F7F3FF;
+            letter-spacing: 0.02em;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.8);
+        }
+
+        /* ── Characters ────────────────────────────────────── */
+        .char-showcase {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+        .char-featured {
+            position: relative;
+            width: 140px; height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .char-platform {
+            position: absolute;
+            bottom: -10px;
+            width: 120px; height: 16px;
+            background: radial-gradient(ellipse, rgba(160,107,255,0.3), transparent 70%);
+            border-radius: 50%;
+        }
+        .char-orbit {
+            position: absolute;
+            width: 200px; height: 200px;
+            border: 1px solid rgba(168,120,255,0.15);
+            border-radius: 50%;
+            animation: orbit 20s linear infinite;
+        }
+        @keyframes orbit { to { transform: rotate(360deg); } }
+        .char-ball {
+            width: 70px; height: 70px;
+            border-radius: 50%;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4), inset -4px -6px 12px rgba(0,0,0,0.3);
+            position: relative;
+            z-index: 2;
+        }
+        .char-ball::after {
+            content: '';
+            position: absolute;
+            width: 24%; height: 24%;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.6);
+            left: 22%; top: 18%;
+        }
+        .char-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            max-width: 600px;
+        }
+        .char-mini {
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3), inset -2px -3px 6px rgba(0,0,0,0.25);
+            position: relative;
+            transition: transform 0.2s;
+            cursor: default;
+        }
+        .char-mini:hover { transform: scale(1.15) translateY(-3px); }
+        .char-mini::after {
+            content: '';
+            position: absolute;
+            width: 28%; height: 28%;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.5);
+            left: 22%; top: 18%;
+        }
+        .char-info { text-align: center; }
+        .char-info h3 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.3rem;
+            margin-bottom: 6px;
+            color: #F7F3FF;
+        }
+        .char-info p { font-size: 0.9rem; color: #B4A9D4; }
+        .char-progress {
+            font-size: 0.82rem;
+            color: #A06BFF;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            margin-top: 8px;
+        }
+
+        /* ── Daily Turn ────────────────────────────────────── */
+        .daily-panel {
+            background: linear-gradient(135deg, #1A0E36 0%, #0D0420 100%);
+            border-radius: 20px;
+            padding: 40px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: center;
+            border: 1px solid rgba(168,120,255,0.15);
+        }
+        .daily-mockup {
+            background: #242A45;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+        }
+        .daily-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .daily-date {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.85rem;
+            color: #F7F3FF;
+        }
+        .daily-num {
+            font-size: 0.72rem;
+            color: #A06BFF;
+            font-weight: 600;
+        }
+        .daily-board {
+            aspect-ratio: 1;
+            background: #1E2440;
+            border-radius: 10px;
+            padding: 8px;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 3px;
+        }
+        .daily-board .c {
+            border-radius: 20%;
+            background: linear-gradient(180deg, #2F365A, #2B3150);
+        }
+        .daily-board .c.w { background: linear-gradient(180deg, #4B5274, #3F4664); }
+        .daily-board .c.b {
+            background: radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 60%);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .daily-board .c.t {
+            border: 2px solid rgba(255,100,124,0.7);
+            background: rgba(255,100,124,0.08);
+        }
+        .daily-leaderboard {
+            margin-top: 12px;
+            font-size: 0.78rem;
+            color: #9A8EBC;
+        }
+        .daily-leaderboard b { color: #FFD24A; }
+        .daily-copy h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.6rem;
+            margin-bottom: 12px;
+            color: #F7F3FF;
+        }
+        .daily-copy .tagline {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.05rem;
+            color: #A06BFF;
+            margin-bottom: 14px;
+        }
+        .daily-copy p { font-size: 0.9rem; color: #B4A9D4; line-height: 1.7; margin-bottom: 16px; }
+
+        /* ── Endless Mode ──────────────────────────────────── */
+        .endless-panel {
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            padding: 50px 30px;
+        }
+        .endless-tunnel {
+            width: 180px; height: 180px;
+            margin: 0 auto 24px;
+            position: relative;
+        }
+        .endless-ring {
+            position: absolute;
+            inset: 0;
+            border: 2px solid rgba(168,120,255,0.2);
+            border-radius: 16px;
+            animation: tunnelPulse 3s ease-in-out infinite;
+        }
+        .endless-ring:nth-child(2) { inset: 15%; animation-delay: 0.3s; }
+        .endless-ring:nth-child(3) { inset: 30%; animation-delay: 0.6s; }
+        .endless-ring:nth-child(4) { inset: 45%; animation-delay: 0.9s; border-color: rgba(72,224,164,0.3); }
+        @keyframes tunnelPulse {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.03); }
+        }
+        .endless-panel h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #A06BFF, #48E0A4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .endless-panel p { font-size: 0.95rem; color: #B4A9D4; max-width: 480px; margin: 0 auto 20px; }
+        .endless-stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 24px;
+        }
+        .es-item b {
+            display: block;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.4rem;
+            color: #F7F3FF;
+        }
+        .es-item span { font-size: 0.75rem; color: #9A8EBC; }
+
+        /* ── Level Creator ─────────────────────────────────── */
+        .creator-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: center;
+        }
+        .editor-mockup {
+            background: #242A45;
+            border-radius: 14px;
+            padding: 14px;
+            box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+        }
+        .editor-toolbar {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .editor-tool {
+            width: 28px; height: 28px;
+            border-radius: 8px;
+            background: #1E2440;
+            border: 1px solid rgba(168,120,255,0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .editor-tool.active { border-color: #A06BFF; background: rgba(168,120,255,0.1); }
+        .editor-grid {
+            aspect-ratio: 1;
+            background: #1E2440;
+            border-radius: 10px;
+            padding: 6px;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 3px;
+        }
+        .editor-grid .c {
+            border-radius: 18%;
+            background: linear-gradient(180deg, #2F365A, #2B3150);
+        }
+        .editor-grid .c.w { background: linear-gradient(180deg, #4B5274, #3F4664); }
+        .editor-grid .c.b { background: radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 60%); }
+        .editor-grid .c.t { border: 2px solid rgba(255,100,124,0.7); }
+        .editor-grid .c.ice { background: linear-gradient(180deg, #4DD9FF, #2A9AD8); }
+        .editor-grid .c.coin { background: linear-gradient(180deg, #FFD24A, #E8A62E); }
+        .editor-grid .c.hole { background: #07091A; }
+        .creator-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .creator-step {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .creator-step .label {
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 1.1rem;
+            background: linear-gradient(135deg, #A06BFF, #48E0A4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .creator-step p { font-size: 0.88rem; color: #B4A9D4; }
+
+        /* ── Progression ───────────────────────────────────── */
+        .prog-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: center;
+        }
+        .prog-path {
+            position: relative;
+            padding: 20px 0;
+        }
+        .prog-line {
+            position: absolute;
+            left: 30px; top: 0; bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #A06BFF, #48E0A4, #FFD24A);
+            border-radius: 2px;
+        }
+        .prog-levels {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            position: relative;
+        }
+        .prog-level {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .prog-dot {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .prog-dot.done {
+            background: linear-gradient(135deg, #48E0A4, #2BB888);
+            color: #0D0420;
+        }
+        .prog-dot.done::after { content: '✓'; }
+        .prog-dot.done span { display: none; }
+        .prog-dot.current {
+            background: linear-gradient(135deg, #A06BFF, #7C52E0);
+            color: #fff;
+            box-shadow: 0 0 16px rgba(160,107,255,0.5);
+        }
+        .prog-dot.locked {
+            background: #1E2440;
+            border: 1px solid rgba(168,120,255,0.15);
+            color: #4A4068;
+        }
+        .prog-stars {
+            display: flex;
+            gap: 2px;
+        }
+        .prog-stars svg { width: 12px; height: 12px; }
+        .prog-info h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+            color: #F7F3FF;
+        }
+        .prog-info p { font-size: 0.9rem; color: #B4A9D4; line-height: 1.7; margin-bottom: 14px; }
+        .prog-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 16px;
+        }
+        .prog-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(168,120,255,0.08);
+            border: 1px solid rgba(168,120,255,0.2);
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            color: #C9B4FF;
+        }
+        .prog-badge svg { width: 14px; height: 14px; }
+
+        /* ── Cinematic final CTA ───────────────────────────── */
+        .journey-cta {
+            position: relative;
+            text-align: center;
+            padding: 70px 30px;
+            overflow: hidden;
+            background: radial-gradient(ellipse at center bottom, #2A1850 0%, #120623 60%, #0D0420 100%);
+            border-radius: 20px;
+        }
+        .journey-cta::before {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 50%;
+            transform: translateX(-50%);
+            width: 300px; height: 120px;
+            background: radial-gradient(ellipse, rgba(160,107,255,0.2), transparent 70%);
+            pointer-events: none;
+        }
+        .journey-char {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 50%, #C22C48);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4), 0 0 30px rgba(255,100,124,0.3);
+            margin: 0 auto 20px;
+            position: relative;
+        }
+        .journey-char::after {
+            content: '';
+            position: absolute;
+            width: 24%; height: 24%;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.6);
+            left: 22%; top: 18%;
+        }
+        .journey-cta h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            color: #F7F3FF;
+        }
+        .journey-cta .sub {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.1rem;
+            color: #A06BFF;
+            margin-bottom: 24px;
+        }
+
+        /* ── Scroll reveal ─────────────────────────────────── */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
         /* ── Responsive ───────────────────────────────────── */
         @media (max-width: 1080px) {
             nav.links { display: none; }
@@ -1144,10 +1882,21 @@
             .howto-grid { grid-template-columns: 1fr; }
             .about-grid { grid-template-columns: 1fr; gap: 24px; }
             .about-visual { order: -1; }
+            .how-works { grid-template-columns: 1fr; gap: 30px; }
+            .daily-panel { grid-template-columns: 1fr; gap: 24px; padding: 28px; }
+            .creator-panel { grid-template-columns: 1fr; gap: 24px; }
+            .prog-panel { grid-template-columns: 1fr; gap: 24px; }
+            .stats-strip { flex-wrap: wrap; gap: 16px 0; padding: 24px 0; }
+            .stat-item { padding: 0 16px; }
+            .stat-item:not(:last-child)::after { display: none; }
+            .stat-num { font-size: 1.8rem; }
+            .endless-stats { gap: 18px; }
             .cta-panel { flex-direction: column; text-align: center; }
             .footer-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
             .footer-brand { display: flex; flex-direction: column; align-items: center; }
             .footer-social { align-items: center; }
+            .sticky-cta { display: flex; }
+            body { padding-bottom: 60px; }
         }
         @media (max-width: 560px) {
             .nav-inner { padding: 0 16px; height: 64px; }
@@ -1191,11 +1940,21 @@
                 </svg>
             </a>
             <nav class="links">
-                <a href="#home" class="active">HOME</a>
-                <a href="#how-to-play">HOW TO PLAY</a>
-                <a href="#mechanics">MECHANICS</a>
+                <a href="#how-works" class="active">GAME</a>
                 <a href="#worlds">WORLDS</a>
-                <a href="#faq">FAQ</a>
+                <span class="nav-dropdown">
+                    <a href="#features">FEATURES</a>
+                    <div class="nav-dropdown-menu">
+                        <a href="#how-works">How Turn Works</a>
+                        <a href="#mechanics">Master the Elements</a>
+                        <a href="#characters">Characters</a>
+                        <a href="#daily">Daily Turn</a>
+                        <a href="#endless">Endless Mode</a>
+                        <a href="#creator">Level Creator</a>
+                        <a href="#progression">Progression</a>
+                    </div>
+                </span>
+                <a href="#daily">DAILY</a>
                 <a href="#about">ABOUT</a>
             </nav>
             <a class="btn-download" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">
@@ -1293,8 +2052,8 @@
                     </span>
                     PLAY NOW
                 </a>
-                <a class="btn btn-ghost" href="#gameplay">
-                    WATCH TRAILER
+                <a class="btn btn-ghost" href="#how-works">
+                    SEE HOW IT WORKS
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.5" stroke="#EFE8FF" stroke-width="1.6"/>
                         <path d="M10 8.5l6 3.5-6 3.5z" fill="#EFE8FF"/>
@@ -1377,150 +2136,220 @@
         </div>
     </section>
 
-    <!-- ── Why you'll love Turn ────────────────────────── -->
+    <!-- ── Stats Strip ──────────────────────────────────── -->
+    <div class="stats-strip reveal">
+        <div class="stat-item"><div class="stat-num">13</div><div class="stat-label">Worlds</div></div>
+        <div class="stat-item"><div class="stat-num">100</div><div class="stat-label">Handcrafted Levels</div></div>
+        <div class="stat-item"><div class="stat-num">300</div><div class="stat-label">Stars to Collect</div></div>
+        <div class="stat-item"><div class="stat-num">14</div><div class="stat-label">Travelers</div></div>
+        <div class="stat-item"><div class="stat-num">&infin;</div><div class="stat-label">Endless Challenges</div></div>
+    </div>
+
+    <!-- ── How TURN Works (Interactive) ─────────────────── -->
+    <section class="panel" id="how-works">
+        <h2 class="panel-heading"><span class="spark">✦</span> HOW TURN WORKS <span class="spark">✦</span></h2>
+        <div class="how-works reveal">
+            <div class="interactive-board-wrap">
+                <div class="interactive-board">
+                    <div class="gravity-indicators">
+                        <div class="grav-arrow grav-up" id="grav-up"><svg viewBox="0 0 24 24" fill="#A06BFF"><path d="M12 4l-8 8h5v8h6v-8h5z"/></svg></div>
+                        <div class="grav-arrow grav-right" id="grav-right"><svg viewBox="0 0 24 24" fill="#A06BFF"><path d="M20 12l-8-8v5H4v6h8v5z"/></svg></div>
+                        <div class="grav-arrow grav-down active" id="grav-down"><svg viewBox="0 0 24 24" fill="#A06BFF"><path d="M12 20l8-8h-5V4H9v8H4z"/></svg></div>
+                        <div class="grav-arrow grav-left" id="grav-left"><svg viewBox="0 0 24 24" fill="#A06BFF"><path d="M4 12l8 8v-5h8V9h-8V4z"/></svg></div>
+                    </div>
+                    <div class="ib-scene" id="ib-scene">
+                        <div class="ib-board" id="ib-board">
+                            <div class="ib-cell"></div><div class="ib-cell"></div><div class="ib-cell wall"></div><div class="ib-cell"></div><div class="ib-cell"></div>
+                            <div class="ib-cell"></div><div class="ib-cell wall"></div><div class="ib-cell"></div><div class="ib-cell"></div><div class="ib-cell wall"></div>
+                            <div class="ib-cell wall"></div><div class="ib-cell"></div><div class="ib-cell"></div><div class="ib-cell wall"></div><div class="ib-cell"></div>
+                            <div class="ib-cell"></div><div class="ib-cell wall"></div><div class="ib-cell"></div><div class="ib-cell"></div><div class="ib-cell wall"></div>
+                            <div class="ib-cell"></div><div class="ib-cell"></div><div class="ib-cell wall"></div><div class="ib-cell"></div><div class="ib-cell"></div>
+                        </div>
+                        <div class="ib-ball" id="ib-ball" style="left: 14%; top: 14%;"></div>
+                        <div class="ib-target" id="ib-target" style="left: 70%; top: 70%;"></div>
+                    </div>
+                </div>
+                <div class="ib-controls">
+                    <button class="ib-btn" onclick="rotateBoard(-90)" aria-label="Rotate counterclockwise">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+                    </button>
+                    <button class="ib-btn" onclick="rotateBoard(90)" aria-label="Rotate clockwise">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="how-steps">
+                <div class="how-step-item">
+                    <div class="how-step-num">1</div>
+                    <div><h3>ROTATE THE WORLD</h3><p>Tap left or right to turn the entire board 90°. Every rotation changes which way is down.</p></div>
+                </div>
+                <div class="how-step-item">
+                    <div class="how-step-num">2</div>
+                    <div><h3>SHIFT GRAVITY</h3><p>Your traveler falls in the new direction of gravity. Walls become floors. Paths appear and disappear.</p></div>
+                </div>
+                <div class="how-step-item">
+                    <div class="how-step-num">3</div>
+                    <div><h3>FIND THE PATH</h3><p>Guide your traveler to the matching target. Solve in fewer moves to earn more stars.</p></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Cinematic Banner ─────────────────────────────── -->
+    <div class="cinematic-banner">
+        <div class="cinematic-board" aria-hidden="true">
+            <div class="cell"></div><div class="cell wall"></div><div class="cell"></div><div class="cell"></div>
+            <div class="cell wall"></div><div class="cell"></div><div class="cell"></div><div class="cell wall"></div>
+            <div class="cell"></div><div class="cell"></div><div class="cell wall"></div><div class="cell"></div>
+            <div class="cell"></div><div class="cell wall"></div><div class="cell"></div><div class="cell"></div>
+        </div>
+        <div class="cinematic-overlay">
+            <p>Rotate the world. Shift gravity. Find the way home.</p>
+        </div>
+    </div>
+
+    <!-- ── Why You'll Love Turn ─────────────────────────── -->
     <section class="panel" id="features">
         <h2 class="panel-heading"><span class="spark">✦</span> WHY YOU'LL LOVE TURN <span class="spark">✦</span></h2>
-        <div class="why-grid">
+        <div class="why-grid reveal">
             <div class="why-item">
                 <div class="why-icon">
                     <svg class="glow-violet" viewBox="0 0 24 24" fill="#A06BFF" aria-hidden="true">
                         <path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1-.2 1.9-.7 2.7l1.5 1.5c.7-1.2 1.2-2.6 1.2-4.2 0-4.4-3.6-8-8-8zm0 14c-3.3 0-6-2.7-6-6 0-1 .2-1.9.7-2.7L5.2 7.8C4.5 9 4 10.4 4 12c0 4.4 3.6 8 8 8v3l4-4-4-4v3z"/>
                     </svg>
                 </div>
-                <h3>ROTATE THE WORLD</h3>
-                <p>90° turns change gravity and open new paths.</p>
+                <h3>ONE SIMPLE RULE</h3>
+                <p>Rotate the world. That's all you need to learn.</p>
             </div>
             <div class="why-item">
                 <div class="why-icon">
                     <svg class="glow-pink" viewBox="0 0 48 48" aria-hidden="true">
-                        <path fill="#FF6BC0" d="M24 8c-2.4-2.2-6.2-2-8.5.4-1 .9-1.6 2.1-1.8 3.4-2.3.5-4.1 2.5-4.2 4.9-.1 1.4.4 2.8 1.3 3.9-1.5 1.2-2.2 3.1-1.8 5 .4 2.3 2.3 4.1 4.7 4.4.3 2.9 2.8 5 5.7 4.9 1.7-.1 3.3-.9 4.3-2.2l.3-24.7z"/>
-                        <path fill="#E85BA8" d="M24 8c2.4-2.2 6.2-2 8.5.4 1 .9 1.6 2.1 1.8 3.4 2.3.5 4.1 2.5 4.2 4.9.1 1.4-.4 2.8-1.3 3.9 1.5 1.2 2.2 3.1 1.8 5-.4 2.3-2.3 4.1-4.7 4.4-.3 2.9-2.8 5-5.7 4.9-1.7-.1-3.3-.9-4.3-2.2L24 8z"/>
-                        <path d="M24 10v26M17.5 14.5c1.6 1.4 1.6 3.1 0 4.5M30.5 20c-1.6 1.3-1.6 3 0 4.4M18 27c1.5 1.2 1.5 2.8 0 4M30 28.5c-1.4 1.1-1.4 2.6 0 3.7" stroke="#B23A82" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+                        <circle cx="24" cy="24" r="10" fill="#FF647C" opacity="0.7"/>
+                        <path d="M24 8v8M24 32v8M8 24h8M32 24h8" stroke="#FF6BC0" stroke-width="3" stroke-linecap="round"/>
                     </svg>
                 </div>
-                <h3>THINK AHEAD</h3>
-                <p>Plan your moves and solve cleverly.</p>
+                <h3>GRAVITY IS THE PUZZLE</h3>
+                <p>Every turn changes what's possible.</p>
             </div>
             <div class="why-item">
                 <div class="why-icon">
                     <svg class="glow-gold" viewBox="0 0 48 48" fill="url(#starGrad)" aria-hidden="true">
                         <path d="M24 4.5l5.7 12.1 13.3 1.7-9.8 9.2 2.5 13.2L24 34.2l-11.7 6.5 2.5-13.2-9.8-9.2 13.3-1.7z"/>
-                        <defs>
-                            <linearGradient id="starGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stop-color="#FFE08A"/>
-                                <stop offset="1" stop-color="#E8A62E"/>
-                            </linearGradient>
-                        </defs>
+                        <defs><linearGradient id="starGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#E8A62E"/></linearGradient></defs>
                     </svg>
                 </div>
-                <h3>BEAUTIFUL WORLDS</h3>
-                <p>Explore 10 stunning and unique worlds.</p>
+                <h3>100 HANDCRAFTED LEVELS</h3>
+                <p>Every puzzle is designed by hand. No filler.</p>
             </div>
             <div class="why-item">
                 <div class="why-icon">
                     <svg class="glow-cyan" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                        <ellipse cx="24" cy="24" rx="12" ry="17" stroke="#3FD4FF" stroke-width="5"/>
-                        <ellipse cx="24" cy="24" rx="16.5" ry="21" stroke="#3FD4FF" stroke-width="1.6" opacity="0.4"/>
+                        <rect x="10" y="10" width="12" height="12" rx="3" fill="#4DD9FF" opacity="0.5"/>
+                        <rect x="26" y="10" width="12" height="12" rx="3" fill="#A06BFF" opacity="0.5"/>
+                        <rect x="10" y="26" width="12" height="12" rx="3" fill="#FFD24A" opacity="0.5"/>
+                        <rect x="26" y="26" width="12" height="12" rx="3" fill="#48E0A4" opacity="0.5"/>
                     </svg>
                 </div>
-                <h3>UNIQUE ELEMENTS</h3>
-                <p>Switches, portals, wind, ice, magnets &amp; more.</p>
+                <h3>13 UNIQUE WORLDS</h3>
+                <p>Each world introduces new mechanics and challenges.</p>
             </div>
             <div class="why-item">
                 <div class="why-icon">
-                    <svg class="glow-green" viewBox="0 0 48 48" fill="url(#crownGrad)" aria-hidden="true">
-                        <path d="M9 34 6 15.5 16.8 23 24 10.5 31.2 23 42 15.5 39 34z"/>
-                        <rect x="9" y="36.5" width="30" height="4.5" rx="2"/>
-                        <defs>
-                            <linearGradient id="crownGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stop-color="#7BF0BC"/>
-                                <stop offset="1" stop-color="#2BB888"/>
-                            </linearGradient>
-                        </defs>
+                    <svg class="glow-green" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <rect x="14" y="10" width="20" height="28" rx="4" stroke="#48E0A4" stroke-width="3"/>
+                        <path d="M19 20h10M19 26h10M19 32h6" stroke="#48E0A4" stroke-width="2" stroke-linecap="round"/>
                     </svg>
                 </div>
-                <h3>CHALLENGE YOURSELF</h3>
-                <p>100 handcrafted puzzles await.</p>
+                <h3>DAILY PUZZLES</h3>
+                <p>A new puzzle every day. Compete for the best solution.</p>
+            </div>
+            <div class="why-item">
+                <div class="why-icon">
+                    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <circle cx="24" cy="24" r="6" fill="#A06BFF" opacity="0.6"/>
+                        <circle cx="24" cy="24" r="12" stroke="#A06BFF" stroke-width="2" opacity="0.4"/>
+                        <circle cx="24" cy="24" r="18" stroke="#A06BFF" stroke-width="1.5" opacity="0.2"/>
+                    </svg>
+                </div>
+                <h3>ENDLESS CHALLENGES</h3>
+                <p>Beyond the campaign, there's no finish line.</p>
             </div>
         </div>
     </section>
 
-    <!-- ── Gameplay ────────────────────────────────────── -->
-    <section class="panel gameplay-panel" id="gameplay">
-        <div class="gameplay-copy">
-            <div class="eyebrow">GAMEPLAY</div>
-            <h2>SIMPLE TO PLAY.<br><span class="grad-master">HARD TO MASTER.</span></h2>
-            <p>Rotate the board, shift the gravity, and guide your traveler to the goal.</p>
-            <div class="mech-list">
-                <div class="mech">
-                    <span class="mech-chip">
-                        <svg viewBox="0 0 24 24" fill="#C9B4FF" aria-hidden="true">
-                            <path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1-.2 1.9-.7 2.7l1.5 1.5c.7-1.2 1.2-2.6 1.2-4.2 0-4.4-3.6-8-8-8zm0 14c-3.3 0-6-2.7-6-6 0-1 .2-1.9.7-2.7L5.2 7.8C4.5 9 4 10.4 4 12c0 4.4 3.6 8 8 8v3l4-4-4-4v3z"/>
-                        </svg>
-                    </span>
-                    <span>Swipe to rotate the board</span>
+    <!-- ── Master the Elements ──────────────────────────── -->
+    <section class="panel" id="mechanics">
+        <h2 class="panel-heading"><span class="spark">✦</span> MASTER THE ELEMENTS <span class="spark">✦</span></h2>
+        <div class="mech-grid reveal">
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(75,82,116,0.2);border:1px solid rgba(75,82,116,0.35)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#4B5274" stroke="#9BA3CC" stroke-width="1.5"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>
                 </div>
-                <div class="mech">
-                    <span class="mech-chip">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#C9B4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 3v9"/><path d="M8 8.5l4 4 4-4"/>
-                            <path d="M4.5 15.5a7.5 4 0 0 0 15 0"/>
-                        </svg>
-                    </span>
-                    <span>Gravity follows the rotation</span>
-                </div>
-                <div class="mech">
-                    <span class="mech-chip">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#FF7A92" stroke-width="2" aria-hidden="true">
-                            <circle cx="12" cy="12" r="7.5"/>
-                            <circle cx="12" cy="12" r="2.4" fill="#FF7A92" stroke="none"/>
-                        </svg>
-                    </span>
-                    <span>Reach the goal in less moves</span>
-                </div>
+                <h4>WALL</h4>
+                <p>Blocks your path. Becomes the floor when you rotate.</p>
             </div>
-            <a class="btn-outline" href="#worlds">EXPLORE GAMEPLAY
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-            </a>
-        </div>
-
-        <div class="gp-stage">
-            <div class="gp-glowring" aria-hidden="true"></div>
-            <svg class="gp-arrow left" viewBox="0 0 74 120" aria-hidden="true">
-                <path d="M62 8C30 28 22 62 44 112" stroke="url(#arrGrad)" stroke-width="9" fill="none" stroke-linecap="round"/>
-                <path d="M44 112 30 96l24-4z" fill="#C99BFF"/>
-                <defs>
-                    <linearGradient id="arrGrad" x1="1" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="#C99BFF" stop-opacity="0.15"/>
-                        <stop offset="1" stop-color="#C99BFF"/>
-                    </linearGradient>
-                </defs>
-            </svg>
-            <svg class="gp-arrow right" viewBox="0 0 74 120" aria-hidden="true">
-                <path d="M62 8C30 28 22 62 44 112" stroke="url(#arrGrad)" stroke-width="9" fill="none" stroke-linecap="round"/>
-                <path d="M44 112 30 96l24-4z" fill="#C99BFF"/>
-            </svg>
-
-            <div class="gp-board">
-                <div class="board">
-                    <div class="board-grid gp" aria-hidden="true">
-                        <div class="cell tile-coin"></div><div class="cell"></div><div class="cell tile-ice"><svg viewBox="0 0 24 24" fill="none" stroke="#EAF7FF" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M4 6l16 12M20 6L4 18"/><path d="M12 2l-2 3m2-3l2 3M12 22l-2-3m2 3l2-3"/></svg></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div>
-                        <div class="cell dark"></div><div class="cell tile-boost"><svg viewBox="0 0 24 24" fill="#0E4A34"><path d="M12 3l7 8h-4v10h-6V11H5z"/></svg></div><div class="cell"></div><div class="cell tile-coin"></div><div class="cell dark"></div><div class="cell"></div>
-                        <div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell tile-ring"></div>
-                        <div class="cell tile-coin"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell tile-ice"><svg viewBox="0 0 24 24" fill="none" stroke="#EAF7FF" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M4 6l16 12M20 6L4 18"/><path d="M12 2l-2 3m2-3l2 3M12 22l-2-3m2 3l2-3"/></svg></div><div class="cell"></div>
-                        <div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell tile-coin"></div>
-                    </div>
-                    <div class="gp-play" role="button" aria-label="Watch gameplay video">
-                        <svg viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M5 3.5l15 8.5-15 8.5z"/></svg>
-                    </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(7,9,26,0.6);border:1px solid rgba(155,163,204,0.3)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#07091A" stroke="#9BA3CC" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg>
                 </div>
+                <h4>HOLE</h4>
+                <p>Fall in and the level resets. Watch your step.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(79,217,255,0.12);border:1px solid rgba(79,217,255,0.25)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4DD9FF" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4 6l16 12M20 6L4 18"/></svg>
+                </div>
+                <h4>ICE</h4>
+                <p>Slide until you hit a wall. No friction, no stopping.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(72,224,164,0.12);border:1px solid rgba(72,224,164,0.25)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#48E0A4" stroke-width="2" stroke-linecap="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M5 13h14"/><circle cx="8" cy="13" r="1.5" fill="#48E0A4"/></svg>
+                </div>
+                <h4>SWITCH</h4>
+                <p>Step on a switch to open connected doors.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(72,224,164,0.08);border:1px solid rgba(72,224,164,0.2)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#48E0A4" stroke-width="2"><rect x="6" y="4" width="12" height="16" rx="2" opacity="0.5"/><rect x="8" y="6" width="8" height="12" rx="1" fill="#48E0A4" fill-opacity="0.3"/></svg>
+                </div>
+                <h4>DOOR</h4>
+                <p>Opens when its switch is pressed. Closes when released.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.25)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD166" stroke-width="2"><circle cx="12" cy="12" r="7" fill="#FFD166" fill-opacity="0.2"/><circle cx="12" cy="12" r="4" fill="#FFD166" fill-opacity="0.4"/></svg>
+                </div>
+                <h4>COIN</h4>
+                <p>Collect coins for bonus score. Track your total.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(168,120,255,0.12);border:1px solid rgba(168,120,255,0.25)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2"><circle cx="8" cy="12" r="4" fill="#A06BFF" fill-opacity="0.2"/><circle cx="16" cy="12" r="4" fill="#A06BFF" fill-opacity="0.2"/><path d="M12 12h0" stroke="#A06BFF" stroke-width="3"/></svg>
+                </div>
+                <h4>PORTAL</h4>
+                <p>Enter one portal, exit the other. Plan your route.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(255,100,124,0.12);border:1px solid rgba(255,100,124,0.25)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF647C" stroke-width="2" stroke-linecap="round"><path d="M12 3v6M9 6l3 3 3-3M6 17c2-2 4-3 6-3s4 1 6 3M4 20h16"/></svg>
+                </div>
+                <h4>WIND</h4>
+                <p>Pushes your traveler one cell in the wind's direction.</p>
+            </div>
+            <div class="mech-tile">
+                <div class="ico" style="background:rgba(79,217,255,0.08);border:1px solid rgba(79,217,255,0.2)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4DD9FF" stroke-width="2" stroke-linecap="round"><path d="M12 4v6M9 7l3 3 3-3M6 14h12M6 18h12"/><circle cx="12" cy="14" r="1.5" fill="#4DD9FF"/></svg>
+                </div>
+                <h4>MAGNET</h4>
+                <p>Pulls your traveler one cell toward it before gravity acts.</p>
             </div>
         </div>
     </section>
 
-    <!-- ── Worlds ──────────────────────────────────────── -->
+    <!-- ── The World of Turn ────────────────────────────── -->
     <section class="panel" id="worlds">
-        <h2 class="panel-heading"><span class="spark">✦</span> EXPLORE STUNNING WORLDS <span class="spark">✦</span></h2>
+        <h2 class="panel-heading"><span class="spark">✦</span> THE WORLD OF TURN <span class="spark">✦</span></h2>
         <div class="world-grid">
 
             <div class="world-card">
@@ -1544,7 +2373,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>FIRST LIGHT</h3><span>1 – 5</span></div>
+                <div class="world-meta"><h3>FIRST LIGHT</h3><span>1 – 5</span><span class="desc">The world wakes. Gravity is yours.</span></div>
             </div>
 
             <div class="world-card">
@@ -1568,7 +2397,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>STONEWORKS</h3><span>6 – 10</span></div>
+                <div class="world-meta"><h3>STONEWORKS</h3><span>6 – 10</span><span class="desc">Stone rises. Paths narrow.</span></div>
             </div>
 
             <div class="world-card">
@@ -1592,7 +2421,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE CROSSING</h3><span>11 – 15</span></div>
+                <div class="world-meta"><h3>THE CROSSING</h3><span>11 – 15</span><span class="desc">Every turn moves everything.</span></div>
             </div>
 
             <div class="world-card">
@@ -1617,7 +2446,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>CROWD</h3><span>16 – 20</span></div>
+                <div class="world-meta"><h3>CROWD</h3><span>16 – 20</span><span class="desc">Two balls. One world. Choose carefully.</span></div>
             </div>
 
             <div class="world-card">
@@ -1645,7 +2474,7 @@
                         </g>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE ABYSS</h3><span>21 – 25</span></div>
+                <div class="world-meta"><h3>THE ABYSS</h3><span>21 – 25</span><span class="desc">The void watches. Do not fall.</span></div>
             </div>
 
             <div class="world-card">
@@ -1669,7 +2498,7 @@
                         <path d="M0 150h300v40H0z" fill="#0E0E28"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>CONVERGENCE</h3><span>26 – 30</span></div>
+                <div class="world-meta"><h3>CONVERGENCE</h3><span>26 – 30</span><span class="desc">All you've learned, at once.</span></div>
             </div>
 
             <div class="world-card">
@@ -1698,7 +2527,7 @@
                         <path d="M0 160h300v30H0z" fill="#0C2030"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>FROST</h3><span>31 – 35</span></div>
+                <div class="world-meta"><h3>FROST</h3><span>31 – 35</span><span class="desc">Ice remembers nothing. You slide or you stop.</span></div>
             </div>
 
             <div class="world-card">
@@ -1725,7 +2554,7 @@
                         <path d="M0 155h300v35H0z" fill="#1C200E"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>THE GATE</h3><span>36 – 40</span></div>
+                <div class="world-meta"><h3>THE GATE</h3><span>36 – 40</span><span class="desc">Switches hold the doors. Hold the switches.</span></div>
             </div>
 
             <div class="world-card">
@@ -1750,7 +2579,7 @@
                         <path d="M0 150h300v40H0z" fill="#280E1E"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>SPRING</h3><span>41 – 45</span></div>
+                <div class="world-meta"><h3>SPRING</h3><span>41 – 45</span><span class="desc">The world pushes back. Predict the rebound.</span></div>
             </div>
 
             <div class="world-card">
@@ -1774,221 +2603,342 @@
                         <path d="M0 150h300v40H0z" fill="#0E1C2A"/>
                     </svg>
                 </div>
-                <div class="world-meta"><h3>SPECTRUM</h3><span>46 – 50</span></div>
+                <div class="world-meta"><h3>SPECTRUM</h3><span>46 – 50</span><span class="desc">Every color has a home. Find them all.</span></div>
+            </div>
+
+            <!-- THE DEEP -->
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#0A1A2E"/>
+                        <circle cx="150" cy="94" r="80" fill="#0F2A4A" opacity="0.6"/>
+                        <circle cx="150" cy="94" r="50" fill="#1A3A5E" opacity="0.5"/>
+                        <rect x="40" y="60" width="14" height="14" rx="2" fill="#4DD9FF" opacity="0.6"/>
+                        <rect x="60" y="80" width="14" height="14" rx="2" fill="#48E0A4" opacity="0.5"/>
+                        <rect x="220" y="70" width="14" height="14" rx="2" fill="#FFD24A" opacity="0.6"/>
+                        <rect x="200" y="100" width="14" height="14" rx="2" fill="#FF647C" opacity="0.5"/>
+                        <circle cx="150" cy="94" r="6" fill="#A06BFF"/>
+                        <path d="M0 160h300v28H0z" fill="#06122A"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>THE DEEP</h3><span>51 – 55</span><span class="desc">Frost, gates, springs, color — together.</span></div>
+            </div>
+
+            <!-- MASTERY -->
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#1A1430"/>
+                        <circle cx="150" cy="94" r="70" fill="none" stroke="#FFD24A" stroke-width="2" opacity="0.4"/>
+                        <circle cx="150" cy="94" r="50" fill="none" stroke="#FFD24A" stroke-width="2" opacity="0.6"/>
+                        <circle cx="150" cy="94" r="30" fill="none" stroke="#FFD24A" stroke-width="2" opacity="0.8"/>
+                        <path d="M150 64v60M120 94h60" stroke="#FFD24A" stroke-width="2" opacity="0.5"/>
+                        <circle cx="150" cy="94" r="8" fill="#FFD24A"/>
+                        <path d="M0 160h300v28H0z" fill="#100828"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>MASTERY</h3><span>56 – 60</span><span class="desc">You know the world. Now master it.</span></div>
+            </div>
+
+            <!-- THE VOID -->
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <rect width="300" height="188" fill="#050818"/>
+                        <circle cx="150" cy="94" r="90" fill="#07091A"/>
+                        <circle cx="150" cy="94" r="60" fill="none" stroke="#A06BFF" stroke-width="1" opacity="0.3"/>
+                        <circle cx="150" cy="94" r="40" fill="none" stroke="#A06BFF" stroke-width="1" opacity="0.5"/>
+                        <circle cx="150" cy="94" r="20" fill="none" stroke="#A06BFF" stroke-width="1" opacity="0.7"/>
+                        <circle cx="150" cy="94" r="4" fill="#A06BFF"/>
+                        <path d="M0 160h300v28H0z" fill="#030510"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>THE VOID</h3><span>61 – 100</span><span class="desc">Beyond the pattern. Only the devoted arrive.</span></div>
             </div>
 
         </div>
     </section>
 
-    <!-- ── How to Play ─────────────────────────────────── -->
-    <section class="panel" id="how-to-play">
-        <h2 class="panel-heading"><span class="spark">✦</span> HOW TO PLAY <span class="spark">✦</span></h2>
-        <div class="howto-grid">
-            <div class="howto-step">
-                <div class="howto-num">1</div>
-                <div class="howto-icon">
-                    <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                        <rect x="8" y="8" width="32" height="32" rx="6" stroke="#A06BFF" stroke-width="3"/>
-                        <path d="M24 14v20M14 24h20" stroke="#A06BFF" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
-                        <path d="M30 18l8 6-8 6" stroke="#C9B4FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </div>
-                <h3>ROTATE THE BOARD</h3>
-                <p>Tap the rotation buttons to turn the world 90° left or right. Every rotation changes which way is down.</p>
+    <!-- ── Meet Your Traveler ───────────────────────────── -->
+    <section class="panel" id="characters">
+        <h2 class="panel-heading"><span class="spark">✦</span> MEET YOUR TRAVELER <span class="spark">✦</span></h2>
+        <div class="char-showcase reveal">
+            <div class="char-featured">
+                <div class="char-orbit"></div>
+                <div class="char-ball" style="background:radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 50%, #C22C48); width:70px; height:70px;"></div>
+                <div class="char-platform"></div>
             </div>
-            <div class="howto-step">
-                <div class="howto-num">2</div>
-                <div class="howto-icon">
-                    <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                        <circle cx="24" cy="16" r="7" fill="#FF647C"/>
-                        <circle cx="20" cy="14" r="2" fill="#FFB8C4" opacity="0.7"/>
-                        <path d="M24 23v8M24 31l-5 6M24 31l5 6" stroke="#C9B4FF" stroke-width="3" stroke-linecap="round"/>
-                        <path d="M14 40h20" stroke="#48E0A4" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
-                    </svg>
-                </div>
-                <h3>GRAVITY DOES THE REST</h3>
-                <p>Your ball falls in the new direction of gravity. Watch it slide, bounce, and roll through the world you've turned.</p>
+            <div class="char-info">
+                <h3>EVERY CHARACTER PLAYS EXACTLY THE SAME</h3>
+                <p>Pick who travels with you. All 14 travelers share the same physics — it's purely a visual choice.</p>
+                <div class="char-progress">14 / 14 UNLOCKED</div>
             </div>
-            <div class="howto-step">
-                <div class="howto-num">3</div>
-                <div class="howto-icon">
-                    <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                        <circle cx="24" cy="24" r="10" stroke="#FF647C" stroke-width="3"/>
-                        <circle cx="24" cy="24" r="4" fill="#FF647C" opacity="0.7"/>
-                        <path d="M24 10v4M24 34v4M10 24h4M34 24h4" stroke="#48E0A4" stroke-width="2.5" stroke-linecap="round"/>
-                        <path d="M16 16l-3-3M32 32l3 3M32 16l3-3M16 32l-3 3" stroke="#FFD24A" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
-                    </svg>
-                </div>
-                <h3>REACH THE TARGET</h3>
-                <p>Guide your ball to the matching target ring. Solve in fewer moves to earn more stars and unlock new worlds.</p>
+            <div class="char-grid">
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFB8C4, #FF647C 50%, #C22C48)" title="Classic"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #B8E8FF, #4DD9FF 50%, #2A9AD8)" title="Milo"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #D4FFD4, #48E0A4 50%, #2BB888)" title="Wisp"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFE8A8, #FFD24A 50%, #E8A62E)" title="Sprout"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFD4E8, #FF6BC0 50%, #C74AA0)" title="Bo"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFC8A8, #FF8A5C 50%, #D85A2E)" title="Magma"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #D4F0FF, #5AC8E8 50%, #2A88A8)" title="Frost"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #C8FFC8, #52E19F 50%, #2BB870)" title="Gloop"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #E8D4FF, #A06BFF 50%, #6A3ACA)" title="Nova"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #4A4A6A, #2A2A4A 50%, #1A1A3A)" title="Umbra"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #EAF7FF, #C8D8F0 50%, #8AA0C8)" title="Bit"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFE8C8, #FFD24A 50%, #D8A82E)" title="Bumble"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #D4ECFF, #4D9FFF 50%, #2A6AD8)" title="Bubbles"></div>
+                <div class="char-mini" style="background:radial-gradient(circle at 34% 30%, #FFD4D4, #FF5A78 50%, #C23A52)" title="Astra"></div>
             </div>
         </div>
     </section>
 
-    <!-- ── Mechanics showcase ──────────────────────────── -->
-    <section class="panel" id="mechanics">
-        <h2 class="panel-heading"><span class="spark">✦</span> UNIQUE MECHANICS <span class="spark">✦</span></h2>
-        <div class="mech-grid">
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(79,217,255,0.12);border:1px solid rgba(79,217,255,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4DD9FF" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4 6l16 12M20 6L4 18"/><path d="M12 2l-2 3m2-3l2 3M12 22l-2-3m2 3l2-3"/></svg>
+    <!-- ── Daily Turn ───────────────────────────────────── -->
+    <section class="panel" id="daily">
+        <h2 class="panel-heading"><span class="spark">✦</span> DAILY TURN <span class="spark">✦</span></h2>
+        <div class="daily-panel reveal">
+            <div class="daily-mockup">
+                <div class="daily-header">
+                    <span class="daily-date">Sep 3, 2026</span>
+                    <span class="daily-num">PUZZLE #248</span>
                 </div>
-                <h4>ICE</h4>
-                <p>Slide until you hit a wall. No friction, no stopping.</p>
-            </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(255,100,124,0.12);border:1px solid rgba(255,100,124,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF647C" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M8 9l4 4 4-4"/><path d="M4 17c2-2 5-3 8-3s6 1 8 3"/></svg>
+                <div class="daily-board">
+                    <div class="c"></div><div class="c w"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+                    <div class="c"></div><div class="c"></div><div class="c w"></div><div class="c b"></div><div class="c"></div>
+                    <div class="c w"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c w"></div>
+                    <div class="c"></div><div class="c t"></div><div class="c"></div><div class="c w"></div><div class="c"></div>
+                    <div class="c"></div><div class="c"></div><div class="c w"></div><div class="c"></div><div class="c"></div>
                 </div>
-                <h4>SPRINGS</h4>
-                <p>Bounce off spring tiles and predict the rebound.</p>
-            </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(72,224,164,0.12);border:1px solid rgba(72,224,164,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#48E0A4" stroke-width="2" stroke-linecap="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M5 13h14"/><circle cx="8" cy="13" r="1.5" fill="#48E0A4"/></svg>
+                <div class="daily-leaderboard">
+                    <b>&#9733; Best: 7 moves</b> &middot; Rank #1 today
                 </div>
-                <h4>GATES</h4>
-                <p>Switches open doors. Hold the switch to keep the path.</p>
             </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(168,120,255,0.12);border:1px solid rgba(168,120,255,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/><path d="M12 12h0" stroke="#A06BFF" stroke-width="3"/></svg>
-                </div>
-                <h4>PORTALS</h4>
-                <p>Enter one portal, exit the other. Plan your route.</p>
-            </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD166" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 11h6"/></svg>
-                </div>
-                <h4>COINS</h4>
-                <p>Collect coins along the way. Track your total collection.</p>
-            </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(7,9,26,0.6);border:1px solid rgba(155,163,204,0.3)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9BA3CC" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8" fill="#07091A"/><path d="M8 12a4 4 0 0 1 8 0" opacity="0.5"/></svg>
-                </div>
-                <h4>HOLES</h4>
-                <p>Fall into the void and the level resets. Watch your step.</p>
-            </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(255,107,192,0.12);border:1px solid rgba(255,107,192,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF6BC0" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="10" r="3" fill="#FF647C" fill-opacity="0.5"/><circle cx="16" cy="10" r="3" fill="#4DD9FF" fill-opacity="0.5"/><circle cx="8" cy="18" r="3" stroke="#FF647C"/><circle cx="16" cy="18" r="3" stroke="#4DD9FF"/></svg>
-                </div>
-                <h4>MULTI-BALL</h4>
-                <p>Control multiple balls. Each needs its own matching target.</p>
-            </div>
-            <div class="mech-tile">
-                <div class="ico" style="background:rgba(82,225,159,0.12);border:1px solid rgba(82,225,159,0.25)">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#52E19F" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1" fill="#FF647C" fill-opacity="0.4"/><rect x="13" y="4" width="7" height="7" rx="1" fill="#4DD9FF" fill-opacity="0.4"/><rect x="4" y="13" width="7" height="7" rx="1" fill="#FFD166" fill-opacity="0.4"/><rect x="13" y="13" width="7" height="7" rx="1" fill="#52E19F" fill-opacity="0.4"/></svg>
-                </div>
-                <h4>COLOR MATCH</h4>
-                <p>Every color has a home. Guide each ball to its matching ring.</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- ── Beta enrollment ─────────────────────────────── -->
-    <section class="panel" id="beta">
-        <div class="beta-panel">
-            <span class="beta-badge">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
-                Closed Beta
-            </span>
-            <h2>Join the Turn Beta</h2>
-            <p>Turn is currently in closed testing. Become a beta tester and play through the campaign before the public release. Your feedback shapes the game.</p>
-            <div class="beta-steps">
-                <div class="beta-step"><b>1</b> Join the testing program on Google Play</div>
-                <div class="beta-step"><b>2</b> Download and play the beta build</div>
-                <div class="beta-step"><b>3</b> Share your feedback with us</div>
-            </div>
-            <div class="beta-actions">
+            <div class="daily-copy">
+                <div class="tagline">One puzzle. One chance. Every day.</div>
+                <h2>A NEW PUZZLE. EVERY DAY.</h2>
+                <p>Each day brings a fresh handcrafted puzzle. Solve it in as few moves as possible to earn stars and climb the daily leaderboard. Miss a day and the puzzle is gone — but your streak lives on.</p>
                 <a class="btn-beta" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">
-                    Join Beta on Google Play
+                    Play Today's Puzzle
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                 </a>
-                <a class="btn-beta-outline" href="mailto:littlebridge.team@gmail.com?subject=Turn%20%E2%80%94%20Beta%20feedback">
-                    Send Feedback
-                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Endless Mode ─────────────────────────────────── -->
+    <section class="panel" id="endless">
+        <h2 class="panel-heading"><span class="spark">✦</span> ENDLESS MODE <span class="spark">✦</span></h2>
+        <div class="endless-panel reveal">
+            <div class="endless-tunnel">
+                <div class="endless-ring"></div>
+                <div class="endless-ring"></div>
+                <div class="endless-ring"></div>
+                <div class="endless-ring"></div>
+            </div>
+            <h2>HOW FAR CAN YOU GO?</h2>
+            <p>NO FINISH LINE. Beyond the 100-level campaign, Endless Mode generates an open-ended chain of puzzles. Solve as many as you can in a single run. Your best streak is tracked forever.</p>
+            <div class="endless-stats">
+                <div class="es-item"><b>12</b><span>Current Streak</span></div>
+                <div class="es-item"><b>47</b><span>Best Run</span></div>
+                <div class="es-item"><b>3&#9733;</b><span>Last Solve</span></div>
+            </div>
+            <a class="btn-beta" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">
+                Try Endless
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+        </div>
+    </section>
+
+    <!-- ── Level Creator ────────────────────────────────── -->
+    <section class="panel" id="creator">
+        <h2 class="panel-heading"><span class="spark">✦</span> CREATE YOUR OWN PUZZLES <span class="spark">✦</span></h2>
+        <div class="creator-panel reveal">
+            <div class="editor-mockup">
+                <div class="editor-toolbar">
+                    <div class="editor-tool active"><svg width="14" height="14" viewBox="0 0 24 24" fill="#FF647C"><circle cx="12" cy="12" r="6"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="#4B5274"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF647C" stroke-width="2"><circle cx="12" cy="12" r="7"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="#07091A"><circle cx="12" cy="12" r="7"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="#4DD9FF"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="#FFD24A"><circle cx="12" cy="12" r="6"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="#A06BFF"><circle cx="12" cy="12" r="6"/></svg></div>
+                    <div class="editor-tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="#48E0A4"><rect x="5" y="8" width="14" height="8" rx="2"/></svg></div>
+                </div>
+                <div class="editor-grid">
+                    <div class="c"></div><div class="c w"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+                    <div class="c w"></div><div class="c b"></div><div class="c"></div><div class="c ice"></div><div class="c"></div><div class="c w"></div>
+                    <div class="c"></div><div class="c"></div><div class="c w"></div><div class="c"></div><div class="c"></div><div class="c coin"></div>
+                    <div class="c"></div><div class="c t"></div><div class="c"></div><div class="c hole"></div><div class="c w"></div><div class="c"></div>
+                    <div class="c w"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c w"></div>
+                    <div class="c"></div><div class="c"></div><div class="c w"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+                </div>
+            </div>
+            <div class="creator-steps">
+                <div class="creator-step">
+                    <div class="label">BUILD</div>
+                    <p>Place walls, balls, targets, ice, coins, portals, holes, switches and doors on the grid. Set the board size and par.</p>
+                </div>
+                <div class="creator-step">
+                    <div class="label">TEST</div>
+                    <p>Play your creation immediately. Rotate, solve, and verify it works exactly as intended.</p>
+                </div>
+                <div class="creator-step">
+                    <div class="label">PLAY</div>
+                    <p>Save your custom levels and replay them anytime. Your creations live on your device.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Progression ──────────────────────────────────── -->
+    <section class="panel" id="progression">
+        <h2 class="panel-heading"><span class="spark">✦</span> MASTER EVERY LEVEL <span class="spark">✦</span></h2>
+        <div class="prog-panel reveal">
+            <div class="prog-path">
+                <div class="prog-line"></div>
+                <div class="prog-levels">
+                    <div class="prog-level">
+                        <div class="prog-dot done"></div>
+                        <div class="prog-stars">
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                        </div>
+                    </div>
+                    <div class="prog-level">
+                        <div class="prog-dot done"></div>
+                        <div class="prog-stars">
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#3A2A5E"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                        </div>
+                    </div>
+                    <div class="prog-level">
+                        <div class="prog-dot done"></div>
+                        <div class="prog-stars">
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                        </div>
+                    </div>
+                    <div class="prog-level">
+                        <div class="prog-dot current"><span>4</span></div>
+                        <div class="prog-stars">
+                            <svg viewBox="0 0 24 24" fill="#3A2A5E"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#3A2A5E"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="#3A2A5E"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                        </div>
+                    </div>
+                    <div class="prog-level">
+                        <div class="prog-dot locked"><span>5</span></div>
+                    </div>
+                    <div class="prog-level">
+                        <div class="prog-dot locked"><span>6</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="prog-info">
+                <h2>3 stars per level. 300 to collect.</h2>
+                <p>Solve in fewer moves to earn more stars. Replay any level to improve your solution and chase a perfect score. Unlock achievements as you progress through the campaign.</p>
+                <div class="prog-badges">
+                    <div class="prog-badge"><svg viewBox="0 0 24 24" fill="#FFD24A"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg> First Turn</div>
+                    <div class="prog-badge"><svg viewBox="0 0 24 24" fill="#48E0A4"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg> Untouchable</div>
+                    <div class="prog-badge"><svg viewBox="0 0 24 24" fill="#A06BFF"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg> Think Ahead</div>
+                    <div class="prog-badge"><svg viewBox="0 0 24 24" fill="#4DD9FF"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg> Ice Walker</div>
+                    <div class="prog-badge"><svg viewBox="0 0 24 24" fill="#FF647C"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg> Coin Collector</div>
+                </div>
             </div>
         </div>
     </section>
 
     <!-- ── FAQ ─────────────────────────────────────────── -->
     <section class="panel" id="faq">
-        <h2 class="panel-heading"><span class="spark">✦</span> FREQUENTLY ASKED <span class="spark">✦</span></h2>
-        <div class="faq-list">
+        <h2 class="panel-heading"><span class="spark">✦</span> QUESTIONS? <span class="spark">✦</span></h2>
+        <div class="faq-list reveal">
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
                     Is Turn free to play?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Yes. Turn is free to download and play. The full campaign of 100 levels across 10 worlds is available at no cost.</p></div>
+                <div class="faq-a"><p>Yes. Turn is free to download and play. The full campaign of 100 levels across 13 worlds is available at no cost.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
                     Can I play offline?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Yes. The entire campaign is playable offline without an internet connection. Cloud save and leaderboards require signing in with Google, which needs a connection.</p></div>
+                <div class="faq-a"><p>Yes. The entire campaign is playable offline. Cloud save and daily leaderboards require signing in with Google, which needs an internet connection.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
                     How many levels are there?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Turn features 100 handcrafted puzzle levels across 10 unique worlds. Each world introduces new mechanics and increases in difficulty.</p></div>
+                <div class="faq-a"><p>Turn features 100 handcrafted puzzle levels across 13 unique worlds, plus a daily puzzle and endless mode for unlimited replayability.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
-                    Does Turn show ads?
+                    What is Daily Turn?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Turn may show optional ads. You can watch a rewarded ad to earn hints or skip tokens. There are no forced pop-up ads during gameplay.</p></div>
+                <div class="faq-a"><p>Every day, a new puzzle appears. Solve it in as few moves as possible to earn stars and compete on the daily leaderboard against other players. Each puzzle is available for one day only.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
-                    Is my progress saved?
+                    What is Endless Mode?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Your progress is always saved on your device. If you sign in with Google, your progress is also synced to the cloud so you can continue on any device.</p></div>
+                <div class="faq-a"><p>Endless Mode generates a chain of puzzles beyond the campaign. Solve as many as you can in a single run. Your best streak is tracked and synced to the cloud.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
-                    When will Turn be publicly available?
+                    Can I play without signing in?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Turn is currently in closed beta testing on Google Play. The public release date will be announced once testing is complete. Join the beta to play now.</p></div>
+                <div class="faq-a"><p>Yes. You can play the entire campaign, daily puzzles, endless mode, and level creator without ever signing in. No personal information is collected when you play as a guest.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
-                    Which devices are supported?
+                    What does Google Sign-In provide?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>Turn supports Android devices running Android 8.0 (API 26) and above. It works on both phones and tablets.</p></div>
+                <div class="faq-a"><p>Signing in with Google enables cloud save (your progress follows you across devices) and daily leaderboard participation. It's entirely optional. We do not sell your data.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
-                    How do I delete my account or data?
+                    Can I create my own puzzles?
                     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="faq-a"><p>You can use "Reset Progress" in Settings to clear on-device data at any time. To delete your cloud data and account, use "Delete account" in Settings or email us at littlebridge.team@gmail.com. See our <a href="privacy-policy.html">Privacy Policy</a> for full details.</p></div>
+                <div class="faq-a"><p>Yes. Turn includes a full level editor. Place walls, balls, targets, ice, coins, portals, holes, switches and doors. Test your creation immediately, then save it to your custom levels.</p></div>
+            </div>
+            <div class="faq-item">
+                <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
+                    Are there advertisements?
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="faq-a"><p>Turn does not use advertising SDKs. There are no ads in the game. See our <a href="privacy-policy.html">Privacy Policy</a> for details.</p></div>
+            </div>
+            <div class="faq-item">
+                <button class="faq-q" onclick="this.parentElement.classList.toggle('open')">
+                    How does cloud save work?
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#A06BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="faq-a"><p>If you sign in with Google, your progress, settings, statistics, and achievements are encrypted and synced to Firebase Firestore. Only you can access your data. You can delete it at any time from Settings.</p></div>
             </div>
         </div>
     </section>
 
-    <!-- ── About ───────────────────────────────────────── -->
+    <!-- ── About Littlebridge ───────────────────────────── -->
     <section class="panel" id="about">
         <h2 class="panel-heading"><span class="spark">✦</span> ABOUT LITTLEBRIDGE <span class="spark">✦</span></h2>
-        <div class="about-grid">
+        <div class="about-grid reveal">
             <div class="about-text">
                 <h2>Crafted with care, one rotation at a time.</h2>
                 <p>Littlebridge is an independent game studio focused on creating thoughtful puzzle experiences. Turn is our debut title — a game built around a single, elegant idea: rotate the world and let gravity do the rest.</p>
                 <p>Every level is handcrafted to teach, challenge, and surprise. No two worlds feel the same. We believe the best puzzles are simple to understand and deeply satisfying to solve.</p>
                 <div class="about-stats">
                     <div class="about-stat"><b>100</b><span>Levels</span></div>
-                    <div class="about-stat"><b>10</b><span>Worlds</span></div>
-                    <div class="about-stat"><b>8+</b><span>Mechanics</span></div>
+                    <div class="about-stat"><b>13</b><span>Worlds</span></div>
+                    <div class="about-stat"><b>9</b><span>Mechanics</span></div>
                 </div>
             </div>
             <div class="about-visual">
@@ -2011,22 +2961,23 @@
         </div>
     </section>
 
-    <!-- ── CTA ─────────────────────────────────────────── -->
-    <section class="panel cta-panel">
-        <div class="cta-copy">
-            <h2>READY TO START YOUR JOURNEY?</h2>
-            <p>Download TURN now and begin the adventure.</p>
-        </div>
-        <div class="store-row">
-            <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn" aria-label="Get it on Google Play">
-                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-                    <path fill="#00C8FF" d="M3 1.5 15 12 3 22.5z"/>
-                    <path fill="#00E376" d="M3 1.5 18.6 8.6 15 12z"/>
-                    <path fill="#FFD500" d="M18.6 8.6 21.5 12l-2.9 3.4L15 12z"/>
-                    <path fill="#FF3A44" d="M3 22.5 18.6 15.4 15 12z"/>
-                </svg>
-                <span class="txt"><small>Get it on</small><strong>Google Play</strong></span>
-            </a>
+    <!-- ── Cinematic Final CTA ──────────────────────────── -->
+    <section class="panel">
+        <div class="journey-cta reveal">
+            <div class="journey-char"></div>
+            <h2>YOUR JOURNEY AWAKENS</h2>
+            <div class="sub">Rotate. Think. Solve.</div>
+            <div class="store-row" style="justify-content:center">
+                <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn" aria-label="Get it on Google Play">
+                    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#00C8FF" d="M3 1.5 15 12 3 22.5z"/>
+                        <path fill="#00E376" d="M3 1.5 18.6 8.6 15 12z"/>
+                        <path fill="#FFD500" d="M18.6 8.6 21.5 12l-2.9 3.4L15 12z"/>
+                        <path fill="#FF3A44" d="M3 22.5 18.6 15.4 15 12z"/>
+                    </svg>
+                    <span class="txt"><small>Get it on</small><strong>Google Play</strong></span>
+                </a>
+            </div>
         </div>
     </section>
 
@@ -2051,14 +3002,113 @@
                         </defs>
                     </svg>
                 </a>
-                <p class="copyright">© 2026 Littlebridge. All rights reserved.</p>
+                <p class="copyright">© 2025 Little Bridge Studio. All rights reserved.</p>
             </div>
             <nav class="footer-links">
                 <a href="privacy-policy.html">Privacy Policy</a>
-                <a href="mailto:littlebridge.team@gmail.com">Contact Us</a>
             </nav>
         </div>
     </footer>
+
+    <!-- Sticky mobile CTA -->
+    <div class="sticky-cta">
+        <a href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#00C8FF" d="M3 1.5 15 12 3 22.5z"/>
+                <path fill="#00E376" d="M3 1.5 18.6 8.6 15 12z"/>
+                <path fill="#FFD500" d="M18.6 8.6 21.5 12l-2.9 3.4L15 12z"/>
+                <path fill="#FF3A44" d="M3 22.5 18.6 15.4 15 12z"/>
+            </svg>
+            DOWNLOAD TURN
+        </a>
+    </div>
+
+    <script>
+        // Interactive board rotation
+        var boardRotation = 0;
+        var gravityDir = 0; // 0=down, 1=left, 2=up, 3=right
+        var ballPos = { col: 0, row: 0 };
+        var targetPos = { col: 4, row: 4 };
+
+        function rotateBoard(deg) {
+            boardRotation += deg;
+            var scene = document.getElementById('ib-scene');
+            if (scene) {
+                scene.style.transform = 'rotate(' + boardRotation + 'deg)';
+            }
+            // Update gravity direction
+            if (deg > 0) gravityDir = (gravityDir + 1) % 4;
+            else gravityDir = (gravityDir + 3) % 4;
+
+            // Update gravity indicators
+            var dirs = ['down', 'left', 'up', 'right'];
+            var activeDir = dirs[gravityDir];
+            ['up', 'right', 'down', 'left'].forEach(function(d) {
+                var el = document.getElementById('grav-' + d);
+                if (el) el.classList.toggle('active', d === activeDir);
+            });
+
+            // Move ball based on gravity
+            setTimeout(function() {
+                var board = document.getElementById('ib-board');
+                if (!board) return;
+                var w = board.offsetWidth;
+                var cellSize = w / 5;
+                var gap = 4;
+                var unit = cellSize + gap;
+
+                // Simple gravity: move ball in gravity direction until hitting wall or edge
+                var dc = 0, dr = 0;
+                if (gravityDir === 0) dr = 1;
+                else if (gravityDir === 1) dc = -1;
+                else if (gravityDir === 2) dr = -1;
+                else if (gravityDir === 3) dc = 1;
+
+                // Find wall positions (simplified - just move to edge)
+                var newCol = ballPos.col, newRow = ballPos.row;
+                while (true) {
+                    var nextCol = newCol + dc;
+                    var nextRow = newRow + dr;
+                    if (nextCol < 0 || nextCol > 4 || nextRow < 0 || nextRow > 4) break;
+                    newCol = nextCol;
+                    newRow = nextRow;
+                    if (newCol === targetPos.col && newRow === targetPos.row) break;
+                }
+                ballPos.col = newCol;
+                ballPos.row = newRow;
+
+                var ball = document.getElementById('ib-ball');
+                if (ball) {
+                    ball.style.left = (newCol * unit + 14) + 'px';
+                    ball.style.top = (newRow * unit + 14) + 'px';
+                }
+            }, 300);
+        }
+
+        // Scroll reveal
+        var revealObserver = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.15 });
+
+        document.querySelectorAll('.reveal').forEach(function(el) {
+            revealObserver.observe(el);
+        });
+
+        // Smooth scroll for nav links
+        document.querySelectorAll('a[href^="#"]').forEach(function(a) {
+            a.addEventListener('click', function(e) {
+                var target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
 
 </body>
 </html>
