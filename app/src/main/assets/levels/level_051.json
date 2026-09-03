@@ -1,1 +1,23 @@
-{"id": "level_051", "version": 1, "name": "Spectrum Abyss", "rows": 7, "columns": 7, "tiles": ["#######", "#r#b#y#", "#.O.#.#", "#.#.#.#", "#.#.#.#", "#.#.#.#", "#R#B#Y#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{
+  "id": "level_051",
+  "version": 1,
+  "name": "Level 051",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#C.##.#",
+    "#....C#",
+    "##r...#",
+    "#.C.###",
+    "#r.RRO#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 7,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

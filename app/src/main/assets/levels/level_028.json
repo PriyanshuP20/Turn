@@ -1,19 +1,22 @@
 {
   "id": "level_028",
   "version": 1,
-  "name": "Combo 3",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 028",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#######",
-    "##.#..#",
-    "#rb.#O#",
-    "#O#.#.#",
-    "#.#.#.#",
-    "#.#R.B#",
-    "#######"
+    "######",
+    "#rr..#",
+    "#.#.##",
+    "#...##",
+    "#.#RR#",
+    "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 5, "allowUndo": true }
+  "rules": {
+    "maxMoves": 5,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

@@ -13,5 +13,8 @@
         "supportEmail": "priyanshupatel007@gmail.com"
       }
     }
+  },
+  "remoteconfig": {
+    "template": "remoteconfig.json"
   }
 }

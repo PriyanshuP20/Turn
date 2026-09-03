@@ -1,1 +1,24 @@
-{"id": "level_060", "version": 1, "name": "Master IV", "rows": 7, "columns": 7, "tiles": ["#######", "#n#y#r#", "#.O.#.#", "#.#.#.#", "#.#.O.#", "#N#Y#R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 12, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_060",
+  "version": 1,
+  "name": "Level 060",
+  "rows": 8,
+  "columns": 8,
+  "tiles": [
+    "########",
+    "###...##",
+    "##O....#",
+    "#.#OCC##",
+    "#.###.##",
+    "##.#..r#",
+    "#.rRRRr#",
+    "########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 8,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

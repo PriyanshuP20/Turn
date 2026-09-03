@@ -1,1 +1,23 @@
-{"id": "level_039", "version": 1, "name": "Twin Gates", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#D###.#", "#.#S#.#", "#.###.#", "#B###R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true}}
+{
+  "id": "level_039",
+  "version": 1,
+  "name": "Level 039",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.r.###",
+    "#...#.#",
+    "##....#",
+    "#r....#",
+    "#r.RRR#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -20,6 +21,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +36,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.ads.ui.AdsBanner
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,12 +59,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,8 +81,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
@@ -95,6 +111,8 @@ import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Coral
+import com.littlebridge.turn.ui.theme.GameButton
+import com.littlebridge.turn.ui.theme.GameGradients
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -104,6 +122,8 @@ import com.littlebridge.turn.ui.theme.Night
 import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.StatsBottom
+import com.littlebridge.turn.ui.theme.StatsTop
 import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.motionMillis
@@ -128,11 +148,13 @@ fun GameScreen(
     onBackClick: () -> Unit,
     onNextLevel: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onPremiumClick: () -> Unit = {},
     viewModel: GameViewModel =
         viewModel(
             factory =
                 GameViewModelFactory(
                     ProgressRepository(LocalContext.current),
+                    LocalContext.current.turnApp.analytics,
                 ),
         ),
 ) {
@@ -151,8 +173,14 @@ fun GameScreen(
     val customLevelRepository = remember(context) { CustomLevelRepository(context) }
     val pendingGameStore = remember(context) { PendingGameStore(context) }
     val analytics = remember(context) { Analytics(context) }
+    val adsManager = remember(context) { context.turnApp.adsManager }
+    val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+    val isPremium by monetizationManager.entitlementType.collectAsState(
+        initial = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+    )
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val rotateHintSeen by settingsRepository.rotateHintSeen.collectAsState(initial = true)
+    val seenElementsFlow by settingsRepository.seenElements.collectAsState(initial = emptySet())
     val selectedCharacterRaw by settingsRepository.selectedCharacter.collectAsState(initial = "CLASSIC_BALL")
     val leftHanded by settingsRepository.leftHanded.collectAsState(initial = false)
     val character = com.littlebridge.turn.ui.character.CharacterId.from(selectedCharacterRaw)
@@ -171,6 +199,11 @@ fun GameScreen(
     // recompose the whole screen with the recovered challenge.
     var challenge by remember { mutableStateOf(PendingGame.challenge) }
     var showModifierInfo by remember { mutableStateOf(false) }
+    // Element info dialog (info icon) and new-element tutorial dialog.
+    var showElementInfo by remember { mutableStateOf(false) }
+    var newElementIntro by remember { mutableStateOf<Set<ElementInfo>?>(null) }
+    // Elements the player has already encountered (loaded from settings).
+    var seenElements by remember { mutableStateOf<Set<String>>(emptySet()) }
     var dailyStreak by remember { mutableStateOf(0) }
     var endlessSolvedThisRun by remember { mutableStateOf(0) }
     var endlessSolvedTotal by remember { mutableStateOf(0) }
@@ -182,7 +215,9 @@ fun GameScreen(
     // Input is locked while the board rotates and balls settle, then released.
     // Keyed on moveCount so it recovers even when the status value repeats.
     var awaitingSettle by remember { mutableStateOf(false) }
+    var adInProgress by remember { mutableStateOf(false) }
     var lastMoveSeen by remember { mutableStateOf(-1) }
+    var showPaywall by remember { mutableStateOf<String?>(null) } // trigger: "undo_limit", "hint_locked"
     val reducedMotion = LocalReducedMotion.current
 
     // Back during a settle/animation is consumed so the screen never tears
@@ -464,12 +499,72 @@ fun GameScreen(
         )
     }
 
+    // Element info popup — lists all special elements in the current level.
+    if (showElementInfo && state.board != null) {
+        val boardElements = ElementInfo.elementsInBoard(state.board!!)
+        analytics.log(
+            AnalyticsEvents.ELEMENT_INFO_OPENED,
+            mapOf("level" to state.levelId, "element_count" to boardElements.size),
+        )
+        ElementInfoDialog(
+            elements = boardElements,
+            onDismiss = { showElementInfo = false },
+        )
+    }
+
+    // New-element tutorial — auto-shown the first time an element appears.
+    // Shows ALL elements in the level, with new ones highlighted as "New!"
+    newElementIntro?.let { newElements ->
+        val allBoardElements = state.board?.let { ElementInfo.elementsInBoard(it) } ?: emptySet()
+        analytics.log(
+            AnalyticsEvents.NEW_ELEMENT_DIALOG_SHOWN,
+            mapOf("level" to state.levelId, "new_elements" to newElements.size),
+        )
+        NewElementDialog(
+            allElements = allBoardElements,
+            newElements = newElements,
+            onDismiss = {
+                analytics.log(AnalyticsEvents.NEW_ELEMENT_DIALOG_DISMISSED, mapOf("level" to state.levelId))
+                newElementIntro = null
+            },
+        )
+    }
+
+    // Premium paywall (undo limit, hint locked)
+    showPaywall?.let { trigger ->
+        com.littlebridge.turn.presentation.monetization.Paywall(
+            trigger = trigger,
+            onUpgrade = {
+                showPaywall = null
+                onPremiumClick()
+            },
+            onDismiss = { showPaywall = null },
+        )
+    }
+
     LaunchedEffect(state.status) {
         if (state.status == GameStatus.FAILED) {
             analytics.log(
                 AnalyticsEvents.LEVEL_FAIL,
                 mapOf("mode" to mode.name, "level" to state.levelId, "moves" to state.moveCount),
             )
+        }
+    }
+
+    // New-element tutorial: when a campaign level loads its board, check which
+    // special elements it contains. Any element the player has never seen
+    // before triggers an auto-shown introduction dialog. Seen elements are
+    // persisted so the dialog never repeats for the same element.
+    LaunchedEffect(state.board, state.levelId) {
+        val board = state.board ?: return@LaunchedEffect
+        if (mode != GameMode.CAMPAIGN) return@LaunchedEffect
+        val elementsInLevel = ElementInfo.elementsInBoard(board)
+        if (elementsInLevel.isEmpty()) return@LaunchedEffect
+        seenElements = seenElementsFlow
+        val newOnes = ElementInfo.newElements(elementsInLevel, seenElements)
+        if (newOnes.isNotEmpty()) {
+            newElementIntro = newOnes
+            settingsRepository.markElementsSeen(newOnes.map { it.name }.toSet())
         }
     }
 
@@ -489,6 +584,8 @@ fun GameScreen(
     val errorCustomLevelNotFound = stringResource(R.string.error_custom_level_not_found)
 
     LaunchedEffect(levelId) {
+        // Record user action for first-session ad grace period (PRD §22)
+        adsManager.recordAction()
         when (mode) {
             GameMode.CAMPAIGN -> {
                 pendingGameStore.clear()
@@ -575,7 +672,7 @@ fun GameScreen(
         replayMoves = null
     }
 
-    TurnBackground {
+    com.littlebridge.turn.presentation.game.components.GameBackdrop {
         // Solution Cinema (doc: "Solution Cinema"): the UI vanishes while a
         // recorded/optimal run plays itself.
         val cinema = replayMoves != null
@@ -598,10 +695,11 @@ fun GameScreen(
             ).coerceIn(0f, 1f)
         val hudAlpha = 1f - (1f - GameMotion.UI_AMBIENT_ALPHA) * ambientUi
 
+        Column(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .weight(1f)
                     .padding(top = 12.dp, bottom = 20.dp)
                     .pointerInput(Unit) {
                         awaitEachGesture {
@@ -642,7 +740,11 @@ fun GameScreen(
                             )
                             Text(
                                 text = "%02d".format(state.levelNumber),
-                                style = MaterialTheme.typography.headlineMedium,
+                                style =
+                                    MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 30.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
                                 color = Snow,
                             )
                             // Milo opening beat (doc #15): narrative context per chapter.
@@ -662,15 +764,33 @@ fun GameScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Element info icon — shows what special elements are in this level.
+                            if (state.board != null && ElementInfo.elementsInBoard(state.board!!).isNotEmpty()) {
+                                CircleIconButton(
+                                    icon = Icons.Filled.Info,
+                                    contentDescription = "Element info",
+                                    onClick = {
+                                        soundManager.tap()
+                                        showElementInfo = true
+                                    },
+                                )
+                            }
                             HintButton(
                                 enabled = state.status == GameStatus.PLAYING,
+                                hintLevel = state.hintLevel,
                                 onClick = {
-                                    soundManager.tap()
-                                    analytics.log(
-                                        AnalyticsEvents.HINT_USED,
-                                        mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel),
-                                    )
-                                    viewModel.onHint()
+                                    val premium =
+                                        com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
+                                    if (state.hintLevel >= 1 && isPremium != premium) {
+                                        showPaywall = "hint_locked"
+                                    } else {
+                                        soundManager.tap()
+                                        analytics.log(
+                                            AnalyticsEvents.HINT_USED,
+                                            mapOf("mode" to mode.name, "level" to state.levelId, "hintLevel" to state.hintLevel),
+                                        )
+                                        viewModel.onHint()
+                                    }
                                 },
                             )
                             CircleIconButton(
@@ -689,25 +809,44 @@ fun GameScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(
-                            text =
-                                if (state.maxTurns > 0) {
-                                    stringResource(
-                                        R.string.game_turn_max_format,
-                                        pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount),
-                                        state.maxTurns,
-                                    )
-                                } else {
-                                    pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount)
-                                },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Violet,
-                            modifier =
-                                Modifier.semantics {
-                                    // Announce move counts as the board settles (task 3.4).
-                                    liveRegion = LiveRegionMode.Polite
-                                },
-                        )
+                        // Turn counter as a premium HUD pill.
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF221A4A).copy(alpha = 0.78f),
+                            shadowElevation = 6.dp,
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .border(
+                                            1.dp,
+                                            Brush.horizontalGradient(listOf(Color(0xFFB79CFF), Color(0xFF3EC8F0))),
+                                            RoundedCornerShape(50),
+                                        )
+                                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text =
+                                        if (state.maxTurns > 0) {
+                                            stringResource(
+                                                R.string.game_turn_max_format,
+                                                pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount),
+                                                state.maxTurns,
+                                            )
+                                        } else {
+                                            pluralStringResource(R.plurals.turns_count, state.moveCount, state.moveCount)
+                                        },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Snow,
+                                    modifier =
+                                        Modifier.semantics {
+                                            // Announce move counts as the board settles (task 3.4).
+                                            liveRegion = LiveRegionMode.Polite
+                                        },
+                                )
+                            }
+                        }
 
                         if (mode == GameMode.ENDLESS && PendingGame.seedCode != null) {
                             val seedCode = PendingGame.seedCode!!
@@ -743,27 +882,36 @@ fun GameScreen(
                         // Stuck hint (doc #14): no ball can move under current
                         // gravity — the player must rotate to a different angle.
                         if (state.isStuck && state.status == GameStatus.PLAYING) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.game_stuck_hint),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Coral,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            // Milo story beat on stuck (doc #15).
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text =
-                                    com.littlebridge.turn.ui.character.MiloStory.beat(
-                                        state.levelNumber / 5,
-                                        com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
-                                    ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Mist,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Coral.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Coral.copy(alpha = 0.45f)),
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.game_stuck_hint),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Coral,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    // Milo story beat on stuck (doc #15).
+                                    Text(
+                                        text =
+                                            com.littlebridge.turn.ui.character.MiloStory.beat(
+                                                state.levelNumber / 5,
+                                                com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
+                                            ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Mist,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -893,6 +1041,7 @@ fun GameScreen(
                                         }
                                     },
                                 bouncePaths = state.bouncePaths,
+                                collectedCoins = state.collectedCoins,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -1262,15 +1411,23 @@ fun GameScreen(
                                     // Hold to rewind through history (doc: "Time-Rewind").
                                     holdRepeat = {
                                         if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
-                                            soundManager.undo()
-                                            viewModel.onAction(GameAction.Undo)
+                                            if (state.usedUndo && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
+                                                showPaywall = "undo_limit"
+                                            } else {
+                                                soundManager.undo()
+                                                viewModel.onAction(GameAction.Undo)
+                                            }
                                         }
                                     },
                                     onClick = {
-                                        awaitingSettle = false
-                                        pendingTurn = null
-                                        soundManager.undo()
-                                        viewModel.onAction(GameAction.Undo)
+                                        if (state.usedUndo && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
+                                            showPaywall = "undo_limit"
+                                        } else {
+                                            awaitingSettle = false
+                                            pendingTurn = null
+                                            soundManager.undo()
+                                            viewModel.onAction(GameAction.Undo)
+                                        }
                                     },
                                 )
 
@@ -1344,7 +1501,7 @@ fun GameScreen(
                     stars = state.earnedStars,
                     eleganceStars = state.eleganceStars,
                     isNewBest = state.isNewBest,
-                    coinsCollected = state.collectedCoins.size,
+                    coinsCollected = if (state.coinsDoubled) state.coinsDisplay else state.collectedCoins.size,
                     totalCoins = state.totalCoins,
                     isPerfectRun = state.isPerfectRun,
                     levelId = state.levelId,
@@ -1357,7 +1514,18 @@ fun GameScreen(
                     onNextLevel = {
                         soundManager.tap()
                         when (mode) {
-                            GameMode.DAILY, GameMode.CUSTOM -> onBackClick()
+                            GameMode.DAILY -> {
+                                // Interstitial at daily completion (PRD §9)
+                                scope.launch {
+                                    adsManager.showInterstitial(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.DAILY_COMPLETE,
+                                        onDismissed = { onBackClick() },
+                                        onFailed = { onBackClick() },
+                                    )
+                                }
+                            }
+
+                            GameMode.CUSTOM -> onBackClick()
 
                             GameMode.ENDLESS -> {
                                 // Task 6.4: difficulty scales with run count,
@@ -1381,12 +1549,22 @@ fun GameScreen(
                                 }
                             }
 
-                            else -> onNextLevel()
+                            else -> {
+                                // Interstitial at campaign level completion (PRD §9)
+                                scope.launch {
+                                    adsManager.showInterstitial(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.LEVEL_COMPLETE,
+                                        onDismissed = { onNextLevel() },
+                                        onFailed = { onNextLevel() },
+                                    )
+                                }
+                            }
                         }
                     },
                     onReplay = {
                         soundManager.tap()
                         analytics.log(AnalyticsEvents.LEVEL_RESTART, mapOf("mode" to mode.name, "level" to state.levelId))
+                        analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "replay", "level" to state.levelId))
                         awaitingSettle = false
                         viewModel.onAction(GameAction.Restart)
                     },
@@ -1394,6 +1572,7 @@ fun GameScreen(
                         if (mode != GameMode.ENDLESS) {
                             {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "experiment", "level" to state.levelId))
                                 viewModel.beginExperiment()
                             }
                         } else {
@@ -1403,6 +1582,7 @@ fun GameScreen(
                         if (mode == GameMode.CAMPAIGN) {
                             {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "watch_replay", "level" to state.levelId))
                                 scope.launch {
                                     val encoded = progressRepository.getReplay(state.levelId).first()
                                     if (!encoded.isNullOrEmpty()) {
@@ -1421,6 +1601,7 @@ fun GameScreen(
                         if (mode != GameMode.SANDBOX) {
                             {
                                 soundManager.tap()
+                                analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "show_optimal", "level" to state.levelId))
                                 val solution = viewModel.optimalSolution()
                                 if (solution.isNotEmpty()) {
                                     replayLabel = optimalSolutionLabelText
@@ -1432,6 +1613,7 @@ fun GameScreen(
                         },
                     onShare = {
                         soundManager.tap()
+                        analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "share", "level" to state.levelId))
                         val title =
                             when (mode) {
                                 GameMode.DAILY -> shareTitleDaily
@@ -1471,35 +1653,93 @@ fun GameScreen(
                             shareResult(context, state, title, shareText, shareChooserTitle)
                         }
                     },
+                    onWatchAdForDoubleReward =
+                        if (state.totalCoins > 0 && !state.coinsDoubled && !adInProgress) {
+                            {
+                                adInProgress = true
+                                scope.launch {
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.DOUBLE_REWARD,
+                                            onReward = { viewModel.doubleReward() },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    coinsDoubled = state.coinsDoubled,
                 )
             }
 
             OverlayAnimated(visible = state.isFailed && !awaitingSettle) {
                 FailOverlay(
                     turnLimit = challenge == Challenge.MAX_TURNS,
+                    onWatchAdForExtraLife =
+                        if (mode == GameMode.ENDLESS && adsManager.canShow(
+                                com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE
+                            ) && !adInProgress
+                        ) {
+                            {
+                                adInProgress = true
+                                scope.launch {
+                                    try {
+                                        adsManager.showRewarded(
+                                            placement = com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE,
+                                            onReward = {
+                                                // Resume the current level without resetting the run
+                                                awaitingSettle = false
+                                                viewModel.onAction(GameAction.Resume)
+                                            },
+                                            onDismissed = { adInProgress = false },
+                                            onFailed = { adInProgress = false },
+                                        )
+                                    } catch (e: Exception) {
+                                        adInProgress = false
+                                    }
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     onRetry = {
                         soundManager.tap()
                         when (mode) {
                             // One fall ends the run (doc: "Endless Mode").
                             GameMode.ENDLESS -> {
-                                endlessSolvedThisRun = 0
-                                PendingGame.endlessDifficulty = 1
-                                PendingGame.stackedChallenges = emptyList()
-                                PendingGame.challenge = null
-                                challenge = null
-                                val level =
-                                    LevelGenerator().generate(
-                                        seed = System.currentTimeMillis(),
-                                        difficulty = 1,
+                                // Interstitial at endless run end (PRD §9)
+                                val resetRun = {
+                                    endlessSolvedThisRun = 0
+                                    PendingGame.endlessDifficulty = 1
+                                    PendingGame.stackedChallenges = emptyList()
+                                    PendingGame.challenge = null
+                                    challenge = null
+                                    val level =
+                                        LevelGenerator().generate(
+                                            seed = System.currentTimeMillis(),
+                                            difficulty = 1,
+                                        )
+                                    if (level != null) {
+                                        PendingGame.level = level.copy(id = "endless")
+                                        PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
+                                        scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
+                                        awaitingSettle = false
+                                        viewModel.loadLevel(0, level.toGameState())
+                                    } else {
+                                        viewModel.onAction(GameAction.Restart)
+                                    }
+                                }
+                                scope.launch {
+                                    adsManager.showInterstitial(
+                                        placement = com.littlebridge.turn.data.ads.core.AdPlacement.ENDLESS_RUN_END,
+                                        onDismissed = resetRun,
+                                        onFailed = resetRun,
                                     )
-                                if (level != null) {
-                                    PendingGame.level = level.copy(id = "endless")
-                                    PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
-                                    scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
-                                    awaitingSettle = false
-                                    viewModel.loadLevel(0, level.toGameState())
-                                } else {
-                                    viewModel.onAction(GameAction.Restart)
                                 }
                             }
 
@@ -1514,7 +1754,7 @@ fun GameScreen(
             }
 
             // "What If?" mode bar (doc: "What If? Mode").
-            AnimatedVisibility(visible = state.experimental) {
+            androidx.compose.animation.AnimatedVisibility(visible = state.experimental) {
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = Violet.copy(alpha = 0.9f),
@@ -1552,6 +1792,19 @@ fun GameScreen(
                     }
                 }
             }
+        }
+
+        // Banner ad — fixed at the bottom of the game screen.
+        // The game content above uses weight(1f) so it shifts up to
+        // make room. Premium users never see this (canShow returns false).
+        if (adsManager.canShow(AdPlacement.GAME_BOTTOM)) {
+            Surface(
+                color = Color(0xFF0D0A1F),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AdsBanner(placement = AdPlacement.GAME_BOTTOM)
+            }
+        }
         }
     }
 }
@@ -1603,14 +1856,15 @@ private fun TurnHistoryStrip(
 @Composable
 private fun HintButton(
     enabled: Boolean,
+    hintLevel: Int,
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
     val hintCd = stringResource(R.string.cd_hint)
     Surface(
         shape = CircleShape,
-        color = NightElevated.copy(alpha = if (enabled) 0.85f else 0.45f),
-        shadowElevation = if (enabled) 4.dp else 0.dp,
+        color = Color.Transparent,
+        shadowElevation = if (enabled) 8.dp else 0.dp,
         modifier =
             Modifier
                 .size(48.dp)
@@ -1632,10 +1886,45 @@ private fun HintButton(
                     ),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = stringResource(R.string.game_hint_emoji),
-                style = MaterialTheme.typography.titleMedium,
+            // Jewel surface with a gold rim — the hint is the premium tool.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF4A3A2A).copy(alpha = 0.92f), Color(0xFF2A2038).copy(alpha = 0.92f)),
+                            ),
+                        )
+                        .border(1.5.dp, Brush.verticalGradient(listOf(Gold, Color(0xFFE8930C))), CircleShape),
             )
+            Icon(
+                painter = painterResource(R.drawable.ic_prem_hint),
+                contentDescription = null,
+                tint = Gold,
+                modifier = Modifier.size(22.dp),
+            )
+            // Live hint level from game state — only when the player has
+            // already revealed something.
+            if (hintLevel > 0) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(Gold),
+                ) {
+                    Text(
+                        text = hintLevel.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF3A2B10),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -1729,6 +2018,8 @@ private fun WinOverlay(
     onWatchReplay: (() -> Unit)? = null,
     onShowOptimal: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onWatchAdForDoubleReward: (() -> Unit)? = null,
+    coinsDoubled: Boolean = false,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -1744,8 +2035,13 @@ private fun WinOverlay(
         ) {
             Text(
                 text = stringResource(R.string.win_solved),
-                style = MaterialTheme.typography.headlineLarge,
-                color = Snow,
+                style =
+                    MaterialTheme.typography.headlineLarge.copy(
+                        brush =
+                            Brush.verticalGradient(
+                                listOf(StatsTop, StatsBottom),
+                            ),
+                    ),
                 modifier =
                     Modifier.semantics {
                         // Announce the outcome without requiring focus (task 3.4).
@@ -1778,6 +2074,14 @@ private fun WinOverlay(
                     style = MaterialTheme.typography.labelLarge,
                     color = if (coinsCollected >= totalCoins) Gold else Mist,
                 )
+                // Rewarded ad: double coins (PRD §11)
+                if (onWatchAdForDoubleReward != null && !coinsDoubled && coinsCollected > 0) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OverlayLink(
+                        stringResource(R.string.ad_watch_double_coins),
+                        onWatchAdForDoubleReward,
+                    )
+                }
             }
 
             // Perfect run: no undo + optimal + all coins (doc #6).
@@ -1840,16 +2144,22 @@ private fun WinOverlay(
 
             Spacer(modifier = Modifier.height(26.dp))
 
-            PillButton(
+            // The victory CTA — the same tactile gradient language as the
+            // home screen's play button.
+            GameButton(
                 label = nextLabel,
-                container = Violet,
-                contentColor = Snow,
+                gradient = GameGradients.Play,
                 onClick = onNextLevel,
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 if (onExperiment != null) {
                     OverlayLink(stringResource(R.string.win_link_experiment), onExperiment)
                 }
@@ -1859,11 +2169,6 @@ private fun WinOverlay(
                 if (onShowOptimal != null) {
                     OverlayLink(stringResource(R.string.win_link_show_optimal), onShowOptimal)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OverlayLink(stringResource(R.string.win_link_replay_level), onReplay)
                 if (onShare != null) {
                     OverlayLink(stringResource(R.string.win_link_share), onShare)
@@ -1906,6 +2211,10 @@ private fun LevelDifficultyRating(levelId: String) {
                             .clickable(interactionSource = interaction, indication = null) {
                                 scope.launch {
                                     ratingRepo.setRating(levelId, i)
+                                    context.turnApp.analytics.log(
+                                        AnalyticsEvents.DIFFICULTY_RATED,
+                                        mapOf("level" to levelId, "rating" to i),
+                                    )
                                 }
                             },
                 )
@@ -1928,15 +2237,26 @@ private fun OverlayLink(
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = Mist,
+    Box(
         modifier =
             Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(Mist.copy(alpha = 0.08f))
+                .border(
+                    width = 1.dp,
+                    color = Mist.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(20.dp),
+                )
                 .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-    )
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Mist.copy(alpha = 0.85f),
+        )
+    }
 }
 
 /** Share card (doc: "Share Result", "Can You Beat This?"): board image + solution. */
@@ -2089,6 +2409,7 @@ private fun EleganceRow(stars: Int) {
 private fun FailOverlay(
     turnLimit: Boolean,
     onRetry: () -> Unit,
+    onWatchAdForExtraLife: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -2125,6 +2446,17 @@ private fun FailOverlay(
                 color = Mist,
             )
 
+            // Rewarded ad: extra life (Endless mode only, PRD §11)
+            if (onWatchAdForExtraLife != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PillButton(
+                    label = stringResource(R.string.ad_watch_extra_life),
+                    container = Mint.copy(alpha = 0.9f),
+                    contentColor = Snow,
+                    onClick = onWatchAdForExtraLife,
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             PillButton(
@@ -2138,6 +2470,7 @@ private fun FailOverlay(
     }
 }
 
+/** Premium circular HUD button: jewel surface, violet→pink rim, gold halo. */
 @Composable
 private fun CircleIconButton(
     icon: ImageVector,
@@ -2147,14 +2480,36 @@ private fun CircleIconButton(
     val interaction = rememberPressInteraction()
     Surface(
         shape = CircleShape,
-        color = NightElevated.copy(alpha = 0.85f),
-        shadowElevation = 4.dp,
+        color = Color.Transparent,
+        shadowElevation = 8.dp,
         modifier =
             Modifier
                 .size(48.dp)
                 .pressScale(interaction),
     ) {
         Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF3A2E6E).copy(alpha = 0.92f), Color(0xFF221A4A).copy(alpha = 0.92f)),
+                            ),
+                        )
+                        .border(
+                            1.5.dp,
+                            Brush.verticalGradient(listOf(Color(0xFFB79CFF), Color(0xFFFF6AC8))),
+                            CircleShape,
+                        ),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .border(0.5.dp, Gold.copy(alpha = 0.30f), CircleShape),
+            )
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
@@ -2196,13 +2551,8 @@ private fun ControlButton(
 
     Surface(
         shape = CircleShape,
-        color =
-            when {
-                !enabled -> NightElevated.copy(alpha = 0.45f)
-                accent -> Violet.copy(alpha = 0.92f)
-                else -> NightElevated.copy(alpha = 0.85f)
-            },
-        shadowElevation = if (enabled) 6.dp else 0.dp,
+        color = Color.Transparent,
+        shadowElevation = if (enabled) 10.dp else 0.dp,
         modifier =
             Modifier
                 .size(64.dp)
@@ -2221,13 +2571,76 @@ private fun ControlButton(
                 ),
     ) {
         Box(contentAlignment = Alignment.Center) {
+            if (accent && enabled) {
+                // Soft outer glow behind the primary rotate controls.
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0.55f }
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFFF6AC8).copy(alpha = 0.55f), Color.Transparent),
+                                ),
+                            )
+                            .scale(1.35f),
+                )
+            }
+            ControlButtonSurface(accent = accent && enabled)
+            // Gloss highlight across the top half of accent buttons.
+            if (accent && enabled) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
+                                    startY = 0f,
+                                    endY = 999f,
+                                ),
+                            ),
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.headlineMedium,
-                color = if (enabled) Snow else Mist,
+                color = if (enabled) Snow else Mist.copy(alpha = 0.6f),
             )
         }
     }
+}
+
+/** The control's jewel body: pink→violet gradient with gold rim, or dark. */
+@Composable
+private fun ControlButtonSurface(accent: Boolean) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(
+                    if (accent) {
+                        Brush.verticalGradient(listOf(Color(0xFFFF6AC8), Color(0xFF8A5CF6)))
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF3A2E6E).copy(alpha = 0.92f), Color(0xFF221A4A).copy(alpha = 0.92f)),
+                        )
+                    },
+                )
+                .border(
+                    width = if (accent) 2.dp else 1.5.dp,
+                    brush =
+                        if (accent) {
+                            Brush.verticalGradient(listOf(Color(0xFFFFD76A), Color(0xFFE8930C)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFFB79CFF), Color(0xFF6C4BF4)))
+                        },
+                    shape = CircleShape,
+                ),
+    )
 }
 
 @Composable
@@ -2272,10 +2685,11 @@ private fun PillButton(
 
 private class GameViewModelFactory(
     private val progressRepository: ProgressRepository,
+    private val analytics: Analytics,
 ) : androidx.lifecycle.ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-        return GameViewModel(progressRepository) as T
+        return GameViewModel(progressRepository, analytics) as T
     }
 }
 
@@ -2382,6 +2796,146 @@ private fun ModifierInfoDialog(
                     text = stringResource(R.string.modifier_info_got_it),
                     color = Mint,
                 )
+            }
+        },
+    )
+}
+
+/**
+ * Info-icon dialog: lists every special element present in the current level
+ * with a 1–2 line description. Shown when the player taps the info icon.
+ */
+@Composable
+private fun ElementInfoDialog(
+    elements: Set<ElementInfo>,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NightElevated,
+        title = {
+            Column {
+                Text(
+                    text = "Level Elements",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mist,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "What's in this level",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Gold,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                elements.sortedBy { it.ordinal }.forEach { element ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        // Miniature board element icon — exact visual match
+                        ElementIcon(
+                            element = element,
+                            modifier = Modifier.padding(end = 10.dp),
+                            size = 36.dp,
+                        )
+                        Column {
+                            Text(
+                                text = element.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Snow,
+                            )
+                            Text(
+                                text = element.shortDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Mist,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Got it", color = Mint)
+            }
+        },
+    )
+}
+
+/**
+ * Auto-shown tutorial dialog: appears the first time a new element is
+ * encountered in a campaign level. Shows ALL elements in the level, with
+ * newly introduced ones highlighted with a "New!" badge.
+ */
+@Composable
+private fun NewElementDialog(
+    allElements: Set<ElementInfo>,
+    newElements: Set<ElementInfo>,
+    onDismiss: () -> Unit,
+) {
+    val title = if (newElements.size == 1) "New Element!" else "New Elements!"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NightElevated,
+        title = {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mint,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (newElements.size == 1) newElements.first().displayName
+                           else "${newElements.size} new elements appeared",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Gold,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                allElements.sortedBy { it.ordinal }.forEach { element ->
+                    val isNew = element in newElements
+                    Row(verticalAlignment = Alignment.Top) {
+                        // Miniature board element icon — exact visual match
+                        ElementIcon(
+                            element = element,
+                            modifier = Modifier.padding(end = 10.dp),
+                            size = 36.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = element.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (isNew) Snow else Mist,
+                                )
+                                if (isNew) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "NEW",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = Mint,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = element.shortDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Mist,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Got it", color = Mint)
             }
         },
     )

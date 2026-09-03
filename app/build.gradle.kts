@@ -14,12 +14,12 @@ plugins {
 
 android {
     namespace = "com.littlebridge.turn"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.littlebridge.turn"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
 
         // Versioning scheme (task 4.10):
         // versionCode: monotonic integer = major * 10000 + minor * 100 + patch
@@ -29,8 +29,14 @@ android {
         //
         // To release: bump versionCode and versionName together.
         // Play staged rollout: 10% → 50% → 100%, crash-free gate at each stage.
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 5
+        versionName = "1.0.4"
+    }
+
+    androidResources {
+        // Pin the locales the app ships so resource shrinking keeps the
+        // values-es / values-de string tables required by LocaleManager.
+        localeFilters += setOf("en", "es", "de")
     }
 
     signingConfigs {
@@ -48,6 +54,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            // Disable Crashlytics in debug builds
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+            }
+            ext.set("firebaseCrashlyticsCollectionEnabled", false)
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -56,6 +70,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3483434340240364~2118600675"
+            // Enable Crashlytics in release builds
+            ext.set("firebaseCrashlyticsCollectionEnabled", true)
         }
     }
 
@@ -71,6 +88,7 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            isReturnDefaultValues = true
             // Robolectric/Compose UI tests only run on debug builds.
             // Release unit tests are limited to pure JVM tests.
             all { it.testLogging { events("passed", "skipped", "failed") } }
@@ -93,6 +111,11 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+
+    // AppCompat — required for AppCompatDelegate.setApplicationLocales()
+    // which provides backward-compatible per-app language switching on
+    // API < 33 (LocaleManager only exists on API 33+).
+    implementation("androidx.appcompat:appcompat:1.7.0")
 
     // Activity & Lifecycle (task 4.9: updated)
     implementation("androidx.activity:activity-compose:1.10.1")
@@ -128,6 +151,18 @@ dependencies {
 
     // WorkManager — daily reminder notifications (task 5.1)
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+
+    // Ads — Google Mobile Ads SDK, Firebase Remote Config, UMP consent (ADS_SPEC_PLAN Task 1)
+    implementation("com.google.android.gms:play-services-ads:23.3.0")
+    implementation("com.google.firebase:firebase-config")
+    implementation("com.google.android.ump:user-messaging-platform:3.0.0")
+
+    // In-App Updates (PRD: Remote-Controlled App Update System)
+    implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
+
+    // Google Play Billing (Premium User Flow)
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

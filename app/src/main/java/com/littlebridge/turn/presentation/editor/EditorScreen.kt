@@ -329,6 +329,14 @@ fun EditorScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            val adsManager = remember(context) { context.turnApp.adsManager }
+            if (adsManager.canShow(com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM)) {
+                com.littlebridge.turn.data.ads.ui.AdsBanner(
+                    placement = com.littlebridge.turn.data.ads.core.AdPlacement.HOME_BOTTOM,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
             // Palette.
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),

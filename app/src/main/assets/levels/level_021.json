@@ -1,17 +1,22 @@
 {
   "id": "level_021",
   "version": 1,
-  "name": "Pit Stop",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 021",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#####",
-    "##.r#",
-    "#O.##",
-    "##.R#",
-    "#####"
+    "######",
+    "##..##",
+    "#.#.n#",
+    "##..r#",
+    "#.NR.#",
+    "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 4,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

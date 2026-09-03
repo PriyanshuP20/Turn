@@ -1,17 +1,22 @@
 {
   "id": "level_018",
   "version": 1,
-  "name": "Split",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 018",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#####",
-    "##R##",
-    "#rB.#",
-    "#.#b#",
-    "#####"
+    "######",
+    "#.####",
+    "#C##r#",
+    "#..C.#",
+    "##.R##",
+    "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 4,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

@@ -1,17 +1,21 @@
 {
   "id": "level_008",
   "version": 1,
-  "name": "Slalom",
+  "name": "Level 008",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#.###",
     "#r..#",
-    "#R..#",
+    "#CC##",
+    "##.R#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

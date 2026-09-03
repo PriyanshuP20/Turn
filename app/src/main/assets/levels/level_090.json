@@ -1,25 +1,25 @@
 {
   "id": "level_090",
   "version": 1,
-  "name": "Prism IV",
+  "name": "Level 090",
   "rows": 9,
   "columns": 9,
   "tiles": [
     "#########",
-    "#.ISDI.#",
-    "#.O...O.#",
+    "#r#...Or#",
+    "#C##...C#",
+    "#..##.C.#",
+    "#....##.#",
     "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.....Rr#",
+    "#...C...#",
+    "##RR.#..#",
     "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 12,
+    "maxMoves": 10,
     "allowUndo": true,
-    "bounce": false
+    "bounce": true
   }
 }

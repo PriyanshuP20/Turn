@@ -1,1 +1,23 @@
-{"id": "level_042", "version": 1, "name": "Rebound", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "#...#", "#R..#", "#####"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_042",
+  "version": 1,
+  "name": "Level 042",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.....#",
+    "#.O#.##",
+    "#r.#..#",
+    "##..O.#",
+    "#.CR..#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

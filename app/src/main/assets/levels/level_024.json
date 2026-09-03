@@ -1,17 +1,22 @@
 {
   "id": "level_024",
   "version": 1,
-  "name": "Leap of Faith",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 024",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#####",
-    "##OO#",
-    "#..##",
-    "#Rr.#",
-    "#####"
+    "######",
+    "#..#.#",
+    "##...#",
+    "#r...#",
+    "#R#rR#",
+    "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 4, "allowUndo": true }
+  "rules": {
+    "maxMoves": 5,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

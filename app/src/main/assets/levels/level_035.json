@@ -1,1 +1,22 @@
-{"id": "level_035", "version": 1, "name": "Glacier", "rows": 6, "columns": 6, "tiles": ["######", "#r...#", "####.#", "#....#", "#..I.#", "#R...#"], "objects": [], "targets": [], "rules": {"maxMoves": 6, "allowUndo": true}}
+{
+  "id": "level_035",
+  "version": 1,
+  "name": "Level 035",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "##.rr#",
+    "##..##",
+    "#.#.r#",
+    "#.RRR#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

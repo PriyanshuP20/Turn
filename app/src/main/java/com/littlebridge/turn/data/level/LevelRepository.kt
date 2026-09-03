@@ -38,7 +38,7 @@ class LevelRepository(private val context: Context) {
     }
 
     fun getLevelsByChapter(): Map<Int, List<Level>> {
-        return getAllLevels().chunked(5).mapIndexed { index, levels ->
+        return getAllLevels().chunked(10).mapIndexed { index, levels ->
             (index + 1) to levels
         }.toMap()
     }

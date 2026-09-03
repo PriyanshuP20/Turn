@@ -1,17 +1,21 @@
 {
   "id": "level_015",
   "version": 1,
-  "name": "L-Shape",
+  "name": "Level 015",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#..##",
-    "#..R#",
-    "#.r##",
+    "#C.##",
+    "#rC##",
+    "##R##",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 4,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

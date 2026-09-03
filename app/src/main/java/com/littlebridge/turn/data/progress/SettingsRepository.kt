@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.data.sync.SyncEntry
 import com.littlebridge.turn.data.sync.applySyncEntries
@@ -33,11 +34,19 @@ class SettingsRepository(private val context: Context) {
 
         // Daily reminder notifications (task 5.1) — default OFF.
         val dailyRemindersEnabled = booleanPreferencesKey("daily_reminders_enabled")
+
+        // Ad-unlocked characters with expiry timestamps (PRD §11 — rewarded unlock, 3h).
+        val adUnlockedCharacters = stringSetPreferencesKey("ad_unlocked_characters")
+
+        // Element introduction tracking — names of ElementInfo entries the
+        // player has already encountered. Used to auto-show a tutorial dialog
+        // only the first time a new element appears in a campaign level.
+        val seenElements = stringSetPreferencesKey("seen_elements")
     }
 
     companion object {
-        /** Levels per world (doc: worlds of 5 levels each). */
-        const val LEVELS_PER_WORLD = 5
+        /** Levels per world (doc: worlds of 10 levels each). */
+        const val LEVELS_PER_WORLD = 10
 
         /** Worlds completed given a set of completed level numbers. Shared by
          *  MainActivity (theme unlock) and Settings (theme chips + summary). */
@@ -58,9 +67,26 @@ class SettingsRepository(private val context: Context) {
     /** Background world theme: midnight / aurora / sunset (doc: "Board Collectibles"). */
     val theme: Flow<String> = context.settingsStore.data.map { it[Keys.theme] ?: "midnight" }
 
-    /** Equipped character (doc: "Character System" — cosmetic only, engine untouched). */
+    /** Equipped character (doc: "Character System" — cosmetic only, engine untouched).
+     *  Validates that the selected character is still owned (either always-unlocked
+     *  or ad-unlocked and not expired). Falls back to CLASSIC_BALL if the ad-unlock
+     *  has expired, and persists the correction so the game doesn't render a locked character. */
     val selectedCharacter: Flow<String> =
-        context.settingsStore.data.map { it[Keys.selectedCharacter] ?: "CLASSIC_BALL" }
+        context.settingsStore.data.map { prefs ->
+            val raw = prefs[Keys.selectedCharacter] ?: "CLASSIC_BALL"
+            val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
+            val now = System.currentTimeMillis()
+            val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
+            val isAdUnlocked = adUnlocked.any { entry ->
+                entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
+            }
+            if (character.unlocked || isAdUnlocked) {
+                raw
+            } else {
+                // Selection is no longer valid — reset to default
+                "CLASSIC_BALL"
+            }
+        }
 
     /** Left-handed layout: mirrors the rotate controls on the play screen. */
     val leftHanded: Flow<Boolean> = context.settingsStore.data.map { it[Keys.leftHanded] ?: false }
@@ -93,6 +119,23 @@ class SettingsRepository(private val context: Context) {
         context.settingsStore.edit { it[Keys.selectedCharacter] = raw }
     }
 
+    /** Reset selected character to CLASSIC_BALL if the current selection's
+     *  ad-unlock has expired. Call on app start and when entering Characters screen. */
+    suspend fun cleanupExpiredSelection() {
+        context.settingsStore.edit { prefs ->
+            val raw = prefs[Keys.selectedCharacter] ?: return@edit
+            val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
+            val now = System.currentTimeMillis()
+            val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
+            val isAdUnlocked = adUnlocked.any { entry ->
+                entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
+            }
+            if (!character.unlocked && !isAdUnlocked) {
+                prefs[Keys.selectedCharacter] = "CLASSIC_BALL"
+            }
+        }
+    }
+
     suspend fun setLeftHanded(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.leftHanded] = enabled }
     }
@@ -119,6 +162,45 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDailyRemindersEnabled(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.dailyRemindersEnabled] = enabled }
+    }
+
+    /** Characters unlocked via rewarded ads, with 3-hour expiry (PRD §11).
+     *  Stored as "CharacterName:expiryEpochMs" entries.
+     *  Returns a map of CharacterName → expiry epoch millis. */
+    val adUnlockedCharacters: Flow<Map<String, Long>> =
+        context.settingsStore.data.map { prefs ->
+            val now = System.currentTimeMillis()
+            (prefs[Keys.adUnlockedCharacters] ?: emptySet())
+                .mapNotNull { entry ->
+                    val name = entry.substringBefore(':')
+                    val expiry = entry.substringAfter(':', "0").toLongOrNull() ?: 0L
+                    if (expiry > now) name to expiry else null
+                }
+                .toMap()
+        }
+
+    suspend fun unlockCharacterAd(name: String, durationHours: Int = 3) {
+        context.settingsStore.edit { prefs ->
+            val current = prefs[Keys.adUnlockedCharacters] ?: emptySet()
+            val expiry = System.currentTimeMillis() + durationHours * 60 * 60 * 1000L
+            // Remove any existing entry for this character, then add fresh
+            val filtered = current.filterNot { it.startsWith("$name:") }
+            prefs[Keys.adUnlockedCharacters] = (filtered + "$name:$expiry").toSet()
+        }
+    }
+
+    /** Element names the player has already encountered in any campaign level.
+     *  Used to suppress the new-element tutorial dialog for already-seen elements. */
+    val seenElements: Flow<Set<String>> =
+        context.settingsStore.data.map { it[Keys.seenElements] ?: emptySet() }
+
+    /** Mark the given element names as seen so their tutorial dialog won't show again. */
+    suspend fun markElementsSeen(names: Set<String>) {
+        if (names.isEmpty()) return
+        context.settingsStore.edit { prefs ->
+            val current = prefs[Keys.seenElements] ?: emptySet()
+            prefs[Keys.seenElements] = (current + names).toSet()
+        }
     }
 
     /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */

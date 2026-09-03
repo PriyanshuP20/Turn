@@ -23,46 +23,38 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.Violet
-import com.littlebridge.turn.ui.theme.VioletDeep
-import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
 
 // ═══════════════════════════════════════════════════════════════════
-// HOME BOARD — diegetic rotation showcase (task 6.6 refined)
+// HOME BOARD — diegetic rotation showcase
 // ═══════════════════════════════════════════════════════════════════
 //
-// A self-contained composable that renders a small puzzle board with
-// only walls and balls.  The board auto-rotates 90° clockwise on a
-// loop; after each rotation settles, balls animate to their new
-// gravity-resting positions using a real gravity simulation — not
-// hardcoded start/end points.
+// A self-contained composable that renders a small puzzle board that
+// matches the in-game board's visual style: deep indigo slab, beveled
+// violet walls, glossy balls with floor energy glow.
 //
-// The simulation works on a 5×5 grid:
-//   • Walls form an inner chamber (see WALLS set below).
-//   • Two balls (violet + mint) start at the top of the chamber.
-//   • After each 90° CW rotation, gravity direction changes relative
-//     to the board.  Balls fall as far as they can until they hit a
-//     wall or the board edge, stacking on top of each other if needed.
-//   • Ball positions are interpolated smoothly with an spring-like
-//     easing curve so the settle feels physical.
+// The board auto-rotates 90° clockwise on a loop; after each rotation
+// settles, balls animate to their new gravity-resting positions using
+// a real gravity simulation.
 
 private const val GRID = 5
 
-// Wall positions (row, col) — an asymmetric inner chamber so each
-// rotation produces a visibly different settle pattern.
+// In-game board colors (from PuzzleBoard.kt)
+private val SLAB_TOP = Color(0xFF332A5E)
+private val SLAB_BOTTOM = Color(0xFF1B1440)
+private val SIDE_DEPTH = Color(0xFF161A2E)
+
+// Wall positions (row, col) — an asymmetric inner chamber
 private val WALLS =
     setOf(
         0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4,
@@ -72,23 +64,23 @@ private val WALLS =
         4 to 0, 4 to 1, 4 to 2, 4 to 3, 4 to 4,
     )
 
-// Ball starting positions (row, col) — both in open cells.
+// Ball specs — using in-game ball colors (red + blue)
 private val BALL_STARTS =
     listOf(
-        BallSpec(1 to 1, Violet, VioletDeep, Snow),
-        BallSpec(1 to 3, Mint, Color(0xFF2BB888), Color(0xFFBEF8DD)),
+        BallSpec(1 to 1, Color(0xFFE04040), Color(0xFFC02020), Color(0xFFFF8080)),
+        BallSpec(1 to 3, Color(0xFF4080E0), Color(0xFF2060C0), Color(0xFF80B0FF)),
     )
 
 private data class BallSpec(
     val start: Pair<Int, Int>,
-    val mid: Color,
     val deep: Color,
+    val mid: Color,
     val highlight: Color,
 )
 
 /**
- * The hero board on the home screen — walls + balls only, with
- * automatic rotation and real gravity settling.
+ * The hero board on the home screen — matches the in-game board's
+ * deep indigo slab, beveled violet walls, and glossy energy-ring balls.
  */
 @Composable
 fun HomeBoard(
@@ -102,12 +94,8 @@ fun HomeBoard(
     val interaction = rememberPressInteraction()
     val pressed by interaction.collectIsPressedAsState()
 
-    // Track the current rotation step (0=down, 1=left, 2=up, 3=right).
-    // Each auto-rotation increments this, and gravity direction follows.
     val rotationStep = remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
-    // Compute ball positions for the current gravity direction.
-    // Positions are recomposed when rotationStep changes.
     val ballPositions =
         remember(rotationStep.intValue) {
             computeSettledPositions(rotationStep.intValue)
@@ -119,14 +107,11 @@ fun HomeBoard(
         while (true) {
             delay(2800)
             turns++
-            // Phase 1: rotate the board 90° CW.
-            settle.snapTo(1f) // balls are settled from previous turn
+            settle.snapTo(1f)
             angle.animateTo(
                 turns * 90f,
                 tween(900, easing = FastOutSlowInEasing),
             )
-            // Phase 2: update gravity direction and animate balls
-            // from their old positions to the new settled positions.
             rotationStep.intValue = turns % 4
             settle.snapTo(0f)
             settle.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
@@ -165,17 +150,6 @@ fun HomeBoard(
 
 // ── Gravity simulation ─────────────────────────────────────────────
 
-/**
- * Given a rotation step (0-3), compute where each ball settles under
- * gravity.  Rotation step maps to gravity direction:
- *   0 → DOWN  (row increases)
- *   1 → LEFT  (col decreases)
- *   2 → UP    (row decreases)
- *   3 → RIGHT (col increases)
- *
- * Balls are processed in order; earlier balls block later ones
- * (stacking).  This mirrors the real PhysicsEngine behaviour.
- */
 private fun computeSettledPositions(rotationStep: Int): List<Pair<Int, Int>> {
     val gravity =
         when (rotationStep) {
@@ -219,132 +193,248 @@ private fun slideToRest(
     return row to col
 }
 
-// ── Drawing ────────────────────────────────────────────────────────
+// ── Drawing — matches in-game PuzzleBoard style ────────────────────
 
 private fun DrawScope.drawHomeBoard(
     ballPositions: List<Pair<Int, Int>>,
     settleProgress: Float,
 ) {
-    val cell = size.width / GRID
-    val cornerR = size.width * 0.10f
+    val boardSize = size.width
+    val frameInset = boardSize * 0.04f
+    val fieldSize = boardSize - frameInset * 2
+    val cell = fieldSize / GRID
+    val faceOrigin = frameInset
+    val slabRadius = CornerRadius(fieldSize * 0.09f)
 
-    // Board body — deep gradient.
+    // ── Slab surface — deep indigo with violet cast (matches in-game) ──
     drawRoundRect(
         brush =
             Brush.verticalGradient(
-                colors = listOf(BoardSurface, Color(0xFF1A1F38)),
+                colors = listOf(SLAB_TOP, SLAB_BOTTOM),
             ),
-        cornerRadius = CornerRadius(cornerR),
+        topLeft = Offset(frameInset, frameInset),
+        size = Size(fieldSize, fieldSize),
+        cornerRadius = slabRadius,
     )
 
-    // Board outline.
+    // Atmospheric violet bloom from center
     drawRoundRect(
-        color = WallBase,
-        cornerRadius = CornerRadius(cornerR),
-        style = Stroke(width = size.width * 0.016f),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFF8A5CF6).copy(alpha = 0.28f), Color.Transparent),
+                center = Offset(frameInset + fieldSize / 2, frameInset + fieldSize / 2),
+                radius = fieldSize * 0.7f,
+            ),
+        topLeft = Offset(frameInset, frameInset),
+        size = Size(fieldSize, fieldSize),
+        cornerRadius = slabRadius,
     )
 
-    // Subtle grid lines.
+    // Vignette
+    drawRoundRect(
+        brush =
+            Brush.radialGradient(
+                listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                center = Offset(frameInset + fieldSize / 2, frameInset + fieldSize / 2),
+                radius = fieldSize * 0.75f,
+            ),
+        topLeft = Offset(frameInset, frameInset),
+        size = Size(fieldSize, fieldSize),
+        cornerRadius = slabRadius,
+    )
+
+    // Top-light bevel
+    drawRoundRect(
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+                startY = frameInset,
+                endY = frameInset + fieldSize * 0.4f,
+            ),
+        topLeft = Offset(frameInset, frameInset),
+        size = Size(fieldSize, fieldSize),
+        cornerRadius = slabRadius,
+    )
+
+    // Edge highlight
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.12f),
+        topLeft = Offset(frameInset, frameInset),
+        size = Size(fieldSize, fieldSize),
+        cornerRadius = slabRadius,
+        style = Stroke(width = cell * 0.035f),
+    )
+
+    // Subtle grid lines
     for (i in 1 until GRID) {
-        val pos = cell * i
+        val pos = faceOrigin + cell * i
         drawLine(
-            color = OutlineSoft.copy(alpha = 0.4f),
-            start = Offset(pos, cornerR * 0.5f),
-            end = Offset(pos, size.width - cornerR * 0.5f),
-            strokeWidth = size.width * 0.008f,
+            color = Color.White.copy(alpha = 0.04f),
+            start = Offset(pos, faceOrigin + cell * 0.15f),
+            end = Offset(pos, faceOrigin + fieldSize - cell * 0.15f),
+            strokeWidth = boardSize * 0.005f,
         )
         drawLine(
-            color = OutlineSoft.copy(alpha = 0.4f),
-            start = Offset(cornerR * 0.5f, pos),
-            end = Offset(size.width - cornerR * 0.5f, pos),
-            strokeWidth = size.width * 0.008f,
+            color = Color.White.copy(alpha = 0.04f),
+            start = Offset(faceOrigin + cell * 0.15f, pos),
+            end = Offset(faceOrigin + fieldSize - cell * 0.15f, pos),
+            strokeWidth = boardSize * 0.005f,
         )
     }
 
-    // Walls — rounded squares with a soft top-light gradient.
+    // ── Walls — beveled violet blocks (matches in-game drawWallBlock) ──
     for ((row, col) in WALLS) {
-        val x = cell * col
-        val y = cell * row
-        val inset = cell * 0.06f
-        drawRoundRect(
-            brush =
-                Brush.verticalGradient(
-                    colors =
-                        listOf(
-                            Color(0xFF3A4170),
-                            Color(0xFF252B50),
-                        ),
-                    startY = y + inset,
-                    endY = y + cell - inset,
-                ),
-            topLeft = Offset(x + inset, y + inset),
-            size = Size(cell - inset * 2, cell - inset * 2),
-            cornerRadius = CornerRadius(cell * 0.12f),
-        )
-        // Top highlight.
-        drawRoundRect(
-            color = Color.White.copy(alpha = 0.08f),
-            topLeft = Offset(x + inset, y + inset),
-            size = Size(cell - inset * 2, cell * 0.3f),
-            cornerRadius = CornerRadius(cell * 0.12f),
-        )
+        val x = faceOrigin + cell * col
+        val y = faceOrigin + cell * row
+        drawHomeWall(x, y, cell)
     }
 
-    // Balls — interpolate from their start position to the settled
-    // position using settleProgress (0 → 1).
-    val ballR = cell * 0.32f
+    // ── Balls — glossy with floor energy glow (matches in-game drawBall) ──
+    val ballR = cell * 0.33f
     for ((index, spec) in BALL_STARTS.withIndex()) {
         val start = spec.start
         val end = ballPositions.getOrElse(index) { start }
         val t = settleProgress
-        // Ease the interpolation with a slight overshoot feel.
         val eased = easeOutBack(t)
         val row = start.first + (end.first - start.first) * eased
         val col = start.second + (end.second - start.second) * eased
-        val center = Offset(cell * (col + 0.5f), cell * (row + 0.5f))
-        drawGlossyBall(center, ballR, spec.highlight, spec.mid, spec.deep)
+        val cx = faceOrigin + cell * (col + 0.5f)
+        val cy = faceOrigin + cell * (row + 0.5f)
+        drawHomeBall(Offset(cx, cy), ballR, spec.highlight, spec.mid, spec.deep)
     }
 }
 
-/** Glossy ball with radial gradient + specular highlight. */
-private fun DrawScope.drawGlossyBall(
+/** Wall block — matches in-game: drop shadow, violet gradient body, bevel, rim. */
+private fun DrawScope.drawHomeWall(
+    x: Float,
+    y: Float,
+    cell: Float,
+) {
+    val inset = cell * 0.045f
+    val rectTopLeft = Offset(x + inset, y + inset)
+    val rectSize = Size(cell - inset * 2, cell - inset * 2)
+    val radius = CornerRadius(cell * 0.17f)
+
+    // Drop shadow
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.45f),
+        topLeft = Offset(rectTopLeft.x + cell * 0.015f, rectTopLeft.y + cell * 0.10f),
+        size = rectSize,
+        cornerRadius = radius,
+    )
+
+    // Body — saturated violet with lavender light at top
+    drawRoundRect(
+        brush =
+            Brush.verticalGradient(
+                listOf(Color(0xFF7C52E0), Color(0xFF5430B8), Color(0xFF2E1A66)),
+                startY = rectTopLeft.y,
+                endY = rectTopLeft.y + rectSize.height,
+            ),
+        topLeft = rectTopLeft,
+        size = rectSize,
+        cornerRadius = radius,
+    )
+
+    // Top bevel highlight
+    drawRoundRect(
+        brush =
+            Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                startY = rectTopLeft.y,
+                endY = rectTopLeft.y + rectSize.height * 0.35f,
+            ),
+        topLeft = rectTopLeft,
+        size = rectSize,
+        cornerRadius = radius,
+    )
+
+    // Rim — bright outer edge
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.30f),
+        topLeft = rectTopLeft,
+        size = rectSize,
+        cornerRadius = radius,
+        style = Stroke(width = cell * 0.018f),
+    )
+}
+
+/** Glossy ball with radial gradient, floor glow, and specular highlight — matches in-game. */
+private fun DrawScope.drawHomeBall(
     center: Offset,
     radius: Float,
     highlight: Color,
     mid: Color,
     deep: Color,
 ) {
-    // Shadow under the ball.
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.25f),
-        radius = radius * 0.9f,
-        center = Offset(center.x, center.y + radius * 0.15f),
+    val cx = center.x
+    val cy = center.y
+
+    // Contact shadow
+    drawOval(
+        color = Color.Black.copy(alpha = 0.30f),
+        topLeft = Offset(cx - radius * 0.95f, cy + radius * 0.55f),
+        size = Size(radius * 1.9f, radius * 0.75f),
     )
-    // Ball body.
+
+    // Floor energy glow ring
+    drawCircle(
+        color = mid.copy(alpha = 0.15f),
+        radius = radius * 1.4f,
+        center = center,
+    )
+    drawCircle(
+        color = mid.copy(alpha = 0.08f),
+        radius = radius * 1.8f,
+        center = center,
+    )
+
+    // Glossy body — radial gradient
     drawCircle(
         brush =
             Brush.radialGradient(
-                colors = listOf(highlight, mid, deep),
-                center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
-                radius = radius * 1.35f,
+                0.0f to highlight,
+                0.45f to mid,
+                0.85f to deep,
+                1.0f to deep.darken(0.7f),
+                center = Offset(cx - radius * 0.35f, cy - radius * 0.4f),
+                radius = radius * 1.6f,
             ),
         radius = radius,
         center = center,
     )
-    // Rim.
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.2f),
-        radius = radius,
-        center = center,
-        style = Stroke(width = radius * 0.05f),
+
+    // Bottom reflected light arc
+    drawArc(
+        color = highlight.copy(alpha = 0.35f),
+        startAngle = 35f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(cx - radius * 0.82f, cy - radius * 0.82f),
+        size = Size(radius * 1.64f, radius * 1.64f),
+        style = Stroke(width = radius * 0.14f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
     )
-    // Specular highlight.
+
+    // Specular highlight
+    drawOval(
+        color = Snow.copy(alpha = 0.75f),
+        topLeft = Offset(cx - radius * 0.52f, cy - radius * 0.58f),
+        size = Size(radius * 0.52f, radius * 0.38f),
+    )
     drawCircle(
-        color = Snow.copy(alpha = 0.6f),
-        radius = radius * 0.22f,
-        center = Offset(center.x - radius * 0.38f, center.y - radius * 0.38f),
+        color = Snow.copy(alpha = 0.85f),
+        radius = radius * 0.13f,
+        center = Offset(cx - radius * 0.34f, cy - radius * 0.40f),
     )
 }
+
+private fun Color.darken(factor: Float): Color =
+    Color(
+        red = red * factor,
+        green = green * factor,
+        blue = blue * factor,
+        alpha = alpha,
+    )
 
 /** Ease-out with a subtle overshoot — feels physical for a ball settling. */
 private fun easeOutBack(t: Float): Float {

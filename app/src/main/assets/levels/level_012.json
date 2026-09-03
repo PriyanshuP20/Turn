@@ -1,17 +1,21 @@
 {
   "id": "level_012",
   "version": 1,
-  "name": "Shortcut",
+  "name": "Level 012",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#r..#",
-    "#R..#",
-    "##..#",
+    "###C#",
+    "#Cr##",
+    "#R###",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 2, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

@@ -1,17 +1,22 @@
 {
   "id": "level_027",
   "version": 1,
-  "name": "Combo 2",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 027",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#####",
-    "#r#O#",
-    "#b#O#",
-    "#R.B#",
-    "#####"
+    "######",
+    "##..r#",
+    "#..r##",
+    "#....#",
+    "#R.#R#",
+    "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 4, "allowUndo": true }
+  "rules": {
+    "maxMoves": 5,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

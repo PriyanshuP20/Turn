@@ -1,1 +1,22 @@
-{"id": "level_033", "version": 1, "name": "Frozen Path", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "###.#", "#...#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{
+  "id": "level_033",
+  "version": 1,
+  "name": "Level 033",
+  "rows": 6,
+  "columns": 6,
+  "tiles": [
+    "######",
+    "#.#r.#",
+    "##r#r#",
+    "#....#",
+    "##RRR#",
+    "######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 5,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

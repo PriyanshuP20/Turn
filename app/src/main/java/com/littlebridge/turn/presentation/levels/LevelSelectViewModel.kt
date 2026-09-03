@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
-import com.littlebridge.turn.data.secret.SecretRepository
 import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.ui.theme.worldThemes
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +20,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
 
-private const val LEVELS_PER_CHAPTER = 5
-private const val SECRET_LEVEL_ID = "level_031"
+private const val LEVELS_PER_CHAPTER = 10
+private const val PLAYABLE_WORLDS = 10
 
 /**
  * Single source of truth for the world map (doc §38). All per-level
@@ -32,7 +31,6 @@ private const val SECRET_LEVEL_ID = "level_031"
 class LevelSelectViewModel(
     private val levelRepository: LevelRepository,
     private val progressRepository: ProgressRepository,
-    secretRepository: SecretRepository,
 ) : ViewModel() {
     private var allLevels: List<Level> = emptyList()
 
@@ -64,19 +62,17 @@ class LevelSelectViewModel(
 
     val uiState: StateFlow<MapUiState> =
         combine(
-            secretRepository.secretWorldUnlocked,
             progressRepository.skipTokens,
             nodeStatesFlow,
-        ) { secretUnlocked, tokens, nodeStates ->
-            buildState(secretUnlocked, tokens, nodeStates)
+        ) { tokens, nodeStates ->
+            buildState(tokens, nodeStates)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapUiState(isLoading = true))
 
     private fun buildState(
-        secretUnlocked: Boolean,
         skipTokens: Int,
         nodeStates: Map<String, MapNodeState>,
     ): MapUiState {
-        val visibleLevels = allLevels.filter { it.id != SECRET_LEVEL_ID || secretUnlocked }
+        val visibleLevels = allLevels
         val visibleIds = visibleLevels.mapTo(HashSet()) { it.id }
         val states = nodeStates.filterKeys { it in visibleIds }
 
@@ -106,6 +102,21 @@ class LevelSelectViewModel(
                 )
             }
 
+        // Append "Coming Soon" worlds (11–20) — no level nodes, not playable.
+        val comingSoonSections =
+            (PLAYABLE_WORLDS until worldThemes.size).map { i ->
+                WorldSection(
+                    theme = worldThemes[i],
+                    index = i,
+                    nodes = emptyList(),
+                    completedCount = 0,
+                    totalStars = 0,
+                    comingSoon = true,
+                )
+            }
+
+        val allSections = sections + comingSoonSections
+
         // Current node = first unlocked level with no stars yet; when the
         // campaign is finished, stand on the last level.
         val currentNode =
@@ -120,7 +131,7 @@ class LevelSelectViewModel(
             }?.takeIf { it >= 0 } ?: 0
 
         return MapUiState(
-            sections = sections,
+            sections = allSections,
             nodeStates = states,
             currentNodeId = currentNode?.id,
             currentWorldIndex = currentWorldIndex,
@@ -147,14 +158,12 @@ class LevelSelectViewModel(
 class LevelSelectViewModelFactory(
     private val levelRepository: LevelRepository,
     private val progressRepository: ProgressRepository,
-    private val secretRepository: SecretRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return LevelSelectViewModel(
             levelRepository,
             progressRepository,
-            secretRepository,
         ) as T
     }
 }

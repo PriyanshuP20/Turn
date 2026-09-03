@@ -1,1 +1,23 @@
-{"id": "level_055", "version": 1, "name": "Everything", "rows": 7, "columns": 7, "tiles": ["#######", "#b#..r#", "#D#O#.#", "#.#S#.#", "#.###.#", "#N###R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true}}
+{
+  "id": "level_055",
+  "version": 1,
+  "name": "Level 055",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#.C.#O#",
+    "#C.#rC#",
+    "#.#Cr##",
+    "#.##.r#",
+    "#..RRR#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 8,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

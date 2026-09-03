@@ -24,9 +24,22 @@ class CharacterCatalogTest {
     }
 
     @Test
-    fun `every character is unlocked so the collection is playable`() {
-        CharacterId.entries.forEach { id ->
-            assertTrue("${id.name} should be unlocked", id.unlocked)
+    fun `base characters are unlocked and ad-locked characters are not`() {
+        // Only Classic and Milo are free; all others are ad-locked
+        val alwaysUnlocked = setOf(
+            CharacterId.CLASSIC_BALL, CharacterId.MILO,
+        )
+        alwaysUnlocked.forEach { id ->
+            assertTrue("${id.name} should be unlocked by default", id.unlocked)
+        }
+        // Remaining 12 are ad-locked (unlock via rewarded ad for 3 hours)
+        val adLocked = setOf(
+            CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
+            CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
+            CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
+        )
+        adLocked.forEach { id ->
+            assertTrue("${id.name} should be ad-locked by default", !id.unlocked)
         }
     }
 

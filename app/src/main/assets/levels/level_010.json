@@ -1,17 +1,21 @@
 {
   "id": "level_010",
   "version": 1,
-  "name": "Maze",
+  "name": "Level 010",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#..##",
-    "#Rr.#",
-    "###.#",
+    "#C#.#",
+    "#rC##",
+    "##.R#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 4, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

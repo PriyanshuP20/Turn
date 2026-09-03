@@ -1,20 +1,23 @@
 {
   "id": "level_064",
   "version": 1,
-  "name": "Frost III",
-  "rows": 5,
-  "columns": 5,
+  "name": "Level 064",
+  "rows": 8,
+  "columns": 8,
   "tiles": [
-    "#####",
-    "#.O.#",
-    "#...#",
-    "#.Rr#",
-    "#####"
+    "########",
+    "#..rr#.#",
+    "#I..#..#",
+    "#...#..#",
+    "#.....I#",
+    "#.....##",
+    "##IO#RR#",
+    "########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 4,
+    "maxMoves": 9,
     "allowUndo": true,
     "bounce": false
   }

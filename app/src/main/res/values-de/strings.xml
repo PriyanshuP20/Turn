@@ -8,6 +8,7 @@
 
     <!-- Common content descriptions -->
     <string name="cd_back">Zurück</string>
+    <string name="cd_close">Schließen</string>
     <string name="cd_settings">Einstellungen</string>
     <string name="cd_undo">Letzte Drehung rückgängig. Gedrückt halten, um den Verlauf zurückzuspulen</string>
     <string name="cd_rotate_clockwise">Die Welt im Uhrzeigersinn drehen</string>
@@ -33,7 +34,7 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
     <string name="home_cta_continue">WEITER</string>
-    <string name="home_cta_start">BEGINNE DEINE REISE</string>
+    <string name="home_cta_start">LOS GEHT\'S</string>
     <string name="home_progress_begin">BEGINNE DEINE REISE</string>
     <string name="home_progress_level_format">LEVEL %1$02d · %2$s</string>
     <string name="home_levels_title">LEVEL</string>
@@ -48,6 +49,8 @@
     <string name="home_create_label">ERSTELLEN</string>
     <string name="home_stats_label">STATISTIKEN</string>
     <string name="home_settings_label">EINSTELLUNGEN</string>
+    <string name="home_premium_subtitle">Schalte alle Designs frei, entferne Werbung und hole mehr spannende Belohnungen!</string>
+    <string name="home_premium_upgrade">UPGRADE</string>
     <string name="secret_world_unlocked_toast">✨ GEHEIME WELT FREIGESCHALTET</string>
     <string name="secret_already_known_toast">Die Leere kennt dich bereits.</string>
 
@@ -94,6 +97,12 @@
     <string name="fail_out_of_turns_body">Die Drehungen gingen aus, bevor jeder Ball nach Hause fand</string>
     <string name="fail_fell_body">Der Ball fiel in ein Loch</string>
     <string name="fail_try_again">ERNEUT VERSUCHEN</string>
+
+    <!-- Ads -->
+    <string name="ad_watch_extra_life">WERBUNG FÜR EXTRA-LEBEN ANSEHEN</string>
+    <string name="ad_watch_double_coins">Werbung ansehen für doppelte Münzen</string>
+    <string name="ad_privacy_choices">Datenschutzoptionen</string>
+    <string name="ad_watch_unlock">Werbung ansehen zum Freischalten</string>
 
     <!-- Game: errors -->
     <string name="error_level_load">Level %1$d konnte nicht geladen werden</string>
@@ -221,11 +230,11 @@
     <string name="settings_title_delete_account">Konto löschen</string>
     <string name="settings_desc_delete_account">Entfernung deiner Cloud-Daten und deines Kontos anfordern</string>
     <string name="delete_account_dialog_title">Konto löschen</string>
-    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
+    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher und deine Bestenlisteneinträge. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
     <string name="delete_account_dialog_email">E-Mail-Anfrage öffnen</string>
     <string name="delete_account_dialog_cancel">Abbrechen</string>
     <string name="delete_account_email_subject">Turn — Antrag auf Kontolöschung</string>
-    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher, Bestenlisteneinträge und hochgeladenen Community-Level innerhalb von 30 Tagen entfernt.</string>
+    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher und meine Bestenlisteneinträge innerhalb von 30 Tagen entfernt.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Fortschritt ist auf diesem Gerät gespeichert.</string>
@@ -238,7 +247,6 @@
     <string name="theme_midnight">MITTERNACHT</string>
     <string name="theme_aurora">AURORA</string>
     <string name="theme_sunset">SONNENUNTERGANG</string>
-    <string name="theme_locked_icon">🔒</string>
     <string name="theme_unlock_hint_0">Schließe 1 Welt ab, um AURORA freizuschalten · 3 Welten für SONNENUNTERGANG</string>
     <string name="theme_unlock_hint_sunset">SONNENUNTERGANG wird nach %1$d weiteren Welt(en) freigeschaltet</string>
     <string name="theme_unlocked_all">Alle Welten freigeschaltet — danke fürs Erkunden.</string>
@@ -255,7 +263,7 @@
     <string name="about_version">TURN v%1$s</string>
     <string name="about_tagline">mit einem offenen Auge gemacht</string>
     <string name="settings_title_privacy">Datenschutzrichtlinie</string>
-    <string name="settings_desc_privacy">Keine Konten, kein Tracking — nur lokal</string>
+    <string name="settings_desc_privacy">Unsere Datenschutzerklärung ansehen</string>
     <string name="settings_action_view">ANZEIGEN</string>
     <string name="settings_title_sound_credits">Ton-Credits</string>
     <string name="settings_desc_sound_credits">Interface-Sounds von Kenney (CC0)</string>
@@ -267,20 +275,6 @@
     <string name="reset_dialog_keep">MEINEN FORTSCHRITT BEHALTEN</string>
 
     <!-- Settings: icons -->
-    <string name="settings_icon_sound">🔊</string>
-    <string name="settings_icon_haptics">📳</string>
-    <string name="settings_icon_character">⚪</string>
-    <string name="settings_icon_left_handed">🤚</string>
-    <string name="settings_icon_tutorial">👆</string>
-    <string name="settings_icon_reduced_motion">🍃</string>
-    <string name="settings_icon_high_contrast">◐</string>
-    <string name="settings_icon_cloud">☁️</string>
-    <string name="settings_icon_restore">⬇️</string>
-    <string name="settings_icon_data">📈</string>
-    <string name="settings_icon_reset">⚠️</string>
-    <string name="settings_icon_about">🌀</string>
-    <string name="settings_icon_privacy">🛡️</string>
-    <string name="settings_icon_sound_credits">🎵</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Level select screen
@@ -374,6 +368,10 @@
     <string name="stats_view_trophies">VOLLEN SCHRANK ANZEIGEN →</string>
     <string name="stats_seed_of_week">SEED DER WOCHE</string>
     <string name="stats_seed_description">Gleicher Seed = gleiches Puzzle für alle diese Woche. Teil es.</string>
+    <string name="stats_view_all_worlds">ALLE %1$d WELTEN ⌄</string>
+    <string name="stats_show_less">WENIGER ANZEIGEN ⌃</string>
+    <string name="stats_level_label">LEVEL</string>
+    <string name="stats_ribbon_format">%1$d / %2$d</string>
     <string name="achievement_unlocked_emoji">🏆</string>
     <string name="achievement_secret_emoji">❓</string>
     <string name="achievement_locked_emoji">🔒</string>
@@ -390,8 +388,12 @@
          Characters screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="characters_title">FIGUREN</string>
+    <string name="characters_tagline">Sammeln • Spielen • Reisen</string>
+    <string name="characters_unlocked_count">%1$d / %2$d FREIGESCHALTET</string>
+    <string name="characters_status_play">Spiele zum Freischalten</string>
     <string name="characters_equipped">AUSGERÜSTET</string>
     <string name="characters_collection">DEINE SAMMLUNG</string>
+    <string name="characters_unlocked_suffix">FREIGESCHALTET</string>
     <string name="characters_hint">Jede Figur spielt exakt gleich.\nWähl, wer dich begleitet.</string>
     <string name="characters_locked_name">\u003F</string>
     <string name="characters_status_free">KOSTENLOS</string>
@@ -659,4 +661,65 @@
         <item quantity="one">Level</item>
         <item quantity="other">Level</item>
     </plurals>
+
+    <!-- App Update System -->
+    <string name="force_update_title">Aktualisierung erforderlich</string>
+    <string name="force_update_description">Eine neue Version von LittleBridge ist mit wichtigen Verbesserungen und Fehlerbehebungen verfügbar.</string>
+    <string name="force_update_footer">Aktualisierung ist erforderlich, um fortzufahren</string>
+    <string name="force_update_returned_message">Deine App wurde noch nicht aktualisiert. Bitte installiere die neueste Version, um LittleBridge weiter zu nutzen.</string>
+    <string name="force_update_loading_title">Aktualisierung wird geöffnet…</string>
+    <string name="force_update_loading_message">Du wirst zu Google Play weitergeleitet, um die neueste Version zu installieren.</string>
+    <string name="force_update_loading_warning">Bitte schließe die App nicht.</string>
+    <string name="force_update_error_title">Aktualisierung konnte nicht gestartet werden</string>
+    <string name="force_update_error_message">Wir konnten die Aktualisierungsseite nicht öffnen. Bitte versuche es erneut.</string>
+    <string name="soft_update_title">Eine neue Version ist da</string>
+    <string name="soft_update_description">Wir haben LittleBridge mit neuen Funktionen, Leistungsverbesserungen und Fehlerbehebungen verbessert.</string>
+    <string name="update_perk_features">Neue Funktionen</string>
+    <string name="update_perk_features_desc">Aufregende neue Funktionen für ein noch besseres Erlebnis.</string>
+    <string name="update_perk_performance">Leistungsverbesserungen</string>
+    <string name="update_perk_performance_desc">Reibungsloser, schneller und stabiler denn je.</string>
+    <string name="update_perk_improvements">Neue Verbesserungen</string>
+    <string name="update_perk_bugs">Wichtige Fehlerbehebungen</string>
+    <string name="update_perk_bugs_desc">Wir haben Fehler behoben für ein besseres Erlebnis.</string>
+    <string name="update_version_current">Deine Version</string>
+    <string name="update_version_latest">Neueste Version</string>
+    <string name="update_version_new">Neu</string>
+    <string name="update_button_now">Jetzt aktualisieren</string>
+    <string name="update_button_now_arrow">Jetzt aktualisieren  →</string>
+    <string name="update_button_again_arrow">Erneut aktualisieren  →</string>
+    <string name="update_button_try_again">Erneut versuchen</string>
+    <string name="update_button_update">Aktualisieren</string>
+    <string name="update_button_later">Später</string>
+    <string name="update_button_maybe_later">Vielleicht später</string>
+    <string name="update_button_launching">Aktualisierung wird geöffnet…</string>
+
+    <!-- Premium / Monetarisierung -->
+    <string name="premium_title">Premium holen</string>
+    <string name="premium_subtitle">Schalte die volle LittleBridge-Erfenschaft frei.</string>
+    <string name="premium_continue">Weiter →</string>
+    <string name="premium_restore">Käufe wiederherstellen</string>
+    <string name="premium_disclaimer">Abos werden automatisch verlängert. In Play Store verwalten.</string>
+    <string name="premium_best_value">Bester Wert</string>
+    <string name="premium_perk_no_ads">Keine Werbung</string>
+    <string name="premium_perk_characters">Alle Charaktere freigeschaltet</string>
+    <string name="premium_perk_undo">Unbegrenztes Rückgängig</string>
+    <string name="premium_perk_hints">Alle Hinweisstufen</string>
+    <string name="premium_perk_future">Zukünftige Updates inklusive</string>
+    <string name="premium_perk_no_ads_sub">Genieße ungestörtes Gameplay.</string>
+    <string name="premium_perk_characters_sub">Greife jederzeit auf alle Charaktere zu.</string>
+    <string name="premium_perk_undo_sub">Lass dir Zeit. Mach so viele Rückgängig-Schritte, wie du brauchst.</string>
+    <string name="premium_perk_hints_sub">Schalte alle Hinweisstufen frei und spiele klüger.</string>
+    <string name="premium_perk_future_sub">Erhalte alle kommenden Inhalte &amp; Funktionen.</string>
+    <string name="premium_plans_pending_title">Die Pläne werden eingerichtet.</string>
+    <string name="premium_plans_pending_body">Schau bald wieder vorbei!</string>
+    <string name="paywall_title">Mit Premium freischalten</string>
+    <string name="paywall_upgrade">Premium holen →</string>
+    <string name="purchase_success_title">Premium aktiviert!</string>
+    <string name="purchase_success_message">Willkommen bei Premium! Alle Funktionen sind freigeschaltet.</string>
+    <string name="purchase_failed_title">Kauf fehlgeschlagen</string>
+    <string name="purchase_failed_message">Etwas ist schiefgelaufen. Bitte versuche es erneut.</string>
+    <string name="purchase_pending_title">Wird verarbeitet…</string>
+    <string name="purchase_pending_message">Deine Zahlung wird verarbeitet. Premium wird nach Bestätigung aktiviert.</string>
+    <string name="purchase_done">Fertig</string>
+    <string name="world_coming_soon">Bald verfügbar</string>
 </resources>

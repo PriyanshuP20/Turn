@@ -1,1 +1,23 @@
-{"id": "level_044", "version": 1, "name": "Spring Trap", "rows": 6, "columns": 6, "tiles": ["######", "#r...#", "#.O..#", "#....#", "#....#", "#R...#"], "objects": [], "targets": [], "rules": {"maxMoves": 8, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_044",
+  "version": 1,
+  "name": "Level 044",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#...rr#",
+    "#.#C..#",
+    "#..#.##",
+    "#C.O#.#",
+    "#RCR.O#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 7,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

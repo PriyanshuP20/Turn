@@ -1,1 +1,23 @@
-{"id": "level_037", "version": 1, "name": "Threshold", "rows": 5, "columns": 5, "tiles": ["#####", "#r..#", "#D#.#", "#.S.#", "#R..#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{
+  "id": "level_037",
+  "version": 1,
+  "name": "Level 037",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#..r.r#",
+    "##....#",
+    "#r....#",
+    "#...#.#",
+    "#R#R.R#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

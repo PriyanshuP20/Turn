@@ -1,22 +1,23 @@
 {
   "id": "level_070",
   "version": 1,
-  "name": "Crystal IV",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 070",
+  "rows": 8,
+  "columns": 8,
   "tiles": [
-    "#######",
-    "#.SSS.#",
-    "#.DDD.#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "########",
+    "#.#r...#",
+    "#....#.#",
+    "##I.#..#",
+    "#r.....#",
+    "#OI#.I##",
+    "##.IRR.#",
+    "########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 7,
+    "maxMoves": 9,
     "allowUndo": true,
     "bounce": false
   }

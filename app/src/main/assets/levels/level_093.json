@@ -1,25 +1,23 @@
 {
   "id": "level_093",
   "version": 1,
-  "name": "Echo II",
-  "rows": 9,
-  "columns": 9,
+  "name": "Level 093",
+  "rows": 7,
+  "columns": 7,
   "tiles": [
-    "#########",
-    "#.OSO.#",
-    "#.D.I.D.#",
-    "#.O.C.O.#",
-    "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.....Rr#",
-    "#########"
+    "#######",
+    "#....g#",
+    "#...ry#",
+    "#...###",
+    "#.....#",
+    "#G.RY.#",
+    "#######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 16,
+    "maxMoves": 10,
     "allowUndo": true,
-    "bounce": true
+    "bounce": false
   }
 }

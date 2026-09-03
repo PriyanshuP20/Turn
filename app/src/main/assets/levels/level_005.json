@@ -1,17 +1,21 @@
 {
   "id": "level_005",
   "version": 1,
-  "name": "Zigzag",
+  "name": "Level 005",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
+    "#.#C#",
     "#r..#",
-    "#.#.#",
-    "#.R.#",
+    "#RC##",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 2, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

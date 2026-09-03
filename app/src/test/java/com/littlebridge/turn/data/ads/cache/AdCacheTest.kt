@@ -1,0 +1,80 @@
+package com.littlebridge.turn.data.ads.cache
+
+import com.littlebridge.turn.data.ads.core.AdPlacement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AdCacheTest {
+    @Test
+    fun putAndGetReturnsAdObject() {
+        val cache = AdCache()
+        val adObject = Any()
+        cache.put(AdPlacement.LEVEL_COMPLETE, adObject)
+        assertEquals(adObject, cache.get(AdPlacement.LEVEL_COMPLETE))
+    }
+
+    @Test
+    fun getReturnsNullWhenNotCached() {
+        val cache = AdCache()
+        assertNull(cache.get(AdPlacement.LEVEL_COMPLETE))
+    }
+
+    @Test
+    fun hasValidReturnsTrueAfterPut() {
+        val cache = AdCache()
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
+        assertTrue(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
+    }
+
+    @Test
+    fun hasValidReturnsFalseWhenNotCached() {
+        val cache = AdCache()
+        assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
+    }
+
+    @Test
+    fun takeRemovesAdFromCache() {
+        val cache = AdCache()
+        val adObject = Any()
+        cache.put(AdPlacement.LEVEL_COMPLETE, adObject)
+        assertEquals(adObject, cache.take(AdPlacement.LEVEL_COMPLETE))
+        assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
+    }
+
+    @Test
+    fun takeReturnsNullWhenNotCached() {
+        val cache = AdCache()
+        assertNull(cache.take(AdPlacement.LEVEL_COMPLETE))
+    }
+
+    @Test
+    fun invalidateRemovesSpecificPlacement() {
+        val cache = AdCache()
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
+        cache.put(AdPlacement.EXTRA_LIFE, Any())
+        cache.invalidate(AdPlacement.LEVEL_COMPLETE)
+        assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
+        assertTrue(cache.hasValid(AdPlacement.EXTRA_LIFE))
+    }
+
+    @Test
+    fun clearRemovesAllEntries() {
+        val cache = AdCache()
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
+        cache.put(AdPlacement.EXTRA_LIFE, Any())
+        cache.clear()
+        assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
+        assertFalse(cache.hasValid(AdPlacement.EXTRA_LIFE))
+    }
+
+    @Test
+    fun expiredEntryReturnsNull() {
+        val cache = AdCache(ttlMillis = 1L, clock = { System.currentTimeMillis() })
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
+        Thread.sleep(10)
+        assertNull(cache.get(AdPlacement.LEVEL_COMPLETE))
+    }
+}

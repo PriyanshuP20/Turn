@@ -1,17 +1,21 @@
 {
   "id": "level_002",
   "version": 1,
-  "name": "Sideways",
+  "name": "Level 002",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "###.#",
-    "#..##",
-    "#R.r#",
+    "#..r#",
+    "#...#",
+    "#..R#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 1, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

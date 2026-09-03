@@ -1,1 +1,23 @@
-{"id": "level_041", "version": 1, "name": "Gatekeeper", "rows": 7, "columns": 7, "tiles": ["#######", "#r....#", "#D#...#", "#.S.#.#", "#D#...#", "#R....#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 7, "allowUndo": true}}
+{
+  "id": "level_041",
+  "version": 1,
+  "name": "Level 041",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "##.r..#",
+    "#..C#.#",
+    "#C....#",
+    "##.C..#",
+    "#.O.R##",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 6,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

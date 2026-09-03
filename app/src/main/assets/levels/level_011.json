@@ -1,17 +1,21 @@
 {
   "id": "level_011",
   "version": 1,
-  "name": "Around",
+  "name": "Level 011",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#..r#",
-    "#..##",
-    "#R###",
+    "#rC##",
+    "##C##",
+    "##RC#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — Turn</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0F1226;
+            --surface: #181D38;
+            --surface-2: #1F2547;
+            --text: #E8EAF6;
+            --muted: #9AA0C7;
+            --accent: #48E0A4;
+            --violet: #7C6CE8;
+            --link: #7C6CE8;
+            --border: rgba(154, 160, 199, 0.16);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+            padding: 0 20px;
+        }
+        .bg-glow {
+            position: fixed;
+            top: -180px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 820px;
+            height: 400px;
+            background: radial-gradient(closest-side, rgba(124, 108, 232, 0.20), transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .progress {
+            position: fixed;
+            top: 0; left: 0;
+            height: 3px;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--violet));
+            z-index: 100;
+            transition: width 0.1s linear;
+        }
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 40px 0 80px;
+        }
+        .topbar {
+            margin-bottom: 36px;
+        }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 0.8rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .brand .dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+        }
+
+        /* Hero */
+        .hero {
+            background: linear-gradient(135deg, var(--surface), var(--surface-2));
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 36px 32px;
+            margin-bottom: 36px;
+        }
+        .hero-row {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 22px;
+        }
+        .hero-icon {
+            width: 60px; height: 60px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+            flex-shrink: 0;
+        }
+        .hero-title h1 {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            font-size: 2.2rem;
+            line-height: 1.1;
+            margin-bottom: 4px;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-title .subtitle {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+        .hero-intro {
+            color: var(--text);
+            margin-bottom: 22px;
+        }
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(72, 224, 164, 0.10);
+            border: 1px solid rgba(72, 224, 164, 0.24);
+            color: var(--accent);
+            font-size: 0.82rem;
+            font-weight: 500;
+            padding: 6px 13px;
+            border-radius: 999px;
+        }
+        .chip.violet {
+            background: rgba(124, 108, 232, 0.10);
+            border-color: rgba(124, 108, 232, 0.28);
+            color: #A99BF2;
+        }
+
+        /* Layout: main + sticky TOC */
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 240px;
+            gap: 40px;
+            align-items: start;
+        }
+        .main { min-width: 0; }
+        .toc-wrap {
+            position: sticky;
+            top: 24px;
+        }
+        .toc {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 18px;
+        }
+        .toc-title {
+            color: var(--muted);
+            font-size: 0.74rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            padding: 0 4px;
+        }
+        .toc ol {
+            list-style: none;
+            counter-reset: toc;
+            max-height: calc(100vh - 160px);
+            overflow-y: auto;
+        }
+        .toc li {
+            counter-increment: toc;
+        }
+        .toc a {
+            display: block;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.85rem;
+            padding: 6px 8px;
+            border-radius: 8px;
+            transition: color 0.15s ease, background 0.15s ease;
+            line-height: 1.4;
+        }
+        .toc a::before {
+            content: counter(toc);
+            display: inline-block;
+            width: 20px;
+            color: var(--accent);
+            font-weight: 600;
+            font-size: 0.78rem;
+        }
+        .toc a:hover {
+            color: var(--text);
+            background: rgba(154, 160, 199, 0.08);
+        }
+        .toc a.active {
+            color: var(--text);
+            background: rgba(124, 108, 232, 0.14);
+        }
+
+        /* Section cards */
+        .section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 26px 28px;
+            margin-bottom: 20px;
+            scroll-margin-top: 24px;
+        }
+        .section-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .section-num {
+            flex-shrink: 0;
+            width: 30px; height: 30px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+            color: #0F1226;
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .section h2 {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            font-size: 1.22rem;
+            color: var(--text);
+            line-height: 1.25;
+        }
+        h3 {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            font-size: 1.02rem;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+        p, li {
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+        ul, ol {
+            padding-left: 22px;
+            margin-bottom: 14px;
+        }
+        a {
+            color: var(--link);
+            text-decoration: none;
+        }
+        a:hover { text-decoration: underline; }
+        .highlight {
+            background: rgba(72, 224, 164, 0.08);
+            border: 1px solid rgba(72, 224, 164, 0.22);
+            border-left: 3px solid var(--accent);
+            padding: 16px 20px;
+            border-radius: 0 12px 12px 0;
+            margin: 18px 0 4px;
+        }
+        strong { color: var(--accent); font-weight: 600; }
+
+        /* Contact card */
+        .contact-card {
+            background: linear-gradient(135deg, rgba(124, 108, 232, 0.12), rgba(72, 224, 164, 0.08));
+            border: 1px solid rgba(124, 108, 232, 0.28);
+        }
+        .contact-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, var(--accent), var(--violet));
+            color: #0F1226;
+            font-weight: 600;
+            font-size: 0.92rem;
+            padding: 12px 22px;
+            border-radius: 999px;
+            text-decoration: none;
+            margin-top: 6px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .contact-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(124, 108, 232, 0.35);
+            text-decoration: none;
+        }
+
+        .footer {
+            margin-top: 32px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        @media (max-width: 860px) {
+            .layout { grid-template-columns: 1fr; }
+            .toc-wrap { position: static; }
+            .toc ol { max-height: none; columns: 2; column-gap: 16px; }
+            .toc li { break-inside: avoid; }
+        }
+        @media (max-width: 520px) {
+            .hero { padding: 26px 20px; }
+            .hero-title h1 { font-size: 1.7rem; }
+            .section { padding: 20px 18px; }
+            .toc ol { columns: 1; }
+            .container { padding: 28px 0 56px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+    <div class="progress" id="progress"></div>
+    <div class="container">
+        <div class="topbar">
+            <span class="brand"><span class="dot"></span> Littlebridge</span>
+        </div>
+
+        <div class="hero">
+            <div class="hero-row">
+                <div class="hero-icon">T</div>
+                <div class="hero-title">
+                    <h1>Privacy Policy</h1>
+                    <p class="subtitle">Turn &middot; Last updated: August 29, 2026</p>
+                </div>
+            </div>
+            <p class="hero-intro">This Privacy Policy describes how <strong>Turn</strong> ("the App", "we", "us") handles your information. The App is developed by <strong>Littlebridge</strong> and is available on the Google Play Store.</p>
+            <div class="chips">
+                <span class="chip">No ads</span>
+                <span class="chip">No data selling</span>
+                <span class="chip">Optional sign-in</span>
+                <span class="chip violet">Cloud save</span>
+                <span class="chip violet">Firebase Analytics</span>
+            </div>
+        </div>
+
+        <div class="layout">
+            <div class="main">
+                <div class="highlight">
+                    <p><strong>The short version:</strong> Turn is designed to be playable without an account. All gameplay data is stored on your device first. If you choose to sign in with Google, your email address and display name are used to enable cloud save and daily leaderboards. We use Firebase Analytics and Crashlytics to understand app usage and fix crashes. We do not sell your data and we do not show ads.</p>
+                </div>
+
+                <div class="section" id="delete">
+                    <div class="section-head">
+                        <div class="section-num">★</div>
+                        <h2>How to Delete Your Account and Data</h2>
+                    </div>
+                    <p>If you have signed in with Google and want your cloud data deleted, you can request account deletion at any time:</p>
+                    <ol>
+                        <li>Open <strong>Turn</strong> and go to <strong>Settings</strong>.</li>
+                        <li>Tap <strong>Delete account</strong> in the Account section.</li>
+                        <li>Confirm — a pre-filled email to <a href="mailto:littlebridge.team@gmail.com">littlebridge.team@gmail.com</a> will open. Send it and we will process your deletion <strong>within 30 days</strong>.</li>
+                    </ol>
+                    <p>You can also email us directly at <a href="mailto:littlebridge.team@gmail.com">littlebridge.team@gmail.com</a> with the subject "Turn — Account deletion request."</p>
+                    <p><strong>What gets deleted:</strong></p>
+                    <ul>
+                        <li>Your <strong>cloud save</strong> data stored in Firebase Firestore (game progress, settings, custom levels, statistics, achievements, daily puzzle results, endless mode state).</li>
+                        <li>Your <strong>daily leaderboard</strong> entries (display name, move count, star rating).</li>
+                        <li>Your <strong>Firebase Authentication</strong> account.</li>
+                    </ul>
+                    <p><strong>What is kept (and for how long):</strong></p>
+                    <ul>
+                        <li><strong>Analytics data</strong> retained by Firebase Analytics for up to 14 months (Google's standard retention). This data is not tied to your account after deletion.</li>
+                        <li><strong>Crash reports</strong> retained by Firebase Crashlytics for up to 90 days. If your Firebase user ID was attached to a crash report, it can no longer be linked back to you once your account is deleted.</li>
+                    </ul>
+                    <p><strong>Delete on-device data without deleting your account:</strong> You can use <strong>Reset Progress</strong> in Settings at any time to permanently erase all gameplay data stored on your device, without affecting your cloud save or account. Uninstalling the App also removes all on-device data.</p>
+                    <p>After account deletion you can continue playing Turn as a guest — all gameplay remains available offline without signing in.</p>
+                </div>
+
+                <div class="section" id="collect">
+                    <div class="section-head">
+                        <div class="section-num">1</div>
+                        <h2>Information We Collect</h2>
+                    </div>
+
+                    <h3>1.1 Information you provide</h3>
+                    <p>If you choose to sign in with Google, the App receives from Google:</p>
+                    <ul>
+                        <li><strong>Email address</strong> — associated with your Google account.</li>
+                        <li><strong>Display name</strong> — your public Google profile name.</li>
+                        <li><strong>A unique Google ID token</strong> — used only to authenticate you with Firebase; not stored beyond the authentication session.</li>
+                        <li><strong>Firebase user ID</strong> — a stable, pseudonymous identifier created by Firebase Authentication when you sign in. It is used as the key for your cloud save data, to identify your daily-leaderboard entries, and (if you are signed in) to correlate crash reports. It is not your email address and does not by itself reveal your identity.</li>
+                    </ul>
+                    <p>Signing in is <strong>optional</strong>. You can play the entire game without ever signing in. When you do not sign in, no personal information is collected.</p>
+
+                    <h3>1.2 Information generated by your use of the App</h3>
+                    <p>The following data is generated and stored <strong>on your device</strong> using Android's DataStore:</p>
+                    <ul>
+                        <li><strong>Game progress</strong> — completed levels, best move counts, star ratings, and replay sequences.</li>
+                        <li><strong>Unlock state</strong> — which levels and worlds you have unlocked, and skip tokens earned.</li>
+                        <li><strong>Settings</strong> — your sound, haptics (vibration), daily-reminder, and language preferences.</li>
+                        <li><strong>Custom levels</strong> — any custom puzzle levels you create within the App.</li>
+                        <li><strong>Statistics</strong> — aggregate gameplay stats such as total levels completed and perfect solutions.</li>
+                        <li><strong>Achievements</strong> — which in-app achievements you have unlocked.</li>
+                        <li><strong>Daily puzzle results</strong> — your solve status and best moves for each daily puzzle.</li>
+                        <li><strong>Endless mode state</strong> — your endless-mode progress and high scores.</li>
+                    </ul>
+
+                    <h3>1.3 Analytics and crash reporting</h3>
+                    <p>The App uses <strong>Firebase Analytics</strong> to collect anonymous usage data such as app opens, level starts, wins, fails, and hint usage. This helps us understand how the App is used and improve it. Firebase Analytics may automatically collect device information (model, OS version, language) and approximate location (country-level) as part of its standard data collection. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</p>
+                    <p>The App uses <strong>Firebase Crashlytics</strong> to collect crash reports when the App unexpectedly stops or encounters an error. Crash reports include device information, app version, and a stack trace. If you are signed in, your Firebase user ID is attached to crash reports to help us diagnose issues. No email address or display name is included in crash reports.</p>
+                    <p>Firebase Analytics and Crashlytics rely on <strong>Firebase Installations</strong>, which generates a per-installation identifier (the Firebase Installation ID) on your device. This identifier lets Firebase attribute analytics events and crash reports to a single app installation and manage SDK configuration. It is not tied to your Google account or email address, and it is reset when you clear the App's data or uninstall it. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</p>
+                    <p>A small, bounded log of gameplay events is also stored in an on-device ring buffer (capped at 100 entries) for development and debugging. This local log is not transmitted anywhere and is cleared when you reset progress or uninstall the App.</p>
+                </div>
+
+                <div class="section" id="sync">
+                    <div class="section-head">
+                        <div class="section-num">2</div>
+                        <h2>Cloud Sync and Leaderboards</h2>
+                    </div>
+                    <p>If you sign in with Google, the on-device data listed in section 1.2 is <strong>encrypted in transit</strong> and synced to Google Firebase Firestore so that your progress follows you across devices. The synced data is stored under a document path keyed to your authenticated Firebase user ID, and only you can read or write your own sync data.</p>
+                    <p>In addition, the following information is stored in Firestore and is visible to other signed-in players:</p>
+                    <ul>
+                        <li><strong>Daily leaderboard</strong> — your display name, move count, and star rating for each daily puzzle, shown on the daily leaderboard to other authenticated players.</li>
+                    </ul>
+                    <p>Community levels (sharing custom puzzles with other players) are <strong>not available</strong> in this version of the App. If community features are introduced in a future update, this Privacy Policy will be updated to describe them before they become available.</p>
+                </div>
+
+                <div class="section" id="permissions">
+                    <div class="section-head">
+                        <div class="section-num">3</div>
+                        <h2>Permissions Used</h2>
+                    </div>
+                    <p>The App requests the following Android permissions:</p>
+                    <ul>
+                        <li><strong>INTERNET</strong> — required to reach Firebase for sign-in, cloud sync, leaderboards, analytics, and crash reporting.</li>
+                        <li><strong>POST_NOTIFICATIONS</strong> — used, only if you enable daily reminders in Settings, to send a once-daily reminder notification and an optional streak-saver nudge. Notifications are never sent unless you turn this on.</li>
+                        <li><strong>VIBRATE</strong> — used to provide haptic feedback during gameplay. This does not involve any data collection or transmission.</li>
+                    </ul>
+                    <p>The App also receives the <strong>ACCESS_NETWORK_STATE</strong> permission automatically via Firebase SDKs to determine whether a network connection is available.</p>
+                </div>
+
+                <div class="section" id="sharing">
+                    <div class="section-head">
+                        <div class="section-num">4</div>
+                        <h2>Data Sharing and Disclosure</h2>
+                    </div>
+                    <p>We do <strong>not</strong> sell, rent, or trade your personal data. The only situations in which your data is shared are:</p>
+                    <ul>
+                        <li><strong>With Google Firebase</strong> — to provide authentication, cloud storage, leaderboards, community features, analytics, and crash reporting. Firebase processes this data as a processor on our behalf under Google's terms. See <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>.</li>
+                        <li><strong>With other players</strong> — your display name and daily-puzzle scores are visible on the daily leaderboard to other signed-in players, as described in section 2.</li>
+                    </ul>
+                    <p>We do not share data with any advertising networks, data brokers, or other third parties.</p>
+                </div>
+
+                <div class="section" id="thirdparty">
+                    <div class="section-head">
+                        <div class="section-num">5</div>
+                        <h2>Third-Party Services</h2>
+                    </div>
+                    <p>The App uses the following third-party services, each of which has its own privacy policy:</p>
+                    <ul>
+                        <li><strong>Firebase Authentication</strong> — for Google Sign-In. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+                        <li><strong>Firebase Firestore</strong> — for cloud save and leaderboards. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+                        <li><strong>Firebase Analytics</strong> — for anonymous usage analytics. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+                        <li><strong>Firebase Crashlytics</strong> — for crash reporting. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+                        <li><strong>Firebase Installations</strong> — provides a per-installation identifier used by Firebase Analytics and Crashlytics. <a href="https://firebase.google.com/support/privacy">Privacy</a></li>
+                        <li><strong>Google Play services / Credential Manager</strong> — for the Google Sign-In button. <a href="https://policies.google.com/privacy">Privacy</a></li>
+                    </ul>
+                    <p>The App does <strong>not</strong> use:</p>
+                    <ul>
+                        <li>Advertising SDKs (e.g., Google AdMob)</li>
+                        <li>Social media integrations other than Google Sign-In</li>
+                    </ul>
+                </div>
+
+                <div class="section" id="security">
+                    <div class="section-head">
+                        <div class="section-num">6</div>
+                        <h2>Data Security</h2>
+                    </div>
+                    <p>Data synced to Firebase Firestore is encrypted in transit using TLS and is protected by Firestore security rules that restrict each user's sync data to their own authenticated account. Analytics and crash data is transmitted to Firebase over encrypted connections. On-device data is as secure as your device itself.</p>
+                </div>
+
+                <div class="section" id="retention">
+                    <div class="section-head">
+                        <div class="section-num">7</div>
+                        <h2>Data Retention</h2>
+                    </div>
+                    <ul>
+                        <li><strong>On-device data</strong> is retained only for as long as the App is installed. Uninstalling the App or using "Reset Progress" in Settings permanently removes it.</li>
+                        <li><strong>Cloud sync data</strong> is retained for as long as your account exists. You can request deletion by contacting us or using the "Delete account" option in Settings, and we will process it within 30 days.</li>
+                        <li><strong>Leaderboard entries</strong> are retained per daily puzzle. You may request deletion by contacting us, and we will process it within 30 days.</li>
+                        <li><strong>Analytics data</strong> is retained by Firebase Analytics for up to 14 months, per Google's standard retention policy.</li>
+                        <li><strong>Crash reports</strong> are retained by Firebase Crashlytics for up to 90 days.</li>
+                    </ul>
+                </div>
+
+                <div class="section" id="rights">
+                    <div class="section-head">
+                        <div class="section-num">8</div>
+                        <h2>Your Rights</h2>
+                    </div>
+                    <p>You have the following rights regarding your data:</p>
+                    <ul>
+                        <li><strong>Access</strong> — sign in to view your synced progress and leaderboard entries within the App.</li>
+                        <li><strong>Delete</strong> — use "Reset Progress" in Settings to clear on-device data; use "Delete account" in Settings to request deletion of your cloud data (processed within 30 days); or contact us to delete your cloud sync data and leaderboard entries.</li>
+                        <li><strong>Withdraw consent</strong> — turn off daily reminders in Settings, or sign out of Google Sign-In at any time.</li>
+                        <li><strong>Uninstall</strong> — removing the App automatically deletes all on-device data.</li>
+                    </ul>
+                    <p>If you are a resident of the European Union (GDPR), the United Kingdom, or California (CCPA), you have additional rights to access, correct, delete, or restrict the processing of your personal data. To exercise any of these rights, contact us at the email in section 12.</p>
+                </div>
+
+                <div class="section" id="children">
+                    <div class="section-head">
+                        <div class="section-num">9</div>
+                        <h2>Children's Privacy</h2>
+                    </div>
+                    <p>The App is not directed at children under 13. Because the App offers Google Sign-In and collects analytics data, it is not intended for use by children under 13, and we do not knowingly collect personal information from children under 13. If you believe a child under 13 has signed in with a Google account, please contact us so we can delete that data. Gameplay without signing in does not collect personal information and is suitable for all ages.</p>
+                </div>
+
+                <div class="section" id="changes">
+                    <div class="section-head">
+                        <div class="section-num">10</div>
+                        <h2>Changes to This Privacy Policy</h2>
+                    </div>
+                    <p>We may update this Privacy Policy from time to time. Any changes will be posted on this page with an updated revision date. We encourage you to review this page periodically.</p>
+                </div>
+
+                <div class="section" id="international">
+                    <div class="section-head">
+                        <div class="section-num">11</div>
+                        <h2>International Users</h2>
+                    </div>
+                    <p>If you sign in or use the App online, your synced data, leaderboard entries, analytics, and crash reports are processed by Google Firebase, which may transfer and store data in regions outside your country of residence. By using the cloud features, you consent to this transfer. Firebase's data transfer practices are described in <a href="https://firebase.google.com/support/privacy">Firebase Privacy</a>. If you do not sign in, no personal data leaves your device.</p>
+                </div>
+
+                <div class="section contact-card" id="contact">
+                    <div class="section-head">
+                        <div class="section-num">12</div>
+                        <h2>Contact Us</h2>
+                    </div>
+                    <p>If you have any questions, concerns, or requests regarding this Privacy Policy or your data — including requests to delete your cloud sync data or leaderboard entries — please contact us at:</p>
+                    <a class="contact-btn" href="mailto:littlebridge.team@gmail.com">littlebridge.team@gmail.com</a>
+                </div>
+
+                <div class="footer">
+                    <p>&copy; 2026 Littlebridge. All rights reserved.</p>
+                    <p>Turn is a trademark of Littlebridge.</p>
+                </div>
+            </div>
+
+            <aside class="toc-wrap">
+                <nav class="toc">
+                    <div class="toc-title">Contents</div>
+                    <ol>
+                        <li><a href="#delete">Delete Account &amp; Data</a></li>
+                        <li><a href="#collect">Information We Collect</a></li>
+                        <li><a href="#sync">Cloud Sync &amp; Leaderboards</a></li>
+                        <li><a href="#permissions">Permissions Used</a></li>
+                        <li><a href="#sharing">Data Sharing</a></li>
+                        <li><a href="#thirdparty">Third-Party Services</a></li>
+                        <li><a href="#security">Data Security</a></li>
+                        <li><a href="#retention">Data Retention</a></li>
+                        <li><a href="#rights">Your Rights</a></li>
+                        <li><a href="#children">Children's Privacy</a></li>
+                        <li><a href="#changes">Changes to Policy</a></li>
+                        <li><a href="#international">International Users</a></li>
+                        <li><a href="#contact">Contact Us</a></li>
+                    </ol>
+                </nav>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var progress = document.getElementById('progress');
+            var sections = Array.prototype.slice.call(document.querySelectorAll('.section[id]'));
+            var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+
+            function onScroll() {
+                var scrollTop = window.scrollY || document.documentElement.scrollTop;
+                var docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                progress.style.width = (docHeight > 0 ? (scrollTop / docHeight) * 100 : 0) + '%';
+
+                var current = sections[0] && sections[0].id;
+                for (var i = 0; i < sections.length; i++) {
+                    if (sections[i].getBoundingClientRect().top <= 120) {
+                        current = sections[i].id;
+                    }
+                }
+                tocLinks.forEach(function (link) {
+                    var match = link.getAttribute('href') === '#' + current;
+                    link.classList.toggle('active', match);
+                });
+            }
+            window.addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
+        })();
+    </script>
+</body>
+</html>

@@ -1,17 +1,21 @@
 {
   "id": "level_007",
   "version": 1,
-  "name": "Narrow",
+  "name": "Level 007",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#r..#",
-    "##R##",
-    "#.###",
+    "#.#C#",
+    "##.r#",
+    "##R.#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

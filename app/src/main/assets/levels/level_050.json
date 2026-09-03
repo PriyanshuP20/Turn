@@ -1,1 +1,23 @@
-{"id": "level_050", "version": 1, "name": "Color Routing", "rows": 7, "columns": 7, "tiles": ["#######", "#r#b#g#", "#.#.#.#", "#.#.#.#", "#.#.#.#", "#.#.#.#", "#R#B#G#"], "objects": [], "targets": [], "rules": {"maxMoves": 5, "allowUndo": true}}
+{
+  "id": "level_050",
+  "version": 1,
+  "name": "Level 050",
+  "rows": 7,
+  "columns": 7,
+  "tiles": [
+    "#######",
+    "#Cr##.#",
+    "#...Cr#",
+    "#.#.O##",
+    "#...#.#",
+    "##..RR#",
+    "#######"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 7,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

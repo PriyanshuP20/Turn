@@ -1,17 +1,21 @@
 {
   "id": "level_006",
   "version": 1,
-  "name": "Corridor",
+  "name": "Level 006",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#..R#",
-    "#..##",
-    "#.r##",
+    "#r.C#",
+    "##..#",
+    "#R..#",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

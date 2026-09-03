@@ -1,22 +1,21 @@
 {
   "id": "level_097",
   "version": 1,
-  "name": "Nexus I",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 097",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#######",
-    "#.C.C.#",
-    "#.....#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "######",
+    "##g###",
+    "#y.Cb#",
+    "#r.#C#",
+    "#YGRB#",
+    "######"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 6,
+    "maxMoves": 10,
     "allowUndo": true,
     "bounce": false
   }

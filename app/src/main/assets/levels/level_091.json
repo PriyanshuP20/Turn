@@ -1,24 +1,24 @@
 {
   "id": "level_091",
   "version": 1,
-  "name": "Prism V",
+  "name": "Level 091",
   "rows": 9,
   "columns": 9,
   "tiles": [
     "#########",
-    "#.ISDI.#",
-    "#.O.C.O.#",
+    "#y......#",
+    "#.......#",
+    "#.....#.#",
     "#.......#",
     "#.......#",
-    "#.......#",
-    "#.......#",
-    "#.....Rr#",
+    "#.#...#.#",
+    "#.g.#YG.#",
     "#########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 14,
+    "maxMoves": 10,
     "allowUndo": true,
     "bounce": false
   }

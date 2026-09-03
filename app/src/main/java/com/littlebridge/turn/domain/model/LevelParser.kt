@@ -31,6 +31,8 @@ object LevelParser {
      *  O = hole        I = ice
      *  S = switch      D = door
      *  C = coin (collectible, balls pass through)
+     *  P = portal      M = magnet
+     *  ^ = wind up     v = wind down   < = wind left   > = wind right
      *
      * Rows are padded to equal length. Unknown characters throw
      * [LevelParseException] so malformed levels never reach gameplay.
@@ -101,7 +103,10 @@ object LevelParser {
                     // Task 6.7: deferred physics tiles.
                     'P' -> tiles.add(Tile(position, TileType.PORTAL))
                     'M' -> tiles.add(Tile(position, TileType.MAGNET))
-                    'W' -> tiles.add(Tile(position, TileType.WIND))
+                    '^' -> tiles.add(Tile(position, TileType.WIND_UP))
+                    'v' -> tiles.add(Tile(position, TileType.WIND_DOWN))
+                    '<' -> tiles.add(Tile(position, TileType.WIND_LEFT))
+                    '>' -> tiles.add(Tile(position, TileType.WIND_RIGHT))
                     else -> throw LevelParseException(
                         "Unknown character '$char' at row $rowIndex, column $colIndex",
                     )

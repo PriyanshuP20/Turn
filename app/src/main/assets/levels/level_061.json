@@ -1,1 +1,24 @@
-{"id": "level_061", "version": 1, "name": "Finale", "rows": 7, "columns": 7, "tiles": ["#######", "#b#y#r#", "#DO.#.#", "#.#SO.#", "#.#.#.#", "#N#Y#R#", "#######"], "objects": [], "targets": [], "rules": {"maxMoves": 12, "allowUndo": true, "bounce": true}}
+{
+  "id": "level_061",
+  "version": 1,
+  "name": "Level 061",
+  "rows": 8,
+  "columns": 8,
+  "tiles": [
+    "########",
+    "#......#",
+    "#II#...#",
+    "##..#..#",
+    "##I..#.#",
+    "#r...#.#",
+    "#..#.R.#",
+    "########"
+  ],
+  "objects": [],
+  "targets": [],
+  "rules": {
+    "maxMoves": 8,
+    "allowUndo": true,
+    "bounce": false
+  }
+}

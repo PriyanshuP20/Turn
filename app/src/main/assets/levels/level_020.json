@@ -1,17 +1,22 @@
 {
   "id": "level_020",
   "version": 1,
-  "name": "Mirror",
-  "rows": 5,
-  "columns": 7,
+  "name": "Level 020",
+  "rows": 6,
+  "columns": 6,
   "tiles": [
-    "#######",
-    "###.rb#",
-    "#.....#",
-    "#.R.B##",
-    "#######"
+    "######",
+    "#.####",
+    "###CC#",
+    "#.#.r#",
+    "##RC##",
+    "######"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 3, "allowUndo": true }
+  "rules": {
+    "maxMoves": 4,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

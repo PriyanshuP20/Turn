@@ -1,17 +1,21 @@
 {
   "id": "level_013",
   "version": 1,
-  "name": "Spiral",
+  "name": "Level 013",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#.rR#",
-    "#..##",
-    "#####",
+    "###C#",
+    "#CCr#",
+    "#R###",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 4, "allowUndo": true }
+  "rules": {
+    "maxMoves": 3,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

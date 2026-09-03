@@ -1,17 +1,21 @@
 {
   "id": "level_003",
   "version": 1,
-  "name": "Corner",
+  "name": "Level 003",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#..r#",
+    "#.r.#",
     "#...#",
-    "#.#R#",
+    "##R##",
     "#####"
   ],
   "objects": [],
   "targets": [],
-  "rules": { "maxMoves": 2, "allowUndo": true }
+  "rules": {
+    "maxMoves": 2,
+    "allowUndo": true,
+    "bounce": false
+  }
 }

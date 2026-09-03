@@ -2,6 +2,8 @@ package com.littlebridge.turn.presentation.game
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.domain.engine.GameEngine
 import com.littlebridge.turn.domain.engine.PhysicsEngine
@@ -24,10 +26,15 @@ sealed interface GameAction {
     data object Undo : GameAction
 
     data object Restart : GameAction
+
+    /** Resume from a failed state (rewarded ad extra life) — same as Restart
+     *  but semantically distinct for analytics and Endless run tracking. */
+    data object Resume : GameAction
 }
 
 class GameViewModel(
     private val progressRepository: ProgressRepository? = null,
+    private val analytics: Analytics? = null,
     private val levelSolver: LevelSolver = LevelSolver(),
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(GameUiState())
@@ -158,6 +165,13 @@ class GameViewModel(
                 currentState = restored
                 moveHistory = moveHistory.dropLast(1)
                 usedUndo = true
+                analytics?.log(
+                    AnalyticsEvents.UNDO_USED,
+                    mapOf(
+                        "level" to ui.levelId,
+                        "move_number" to current.moveCount,
+                    ),
+                )
                 _uiState.value =
                     restored.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                         .copy(
@@ -176,6 +190,26 @@ class GameViewModel(
                 val init = initialState ?: return
                 currentState = init
                 moveHistory = emptyList()
+                usedUndo = false
+                _uiState.value =
+                    init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+                        .copy(
+                            levelName = ui.levelName,
+                            optimalMoves = ui.optimalMoves,
+                            moveHistory = emptyList(),
+                            hintLevel = 0,
+                            hintText = null,
+                            hintSolution = emptyList(),
+                            highlightedBallId = null,
+                        )
+            }
+            is GameAction.Resume -> {
+                // Extra life (rewarded ad): restart from initial state without
+                // resetting the Endless run counter. Same mechanics as Restart.
+                val init = initialState ?: return
+                currentState = init
+                moveHistory = emptyList()
+                usedUndo = false
                 _uiState.value =
                     init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                         .copy(
@@ -273,6 +307,16 @@ class GameViewModel(
 
         val result = gameEngine.rotate(current, rotation)
         var state = result.state
+
+        // Track rotation interaction
+        analytics?.log(
+            AnalyticsEvents.ROTATION,
+            mapOf(
+                "direction" to if (rotation == Rotation.CLOCKWISE) "cw" else "ccw",
+                "level" to ui.levelId,
+                "move_number" to (current.moveCount + 1),
+            ),
+        )
         if (mirror && state.status != GameStatus.FAILED) {
             state = state.mirroredHorizontally()
             // Walls are static — a flipped ball may land on a wall tile.
@@ -303,6 +347,20 @@ class GameViewModel(
 
         currentState = state
         moveHistory = moveHistory + rotation
+
+        // Track newly collected coins
+        val newlyCollected = state.collectedCoins - current.collectedCoins
+        if (newlyCollected.isNotEmpty()) {
+            analytics?.log(
+                AnalyticsEvents.COIN_COLLECTED,
+                mapOf(
+                    "level" to ui.levelId,
+                    "total_collected" to state.collectedCoins.size,
+                    "remaining" to (ui.totalCoins - state.collectedCoins.size),
+                ),
+            )
+        }
+
         val newUi =
             state.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                 .copy(
@@ -353,6 +411,18 @@ class GameViewModel(
 
             else -> _uiState.value = newUi
         }
+
+        // Track stuck state after the rotation settles
+        if (state.status == GameStatus.PLAYING && physicsEngine.isStuck(state)) {
+            analytics?.log(
+                AnalyticsEvents.STUCK_DETECTED,
+                mapOf(
+                    "level" to ui.levelId,
+                    "rotation" to state.rotation.name,
+                    "move_number" to state.moveCount,
+                ),
+            )
+        }
     }
 
     private fun recordWin(
@@ -365,10 +435,32 @@ class GameViewModel(
             val previousBest = repo.getLevelProgress(levelId).first().bestMoves
             val isNewBest = moves < previousBest
             repo.saveLevelResult(levelId, moves, stars)
+            // Track lifetime coins collected (only the new coins from this run)
+            val coinsThisRun = _uiState.value.collectedCoins.size
+            if (coinsThisRun > 0) {
+                repo.addCoinsCollected(coinsThisRun)
+            }
             if (isNewBest) {
                 _uiState.value = _uiState.value.copy(isNewBest = true)
             }
         }
+    }
+
+    /**
+     * Double the collected coins (rewarded ad reward).
+     * Updates the UI state to show doubled coins. The actual coin count
+     * is display-only — this doubles the [GameUiState.collectedCoins] size
+     * for the win overlay display.
+     */
+    fun doubleReward() {
+        val ui = _uiState.value
+        if (ui.status != GameStatus.WON) return
+        if (ui.coinsDoubled) return // idempotent
+        val doubled = ui.collectedCoins.size * 2
+        _uiState.value = ui.copy(
+            coinsDoubled = true,
+            coinsDisplay = doubled,
+        )
     }
 
     private fun calculateStars(

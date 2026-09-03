@@ -1,22 +1,23 @@
 {
   "id": "level_071",
   "version": 1,
-  "name": "Crystal V",
-  "rows": 7,
-  "columns": 7,
+  "name": "Level 071",
+  "rows": 8,
+  "columns": 8,
   "tiles": [
-    "#######",
-    "#.III.#",
-    "#.OOO.#",
-    "#.....#",
-    "#.....#",
-    "#...Rr#",
-    "#######"
+    "########",
+    "#r.S...#",
+    "#.S....#",
+    "#...#.D#",
+    "#..#.#.#",
+    "#r.....#",
+    "#.R.R.##",
+    "########"
   ],
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 8,
+    "maxMoves": 9,
     "allowUndo": true,
     "bounce": false
   }
