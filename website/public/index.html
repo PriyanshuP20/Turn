@@ -3,404 +3,1495 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Turn — Rotate the world. Guide them home. A minimalist puzzle game of gravity, rotation, and thought.">
-    <meta name="theme-color" content="#1B1440">
-    <meta property="og:title" content="Turn — Rotate the world. Guide them home.">
-    <meta property="og:description" content="A minimalist puzzle game of gravity, rotation, and thought. 100 levels across 10 worlds.">
+    <meta name="description" content="Turn — Rotate. Think. Solve. Rotate the world, shift gravity, and guide your traveler home.">
+    <meta name="theme-color" content="#120623">
+    <meta property="og:title" content="Turn — Rotate. Think. Solve.">
+    <meta property="og:description" content="Rotate the world, shift gravity, and guide your traveler home. Every turn creates a new path.">
     <meta property="og:type" content="website">
-    <meta property="og:image" content="og-image.png">
-    <title>Turn — Rotate the world. Guide them home.</title>
-    <link rel="icon" type="image/png" href="favicon.png">
+    <title>Turn — Rotate. Think. Solve.</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         :root {
-            --bg-deep: #0D0A1F;
-            --bg-slab: #1B1440;
-            --bg-slab-top: #332A5E;
-            --violet: #7C52E0;
-            --violet-dark: #5430B8;
-            --violet-glow: rgba(124, 82, 224, 0.3);
-            --gold: #FFD040;
-            --gold-dark: #C08020;
-            --mist: #B8B5D0;
-            --snow: #F5F2FF;
-            --coral: #FF6B6B;
+            /* Palette — Turn app ui/theme/Color.kt, tuned to the landing art */
+            --bg: #120623;
+            --panel-top: #261145;
+            --panel-bot: #180a2e;
+            --panel-border: rgba(168, 120, 255, 0.16);
+            --violet: #A06BFF;
+            --violet-strong: #7C52E0;
+            --violet-deep: #5B4BD4;
+            --gold: #FFD24A;
+            --gold-deep: #E8A62E;
+            --pink: #FF6BC0;
+            --magenta: #C75BE8;
+            --blue: #4D9FFF;
+            --cyan: #3FD4FF;
+            --green: #52E19F;
+            --coral: #FF5A78;
+            --text: #F7F3FF;
+            --muted: #B4A9D4;
+            --font-display: 'Space Grotesk', 'Inter', -apple-system, sans-serif;
+            --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
 
+        html { scroll-behavior: smooth; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg-deep);
-            color: var(--snow);
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--text);
             overflow-x: hidden;
             min-height: 100vh;
         }
 
+        /* ── Ambient star field ───────────────────────────── */
+        .stars { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .star {
+            position: absolute;
+            width: 3px; height: 3px;
+            border-radius: 50%;
+            background: #E8DCFF;
+            opacity: 0.5;
+            animation: twinkle 4s ease-in-out infinite;
+        }
+        .star:nth-child(odd) { width: 2px; height: 2px; animation-duration: 5.5s; }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.15; transform: scale(0.8); }
+            50% { opacity: 0.7; transform: scale(1.15); }
+        }
+
+        /* ── Header ───────────────────────────────────────── */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: rgba(18, 6, 35, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(168, 120, 255, 0.08);
+        }
+
+        .nav-inner {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 0 28px;
+            height: 76px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+        .brand-word {
+            font-family: var(--font-display);
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            display: flex;
+        }
+        .brand-word .l1 { color: #FF8A5C; }
+        .brand-word .l2 { color: #FF5F96; }
+        .brand-word .l3 { color: #E86BC8; }
+        .brand-word .l4 { color: #A06BFF; }
+        .brand-eye { width: 24px; height: 24px; }
+
+        nav.links { display: flex; gap: 34px; }
+        nav.links a {
+            font-family: var(--font-display);
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: #CFC4E8;
+            text-decoration: none;
+            padding: 6px 0;
+            position: relative;
+            transition: color 0.2s;
+        }
+        nav.links a:hover { color: var(--text); }
+        nav.links a.active { color: var(--gold); }
+        nav.links a.active::after {
+            content: '';
+            position: absolute;
+            left: 0; right: 0; bottom: -2px;
+            height: 2px;
+            border-radius: 2px;
+            background: var(--gold);
+        }
+
+        .btn-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-display);
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: var(--gold);
+            text-decoration: none;
+            border: 1.5px solid rgba(255, 210, 74, 0.65);
+            border-radius: 999px;
+            padding: 10px 22px;
+            transition: background 0.2s, box-shadow 0.2s;
+            white-space: nowrap;
+        }
+        .btn-download:hover {
+            background: rgba(255, 210, 74, 0.1);
+            box-shadow: 0 0 22px rgba(255, 210, 74, 0.25);
+        }
+
         /* ── Hero ─────────────────────────────────────────── */
         .hero {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
             position: relative;
-            background:
-                radial-gradient(ellipse at 50% 40%, var(--violet-glow) 0%, transparent 60%),
-                linear-gradient(180deg, var(--bg-slab) 0%, var(--bg-deep) 100%);
-            padding: 2rem;
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 44px 28px 60px;
+            display: grid;
+            grid-template-columns: 1.02fr 0.98fr;
+            align-items: center;
+            gap: 30px;
+            min-height: min(100vh, 980px);
         }
 
         .hero::before {
             content: '';
             position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.4) 100%);
+            inset: -76px 0 0 0;
+            background:
+                radial-gradient(ellipse 620px 480px at 26% 34%, rgba(124, 82, 224, 0.20) 0%, transparent 65%),
+                radial-gradient(ellipse 520px 420px at 78% 62%, rgba(232, 107, 200, 0.10) 0%, transparent 65%),
+                radial-gradient(ellipse 700px 500px at 85% 80%, rgba(255, 138, 92, 0.08) 0%, transparent 60%);
             pointer-events: none;
+            z-index: -1;
         }
 
-        .logo {
-            width: 120px;
-            height: 120px;
-            margin-bottom: 2rem;
-            position: relative;
-            z-index: 1;
+        /* Landscape backdrop behind the phone */
+        .hero-scene {
+            position: absolute;
+            right: -40px;
+            bottom: 0;
+            width: min(60vw, 740px);
+            opacity: 0.9;
+            pointer-events: none;
+            z-index: 0;
         }
 
-        .logo-circle {
-            width: 100%;
-            height: 100%;
-            border-radius: 28%;
-            background: linear-gradient(135deg, var(--violet) 0%, var(--violet-dark) 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow:
-                0 8px 32px var(--violet-glow),
-                inset 0 2px 4px rgba(255,255,255,0.2),
-                inset 0 -2px 4px rgba(0,0,0,0.3);
-            animation: float 3s ease-in-out infinite;
-        }
-
-        .logo-circle svg {
-            width: 60px;
-            height: 60px;
-        }
-
-        @keyframes float {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-8px); }
-        }
+        .hero-copy { position: relative; z-index: 2; padding-left: 8px; }
 
         .hero h1 {
-            font-size: clamp(2.5rem, 8vw, 4.5rem);
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            margin-bottom: 1rem;
-            background: linear-gradient(135deg, var(--snow) 0%, var(--mist) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            position: relative;
-            z-index: 1;
+            font-family: var(--font-display);
+            font-size: clamp(3rem, 6.4vw, 5.1rem);
+            font-weight: 700;
+            line-height: 1.04;
+            letter-spacing: 0.5px;
+        }
+        .hero h1 span { display: block; width: fit-content; }
+        .grad-rotate {
+            background: linear-gradient(92deg, #FFC93A 5%, #FF9A3E 90%);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent; color: transparent;
+            filter: drop-shadow(0 6px 26px rgba(255, 170, 60, 0.28));
+        }
+        .grad-think {
+            background: linear-gradient(92deg, #FF7AC8 5%, #B75BEB 90%);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent; color: transparent;
+            filter: drop-shadow(0 6px 26px rgba(230, 100, 210, 0.25));
+        }
+        .grad-solve {
+            background: linear-gradient(92deg, #4DA0FF 5%, #3FE0FF 90%);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent; color: transparent;
+            filter: drop-shadow(0 6px 26px rgba(70, 180, 255, 0.25));
         }
 
-        .hero .tagline {
-            font-size: clamp(1.1rem, 3vw, 1.5rem);
-            color: var(--mist);
-            margin-bottom: 0.5rem;
-            position: relative;
-            z-index: 1;
-        }
-
-        .hero .subtitle {
-            font-size: clamp(0.9rem, 2.5vw, 1.1rem);
-            color: var(--mist);
-            opacity: 0.7;
-            margin-bottom: 3rem;
-            position: relative;
-            z-index: 1;
-        }
-
-        .cta-row {
+        .divider {
             display: flex;
-            gap: 1rem;
-            flex-wrap: wrap;
-            justify-content: center;
-            position: relative;
-            z-index: 1;
+            align-items: center;
+            gap: 12px;
+            margin: 26px 0 22px;
+            max-width: 400px;
         }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1.5px;
+        }
+        .divider::before { background: linear-gradient(90deg, transparent, rgba(255, 210, 74, 0.8)); }
+        .divider::after { background: linear-gradient(90deg, rgba(255, 210, 74, 0.8), transparent); }
+        .divider .gem {
+            width: 9px; height: 9px;
+            transform: rotate(45deg);
+            background: linear-gradient(135deg, #FFE08A, #E8A62E);
+            box-shadow: 0 0 12px rgba(255, 210, 74, 0.7);
+        }
+
+        .hero-lede {
+            font-size: 15.5px;
+            line-height: 1.7;
+            color: #CFC4E8;
+            max-width: 400px;
+            margin-bottom: 28px;
+        }
+
+        .cta-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
         .btn {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.9rem 2rem;
-            border-radius: 50px;
-            font-size: 1.1rem;
-            font-weight: 600;
+            gap: 10px;
+            font-family: var(--font-display);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1.6px;
             text-decoration: none;
-            transition: transform 0.2s, box-shadow 0.2s;
+            border-radius: 999px;
+            padding: 14px 26px;
+            transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .btn:hover { transform: translateY(-2px); }
+
+        .btn-play {
+            background: linear-gradient(180deg, #FFDE6A 0%, #F5B93C 100%);
+            color: #3A2405;
+            box-shadow: 0 6px 26px rgba(255, 200, 70, 0.35);
+        }
+        .btn-play:hover { box-shadow: 0 10px 34px rgba(255, 200, 70, 0.5); }
+        .btn-play .play-chip {
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            background: #2E1B06;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
         }
 
-        .btn:hover {
-            transform: translateY(-2px);
+        .btn-ghost {
+            background: rgba(160, 107, 255, 0.06);
+            color: #EFE8FF;
+            border: 1.5px solid rgba(190, 150, 255, 0.45);
+        }
+        .btn-ghost:hover { background: rgba(160, 107, 255, 0.14); box-shadow: 0 0 24px rgba(160, 107, 255, 0.25); }
+
+        .rating {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 24px 0 26px;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #F3EDFF;
+        }
+        .rating svg { filter: drop-shadow(0 0 6px rgba(255, 200, 70, 0.5)); }
+
+        .store-row { display: flex; gap: 12px; flex-wrap: wrap; }
+
+        .store-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #050308;
+            border: 1px solid #3A3050;
+            border-radius: 10px;
+            padding: 8px 16px 8px 12px;
+            text-decoration: none;
+            min-width: 168px;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .store-badge:hover { transform: translateY(-2px); border-color: #6A5590; }
+        .store-badge .txt { display: flex; flex-direction: column; line-height: 1.15; }
+        .store-badge .txt small {
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 1.4px;
+            color: #B8B0CC;
+            text-transform: uppercase;
+        }
+        .store-badge .txt strong {
+            font-family: var(--font-display);
+            font-size: 16.5px;
+            font-weight: 600;
+            color: #FFFFFF;
+            letter-spacing: 0.2px;
         }
 
-        .btn-primary {
-            background: linear-gradient(135deg, var(--violet) 0%, var(--violet-dark) 100%);
-            color: var(--snow);
-            box-shadow: 0 4px 20px var(--violet-glow);
+        /* ── Phone mockup ─────────────────────────────────── */
+        .hero-stage {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 640px;
+        }
+        .hero-stage::before {
+            content: '';
+            position: absolute;
+            width: 560px; height: 560px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(124, 82, 224, 0.30) 0%, rgba(124, 82, 224, 0.10) 45%, transparent 70%);
+            filter: blur(10px);
+        }
+        .planet {
+            position: absolute;
+            top: 6%; left: 4%;
+            width: 54px; height: 54px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 32% 30%, #9A8A80 0%, #5A4A4C 45%, #241C26 100%);
+            box-shadow: inset -10px -8px 18px rgba(0,0,0,0.6), 0 0 24px rgba(180, 150, 140, 0.18);
+            opacity: 0.9;
         }
 
-        .btn-primary:hover {
-            box-shadow: 0 8px 30px var(--violet-glow);
+        .phone {
+            position: relative;
+            width: 296px;
+            border-radius: 44px;
+            padding: 10px;
+            background: linear-gradient(160deg, #2E1D52 0%, #14092A 55%, #241442 100%);
+            box-shadow:
+                0 40px 90px rgba(0, 0, 0, 0.65),
+                0 0 70px rgba(124, 82, 224, 0.35),
+                inset 0 1px 1px rgba(255, 255, 255, 0.18);
+            transform: rotate(8deg);
+            animation: phoneFloat 6s ease-in-out infinite;
+        }
+        @keyframes phoneFloat {
+            0%, 100% { transform: rotate(8deg) translateY(0); }
+            50% { transform: rotate(8deg) translateY(-12px); }
         }
 
-        .btn-secondary {
-            background: rgba(255,255,255,0.08);
-            color: var(--snow);
-            border: 1px solid rgba(255,255,255,0.15);
+        .phone-screen {
+            border-radius: 34px;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(124, 82, 224, 0.22) 0%, transparent 55%),
+                linear-gradient(180deg, #1A0C33 0%, #0E0620 100%);
+            padding: 16px 14px 18px;
         }
 
-        .btn-secondary:hover {
-            background: rgba(255,255,255,0.12);
+        .game-hud {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            padding: 0 2px;
+        }
+        .burger { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+        .burger span { width: 16px; height: 2px; border-radius: 2px; background: #CFC4E8; display: block; }
+        .hud-title { text-align: center; }
+        .hud-title .lv {
+            font-family: var(--font-display);
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: #A795CC;
+        }
+        .hud-title .wn {
+            font-family: var(--font-display);
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            color: #FFFFFF;
+        }
+        .hud-stars {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: 1px solid rgba(255, 210, 74, 0.4);
+            background: rgba(30, 14, 56, 0.8);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-family: var(--font-display);
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--gold);
         }
 
-        /* ── Features ─────────────────────────────────────── */
-        .features {
-            padding: 5rem 2rem;
-            max-width: 1000px;
-            margin: 0 auto;
-        }
-
-        .features h2 {
-            text-align: center;
-            font-size: clamp(1.8rem, 5vw, 2.5rem);
-            margin-bottom: 3rem;
-            color: var(--snow);
-        }
-
-        .feature-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 2rem;
-        }
-
-        .feature-card {
-            background: linear-gradient(135deg, var(--bg-slab) 0%, var(--bg-deep) 100%);
-            border: 1px solid rgba(124, 82, 224, 0.15);
+        /* Board — mirrors PuzzleBoard.kt slab + drawWallBlock/drawTarget/drawBall */
+        .board-frame {
+            position: relative;
             border-radius: 20px;
-            padding: 2rem;
-            text-align: center;
-            transition: border-color 0.3s, transform 0.3s;
+            padding: 9px;
+            background: linear-gradient(155deg, #C9A050 0%, #7A5A20 26%, #4A3312 50%, #8A6828 74%, #3A2A0E 100%);
+            box-shadow:
+                0 10px 30px rgba(0, 0, 0, 0.55),
+                inset 0 1px 1px rgba(255, 235, 180, 0.55),
+                inset 0 -1px 2px rgba(0, 0, 0, 0.6);
+        }
+        .frame-gem {
+            position: absolute;
+            width: 13px; height: 13px;
+            transform: rotate(45deg);
+            background: linear-gradient(135deg, #FFE08A 0%, #E8A62E 60%, #B87A1E 100%);
+            border-radius: 3px;
+            box-shadow: 0 0 10px rgba(255, 210, 74, 0.8), inset 0 1px 1px rgba(255,255,255,0.6);
+            z-index: 3;
+        }
+        .gem-n { top: -7px; left: 34%; }
+        .gem-e { right: -7px; top: 26%; }
+        .gem-s { bottom: -7px; right: 30%; }
+        .gem-w { left: -7px; bottom: 24%; }
+
+        .board {
+            position: relative;
+            border-radius: 13px;
+            background: linear-gradient(180deg, #33205E 0%, #241347 100%);
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55);
+            padding: 7px;
+        }
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+        }
+        .cell {
+            aspect-ratio: 1;
+            border-radius: 22%;
+            background: linear-gradient(180deg, #8A4FD6 0%, #6B36B4 55%, #592A9C 100%);
+            box-shadow:
+                inset 0 2px 2px rgba(255, 255, 255, 0.28),
+                inset 0 -3px 4px rgba(20, 4, 50, 0.55),
+                0 2px 3px rgba(0, 0, 0, 0.35);
+        }
+        .cell.dark { background: linear-gradient(180deg, #4A2A88 0%, #381E6C 100%); box-shadow: inset 0 2px 6px rgba(0,0,0,0.4); }
+
+        .piece-ball {
+            position: absolute;
+            width: 21%;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: radial-gradient(circle at 34% 30%, #FFC9D4 0%, #FF7A92 38%, #F04A68 72%, #C22C48 100%);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5), inset -3px -4px 8px rgba(120, 10, 40, 0.55);
+            left: 39%; top: 30%;
+        }
+        .piece-ball::after {
+            content: '';
+            position: absolute;
+            width: 24%; height: 24%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.75);
+            left: 22%; top: 18%;
+            filter: blur(0.5px);
+        }
+        .piece-target {
+            position: absolute;
+            width: 24%;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 90, 120, 0.9);
+            background: radial-gradient(circle, rgba(255, 90, 120, 0.14) 30%, rgba(0, 0, 0, 0.28) 68%);
+            box-shadow: 0 0 14px rgba(255, 90, 120, 0.35);
+            left: 57%; top: 52%;
+            animation: targetPulse 2.4s ease-in-out infinite;
+        }
+        .piece-target::after {
+            content: '';
+            position: absolute;
+            width: 26%; height: 26%;
+            border-radius: 50%;
+            background: rgba(255, 90, 120, 0.75);
+            left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+        }
+        @keyframes targetPulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(255, 90, 120, 0.3); }
+            50% { box-shadow: 0 0 20px rgba(255, 90, 120, 0.6); }
         }
 
-        .feature-card:hover {
-            border-color: var(--violet);
-            transform: translateY(-4px);
+        /* Control buttons — mirrors GameScreen ControlButton */
+        .game-controls {
+            display: flex;
+            justify-content: center;
+            gap: 26px;
+            margin-top: 18px;
         }
-
-        .feature-icon {
-            width: 56px;
-            height: 56px;
-            margin: 0 auto 1.2rem;
-            border-radius: 16px;
-            background: var(--violet-glow);
+        .ctl {
+            width: 52px; height: 52px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 40% 32%, #241540 0%, #140A28 100%);
+            border: 2px solid rgba(150, 100, 255, 0.55);
+            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5), 0 0 14px rgba(124, 82, 224, 0.25);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.8rem;
+        }
+        .ctl.mid { width: 58px; height: 58px; border-color: rgba(180, 130, 255, 0.8); box-shadow: 0 5px 14px rgba(0,0,0,0.5), 0 0 22px rgba(124, 82, 224, 0.5); }
+
+        /* ── Slab panels ──────────────────────────────────── */
+        .panel {
+            position: relative;
+            width: min(1240px, calc(100% - 36px));
+            margin: 26px auto;
+            border-radius: 28px;
+            border: 1px solid var(--panel-border);
+            background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+            padding: 46px 42px;
         }
 
-        .feature-card h3 {
-            font-size: 1.2rem;
-            margin-bottom: 0.6rem;
-            color: var(--snow);
-        }
-
-        .feature-card p {
-            color: var(--mist);
-            line-height: 1.6;
-            font-size: 0.95rem;
-        }
-
-        /* ── Worlds ───────────────────────────────────────── */
-        .worlds {
-            padding: 5rem 2rem;
+        .panel-heading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            font-family: var(--font-display);
+            font-size: clamp(17px, 2.2vw, 22px);
+            font-weight: 700;
+            letter-spacing: 3px;
+            color: #FFFFFF;
             text-align: center;
-            background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-slab) 100%);
+            margin-bottom: 38px;
+        }
+        .panel-heading .spark {
+            color: var(--gold);
+            font-size: 15px;
+            text-shadow: 0 0 12px rgba(255, 210, 74, 0.8);
         }
 
-        .worlds h2 {
-            font-size: clamp(1.8rem, 5vw, 2.5rem);
-            margin-bottom: 1rem;
-            color: var(--snow);
-        }
-
-        .worlds p {
-            color: var(--mist);
-            margin-bottom: 3rem;
-            font-size: 1.1rem;
-        }
-
-        .world-grid {
+        /* ── Why you'll love Turn ─────────────────────────── */
+        .why-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 1rem;
-            max-width: 800px;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 26px;
+        }
+        .why-item { text-align: center; }
+        .why-icon {
+            width: 92px; height: 92px;
+            margin: 0 auto 16px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 38%, #2C164E 0%, #170A30 78%);
+            border: 1px solid rgba(168, 120, 255, 0.22);
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .why-icon svg { width: 46px; height: 46px; }
+        .glow-violet { filter: drop-shadow(0 0 9px rgba(160, 107, 255, 0.75)); }
+        .glow-pink   { filter: drop-shadow(0 0 9px rgba(255, 107, 192, 0.7)); }
+        .glow-gold   { filter: drop-shadow(0 0 9px rgba(255, 210, 74, 0.75)); }
+        .glow-cyan   { filter: drop-shadow(0 0 9px rgba(63, 212, 255, 0.75)); }
+        .glow-green  { filter: drop-shadow(0 0 9px rgba(82, 225, 159, 0.75)); }
+
+        .why-item h3 {
+            font-family: var(--font-display);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1.6px;
+            color: #FFFFFF;
+            margin-bottom: 8px;
+        }
+        .why-item p {
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: #A99CC8;
+            max-width: 190px;
             margin: 0 auto;
         }
 
-        .world-chip {
-            background: rgba(124, 82, 224, 0.1);
-            border: 1px solid rgba(124, 82, 224, 0.2);
-            border-radius: 14px;
-            padding: 1.2rem 1rem;
-            text-align: center;
+        /* ── Gameplay ─────────────────────────────────────── */
+        .gameplay-panel {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr;
+            gap: 44px;
+            align-items: center;
+            overflow: hidden;
         }
-
-        .world-chip .num {
-            font-size: 1.5rem;
+        .eyebrow {
+            font-family: var(--font-display);
+            font-size: 13px;
             font-weight: 700;
-            color: var(--violet);
-            margin-bottom: 0.3rem;
+            letter-spacing: 3px;
+            color: var(--gold);
+            margin-bottom: 14px;
+        }
+        .gameplay-copy h2 {
+            font-family: var(--font-display);
+            font-size: clamp(1.7rem, 3.4vw, 2.35rem);
+            font-weight: 700;
+            line-height: 1.14;
+            margin-bottom: 16px;
+        }
+        .grad-master {
+            background: linear-gradient(92deg, #C99BFF 0%, #8A5CF0 90%);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent; color: transparent;
+        }
+        .gameplay-copy > p {
+            font-size: 14.5px;
+            line-height: 1.7;
+            color: #CFC4E8;
+            max-width: 380px;
+            margin-bottom: 26px;
         }
 
-        .world-chip .name {
-            font-size: 0.85rem;
-            color: var(--mist);
+        .mech-list { display: flex; flex-direction: column; gap: 18px; margin-bottom: 30px; }
+        .mech { display: flex; align-items: center; gap: 14px; }
+        .mech-chip {
+            flex: none;
+            width: 42px; height: 42px;
+            border-radius: 13px;
+            background: rgba(124, 82, 224, 0.14);
+            border: 1px solid rgba(168, 120, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
+        .mech-chip svg { width: 22px; height: 22px; }
+        .mech span { font-size: 14.5px; font-weight: 500; color: #EDE6FF; }
+
+        .btn-outline {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-display);
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #F3EDFF;
+            text-decoration: none;
+            border: 1.5px solid rgba(190, 150, 255, 0.55);
+            border-radius: 12px;
+            padding: 13px 22px;
+            transition: background 0.2s, box-shadow 0.2s;
+        }
+        .btn-outline:hover { background: rgba(160, 107, 255, 0.12); box-shadow: 0 0 24px rgba(160, 107, 255, 0.3); }
+
+        /* Gameplay board art */
+        .gp-stage { position: relative; display: flex; justify-content: center; align-items: center; min-height: 460px; }
+        .gp-glowring {
+            position: absolute;
+            bottom: 22px;
+            width: 78%; height: 130px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse, rgba(124, 82, 224, 0.35) 0%, transparent 68%);
+            filter: blur(6px);
+        }
+        .gp-board {
+            position: relative;
+            transform: rotate(-5deg);
+            border-radius: 24px;
+            padding: 12px;
+            background: linear-gradient(155deg, #D4AC58 0%, #7A5A20 28%, #46320F 52%, #93702E 76%, #33240C 100%);
+            box-shadow:
+                0 30px 60px rgba(0, 0, 0, 0.6),
+                inset 0 1px 1px rgba(255, 235, 180, 0.5),
+                inset 0 -2px 3px rgba(0, 0, 0, 0.6);
+            width: min(420px, 100%);
+        }
+        .gp-board .board { border-radius: 16px; padding: 9px; }
+        .board-grid.gp { grid-template-columns: repeat(6, 1fr); }
+
+        .tile-ice {
+            background: linear-gradient(180deg, #9AD8F5 0%, #4FA8DC 60%, #2E7CB8 100%) !important;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tile-ice svg { width: 62%; height: 62%; filter: drop-shadow(0 0 4px rgba(255,255,255,0.8)); }
+        .tile-boost {
+            background: linear-gradient(180deg, #6FEAB4 0%, #2BB888 60%, #1B9068 100%) !important;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tile-boost svg { width: 58%; height: 58%; }
+        .tile-coin {
+            background: linear-gradient(155deg, #FFE08A 0%, #E8A62E 55%, #B87A1E 100%) !important;
+            box-shadow: inset 0 2px 2px rgba(255,255,255,0.5), inset 0 -3px 4px rgba(90,50,0,0.5), 0 0 12px rgba(255, 200, 70, 0.5) !important;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tile-coin::after {
+            content: '';
+            width: 46%; height: 46%;
+            border-radius: 50%;
+            border: 2.5px solid rgba(120, 70, 10, 0.55);
+        }
+        .tile-ring {
+            background: #3A1F70 !important;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.45) !important;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tile-ring::after {
+            content: '';
+            width: 62%; height: 62%;
+            border-radius: 50%;
+            border: 3px solid #FF5AA8;
+            box-shadow: 0 0 10px rgba(255, 90, 168, 0.7), inset 0 0 6px rgba(255, 90, 168, 0.4);
+        }
+
+        .gp-play {
+            position: absolute;
+            left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            width: 86px; height: 86px;
+            border-radius: 50%;
+            border: 3.5px solid #FFFFFF;
+            background: rgba(20, 8, 40, 0.45);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 34px rgba(255, 255, 255, 0.3), 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 4;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .gp-play:hover { transform: translate(-50%, -50%) scale(1.06); box-shadow: 0 0 44px rgba(255,255,255,0.45), 0 10px 30px rgba(0,0,0,0.5); }
+        .gp-play svg { width: 34px; height: 34px; margin-left: 4px; }
+
+        .gp-arrow {
+            position: absolute;
+            top: 50%;
+            width: 74px; height: 120px;
+            transform: translateY(-50%);
+            opacity: 0.9;
+            pointer-events: none;
+        }
+        .gp-arrow.left { left: -4px; }
+        .gp-arrow.right { right: -4px; transform: translateY(-50%) scaleX(-1); }
+
+        /* ── Worlds ───────────────────────────────────────── */
+        .world-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px;
+        }
+        .world-card {
+            border-radius: 16px;
+            overflow: hidden;
+            background: #1A0C30;
+            border: 1px solid rgba(168, 120, 255, 0.14);
+            transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+        }
+        .world-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(168, 120, 255, 0.45);
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45);
+        }
+        .world-art { height: 148px; position: relative; overflow: hidden; }
+        .world-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .world-meta { padding: 13px 10px 15px; text-align: center; }
+        .world-meta h3 {
+            font-family: var(--font-display);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1.8px;
+            color: #FFFFFF;
+            margin-bottom: 4px;
+        }
+        .world-meta span {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1.6px;
+            color: #A99CC8;
+        }
+
+        /* ── CTA ──────────────────────────────────────────── */
+        .cta-panel {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 28px;
+            border: 1px solid rgba(190, 150, 255, 0.35);
+            background:
+                radial-gradient(ellipse 620px 300px at 12% 20%, rgba(255, 255, 255, 0.10) 0%, transparent 60%),
+                linear-gradient(115deg, #7A48D8 0%, #5A2CB0 55%, #46208C 100%);
+            box-shadow: 0 24px 60px rgba(60, 20, 130, 0.45);
+        }
+        .cta-copy h2 {
+            font-family: var(--font-display);
+            font-size: clamp(1.4rem, 2.8vw, 1.9rem);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        .cta-copy p { font-size: 14px; color: rgba(255, 255, 255, 0.85); }
+        .cta-panel .store-badge { background: rgba(5, 3, 8, 0.85); }
 
         /* ── Footer ───────────────────────────────────────── */
-        footer {
-            padding: 3rem 2rem;
-            text-align: center;
-            background: var(--bg-deep);
-            border-top: 1px solid rgba(124, 82, 224, 0.1);
+        footer { padding: 34px 0 26px; }
+        .footer-inner {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 0 28px;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 24px;
         }
-
-        footer .links {
-            display: flex;
-            gap: 1.5rem;
-            justify-content: center;
-            margin-bottom: 1.5rem;
-            flex-wrap: wrap;
+        .footer-brand .copyright {
+            margin-top: 12px;
+            font-size: 10.5px;
+            color: #7A6E96;
         }
-
-        footer a {
-            color: var(--mist);
+        .footer-links { display: flex; gap: 34px; justify-content: center; flex-wrap: wrap; }
+        .footer-links a {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #CFC4E8;
             text-decoration: none;
-            font-size: 0.9rem;
             transition: color 0.2s;
         }
-
-        footer a:hover {
-            color: var(--violet);
+        .footer-links a:hover { color: var(--gold); }
+        .footer-social { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+        .footer-social .label {
+            font-family: var(--font-display);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            color: #A99CC8;
         }
-
-        footer .copyright {
-            color: var(--mist);
-            opacity: 0.5;
-            font-size: 0.85rem;
+        .social-row { display: flex; gap: 10px; }
+        .social-row a {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: #241145;
+            border: 1px solid rgba(168, 120, 255, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.2s, background 0.2s, transform 0.2s;
         }
+        .social-row a:hover { border-color: var(--gold); background: #2E1856; transform: translateY(-2px); }
+        .social-row svg { width: 16px; height: 16px; fill: #EDE6FF; }
 
         /* ── Responsive ───────────────────────────────────── */
-        @media (max-width: 600px) {
-            .hero { padding: 1.5rem; }
-            .features { padding: 3rem 1rem; }
-            .worlds { padding: 3rem 1rem; }
-            .feature-grid { gap: 1rem; }
+        @media (max-width: 1080px) {
+            nav.links { display: none; }
+            .hero {
+                grid-template-columns: 1fr;
+                text-align: center;
+                min-height: 0;
+                padding-top: 56px;
+            }
+            .hero-copy { display: flex; flex-direction: column; align-items: center; padding-left: 0; }
+            .hero-lede { max-width: 480px; }
+            .cta-row, .rating, .store-row { justify-content: center; }
+            .hero-scene { opacity: 0.5; right: -100px; }
+            .hero-stage { margin-top: 30px; min-height: 0; }
+            .why-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+            .gameplay-panel { grid-template-columns: 1fr; gap: 30px; }
+            .gameplay-copy > p { max-width: 520px; }
+            .world-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+            .cta-panel { flex-direction: column; text-align: center; }
+            .footer-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+            .footer-brand { display: flex; flex-direction: column; align-items: center; }
+            .footer-social { align-items: center; }
+        }
+        @media (max-width: 560px) {
+            .nav-inner { padding: 0 16px; height: 64px; }
+            .brand-word { font-size: 19px; letter-spacing: 4px; }
+            .brand-eye { width: 19px; height: 19px; }
+            .btn-download { padding: 8px 14px; letter-spacing: 1.5px; font-size: 11px; }
+            .panel { padding: 32px 20px; }
+            .btn { padding: 13px 20px; }
+            .why-icon { width: 78px; height: 78px; }
+            .why-icon svg { width: 40px; height: 40px; }
+            .gp-board { width: 100%; }
+            .gp-arrow { display: none; }
+            .store-badge { min-width: 150px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+            html { scroll-behavior: auto; }
         }
     </style>
 </head>
-<body>
+<body id="home">
+
+    <!-- ── Header ──────────────────────────────────────── -->
+    <header>
+        <div class="nav-inner">
+            <a class="brand" href="#home" aria-label="Turn home">
+                <span class="brand-word"><span class="l1">T</span><span class="l2">U</span><span class="l3">R</span><span class="l4">N</span></span>
+                <svg class="brand-eye" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="11" fill="#0D0620"/>
+                    <circle cx="12" cy="12" r="9" fill="none" stroke="#35E0B8" stroke-width="1.6"/>
+                    <circle cx="12" cy="12" r="5.6" fill="url(#eyeIris)"/>
+                    <circle cx="12" cy="12" r="2.4" fill="#0D0620"/>
+                    <circle cx="10.4" cy="10.2" r="1.3" fill="#EFFFF8"/>
+                    <defs>
+                        <radialGradient id="eyeIris" cx="0.4" cy="0.35" r="0.9">
+                            <stop offset="0" stop-color="#7BFFD4"/>
+                            <stop offset="0.6" stop-color="#2BC48E"/>
+                            <stop offset="1" stop-color="#0F7A55"/>
+                        </radialGradient>
+                    </defs>
+                </svg>
+            </a>
+            <nav class="links">
+                <a href="#home" class="active">HOME</a>
+                <a href="#gameplay">GAMEPLAY</a>
+                <a href="#worlds">WORLDS</a>
+                <a href="#features">FEATURES</a>
+                <a href="#about">ABOUT</a>
+            </nav>
+            <a class="btn-download" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">
+                DOWNLOAD
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3v12"/><path d="M6.5 10.5 12 16l5.5-5.5"/><path d="M4 20h16"/>
+                </svg>
+            </a>
+        </div>
+    </header>
 
     <!-- ── Hero ────────────────────────────────────────── -->
     <section class="hero">
-        <div class="logo">
-            <div class="logo-circle">
-                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="32" cy="32" r="20" stroke="white" stroke-width="3" stroke-dasharray="10 6" opacity="0.9"/>
-                    <circle cx="32" cy="32" r="8" fill="white" opacity="0.9"/>
+        <div class="stars" aria-hidden="true">
+            <span class="star" style="top:8%;left:12%"></span>
+            <span class="star" style="top:18%;left:44%;animation-delay:1.2s"></span>
+            <span class="star" style="top:6%;left:70%;animation-delay:2s"></span>
+            <span class="star" style="top:42%;left:4%;animation-delay:.8s"></span>
+            <span class="star" style="top:64%;left:16%;animation-delay:2.6s"></span>
+            <span class="star" style="top:12%;left:88%;animation-delay:1.6s"></span>
+            <span class="star" style="top:78%;left:56%;animation-delay:.4s"></span>
+            <span class="star" style="top:86%;left:32%;animation-delay:3s"></span>
+            <span class="star" style="top:30%;left:60%;animation-delay:2.2s"></span>
+        </div>
+
+        <!-- Landscape backdrop: dusk vista with a distant spire -->
+        <svg class="hero-scene" viewBox="0 0 760 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <defs>
+                <linearGradient id="sceneSky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#120623" stop-opacity="0"/>
+                    <stop offset="0.38" stop-color="#2A1444" stop-opacity="0.85"/>
+                    <stop offset="0.6" stop-color="#6E3258"/>
+                    <stop offset="0.74" stop-color="#C86A50"/>
+                    <stop offset="0.79" stop-color="#F5B45E"/>
+                    <stop offset="1" stop-color="#180A28"/>
+                </linearGradient>
+                <radialGradient id="sceneSun" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0" stop-color="#FFD98A" stop-opacity="0.95"/>
+                    <stop offset="0.4" stop-color="#FF9A5A" stop-opacity="0.4"/>
+                    <stop offset="1" stop-color="#FF9A5A" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="sceneFade" cx="0.6" cy="0.7" r="0.72">
+                    <stop offset="0" stop-color="#FFFFFF"/>
+                    <stop offset="0.55" stop-color="#FFFFFF"/>
+                    <stop offset="1" stop-color="#000000"/>
+                </radialGradient>
+                <mask id="sceneMask"><rect width="760" height="640" fill="url(#sceneFade)"/></mask>
+            </defs>
+            <g mask="url(#sceneMask)">
+                <rect width="760" height="640" fill="url(#sceneSky)"/>
+                <circle cx="490" cy="460" r="240" fill="url(#sceneSun)"/>
+                <!-- far towers -->
+                <g fill="#3A1C4E">
+                    <path d="M356 502v-66l10-28 10 28v66z"/>
+                    <path d="M394 502v-86l13-38 13 38v86z"/>
+                    <path d="M620 502v-52l10-26 10 26v52z"/>
+                </g>
+                <!-- main spire -->
+                <g fill="#2A123C">
+                    <path d="M470 502V302l21-84 21 84v200z"/>
+                    <path d="M452 502v-112h16v112z"/>
+                    <path d="M516 502v-132h17v132z"/>
+                    <path d="M483 212l8-52 8 52z" fill="#1E0C2E"/>
+                </g>
+                <g fill="#FFC86A" opacity="0.85">
+                    <rect x="486" y="350" width="7" height="11" rx="2"/>
+                    <rect x="502" y="392" width="7" height="11" rx="2"/>
+                    <rect x="486" y="432" width="7" height="11" rx="2"/>
+                    <rect x="522" y="406" width="6" height="10" rx="2"/>
+                    <rect x="460" y="444" width="6" height="10" rx="2"/>
+                </g>
+                <!-- framing cliffs -->
+                <path d="M688 502c-22-12-34-38-30-66 4-26 20-44 42-48 22-4 42 10 46 32l14 82z" fill="#241034"/>
+                <path d="M328 502c16-22 14-52-4-70-14-16-38-18-54-8-12 10-16 26-10 42l12 36z" fill="#241034"/>
+                <!-- ground -->
+                <rect y="500" width="760" height="140" fill="#180A28"/>
+                <!-- winding path receding to the horizon pass -->
+                <path d="M400 640 L502 640 C482 596 448 576 446 548 C444 522 432 512 434 500 L414 500 C416 514 404 526 402 550 C400 578 392 604 400 640 Z" fill="#D9B284" opacity="0.5"/>
+            </g>
+        </svg>
+
+        <div class="hero-copy">
+            <h1>
+                <span class="grad-rotate">ROTATE.</span>
+                <span class="grad-think">THINK.</span>
+                <span class="grad-solve">SOLVE.</span>
+            </h1>
+            <div class="divider" aria-hidden="true"><span class="gem"></span></div>
+            <p class="hero-lede">Turn the world, shift gravity, and guide your traveler home. Every turn creates a new path.</p>
+
+            <div class="cta-row">
+                <a class="btn btn-play" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">
+                    <span class="play-chip">
+                        <svg width="9" height="10" viewBox="0 0 10 12" fill="#FFD24A" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>
+                    </span>
+                    PLAY NOW
+                </a>
+                <a class="btn btn-ghost" href="#gameplay">
+                    WATCH TRAILER
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9.5" stroke="#EFE8FF" stroke-width="1.6"/>
+                        <path d="M10 8.5l6 3.5-6 3.5z" fill="#EFE8FF"/>
+                    </svg>
+                </a>
+            </div>
+
+            <div class="rating">
+                <svg width="17" height="20" viewBox="0 0 18 22" fill="#E8B84A" aria-hidden="true">
+                    <path d="M14.5 1C13 5.5 9.5 8.6 5 9.4c-1.6.3-3.2.1-4.7-.5 1.3 2.7 3.9 4.5 7 4.7-1 .9-2.3 1.4-3.8 1.4 2.2 1.4 4.9 1.4 7.1 0 2.6-1.7 4.3-4.8 4.6-8.6.1-1.9 0-3.7-.7-5.4z"/>
+                    <path d="M2 13.4c1.6 2.9 4.2 4.9 7.3 5.6l-.4 2C5.2 20.2 2.2 17.6.6 14.2z" opacity="0.9"/>
+                </svg>
+                4.8/5 from 12K+ players
+                <svg width="17" height="20" viewBox="0 0 18 22" fill="#E8B84A" aria-hidden="true" style="transform:scaleX(-1)">
+                    <path d="M14.5 1C13 5.5 9.5 8.6 5 9.4c-1.6.3-3.2.1-4.7-.5 1.3 2.7 3.9 4.5 7 4.7-1 .9-2.3 1.4-3.8 1.4 2.2 1.4 4.9 1.4 7.1 0 2.6-1.7 4.3-4.8 4.6-8.6.1-1.9 0-3.7-.7-5.4z"/>
+                    <path d="M2 13.4c1.6 2.9 4.2 4.9 7.3 5.6l-.4 2C5.2 20.2 2.2 17.6.6 14.2z" opacity="0.9"/>
                 </svg>
             </div>
+
+            <div class="store-row">
+                <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn" aria-label="Get it on Google Play">
+                    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#00C8FF" d="M3 1.5 15 12 3 22.5z"/>
+                        <path fill="#00E376" d="M3 1.5 18.6 8.6 15 12z"/>
+                        <path fill="#FFD500" d="M18.6 8.6 21.5 12l-2.9 3.4L15 12z"/>
+                        <path fill="#FF3A44" d="M3 22.5 18.6 15.4 15 12z"/>
+                    </svg>
+                    <span class="txt"><small>Get it on</small><strong>Google Play</strong></span>
+                </a>
+                <a class="store-badge" href="https://appgallery.huawei.com" aria-label="Explore it on AppGallery">
+                    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="1" y="1" width="22" height="22" rx="6" fill="url(#agGrad)"/>
+                        <path d="M12 5.5v7.2M8.8 9.9l3.2 3.3 3.2-3.3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M6.5 13.5v3c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2v-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <defs>
+                            <linearGradient id="agGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#FF5F6D"/>
+                                <stop offset="1" stop-color="#E01A3C"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <span class="txt"><small>Explore it on</small><strong>AppGallery</strong></span>
+                </a>
+            </div>
         </div>
-        <h1>TURN</h1>
-        <p class="tagline">Rotate the world. Guide them home.</p>
-        <p class="subtitle">A minimalist puzzle game of gravity, rotation, and thought.</p>
-        <div class="cta-row">
-            <a href="https://play.google.com/store/apps/details?id=com.littlebridge.turn" class="btn btn-primary">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5c0-.6.4-1 .9-1.1l13.5 8.6L3 20.5zm10.8-7.9L5.9 21.5l9.9-5.9-1.9-3zm6.6-3.8l-3.1 2 2.4 3.8 3.1-2c.9-.6.9-1.8 0-2.4l-2.4-1.4zM5.9 2.5l8 8.1 1.9-3-8-5.1c-.7-.4-1.5-.4-1.9 0z"/></svg>
-                Get on Google Play
-            </a>
-            <a href="#features" class="btn btn-secondary">Learn more</a>
+
+        <!-- Phone mockup — mirrors GameScreen HUD + PuzzleBoard + control buttons -->
+        <div class="hero-stage">
+            <div class="planet" aria-hidden="true"></div>
+            <div class="phone">
+                <div class="phone-screen">
+                    <div class="game-hud">
+                        <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <div class="hud-title">
+                            <div class="lv">LEVEL 20</div>
+                            <div class="wn">DAYBREAK</div>
+                        </div>
+                        <span class="hud-stars">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="#FFD24A" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.4 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>
+                            15/15
+                        </span>
+                    </div>
+
+                    <div class="board-frame">
+                        <span class="frame-gem gem-n" aria-hidden="true"></span>
+                        <span class="frame-gem gem-e" aria-hidden="true"></span>
+                        <span class="frame-gem gem-s" aria-hidden="true"></span>
+                        <span class="frame-gem gem-w" aria-hidden="true"></span>
+                        <div class="board">
+                            <div class="board-grid" aria-hidden="true">
+                                <div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div>
+                                <div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div>
+                                <div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div>
+                                <div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div>
+                                <div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div>
+                            </div>
+                            <div class="piece-ball" aria-hidden="true"></div>
+                            <div class="piece-target" aria-hidden="true"></div>
+                        </div>
+                    </div>
+
+                    <div class="game-controls" aria-hidden="true">
+                        <span class="ctl">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EDE6FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+                        </span>
+                        <span class="ctl mid">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="#C9B4FF" aria-hidden="true">
+                                <path d="M12 5V1L7 5.5 12 10V6.5c3.6 0 6.5 2.9 6.5 6.5 0 .8-.15 1.6-.42 2.3l1.9 1.2c.5-1.1.77-2.25.77-3.5C20.75 8.7 16.8 5 12 5z" opacity="0.95"/>
+                                <path d="M12 17.5c-3.6 0-6.5-2.9-6.5-6.5 0-.8.15-1.6.42-2.3L4 7.5C3.5 8.6 3.25 9.75 3.25 11c0 4.8 3.95 8.5 8.75 8.5V23l5-4.5-5-4.5z" opacity="0.95"/>
+                            </svg>
+                        </span>
+                        <span class="ctl">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EDE6FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+                        </span>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 
-    <!-- ── Features ────────────────────────────────────── -->
-    <section class="features" id="features">
-        <h2>Why you'll love Turn</h2>
-        <div class="feature-grid">
-            <div class="feature-card">
-                <div class="feature-icon">🔄</div>
-                <h3>Rotate to Solve</h3>
-                <p>Turn the entire world to shift gravity. Every rotation opens new paths and possibilities. Think in 90-degree turns.</p>
+    <!-- ── Why you'll love Turn ────────────────────────── -->
+    <section class="panel" id="features">
+        <h2 class="panel-heading"><span class="spark">✦</span> WHY YOU'LL LOVE TURN <span class="spark">✦</span></h2>
+        <div class="why-grid">
+            <div class="why-item">
+                <div class="why-icon">
+                    <svg class="glow-violet" viewBox="0 0 24 24" fill="#A06BFF" aria-hidden="true">
+                        <path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1-.2 1.9-.7 2.7l1.5 1.5c.7-1.2 1.2-2.6 1.2-4.2 0-4.4-3.6-8-8-8zm0 14c-3.3 0-6-2.7-6-6 0-1 .2-1.9.7-2.7L5.2 7.8C4.5 9 4 10.4 4 12c0 4.4 3.6 8 8 8v3l4-4-4-4v3z"/>
+                    </svg>
+                </div>
+                <h3>ROTATE THE WORLD</h3>
+                <p>90° turns change gravity and open new paths.</p>
             </div>
-            <div class="feature-card">
-                <div class="feature-icon">🌍</div>
-                <h3>10 Worlds, 100 Levels</h3>
-                <p>From the gentle dawn of First Light to the depths of The Abyss. Each world introduces new mechanics — ice, portals, magnets, wind, and more.</p>
+            <div class="why-item">
+                <div class="why-icon">
+                    <svg class="glow-pink" viewBox="0 0 48 48" aria-hidden="true">
+                        <path fill="#FF6BC0" d="M24 8c-2.4-2.2-6.2-2-8.5.4-1 .9-1.6 2.1-1.8 3.4-2.3.5-4.1 2.5-4.2 4.9-.1 1.4.4 2.8 1.3 3.9-1.5 1.2-2.2 3.1-1.8 5 .4 2.3 2.3 4.1 4.7 4.4.3 2.9 2.8 5 5.7 4.9 1.7-.1 3.3-.9 4.3-2.2l.3-24.7z"/>
+                        <path fill="#E85BA8" d="M24 8c2.4-2.2 6.2-2 8.5.4 1 .9 1.6 2.1 1.8 3.4 2.3.5 4.1 2.5 4.2 4.9.1 1.4-.4 2.8-1.3 3.9 1.5 1.2 2.2 3.1 1.8 5-.4 2.3-2.3 4.1-4.7 4.4-.3 2.9-2.8 5-5.7 4.9-1.7-.1-3.3-.9-4.3-2.2L24 8z"/>
+                        <path d="M24 10v26M17.5 14.5c1.6 1.4 1.6 3.1 0 4.5M30.5 20c-1.6 1.3-1.6 3 0 4.4M18 27c1.5 1.2 1.5 2.8 0 4M30 28.5c-1.4 1.1-1.4 2.6 0 3.7" stroke="#B23A82" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h3>THINK AHEAD</h3>
+                <p>Plan your moves and solve cleverly.</p>
             </div>
-            <div class="feature-card">
-                <div class="feature-icon">⭐</div>
-                <h3>Perfect Runs</h3>
-                <p>Solve in the optimal number of turns. Collect every coin. Earn three stars. No undos, no hints — just you and the puzzle.</p>
+            <div class="why-item">
+                <div class="why-icon">
+                    <svg class="glow-gold" viewBox="0 0 48 48" fill="url(#starGrad)" aria-hidden="true">
+                        <path d="M24 4.5l5.7 12.1 13.3 1.7-9.8 9.2 2.5 13.2L24 34.2l-11.7 6.5 2.5-13.2-9.8-9.2 13.3-1.7z"/>
+                        <defs>
+                            <linearGradient id="starGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#FFE08A"/>
+                                <stop offset="1" stop-color="#E8A62E"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <h3>BEAUTIFUL WORLDS</h3>
+                <p>Explore 20+ stunning and unique worlds.</p>
             </div>
-            <div class="feature-card">
-                <div class="feature-icon">🎯</div>
-                <h3>Color Matching</h3>
-                <p>Guide each ball to its matching colored target. Red to red, blue to blue. Simple rules, deep consequences.</p>
+            <div class="why-item">
+                <div class="why-icon">
+                    <svg class="glow-cyan" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <ellipse cx="24" cy="24" rx="12" ry="17" stroke="#3FD4FF" stroke-width="5"/>
+                        <ellipse cx="24" cy="24" rx="16.5" ry="21" stroke="#3FD4FF" stroke-width="1.6" opacity="0.4"/>
+                    </svg>
+                </div>
+                <h3>UNIQUE ELEMENTS</h3>
+                <p>Switches, portals, wind, ice, magnets &amp; more.</p>
             </div>
-            <div class="feature-card">
-                <div class="feature-icon">🧊</div>
-                <h3>Unique Mechanics</h3>
-                <p>Ice that sends balls sliding. Holes that swallow them. Doors that open with switches. Portals that teleport. Wind that pushes.</p>
+            <div class="why-item">
+                <div class="why-icon">
+                    <svg class="glow-green" viewBox="0 0 48 48" fill="url(#crownGrad)" aria-hidden="true">
+                        <path d="M9 34 6 15.5 16.8 23 24 10.5 31.2 23 42 15.5 39 34z"/>
+                        <rect x="9" y="36.5" width="30" height="4.5" rx="2"/>
+                        <defs>
+                            <linearGradient id="crownGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#7BF0BC"/>
+                                <stop offset="1" stop-color="#2BB888"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <h3>CHALLENGE YOURSELF</h3>
+                <p>Hundreds of handcrafted puzzles await.</p>
             </div>
-            <div class="feature-card">
-                <div class="feature-icon">🧘</div>
-                <h3>No Time Pressure</h3>
-                <p>Turn is a thinking game, not a speed game. Take your time. Experiment. There's no clock — just you and the puzzle.</p>
+        </div>
+    </section>
+
+    <!-- ── Gameplay ────────────────────────────────────── -->
+    <section class="panel gameplay-panel" id="gameplay">
+        <div class="gameplay-copy">
+            <div class="eyebrow">GAMEPLAY</div>
+            <h2>SIMPLE TO PLAY.<br><span class="grad-master">HARD TO MASTER.</span></h2>
+            <p>Rotate the board, shift the gravity, and guide your traveler to the goal.</p>
+            <div class="mech-list">
+                <div class="mech">
+                    <span class="mech-chip">
+                        <svg viewBox="0 0 24 24" fill="#C9B4FF" aria-hidden="true">
+                            <path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1-.2 1.9-.7 2.7l1.5 1.5c.7-1.2 1.2-2.6 1.2-4.2 0-4.4-3.6-8-8-8zm0 14c-3.3 0-6-2.7-6-6 0-1 .2-1.9.7-2.7L5.2 7.8C4.5 9 4 10.4 4 12c0 4.4 3.6 8 8 8v3l4-4-4-4v3z"/>
+                        </svg>
+                    </span>
+                    <span>Swipe to rotate the board</span>
+                </div>
+                <div class="mech">
+                    <span class="mech-chip">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#C9B4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3v9"/><path d="M8 8.5l4 4 4-4"/>
+                            <path d="M4.5 15.5a7.5 4 0 0 0 15 0"/>
+                        </svg>
+                    </span>
+                    <span>Gravity follows the rotation</span>
+                </div>
+                <div class="mech">
+                    <span class="mech-chip">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#FF7A92" stroke-width="2" aria-hidden="true">
+                            <circle cx="12" cy="12" r="7.5"/>
+                            <circle cx="12" cy="12" r="2.4" fill="#FF7A92" stroke="none"/>
+                        </svg>
+                    </span>
+                    <span>Reach the goal in less moves</span>
+                </div>
+            </div>
+            <a class="btn-outline" href="#worlds">EXPLORE GAMEPLAY
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </a>
+        </div>
+
+        <div class="gp-stage">
+            <div class="gp-glowring" aria-hidden="true"></div>
+            <svg class="gp-arrow left" viewBox="0 0 74 120" aria-hidden="true">
+                <path d="M62 8C30 28 22 62 44 112" stroke="url(#arrGrad)" stroke-width="9" fill="none" stroke-linecap="round"/>
+                <path d="M44 112 30 96l24-4z" fill="#C99BFF"/>
+                <defs>
+                    <linearGradient id="arrGrad" x1="1" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#C99BFF" stop-opacity="0.15"/>
+                        <stop offset="1" stop-color="#C99BFF"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+            <svg class="gp-arrow right" viewBox="0 0 74 120" aria-hidden="true">
+                <path d="M62 8C30 28 22 62 44 112" stroke="url(#arrGrad)" stroke-width="9" fill="none" stroke-linecap="round"/>
+                <path d="M44 112 30 96l24-4z" fill="#C99BFF"/>
+            </svg>
+
+            <div class="gp-board">
+                <div class="board">
+                    <div class="board-grid gp" aria-hidden="true">
+                        <div class="cell tile-coin"></div><div class="cell"></div><div class="cell tile-ice"><svg viewBox="0 0 24 24" fill="none" stroke="#EAF7FF" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M4 6l16 12M20 6L4 18"/><path d="M12 2l-2 3m2-3l2 3M12 22l-2-3m2 3l2-3"/></svg></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div>
+                        <div class="cell dark"></div><div class="cell tile-boost"><svg viewBox="0 0 24 24" fill="#0E4A34"><path d="M12 3l7 8h-4v10h-6V11H5z"/></svg></div><div class="cell"></div><div class="cell tile-coin"></div><div class="cell dark"></div><div class="cell"></div>
+                        <div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell tile-ring"></div>
+                        <div class="cell tile-coin"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell tile-ice"><svg viewBox="0 0 24 24" fill="none" stroke="#EAF7FF" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M4 6l16 12M20 6L4 18"/><path d="M12 2l-2 3m2-3l2 3M12 22l-2-3m2 3l2-3"/></svg></div><div class="cell"></div>
+                        <div class="cell dark"></div><div class="cell"></div><div class="cell"></div><div class="cell dark"></div><div class="cell"></div><div class="cell tile-coin"></div>
+                    </div>
+                    <div class="gp-play" role="button" aria-label="Watch gameplay video">
+                        <svg viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M5 3.5l15 8.5-15 8.5z"/></svg>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
 
     <!-- ── Worlds ──────────────────────────────────────── -->
-    <section class="worlds">
-        <h2>10 Worlds to Explore</h2>
-        <p>Each world brings new mechanics and bigger challenges</p>
+    <section class="panel" id="worlds">
+        <h2 class="panel-heading"><span class="spark">✦</span> EXPLORE STUNNING WORLDS <span class="spark">✦</span></h2>
         <div class="world-grid">
-            <div class="world-chip"><div class="num">01</div><div class="name">First Light</div></div>
-            <div class="world-chip"><div class="num">02</div><div class="name">The Garden</div></div>
-            <div class="world-chip"><div class="num">03</div><div class="name">Frost</div></div>
-            <div class="world-chip"><div class="num">04</div><div class="name">The Forge</div></div>
-            <div class="world-chip"><div class="num">05</div><div class="name">The Abyss</div></div>
-            <div class="world-chip"><div class="num">06</div><div class="name">Magnetic Fields</div></div>
-            <div class="world-chip"><div class="num">07</div><div class="name">The Winds</div></div>
-            <div class="world-chip"><div class="num">08</div><div class="name">The Clockwork</div></div>
-            <div class="world-chip"><div class="num">09</div><div class="name">The Mirror</div></div>
-            <div class="world-chip"><div class="num">10</div><div class="name">The Convergence</div></div>
+
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="w1sky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#5A2E6E"/><stop offset="0.5" stop-color="#C86A4E"/><stop offset="1" stop-color="#F5B45E"/>
+                            </linearGradient>
+                            <radialGradient id="w1sun" cx="0.5" cy="0.5" r="0.5">
+                                <stop offset="0" stop-color="#FFE9A8"/><stop offset="0.45" stop-color="#FFC878" stop-opacity="0.55"/><stop offset="1" stop-color="#FFC878" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+                        <rect width="300" height="130" fill="url(#w1sky)"/>
+                        <circle cx="150" cy="118" r="80" fill="url(#w1sun)"/>
+                        <circle cx="150" cy="112" r="17" fill="#FFF3C8"/>
+                        <path d="M0 130c40-8 70-26 92-52 10-12 26-12 34 2 12 22 34 38 62 44 40 8 80 6 112 6v50H0z" fill="#6A4464"/>
+                        <path d="M0 190v-44c26-4 48-14 64-30 8 24 26 42 52 50 34 10 72 12 104 10 30-2 56-8 80-18v32z" fill="#4A2E4C"/>
+                        <path d="M104 190 L192 190 C174 166 156 158 154 142 C153 134 151 132 151 130 L139 130 C140 136 133 142 131 152 C128 166 112 174 104 190 Z" fill="#E8C08C" opacity="0.85"/>
+                        <g fill="#3A2244">
+                            <ellipse cx="48" cy="162" rx="12" ry="6"/><ellipse cx="248" cy="154" rx="14" ry="7"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>DAYBREAK</h3><span>1 – 20</span></div>
+            </div>
+
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="w2sky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#160610"/><stop offset="0.6" stop-color="#4A1420"/><stop offset="1" stop-color="#8A2E1E"/>
+                            </linearGradient>
+                            <radialGradient id="w2glow" cx="0.5" cy="0.5" r="0.5">
+                                <stop offset="0" stop-color="#FF7A3C" stop-opacity="0.8"/><stop offset="1" stop-color="#FF7A3C" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+                        <rect width="300" height="190" fill="url(#w2sky)"/>
+                        <ellipse cx="150" cy="150" rx="130" ry="55" fill="url(#w2glow)"/>
+                        <path d="M0 150l48-74 30 40 34-66 40 58 38-52 44 62 30-38 36 52v58H0z" fill="#38101C"/>
+                        <path d="M0 168l58-58 36 34 42-52 48 46 40-38 36 44 40-30v70H0z" fill="#1A060C"/>
+                        <path d="M78 76l10-18 8 16M182 84l10-20 9 18" stroke="#FF6A3C" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.9"/>
+                        <g fill="#FFB45C">
+                            <circle cx="90" cy="60" r="1.6"/><circle cx="140" cy="42" r="1.3"/><circle cx="200" cy="56" r="1.8"/>
+                            <circle cx="120" cy="30" r="1.2"/><circle cx="230" cy="34" r="1.4"/><circle cx="60" cy="40" r="1.2"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>EMBER PEAKS</h3><span>21 – 40</span></div>
+            </div>
+
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="w3sky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#0A1526"/><stop offset="0.7" stop-color="#16324E"/><stop offset="1" stop-color="#1E4262"/>
+                            </linearGradient>
+                            <radialGradient id="w3moon" cx="0.5" cy="0.5" r="0.5">
+                                <stop offset="0" stop-color="#DCE9F5"/><stop offset="0.4" stop-color="#9FC0DC" stop-opacity="0.5"/><stop offset="1" stop-color="#9FC0DC" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+                        <rect width="300" height="190" fill="url(#w3sky)"/>
+                        <circle cx="200" cy="52" r="46" fill="url(#w3moon)"/>
+                        <circle cx="200" cy="52" r="17" fill="#E8F1F8"/>
+                        <g fill="#E8F1F8" opacity="0.8">
+                            <circle cx="60" cy="24" r="1.2"/><circle cx="110" cy="40" r="1"/><circle cx="256" cy="20" r="1.2"/><circle cx="150" cy="18" r="1"/><circle cx="36" cy="56" r="1"/>
+                        </g>
+                        <path d="M0 108h300v82H0z" fill="#0C2038"/>
+                        <path d="M0 108c50-8 96-6 150-6s100-2 150 6v10c-50-8-96-8-150-8s-100 0-150 8z" fill="#0A1A2E"/>
+                        <g fill="#071426">
+                            <path d="M28 108 42 74l14 34zM52 108 64 82l12 26zM226 108 240 70l14 38zM252 108 264 84l12 24zM8 108 18 88l10 20zM284 108 294 90l6 18z"/>
+                        </g>
+                        <ellipse cx="200" cy="128" rx="12" ry="26" fill="#BFD8F0" opacity="0.3"/>
+                        <ellipse cx="200" cy="120" rx="7" ry="16" fill="#DCE9F5" opacity="0.4"/>
+                        <g stroke="#2A5A80" stroke-width="2" stroke-linecap="round" opacity="0.7">
+                            <path d="M40 132h60M120 148h80M60 164h70M180 168h60M100 180h90"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>MIRROR LAKE</h3><span>41 – 60</span></div>
+            </div>
+
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="w4sky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#3A1E52"/><stop offset="0.55" stop-color="#8A4A5E"/><stop offset="0.85" stop-color="#E8925A"/><stop offset="1" stop-color="#F5B45E"/>
+                            </linearGradient>
+                            <radialGradient id="w4sun" cx="0.5" cy="0.5" r="0.5">
+                                <stop offset="0" stop-color="#FFD98A" stop-opacity="0.85"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+                        <rect width="300" height="190" fill="url(#w4sky)"/>
+                        <circle cx="120" cy="120" r="58" fill="url(#w4sun)"/>
+                        <g fill="#C06A5A" opacity="0.4">
+                            <ellipse cx="80" cy="52" rx="40" ry="5"/><ellipse cx="210" cy="38" rx="50" ry="5"/>
+                        </g>
+                        <path d="M0 190v-52l44-20 30 12 22-30 20 16 24-10 30 14 40-18 46 20 44-14v82z" fill="#241236"/>
+                        <g fill="#1A0C28">
+                            <path d="M158 138V62l12-52 12 52v76z"/>
+                            <path d="M150 138v-40h10v40zM180 138v-52h11v52z"/>
+                            <path d="M162 4l8-4 8 4-4 10h-8z" transform="translate(0 -2)"/>
+                        </g>
+                        <g fill="#FFC86A" opacity="0.9">
+                            <rect x="166" y="78" width="5" height="8" rx="1.5"/><rect x="176" y="96" width="5" height="8" rx="1.5"/><rect x="166" y="112" width="5" height="8" rx="1.5"/>
+                        </g>
+                        <path d="M0 190v-14c60-10 180-10 300 0v14z" fill="#140826"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>THE SPIRE</h3><span>61 – 80</span></div>
+            </div>
+
+            <div class="world-card">
+                <div class="world-art">
+                    <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="w5sky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#14062E"/><stop offset="1" stop-color="#3A1466"/>
+                            </linearGradient>
+                            <radialGradient id="w5planet" cx="0.38" cy="0.32" r="0.95">
+                                <stop offset="0" stop-color="#C9A8FF"/><stop offset="0.55" stop-color="#8A5AE8"/><stop offset="1" stop-color="#3A1E7E"/>
+                            </radialGradient>
+                        </defs>
+                        <rect width="300" height="190" fill="url(#w5sky)"/>
+                        <g fill="#EDE0FF" opacity="0.85">
+                            <circle cx="40" cy="30" r="1.3"/><circle cx="90" cy="60" r="1"/><circle cx="250" cy="24" r="1.4"/><circle cx="140" cy="20" r="1"/><circle cx="270" cy="90" r="1.1"/><circle cx="24" cy="100" r="1"/>
+                        </g>
+                        <ellipse cx="130" cy="70" rx="70" ry="22" fill="#6A3AC8" opacity="0.25"/>
+                        <circle cx="165" cy="78" r="42" fill="url(#w5planet)"/>
+                        <ellipse cx="165" cy="78" rx="66" ry="16" fill="none" stroke="#C9A8FF" stroke-width="5" opacity="0.85" transform="rotate(-16 165 78)"/>
+                        <circle cx="165" cy="78" r="42" fill="url(#w5planet)"/>
+                        <circle cx="60" cy="140" r="9" fill="#B99CE8"/>
+                        <path d="M0 190v-30c60-14 180-14 300 0v30z" fill="#0E0420"/>
+                    </svg>
+                </div>
+                <div class="world-meta"><h3>CELESTIAL REALM</h3><span>81 – 100</span></div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ── CTA ─────────────────────────────────────────── -->
+    <section class="panel cta-panel">
+        <div class="cta-copy">
+            <h2>READY TO START YOUR JOURNEY?</h2>
+            <p>Download TURN now and begin the adventure.</p>
+        </div>
+        <div class="store-row">
+            <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.littlebridge.turn" aria-label="Get it on Google Play">
+                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#00C8FF" d="M3 1.5 15 12 3 22.5z"/>
+                    <path fill="#00E376" d="M3 1.5 18.6 8.6 15 12z"/>
+                    <path fill="#FFD500" d="M18.6 8.6 21.5 12l-2.9 3.4L15 12z"/>
+                    <path fill="#FF3A44" d="M3 22.5 18.6 15.4 15 12z"/>
+                </svg>
+                <span class="txt"><small>Get it on</small><strong>Google Play</strong></span>
+            </a>
+            <a class="store-badge" href="https://appgallery.huawei.com" aria-label="Explore it on AppGallery">
+                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="1" y="1" width="22" height="22" rx="6" fill="url(#agGrad2)"/>
+                    <path d="M12 5.5v7.2M8.8 9.9l3.2 3.3 3.2-3.3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M6.5 13.5v3c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2v-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <defs>
+                        <linearGradient id="agGrad2" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stop-color="#FF5F6D"/>
+                            <stop offset="1" stop-color="#E01A3C"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <span class="txt"><small>Explore it on</small><strong>AppGallery</strong></span>
+            </a>
         </div>
     </section>
 
     <!-- ── Footer ──────────────────────────────────────── -->
-    <footer>
-        <div class="links">
-            <a href="https://play.google.com/store/apps/details?id=com.littlebridge.turn">Google Play</a>
-            <a href="privacy-policy.html">Privacy Policy</a>
-            <a href="mailto:priyanshupatel007@gmail.com">Contact</a>
+    <footer id="about">
+        <div class="footer-inner">
+            <div class="footer-brand">
+                <a class="brand" href="#home" aria-label="Turn home">
+                    <span class="brand-word" style="font-size:20px"><span class="l1">T</span><span class="l2">U</span><span class="l3">R</span><span class="l4">N</span></span>
+                    <svg class="brand-eye" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="11" fill="#0D0620"/>
+                        <circle cx="12" cy="12" r="9" fill="none" stroke="#35E0B8" stroke-width="1.6"/>
+                        <circle cx="12" cy="12" r="5.6" fill="url(#eyeIris2)"/>
+                        <circle cx="12" cy="12" r="2.4" fill="#0D0620"/>
+                        <circle cx="10.4" cy="10.2" r="1.3" fill="#EFFFF8"/>
+                        <defs>
+                            <radialGradient id="eyeIris2" cx="0.4" cy="0.35" r="0.9">
+                                <stop offset="0" stop-color="#7BFFD4"/>
+                                <stop offset="0.6" stop-color="#2BC48E"/>
+                                <stop offset="1" stop-color="#0F7A55"/>
+                            </radialGradient>
+                        </defs>
+                    </svg>
+                </a>
+                <p class="copyright">© 2025 Little Bridge Studio. All rights reserved.</p>
+            </div>
+            <nav class="footer-links">
+                <a href="privacy-policy.html">Privacy Policy</a>
+                <a href="privacy-policy.html">Terms of Service</a>
+                <a href="mailto:priyanshupatel007@gmail.com">Contact Us</a>
+            </nav>
+            <div class="footer-social">
+                <span class="label">FOLLOW US</span>
+                <div class="social-row">
+                    <a href="#home" aria-label="Discord">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+                    </a>
+                    <a href="#home" aria-label="Instagram">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.16c3.2 0 3.58.01 4.85.07 3.25.15 4.77 1.69 4.92 4.92.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.15 3.23-1.66 4.77-4.92 4.92-1.27.06-1.64.07-4.85.07s-3.58-.01-4.85-.07c-3.26-.15-4.77-1.7-4.92-4.92-.06-1.27-.07-1.64-.07-4.85s.01-3.58.07-4.85C2.38 3.92 3.9 2.38 7.15 2.23 8.42 2.17 8.8 2.16 12 2.16zM12 0C8.74 0 8.33.01 7.05.07 2.7.27.27 2.69.07 7.05.01 8.33 0 8.74 0 12s.01 3.67.07 4.95c.2 4.36 2.62 6.78 6.98 6.98 1.28.06 1.69.07 4.95.07s3.67-.01 4.95-.07c4.35-.2 6.78-2.62 6.98-6.98.06-1.28.07-1.69.07-4.95s-.01-3.67-.07-4.95C23.73 2.7 21.31.27 16.95.07 15.67.01 15.26 0 12 0zm0 5.84A6.16 6.16 0 1 0 18.16 12 6.16 6.16 0 0 0 12 5.84zm0 10.15A4 4 0 1 1 16 12a4 4 0 0 1-4 3.99zm6.41-11.85a1.44 1.44 0 1 0 1.44 1.44 1.44 1.44 0 0 0-1.44-1.44z"/></svg>
+                    </a>
+                    <a href="#home" aria-label="YouTube">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.87.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.81zM9.55 15.57V8.43L15.82 12z"/></svg>
+                    </a>
+                    <a href="#home" aria-label="Facebook">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.49h-2.8V24C19.61 23.09 24 18.1 24 12.07z"/></svg>
+                    </a>
+                </div>
+            </div>
         </div>
-        <p class="copyright">© 2026 Little Bridge. Turn is a trademark of Little Bridge. All rights reserved.</p>
     </footer>
 
 </body>
