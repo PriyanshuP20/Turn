@@ -8,7 +8,8 @@ RUN gradle installDist --no-daemon
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 COPY --from=builder /app/build/install/turn-backend/lib ./lib
-COPY --from=builder /app/build/install/turn-backend/turn-backend ./turn-backend
+COPY --from=builder /app/build/install/turn-backend/bin/turn-backend ./turn-backend
+RUN chmod +x ./turn-backend
 EXPOSE 8080
 ENV PORT=8080
 CMD ["./turn-backend"]
