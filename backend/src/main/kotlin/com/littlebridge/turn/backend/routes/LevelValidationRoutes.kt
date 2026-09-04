@@ -31,6 +31,74 @@ fun Route.levelValidationRoutes() {
             call.respond(result)
         }
     }
+
+    // Cron-triggered: validate all unvalidated community levels
+    // Protected by VALIDATION_API_KEY env var (not JWT — for cron use)
+    post("/cron/validate-community-levels") {
+        val apiKey = call.request.headers["X-API-Key"]
+        val expectedKey = System.getenv("VALIDATION_API_KEY") ?: ""
+
+        if (expectedKey.isBlank() || apiKey != expectedKey) {
+            call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid or missing API key"))
+            return@post
+        }
+
+        val results = mutableListOf<Map<String, Any?>>()
+        try {
+            transaction {
+                val allLevelIds = CommunityLevels
+                    .select(CommunityLevels.id)
+                    .map { it[CommunityLevels.id] }
+                    .toSet()
+
+                val validatedIds = CommunityLevelValidation
+                    .select(CommunityLevelValidation.levelId)
+                    .where { CommunityLevelValidation.validated eq true }
+                    .map { it[CommunityLevelValidation.levelId] }
+                    .toSet()
+
+                val unvalidatedIds = allLevelIds - validatedIds
+
+                for (levelId in unvalidatedIds) {
+                    val levelRow = CommunityLevels.selectAll()
+                        .where { CommunityLevels.id eq levelId }
+                        .singleOrNull() ?: continue
+
+                    val levelJson = levelRow[CommunityLevels.levelJson]
+                    val result = validateLevelJson(levelJson)
+
+                    CommunityLevelValidation.deleteWhere {
+                        CommunityLevelValidation.levelId eq levelId
+                    }
+                    CommunityLevelValidation.insert {
+                        it[CommunityLevelValidation.levelId] = levelId
+                        it[validated] = true
+                        it[solvable] = result.solvable
+                        it[optimalMoves] = result.optimalMoves
+                        it[validationError] = result.error
+                        it[validatedAt] = System.currentTimeMillis()
+                    }
+
+                    results.add(mapOf(
+                        "levelId" to levelId,
+                        "solvable" to result.solvable,
+                        "error" to result.error,
+                    ))
+                }
+            }
+
+            call.respond(mapOf(
+                "status" to "ok",
+                "validated" to results.size,
+                "results" to results,
+            ))
+        } catch (e: Exception) {
+            call.respond(HttpStatusCode.InternalServerError, mapOf(
+                "status" to "error",
+                "message" to (e.message ?: "Unknown error"),
+            ))
+        }
+    }
 }
 
 fun validateLevelJson(levelJson: String): LevelValidationResponse {
@@ -135,45 +203,5 @@ fun validateLevelJson(levelJson: String): LevelValidationResponse {
             valid = false, solvable = false, optimalMoves = null,
             error = "Invalid JSON: ${e.message}",
         )
-    }
-}
-
-// Called by the cron job to validate community levels
-@Suppress("DEPRECATION")
-fun validateCommunityLevels() {
-    transaction {
-        // Get all community level IDs that haven't been validated yet
-        val allLevelIds = CommunityLevels
-            .select(CommunityLevels.id)
-            .map { it[CommunityLevels.id] }
-            .toSet()
-
-        val validatedIds = CommunityLevelValidation
-            .select(CommunityLevelValidation.levelId)
-            .where { CommunityLevelValidation.validated eq true }
-            .map { it[CommunityLevelValidation.levelId] }
-            .toSet()
-
-        val unvalidatedIds = allLevelIds - validatedIds
-
-        for (levelId in unvalidatedIds) {
-            val levelRow = CommunityLevels.selectAll()
-                .where { CommunityLevels.id eq levelId }
-                .singleOrNull() ?: continue
-
-            val levelJson = levelRow[CommunityLevels.levelJson]
-            val result = validateLevelJson(levelJson)
-
-            // Delete existing validation if any, then insert
-            CommunityLevelValidation.deleteWhere { CommunityLevelValidation.levelId eq levelId }
-            CommunityLevelValidation.insert {
-                it[CommunityLevelValidation.levelId] = levelId
-                it[validated] = true
-                it[solvable] = result.solvable
-                it[optimalMoves] = result.optimalMoves
-                it[validationError] = result.error
-                it[validatedAt] = System.currentTimeMillis()
-            }
-        }
     }
 }
