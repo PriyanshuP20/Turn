@@ -43,7 +43,7 @@ fun Route.levelValidationRoutes() {
             return@post
         }
 
-        val results = mutableListOf<Map<String, Any?>>()
+        val results = mutableListOf<CronValidationResult>()
         try {
             transaction {
                 val allLevelIds = CommunityLevels
@@ -79,23 +79,22 @@ fun Route.levelValidationRoutes() {
                         it[validatedAt] = System.currentTimeMillis()
                     }
 
-                    results.add(mapOf(
-                        "levelId" to levelId,
-                        "solvable" to result.solvable,
-                        "error" to result.error,
+                    results.add(CronValidationResult(
+                        levelId = levelId,
+                        solvable = result.solvable,
+                        error = result.error,
                     ))
                 }
             }
 
-            call.respond(mapOf(
-                "status" to "ok",
-                "validated" to results.size,
-                "results" to results,
+            call.respond(CronValidationResponse(
+                status = "ok",
+                validated = results.size,
+                results = results,
             ))
         } catch (e: Exception) {
-            call.respond(HttpStatusCode.InternalServerError, mapOf(
-                "status" to "error",
-                "message" to (e.message ?: "Unknown error"),
+            call.respond(HttpStatusCode.InternalServerError, ErrorResponse(
+                "Validation failed: ${e.message ?: "Unknown error"}",
             ))
         }
     }

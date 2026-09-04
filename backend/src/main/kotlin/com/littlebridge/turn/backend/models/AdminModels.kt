@@ -140,3 +140,17 @@ data class CommunityLevelByAuthorResponse(
     val validated: Boolean,
     val solvable: Boolean,
 )
+
+@Serializable
+data class CronValidationResult(
+    val levelId: String,
+    val solvable: Boolean,
+    val error: String?,
+)
+
+@Serializable
+data class CronValidationResponse(
+    val status: String,
+    val validated: Int,
+    val results: List<CronValidationResult>,
+)
