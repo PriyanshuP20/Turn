@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: Turn API
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DATABASE_URL
+        fromDatabase:
+          name: Turn DB
+          property: connectionString
+      - key: REDIS_URL
+        fromKeyVal:
+          name: Turn Cache
+          property: connectionString
+      - key: FIREBASE_PROJECT_ID
+        value: turn-b4f1c
+databases:
+  - name: Turn DB
+    plan: free
+    region: oregon
+    postgresVersion: 16
+keyVal:
+  - name: Turn Cache
+    plan: free
+    region: oregon
