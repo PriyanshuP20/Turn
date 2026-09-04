@@ -66,12 +66,57 @@ class TurnApplication : Application() {
 
     /** Daily puzzle global leaderboard (task 5.5). */
     val leaderboardRepository: LeaderboardRepository by lazy {
-        LeaderboardRepository(authRepository, analytics)
+        LeaderboardRepository(authRepository, analytics, backendClient)
     }
 
     /** Community levels: upload, browse, like (task 5.7). */
     val communityRepository: com.littlebridge.turn.data.community.CommunityRepository by lazy {
-        com.littlebridge.turn.data.community.CommunityRepository(authRepository, analytics)
+        com.littlebridge.turn.data.community.CommunityRepository(authRepository, analytics, backendClient)
+    }
+
+    // --- Render backend integration (dynamic content + config) ---
+
+    /** Shared HTTP client for all backend API calls. */
+    val backendClient: com.littlebridge.turn.data.backend.BackendClient by lazy {
+        com.littlebridge.turn.data.backend.BackendClient()
+    }
+
+    /** Dynamic campaign levels from backend (falls back to local assets). */
+    val backendLevelRepository: com.littlebridge.turn.data.backend.BackendLevelRepository by lazy {
+        com.littlebridge.turn.data.backend.BackendLevelRepository(
+            backendClient,
+            com.littlebridge.turn.data.level.LevelRepository(this),
+        )
+    }
+
+    /** Dynamic characters from backend (falls back to local enum). */
+    val backendCharacterRepository: com.littlebridge.turn.data.backend.BackendCharacterRepository by lazy {
+        com.littlebridge.turn.data.backend.BackendCharacterRepository(backendClient)
+    }
+
+    /** Dynamic worlds from backend (falls back to local themes). */
+    val backendWorldRepository: com.littlebridge.turn.data.backend.BackendWorldRepository by lazy {
+        com.littlebridge.turn.data.backend.BackendWorldRepository(backendClient)
+    }
+
+    /** Ad and premium configuration from backend (admin-controlled). */
+    val backendConfigRepository: com.littlebridge.turn.data.backend.BackendConfigRepository by lazy {
+        com.littlebridge.turn.data.backend.BackendConfigRepository(backendClient)
+    }
+
+    /** Preloads all static backend data at startup for zero-delay screen loads. */
+    val backendPreloader: com.littlebridge.turn.data.backend.BackendPreloader by lazy {
+        com.littlebridge.turn.data.backend.BackendPreloader(
+            backendLevelRepository,
+            backendCharacterRepository,
+            backendWorldRepository,
+            backendConfigRepository,
+        ).also { preloader ->
+            backendLevelRepository.preloader = preloader
+            backendCharacterRepository.preloader = preloader
+            backendWorldRepository.preloader = preloader
+            backendConfigRepository.preloader = preloader
+        }
     }
 
     /** Tracks whether [soundManager] was ever created, so teardown skips
@@ -87,7 +132,12 @@ class TurnApplication : Application() {
     val hapticsManager: HapticsManager by lazy { HapticsManager(this) }
 
     // Monetization / Premium (PREMIUM_USER_FLOW_SPEC)
-    val monetizationManager: MonetizationManager by lazy { MonetizationManager(this) }
+    val monetizationManager: MonetizationManager by lazy {
+        MonetizationManager(this).also {
+            it.config.backendConfigRepository = backendConfigRepository
+            it.config.backendPreloader = backendPreloader
+        }
+    }
 
     // Local notification nudging (PRD — Remote-Config-Driven Local Notification Nudging)
     val nudgeConfigRepository: NotificationConfigRepository by lazy { NotificationConfigRepository(this) }
@@ -111,6 +161,8 @@ class TurnApplication : Application() {
 
     val adsManager: AdsManager by lazy {
         val remoteConfig = AdRemoteConfig(this)
+        remoteConfig.backendConfigRepository = backendConfigRepository
+        remoteConfig.backendPreloader = backendPreloader
         val consentManager = AdConsentManager(this)
         val entitlementRepository = EntitlementRepository()
         val sessionTracker = AdSessionTracker()

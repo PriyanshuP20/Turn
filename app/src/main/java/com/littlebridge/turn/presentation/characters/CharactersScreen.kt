@@ -138,6 +138,19 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     val selected = CharacterId.from(selectedRaw)
     val adUnlocked by settingsRepository.adUnlockedCharacters.collectAsState(initial = emptyMap())
 
+    // Read preloaded character configs (zero API calls at screen open).
+    // Falls back to local enum defaults when backend is unreachable.
+    val preloader = remember(context) { context.turnApp.backendPreloader }
+    val backendCharacters: Map<String, com.littlebridge.turn.data.backend.BackendCharacter> by remember {
+        mutableStateOf(
+            if (preloader.isReady) {
+                preloader.characters.filter { it.isActive }.associateBy { it.id }
+            } else {
+                emptyMap()
+            },
+        )
+    }
+
     // Tick every second for countdown display
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -220,8 +233,9 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                         )
                         val unlockedCount =
                             CharacterId.entries.count { character ->
-                                character.unlocked ||
-                                    adUnlocked.containsKey(character.name) ||
+                                val backendChar = backendCharacters[character.name]
+                                val isFree = backendChar?.unlockType == "free" || (backendChar == null && character.unlocked)
+                                isFree || adUnlocked.containsKey(character.name) ||
                                     isPremium == EntitlementType.PREMIUM
                             }
                         Text(
@@ -241,20 +255,35 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 }
 
                 // ── Roster ──────────────────────────────────────────
+                // Use backend character ordering if available; fall back to enum order.
+                val roster = if (backendCharacters.isNotEmpty()) {
+                    CharacterId.entries.sortedBy { character ->
+                        backendCharacters[character.name]?.sortOrder ?: Int.MAX_VALUE
+                    }
+                } else {
+                    CharacterId.entries
+                }
                 items(
-                    count = CharacterId.entries.size,
-                    key = { index -> CharacterId.entries[index].name },
+                    count = roster.size,
+                    key = { index -> roster[index].name },
                 ) { index ->
-                    val character = CharacterId.entries[index]
+                    val character = roster[index]
+                    val backendChar = backendCharacters[character.name]
                     val adExpiry = adUnlocked[character.name]
-                    val owned = character.unlocked || adExpiry != null ||
-                        isPremium == EntitlementType.PREMIUM
+                    // Backend unlock type overrides local enum: "free" characters are always
+                    // unlocked; "premium" characters require premium; "rewarded_ad" uses ad flow.
+                    val isFree = backendChar?.unlockType == "free" || (backendChar == null && character.unlocked)
+                    val isPremiumOnly = backendChar?.unlockType == "premium"
+                    val owned = isFree || adExpiry != null ||
+                        isPremium == EntitlementType.PREMIUM ||
+                        (isPremiumOnly && isPremium == EntitlementType.PREMIUM)
                     val equipped = character == selected
                     CollectionCard(
                         character = character,
                         owned = owned,
                         equipped = equipped,
-                        canUnlockViaAd = !owned && isPremium != EntitlementType.PREMIUM,
+                        canUnlockViaAd = !owned && isPremium != EntitlementType.PREMIUM &&
+                            (backendChar?.unlockType == "rewarded_ad" || (backendChar == null && !character.unlocked)),
                         adTimeLeftMs = adExpiry?.let { it - now },
                         onClick = {
                             soundManager.toggle()

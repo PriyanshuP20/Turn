@@ -28,6 +28,7 @@ import com.littlebridge.turn.data.update.UpdateChecker
 import com.littlebridge.turn.data.update.UpdateConfigRepository
 import com.littlebridge.turn.data.update.UpdateManager
 import com.littlebridge.turn.data.update.UpdateUiState
+import com.littlebridge.turn.presentation.loading.LoadingScreen
 import com.littlebridge.turn.presentation.update.ForceUpdateBottomSheet
 import com.littlebridge.turn.presentation.update.SoftUpdateDialog
 import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
@@ -154,6 +155,15 @@ class MainActivity : ComponentActivity() {
                     LocalHighContrast provides highContrast,
                     LocalBackgroundTheme provides unlockedTheme,
                 ) {
+                    // Preload gate: show loading screen until backend data is ready.
+                    // Checks isReady so rotation doesn't re-trigger the loading screen.
+                    var preloadComplete by remember {
+                        mutableStateOf(turnApp.backendPreloader.isReady)
+                    }
+
+                    if (!preloadComplete) {
+                        LoadingScreen(onComplete = { preloadComplete = true })
+                    } else {
                     val navController = rememberNavController()
                     if (pendingDailyNav) {
                         pendingDailyNav = false
@@ -193,6 +203,7 @@ class MainActivity : ComponentActivity() {
                         }
                         else -> Unit
                     }
+                    } // else (preloadComplete)
                 }
             }
         }

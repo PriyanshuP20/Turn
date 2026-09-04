@@ -188,6 +188,8 @@ fun LevelSelectScreen(
                 LevelSelectViewModelFactory(
                     LevelRepository(LocalContext.current),
                     ProgressRepository(LocalContext.current),
+                    LocalContext.current.turnApp.backendLevelRepository,
+                    LocalContext.current.turnApp.backendWorldRepository,
                 ),
         ),
 ) {
@@ -507,13 +509,21 @@ private fun FullscreenEnvironment(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val backgroundArt = worldBackgroundArt[worldIndex]
+    val context = LocalContext.current
+    val localBackgroundArt = worldBackgroundArt[worldIndex]
+
+    // Read preloaded world assets (zero API calls at screen open).
+    val preloader = context.turnApp.backendPreloader
+    val backendAssets = if (preloader.isReady) preloader.getWorldAssets(worldIndex) else null
+    val backendBg = backendAssets?.backgroundUrl
+
     // Only animate the procedural fallback — painted art is static and
     // needs zero animation frames. Skipping the transition entirely avoids
     // continuous redraws of the fullscreen background.
+    val hasArt = backendBg != null || localBackgroundArt != null
     val transition =
         rememberAmbientTransition(
-            enabled = backgroundArt == null && !reducedMotion,
+            enabled = !hasArt && !reducedMotion,
             label = "mapBg",
         )
     val breath =
@@ -532,9 +542,17 @@ private fun FullscreenEnvironment(
             remember(worldIndex, sceneryWidth, sceneryHeight) {
                 buildWorldScenery(worldIndex, sceneryWidth, sceneryHeight)
             }
-        if (backgroundArt != null) {
+        if (backendBg != null) {
+            com.littlebridge.turn.data.backend.BackendAssetImage(
+                backendUrl = backendBg,
+                localDrawableRes = localBackgroundArt,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else if (localBackgroundArt != null) {
             Image(
-                painter = painterResource(backgroundArt),
+                painter = painterResource(localBackgroundArt),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
@@ -1044,13 +1062,21 @@ private fun CardBackdrop(
     section: WorldSection,
     modifier: Modifier = Modifier,
 ) {
-    val bannerArt = worldBannerArt[section.index]
-    if (bannerArt != null) {
-        Image(
-            painter = painterResource(bannerArt),
+    val context = LocalContext.current
+    val localBannerArt = worldBannerArt[section.index]
+
+    // Read preloaded banner URL (zero API calls at screen open).
+    val preloader = context.turnApp.backendPreloader
+    val backendBannerUrl = if (preloader.isReady) preloader.getWorldAssets(section.index)?.bannerUrl else null
+
+    if (backendBannerUrl != null || localBannerArt != null) {
+        com.littlebridge.turn.data.backend.BackendAssetImage(
+            backendUrl = backendBannerUrl,
+            localDrawableRes = localBannerArt,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier,
+            fallback = { CardLandscape(section = section, modifier = modifier) },
         )
     } else {
         CardLandscape(section = section, modifier = modifier)

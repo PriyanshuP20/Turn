@@ -1,14 +1,12 @@
 package com.littlebridge.turn.data.daily
 
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.littlebridge.turn.data.analytics.Analytics
-import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
-import kotlinx.coroutines.tasks.await
+import com.littlebridge.turn.data.backend.BackendClient
+import com.littlebridge.turn.data.backend.BackendLeaderboardRepository
 
 /**
- * Single daily leaderboard entry stored at `daily_scores/{epochDay}/scores/{uid}`.
+ * Single daily leaderboard entry.
  */
 data class LeaderboardEntry(
     val rank: Int,
@@ -20,54 +18,32 @@ data class LeaderboardEntry(
 )
 
 /**
- * Daily puzzle global leaderboard (task 5.5). Firestore collection
- * `daily_scores/{epochDay}/scores/{uid}` ordered by moves ascending.
+ * Daily puzzle global leaderboard. Backed by the Render backend API.
  *
- * All calls are guarded — with no backend configured the repository
+ * Replaces the previous Firestore implementation. Firebase remains
+ * for auth, cloud sync, remote config, analytics, and crashlytics.
+ *
+ * All calls are guarded — with no backend reachable the repository
  * returns an empty list and the UI shows an "offline" state.
  */
 class LeaderboardRepository(
     private val authRepository: AuthRepository,
     private val analytics: Analytics,
+    private val backendClient: BackendClient = BackendClient(),
 ) {
-    private val firestore by lazy {
-        runCatching { FirebaseFirestore.getInstance() }.getOrNull()
-    }
+    private val backend = BackendLeaderboardRepository(backendClient, authRepository, analytics)
 
     /**
      * Posts (or updates) the player's score for today's puzzle. Called
-     * from the GameScreen daily-win flow. Uses best-of: only keeps the
-     * lowest move count.
+     * from the GameScreen daily-win flow. The backend enforces best-of:
+     * only keeps the lowest move count per user per day.
      */
     suspend fun submitScore(
         epochDay: Long,
         moves: Int,
         stars: Int,
         displayName: String,
-    ) {
-        val db = firestore ?: return
-        val uid = authRepository.currentUid() ?: return
-        val scoreRef =
-            db.collection("daily_scores")
-                .document(epochDay.toString())
-                .collection("scores")
-                .document(uid)
-        val existing = runCatching { scoreRef.get().await() }.getOrNull()
-        val existingMoves = existing?.getLong("moves")?.toInt() ?: Int.MAX_VALUE
-        if (moves < existingMoves) {
-            scoreRef.set(
-                mapOf(
-                    "uid" to uid,
-                    "displayName" to displayName,
-                    "moves" to moves,
-                    "stars" to stars,
-                    "epochDay" to epochDay,
-                    "submittedAt" to System.currentTimeMillis(),
-                ),
-            ).await()
-            analytics.log(AnalyticsEvents.LEADERBOARD_SCORE, mapOf("moves" to moves, "stars" to stars, "is_best" to true))
-        }
-    }
+    ) = backend.submitScore(epochDay, moves, stars, displayName)
 
     /**
      * Fetches the top [limit] scores for the given day, ordered by
@@ -77,28 +53,5 @@ class LeaderboardRepository(
     suspend fun getTopScores(
         epochDay: Long,
         limit: Int = 20,
-    ): List<LeaderboardEntry> {
-        val db = firestore ?: return emptyList()
-        val myUid = authRepository.currentUid()
-        return runCatching {
-            db.collection("daily_scores")
-                .document(epochDay.toString())
-                .collection("scores")
-                .orderBy("moves", Query.Direction.ASCENDING)
-                .limit(limit.toLong())
-                .get()
-                .await()
-                .documents
-                .mapIndexed { index, doc ->
-                    LeaderboardEntry(
-                        rank = index + 1,
-                        uid = doc.getString("uid") ?: "",
-                        displayName = doc.getString("displayName") ?: "Player",
-                        moves = (doc.getLong("moves") ?: 0L).toInt(),
-                        stars = (doc.getLong("stars") ?: 0L).toInt(),
-                        isYou = myUid != null && doc.getString("uid") == myUid,
-                    )
-                }
-        }.getOrDefault(emptyList())
-    }
+    ): List<LeaderboardEntry> = backend.getTopScores(epochDay, limit)
 }

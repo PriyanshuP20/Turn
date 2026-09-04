@@ -164,6 +164,7 @@ fun GameScreen(
     val gameHaptics = remember { context.turnApp.hapticsManager }
 
     val levelRepository = remember(context) { LevelRepository(context) }
+    val backendLevelRepository = remember(context) { context.turnApp.backendLevelRepository }
     val settingsRepository = remember(context) { SettingsRepository(context) }
     val statsRepository = remember(context) { StatsRepository(context) }
     val progressRepository = remember(context) { ProgressRepository(context) }
@@ -590,7 +591,7 @@ fun GameScreen(
             GameMode.CAMPAIGN -> {
                 pendingGameStore.clear()
                 val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
-                val level = levelRepository.getLevelById(levelId)
+                val level = backendLevelRepository.getLevelById(levelId) ?: levelRepository.getLevelById(levelId)
                 if (level != null) {
                     viewModel.loadLevel(levelNumber, level.toGameState())
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "campaign", "level" to levelId, "number" to levelNumber))

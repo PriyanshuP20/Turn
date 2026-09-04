@@ -201,4 +201,14 @@ class AuthRepository(private val context: Context) {
             is AuthState.Google -> s.displayName
             AuthState.SignedOut -> null
         }
+
+    /** Firebase ID token for backend API auth. Null if not signed in or fetch fails. */
+    suspend fun getIdToken(forceRefresh: Boolean = false): String? =
+        runCatching {
+            com.google.firebase.auth.FirebaseAuth.getInstance()
+                .currentUser
+                ?.getIdToken(forceRefresh)
+                ?.await()
+                ?.token
+        }.getOrNull()
 }

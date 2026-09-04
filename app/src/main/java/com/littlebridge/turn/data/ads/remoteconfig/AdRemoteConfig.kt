@@ -5,6 +5,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.data.ads.core.AdConfiguration
 import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.backend.BackendConfigRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,11 +15,22 @@ import kotlinx.coroutines.tasks.await
  * Fetches ads config from Firebase Remote Config and merges with [DefaultAdConfig]
  * (PRD §37 / B.8). If fetch fails → local defaults. App never unusable.
  *
+ * Additionally merges backend ad config from the Render admin dashboard,
+ * which takes priority over Remote Config for per-placement enabled flags
+ * and cooldowns. This allows operators to toggle ad placements at runtime
+ * without a Firebase Remote Config update.
+ *
  * The 47 Remote Config keys were published to Firebase project `turn-b4f1c`
  * (version 1). All values are tunable at runtime without an app release.
  */
 class AdRemoteConfig(context: Context) {
     private val applicationContext = context.applicationContext
+
+    /** Optional backend config repository for admin-controlled ad overrides. */
+    var backendConfigRepository: BackendConfigRepository? = null
+
+    /** Optional preloader for instant cache reads (zero API calls). */
+    var backendPreloader: com.littlebridge.turn.data.backend.BackendPreloader? = null
 
     private val remoteConfig: FirebaseRemoteConfig? by lazy {
         runCatching { FirebaseRemoteConfig.getInstance() }.getOrNull()
@@ -43,21 +55,63 @@ class AdRemoteConfig(context: Context) {
      */
     suspend fun fetchAndActivate() {
         val rc = remoteConfig ?: run {
-            // No Firebase available — use defaults.
-            _config.value = AdConfig()
+            // No Firebase available — use defaults, then try backend.
+            var cfg = AdConfig()
+            cfg = applyBackendOverrides(cfg)
+            _config.value = cfg
             return
         }
 
+        var config = AdConfig()
         runCatching {
             rc.fetchAndActivate().await()
         }.onSuccess { activated ->
             if (activated) {
-                _config.value = parseRemoteConfig(rc)
+                config = parseRemoteConfig(rc)
             }
         }.onFailure {
             // Fetch failed — keep current config (defaults or last successful).
             // App remains fully usable.
+            config = _config.value
         }
+
+        // Merge backend overrides (admin dashboard takes priority).
+        config = applyBackendOverrides(config)
+        _config.value = config
+    }
+
+    /**
+     * Merge backend ad config overrides into the given [AdConfig].
+     * Backend per-placement enabled flags and cooldowns take priority
+     * over Firebase Remote Config values.
+     */
+    private suspend fun applyBackendOverrides(config: AdConfig): AdConfig {
+        // Use preloaded cache if available (zero API calls)
+        val preloader = backendPreloader
+        if (preloader?.isReady == true && preloader.adConfigs.isNotEmpty()) {
+            return mergeAdConfigs(config, preloader.adConfigs)
+        }
+
+        val backend = backendConfigRepository ?: return config
+        val backendConfigs = runCatching { backend.getAdConfigs() }.getOrDefault(emptyList())
+        if (backendConfigs.isEmpty()) return config
+        return mergeAdConfigs(config, backendConfigs)
+    }
+
+    private fun mergeAdConfigs(config: AdConfig, backendConfigs: List<com.littlebridge.turn.data.backend.BackendAdConfig>): AdConfig {
+        val placementMap = backendConfigs.associateBy { it.placement }
+        val updatedPlacements = config.placementConfigs.toMutableMap()
+
+        for (placement in AdPlacement.entries) {
+            val backendCfg = placementMap[placement.name] ?: continue
+            val default = updatedPlacements.getValue(placement)
+            updatedPlacements[placement] = default.copy(
+                enabled = backendCfg.enabled,
+                cooldownSeconds = backendCfg.cooldownSeconds.toLong(),
+            )
+        }
+
+        return config.copy(placementConfigs = updatedPlacements)
     }
 
     /** Parse all Remote Config keys into an [AdConfig], falling back to defaults. */

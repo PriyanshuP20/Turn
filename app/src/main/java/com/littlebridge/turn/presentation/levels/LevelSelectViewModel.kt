@@ -3,6 +3,8 @@ package com.littlebridge.turn.presentation.levels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.littlebridge.turn.data.backend.BackendLevelRepository
+import com.littlebridge.turn.data.backend.BackendWorldRepository
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.domain.model.Level
@@ -27,10 +29,16 @@ private const val PLAYABLE_WORLDS = 10
  * Single source of truth for the world map (doc §38). All per-level
  * DataStore flows are combined into ONE [MapUiState] snapshot, so the UI
  * recomposes once per meaningful change instead of once per collector.
+ *
+ * Uses [BackendLevelRepository] for dynamic campaign levels (falls back
+ * to local assets) and [BackendWorldRepository] for dynamic world
+ * definitions (falls back to local themes).
  */
 class LevelSelectViewModel(
     private val levelRepository: LevelRepository,
     private val progressRepository: ProgressRepository,
+    private val backendLevelRepository: BackendLevelRepository? = null,
+    private val backendWorldRepository: BackendWorldRepository? = null,
 ) : ViewModel() {
     private var allLevels: List<Level> = emptyList()
 
@@ -44,7 +52,9 @@ class LevelSelectViewModel(
     private val nodeStatesFlow: Flow<Map<String, MapNodeState>> =
         flow {
             if (allLevels.isEmpty()) {
-                allLevels = withContext(Dispatchers.IO) { levelRepository.getAllLevels() }
+                allLevels = withContext(Dispatchers.IO) {
+                    backendLevelRepository?.getAllLevels() ?: levelRepository.getAllLevels()
+                }
             }
             emitAll(
                 combine(
@@ -158,12 +168,16 @@ class LevelSelectViewModel(
 class LevelSelectViewModelFactory(
     private val levelRepository: LevelRepository,
     private val progressRepository: ProgressRepository,
+    private val backendLevelRepository: BackendLevelRepository? = null,
+    private val backendWorldRepository: BackendWorldRepository? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return LevelSelectViewModel(
             levelRepository,
             progressRepository,
+            backendLevelRepository,
+            backendWorldRepository,
         ) as T
     }
 }

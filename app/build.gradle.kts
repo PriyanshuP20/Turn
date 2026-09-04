@@ -164,6 +164,12 @@ dependencies {
     // Google Play Billing (Premium User Flow)
     implementation("com.android.billingclient:billing-ktx:8.0.0")
 
+    // HTTP client for Render backend (community levels, leaderboard, dynamic content)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Image loading for backend-served assets (world banners, backgrounds, character sprites)
+    implementation("io.coil-kt:coil-compose:2.7.0")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")

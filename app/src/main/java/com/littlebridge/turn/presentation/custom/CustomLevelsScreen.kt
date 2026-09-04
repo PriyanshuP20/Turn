@@ -2,6 +2,7 @@ package com.littlebridge.turn.presentation.custom
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,9 +19,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import com.littlebridge.turn.ui.theme.TurnBackground
 import com.littlebridge.turn.ui.theme.Violet
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlinx.coroutines.launch
 
 /**
  * Local level collection (doc: "Community Levels", local-first): play,
@@ -56,9 +60,12 @@ fun CustomLevelsScreen(
     val context = LocalContext.current
     val soundManager = remember { context.turnApp.soundManager }
     val repository = remember(context) { CustomLevelRepository(context) }
+    val communityRepository = remember(context) { context.turnApp.communityRepository }
+    val scope = rememberCoroutineScope()
     var levels by remember { mutableStateOf(repository.list()) }
     var showImport by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
+    var uploadStatus by remember { mutableStateOf<String?>(null) }
 
     fun share(level: Level) {
         val intent =
@@ -69,6 +76,16 @@ fun CustomLevelsScreen(
         context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.custom_share_chooser)))
     }
 
+    fun uploadToCommunity(level: Level) {
+        scope.launch {
+            val success = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                communityRepository.uploadLevel(level, level.name.ifBlank { "Custom Level" })
+            }
+            uploadStatus = if (success) "Level uploaded to community!" else "Upload failed — level may be invalid"
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     TurnBackground {
         Column(
             modifier =
@@ -177,6 +194,10 @@ fun CustomLevelsScreen(
                                     modifier = Modifier.padding(top = 4.dp),
                                 ) {
                                     LinkText(stringResource(R.string.custom_share), Mist) { share(level) }
+                                    LinkText("Upload", Mint) {
+                                        soundManager.tap()
+                                        uploadToCommunity(level)
+                                    }
                                     LinkText(stringResource(R.string.custom_delete), Mist) {
                                         repository.delete(level.id)
                                         context.turnApp.analytics.log(AnalyticsEvents.CUSTOM_LEVEL_DELETED, mapOf("level_id" to level.id))
@@ -220,6 +241,27 @@ fun CustomLevelsScreen(
             },
         )
     }
+
+    // Upload status toast
+    uploadStatus?.let { status ->
+        androidx.compose.material3.Snackbar(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp),
+            action = {
+                androidx.compose.material3.TextButton(onClick = { uploadStatus = null }) {
+                    Text("OK", color = Mint)
+                }
+            },
+        ) {
+            Text(status)
+        }
+        LaunchedEffect(status) {
+            kotlinx.coroutines.delay(3000)
+            uploadStatus = null
+        }
+    }
+    } // Box
 }
 
 @Composable
