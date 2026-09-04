@@ -1056,7 +1056,7 @@ private fun ComingSoonWorldCard(
     }
 }
 
-/** Card backdrop: painted banner art when shipped, else the diorama. */
+/** Card backdrop: SVG scene with motion overlay (worlds 1-3), painted banner art, else the diorama. */
 @Composable
 private fun CardBackdrop(
     section: WorldSection,
@@ -1069,7 +1069,31 @@ private fun CardBackdrop(
     val preloader = context.turnApp.backendPreloader
     val backendBannerUrl = if (preloader.isReady) preloader.getWorldAssets(section.index)?.bannerUrl else null
 
-    if (backendBannerUrl != null || localBannerArt != null) {
+    // SVG scene with animation overlay for worlds 1-3 (falls back to
+    // CardLandscape if the SVG asset is absent, then to the backend/drawable path below).
+    val svgPath = worldSceneAssetPath(section.index)
+    if (svgPath != null) {
+        val overlay = worldSceneOverlay(section.index)
+        WorldScene(
+            assetPath = svgPath,
+            modifier = modifier,
+            overlay = overlay ?: {},
+            fallback = {
+                if (backendBannerUrl != null || localBannerArt != null) {
+                    com.littlebridge.turn.data.backend.BackendAssetImage(
+                        backendUrl = backendBannerUrl,
+                        localDrawableRes = localBannerArt,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = modifier,
+                        fallback = { CardLandscape(section = section, modifier = modifier) },
+                    )
+                } else {
+                    CardLandscape(section = section, modifier = modifier)
+                }
+            },
+        )
+    } else if (backendBannerUrl != null || localBannerArt != null) {
         com.littlebridge.turn.data.backend.BackendAssetImage(
             backendUrl = backendBannerUrl,
             localDrawableRes = localBannerArt,

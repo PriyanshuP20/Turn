@@ -170,6 +170,9 @@ dependencies {
     // Image loading for backend-served assets (world banners, backgrounds, character sprites)
     implementation("io.coil-kt:coil-compose:2.7.0")
 
+    // SVG decoding for Coil (static world scene SVGs)
+    implementation("io.coil-kt:coil-svg:2.7.0")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
