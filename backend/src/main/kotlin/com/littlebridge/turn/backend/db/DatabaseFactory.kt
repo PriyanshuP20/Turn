@@ -19,8 +19,15 @@ object DatabaseFactory {
         }
 
         try {
+            // Render Postgres requires SSL
+            val sslUrl = if (!jdbcUrl.contains("sslmode")) {
+                "$jdbcUrl?sslmode=require"
+            } else {
+                jdbcUrl
+            }
+
             Database.connect(
-                url = jdbcUrl,
+                url = sslUrl,
                 driver = "org.postgresql.Driver",
             )
 
