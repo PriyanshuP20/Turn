@@ -22,8 +22,15 @@ dependencies {
     implementation("io.ktor:ktor-server-call-logging")
     implementation("io.ktor:ktor-server-cors")
     implementation("io.ktor:ktor-server-auth")
+    implementation("io.ktor:ktor-server-auth-jwt")
     implementation("io.ktor:ktor-client-core")
     implementation("io.ktor:ktor-client-cio")
+
+    // Password hashing
+    implementation("org.mindrot:jbcrypt:0.4")
+
+    // JWT
+    implementation("com.auth0:java-jwt:4.4.0")
 
     // Database
     implementation("org.jetbrains.exposed:exposed-core:0.55.0")

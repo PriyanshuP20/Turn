@@ -2,6 +2,7 @@ package com.littlebridge.turn.backend.routes
 
 import com.littlebridge.turn.backend.config.AppConfig
 import com.littlebridge.turn.backend.db.*
+import com.littlebridge.turn.backend.db.CommunityLevelValidation
 import com.littlebridge.turn.backend.models.*
 import io.ktor.http.*
 import io.ktor.server.auth.*
@@ -290,6 +291,73 @@ fun Route.communityLevelRoutes(config: AppConfig) {
                 }
 
                 call.respond(result)
+            }
+
+            // Delete a community level (only by author)
+            delete("/{id}") {
+                val levelId = call.parameters["id"]
+                    ?: return@delete call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing level id"))
+
+                val principal = call.principal<UserIdPrincipal>()
+                    ?: return@delete call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Authentication required"))
+
+                val deleted = transaction {
+                    val level = CommunityLevels.selectAll()
+                        .where { CommunityLevels.id eq levelId }
+                        .singleOrNull()
+
+                    if (level == null) {
+                        false
+                    } else if (level[CommunityLevels.authorUid] != principal.name) {
+                        null // forbidden
+                    } else {
+                        CommunityLikes.deleteWhere { CommunityLikes.levelId eq levelId }
+                        CommunityRatings.deleteWhere { CommunityRatings.levelId eq levelId }
+                        CommunityLevels.deleteWhere { CommunityLevels.id eq levelId }
+                        true
+                    }
+                }
+
+                when (deleted) {
+                    null -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("You can only delete your own levels"))
+                    false -> call.respond(HttpStatusCode.NotFound, ErrorResponse("Level not found"))
+                    true -> call.respond(mapOf("deleted" to true))
+                }
+            }
+
+            // Get levels by author
+            get("/by-author/{uid}") {
+                val authorUid = call.parameters["uid"]
+                    ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing author uid"))
+
+                val principal = call.principal<UserIdPrincipal>()
+                val isOwnProfile = principal?.name == authorUid
+
+                val levels = transaction {
+                    CommunityLevels.selectAll()
+                        .where { CommunityLevels.authorUid eq authorUid }
+                        .orderBy(CommunityLevels.uploadedAt to SortOrder.DESC)
+                        .map { row ->
+                            val levelId = row[CommunityLevels.id]
+                            val validation = CommunityLevelValidation.selectAll()
+                                .where { CommunityLevelValidation.levelId eq levelId }
+                                .singleOrNull()
+
+                            CommunityLevelByAuthorResponse(
+                                id = levelId,
+                                name = row[CommunityLevels.name],
+                                authorName = row[CommunityLevels.authorName],
+                                levelJson = row[CommunityLevels.levelJson],
+                                likes = row[CommunityLevels.likes],
+                                difficulty = row[CommunityLevels.difficulty],
+                                uploadedAt = row[CommunityLevels.uploadedAt],
+                                validated = validation?.get(CommunityLevelValidation.validated) ?: false,
+                                solvable = validation?.get(CommunityLevelValidation.solvable) ?: false,
+                            )
+                        }
+                }
+
+                call.respond(levels)
             }
         }
     }
