@@ -1,0 +1,27 @@
+name: Validate Community Levels
+
+on:
+  schedule:
+    # Run every hour at minute 0
+    - cron: '0 * * * *'
+  workflow_dispatch: # Allow manual triggering
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call validation API
+        run: |
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
+            "${{ secrets.TURN_API_URL }}/api/cron/validate-community-levels" \
+            -H "X-API-Key: ${{ secrets.VALIDATION_API_KEY }}" \
+            -H "Content-Type: application/json")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -1)
+          BODY=$(echo "$RESPONSE" | head -n -1)
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response: $BODY"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Validation API call failed"
+            exit 1
+          fi
+          echo "Validation completed successfully"
