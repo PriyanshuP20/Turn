@@ -33,6 +33,7 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">ROTATE. THINK. SOLVE.</string>
+    <string name="home_board_preview">Live puzzle preview. Activate to play.</string>
     <string name="home_cta_continue">RESUME</string>
     <string name="home_cta_start">LET\'S GO</string>
     <string name="home_progress_begin">BEGIN YOUR JOURNEY</string>

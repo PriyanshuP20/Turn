@@ -1,6 +1,7 @@
 package com.littlebridge.turn.presentation.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,8 +46,10 @@ fun PremiumUpgradeCard(
     val crownSize = if (compact) 18.dp else 22.dp
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
-        color = HomeTheme.premiumSurface,
+        // Frosted glass — translucent white over the blurred art.
+        color = Color.White.copy(alpha = 0.68f),
         shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
         modifier =
             modifier
                 .fillMaxWidth()

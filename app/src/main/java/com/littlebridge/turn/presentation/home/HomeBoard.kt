@@ -1,86 +1,65 @@
 package com.littlebridge.turn.presentation.home
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.R
+import com.littlebridge.turn.data.level.LevelRepository
+import com.littlebridge.turn.domain.engine.PhysicsEngine
+import com.littlebridge.turn.domain.model.LevelParser
+import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.pressScale
+import com.littlebridge.turn.ui.theme.rememberAppResumed
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
 
 // ═══════════════════════════════════════════════════════════════════
-// HOME BOARD — diegetic rotation showcase
+// HOME BOARD — the real game board as a living showcase
 // ═══════════════════════════════════════════════════════════════════
 //
-// A self-contained composable that renders a small puzzle board that
-// matches the in-game board's visual style: deep indigo slab, beveled
-// violet walls, glossy balls with floor energy glow.
-//
-// The board auto-rotates 90° clockwise on a loop; after each rotation
-// settles, balls animate to their new gravity-resting positions using
-// a real gravity simulation.
+// No mock physics, no mock drawing: this is real campaign level 1 state
+// advanced by the real PhysicsEngine and rendered by the real PuzzleBoard
+// renderer — the exact opening board, motion and artwork a new player sees
+// in-game. The idle loop turns the world 90° clockwise and settles with
+// genuine gravity; every full turn resets to the opening frame so the loop
+// is seamless.
 
-private const val GRID = 5
+/** Campaign level showcased on home (5x5, one ball, one target, no holes). */
+private const val HOME_LEVEL_NUMBER = 1
 
-// In-game board colors (from PuzzleBoard.kt)
-private val SLAB_TOP = Color(0xFF332A5E)
-private val SLAB_BOTTOM = Color(0xFF1B1440)
-private val SIDE_DEPTH = Color(0xFF161A2E)
+/** Pause between idle turns — matches the in-game rotation cadence. */
+private const val HOME_IDLE_TURN_MS = 2800L
 
-// Wall positions (row, col) — an asymmetric inner chamber
-private val WALLS =
-    setOf(
-        0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4,
-        1 to 0, 1 to 4,
-        2 to 0, 2 to 2, 2 to 4,
-        3 to 0, 3 to 4,
-        4 to 0, 4 to 1, 4 to 2, 4 to 3, 4 to 4,
-    )
-
-// Ball specs — using in-game ball colors (red + blue)
-private val BALL_STARTS =
+/** Emergency fallback grid (level 1 layout) if the asset is ever missing. */
+private val DEMO_TILES =
     listOf(
-        BallSpec(1 to 1, Color(0xFFE04040), Color(0xFFC02020), Color(0xFFFF8080)),
-        BallSpec(1 to 3, Color(0xFF4080E0), Color(0xFF2060C0), Color(0xFF80B0FF)),
+        "#####",
+        "##r.#",
+        "#...#",
+        "#.R##",
+        "#####",
     )
-
-private data class BallSpec(
-    val start: Pair<Int, Int>,
-    val deep: Color,
-    val mid: Color,
-    val highlight: Color,
-)
 
 /**
- * The hero board on the home screen — matches the in-game board's
- * deep indigo slab, beveled violet walls, and glossy energy-ring balls.
+ * The hero board on the home screen — real level, real physics, real renderer.
  */
 @Composable
 fun HomeBoard(
@@ -88,33 +67,35 @@ fun HomeBoard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val reducedMotion = LocalReducedMotion.current
-    val angle = remember { Animatable(0f) }
-    val settle = remember { Animatable(0f) }
+    val resumed = rememberAppResumed()
+    val physics = remember { PhysicsEngine() }
     val interaction = rememberPressInteraction()
-    val pressed by interaction.collectIsPressedAsState()
+    val previewDescription = stringResource(R.string.home_board_preview)
 
-    val rotationStep = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-
-    val ballPositions =
-        remember(rotationStep.intValue) {
-            computeSettledPositions(rotationStep.intValue)
+    // Single asset read — never the 100-file scan.
+    val initialState =
+        remember(context) {
+            LevelRepository(context).getLevelByNumber(HOME_LEVEL_NUMBER)?.toGameState()
+                ?: LevelParser.parseToGameState("home_demo", DEMO_TILES)
         }
+    var state by remember { mutableStateOf(initialState) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reducedMotion) {
         if (reducedMotion) return@LaunchedEffect
         var turns = 0
         while (true) {
-            delay(2800)
+            delay(HOME_IDLE_TURN_MS)
+            // Zero showcase work while backgrounded — wakeups only.
+            if (!resumed) continue
             turns++
-            settle.snapTo(1f)
-            angle.animateTo(
-                turns * 90f,
-                tween(900, easing = FastOutSlowInEasing),
-            )
-            rotationStep.intValue = turns % 4
-            settle.snapTo(0f)
-            settle.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+            state =
+                if (turns % 4 == 0) {
+                    initialState
+                } else {
+                    physics.settle(state.copy(rotation = state.rotation.rotateClockwise()))
+                }
         }
     }
 
@@ -123,322 +104,27 @@ fun HomeBoard(
             modifier
                 .size(size)
                 .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .clearAndSetSemantics {
+                    // The renderer's TalkBack text describes in-game rotate
+                    // buttons that don't exist here — replace with a preview
+                    // label that announces the tap-to-play action instead.
+                    contentDescription = previewDescription
+                    role = Role.Button
+                    onClick {
+                        onClick()
+                        true
+                    }
+                },
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            shadowElevation = if (pressed) 6.dp else 12.dp,
-            modifier =
-                Modifier
-                    .fillMaxWidth(0.72f)
-                    .aspectRatio(1f)
-                    .graphicsLayer {
-                        rotationZ = angle.value
-                        cameraDistance = 14f * density
-                    },
-        ) {
-            Canvas(modifier = Modifier.fillMaxWidth()) {
-                drawHomeBoard(
-                    ballPositions = ballPositions,
-                    settleProgress = settle.value,
-                )
-            }
-        }
-    }
-}
-
-// ── Gravity simulation ─────────────────────────────────────────────
-
-private fun computeSettledPositions(rotationStep: Int): List<Pair<Int, Int>> {
-    val gravity =
-        when (rotationStep) {
-            0 -> Direction.DOWN
-            1 -> Direction.LEFT
-            2 -> Direction.UP
-            else -> Direction.RIGHT
-        }
-    val occupied = WALLS.toMutableSet()
-    val results = mutableListOf<Pair<Int, Int>>()
-    for (spec in BALL_STARTS) {
-        val settled = slideToRest(spec.start, gravity, occupied)
-        occupied.add(settled)
-        results.add(settled)
-    }
-    return results
-}
-
-private enum class Direction(val dRow: Int, val dCol: Int) {
-    DOWN(1, 0),
-    LEFT(0, -1),
-    UP(-1, 0),
-    RIGHT(0, 1),
-}
-
-private fun slideToRest(
-    start: Pair<Int, Int>,
-    dir: Direction,
-    occupied: Set<Pair<Int, Int>>,
-): Pair<Int, Int> {
-    var row = start.first
-    var col = start.second
-    while (true) {
-        val nextRow = row + dir.dRow
-        val nextCol = col + dir.dCol
-        if (nextRow < 0 || nextRow >= GRID || nextCol < 0 || nextCol >= GRID) break
-        if (nextRow to nextCol in occupied) break
-        row = nextRow
-        col = nextCol
-    }
-    return row to col
-}
-
-// ── Drawing — matches in-game PuzzleBoard style ────────────────────
-
-private fun DrawScope.drawHomeBoard(
-    ballPositions: List<Pair<Int, Int>>,
-    settleProgress: Float,
-) {
-    val boardSize = size.width
-    val frameInset = boardSize * 0.04f
-    val fieldSize = boardSize - frameInset * 2
-    val cell = fieldSize / GRID
-    val faceOrigin = frameInset
-    val slabRadius = CornerRadius(fieldSize * 0.09f)
-
-    // ── Slab surface — deep indigo with violet cast (matches in-game) ──
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                colors = listOf(SLAB_TOP, SLAB_BOTTOM),
-            ),
-        topLeft = Offset(frameInset, frameInset),
-        size = Size(fieldSize, fieldSize),
-        cornerRadius = slabRadius,
-    )
-
-    // Atmospheric violet bloom from center
-    drawRoundRect(
-        brush =
-            Brush.radialGradient(
-                listOf(Color(0xFF8A5CF6).copy(alpha = 0.28f), Color.Transparent),
-                center = Offset(frameInset + fieldSize / 2, frameInset + fieldSize / 2),
-                radius = fieldSize * 0.7f,
-            ),
-        topLeft = Offset(frameInset, frameInset),
-        size = Size(fieldSize, fieldSize),
-        cornerRadius = slabRadius,
-    )
-
-    // Vignette
-    drawRoundRect(
-        brush =
-            Brush.radialGradient(
-                listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                center = Offset(frameInset + fieldSize / 2, frameInset + fieldSize / 2),
-                radius = fieldSize * 0.75f,
-            ),
-        topLeft = Offset(frameInset, frameInset),
-        size = Size(fieldSize, fieldSize),
-        cornerRadius = slabRadius,
-    )
-
-    // Top-light bevel
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-                startY = frameInset,
-                endY = frameInset + fieldSize * 0.4f,
-            ),
-        topLeft = Offset(frameInset, frameInset),
-        size = Size(fieldSize, fieldSize),
-        cornerRadius = slabRadius,
-    )
-
-    // Edge highlight
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.12f),
-        topLeft = Offset(frameInset, frameInset),
-        size = Size(fieldSize, fieldSize),
-        cornerRadius = slabRadius,
-        style = Stroke(width = cell * 0.035f),
-    )
-
-    // Subtle grid lines
-    for (i in 1 until GRID) {
-        val pos = faceOrigin + cell * i
-        drawLine(
-            color = Color.White.copy(alpha = 0.04f),
-            start = Offset(pos, faceOrigin + cell * 0.15f),
-            end = Offset(pos, faceOrigin + fieldSize - cell * 0.15f),
-            strokeWidth = boardSize * 0.005f,
-        )
-        drawLine(
-            color = Color.White.copy(alpha = 0.04f),
-            start = Offset(faceOrigin + cell * 0.15f, pos),
-            end = Offset(faceOrigin + fieldSize - cell * 0.15f, pos),
-            strokeWidth = boardSize * 0.005f,
+        PuzzleBoard(
+            board = state.board,
+            objects = state.objects,
+            targets = state.targets,
+            rotation = state.rotation,
+            bouncePaths = state.bouncePaths,
+            modifier = Modifier.fillMaxSize(),
         )
     }
-
-    // ── Walls — beveled violet blocks (matches in-game drawWallBlock) ──
-    for ((row, col) in WALLS) {
-        val x = faceOrigin + cell * col
-        val y = faceOrigin + cell * row
-        drawHomeWall(x, y, cell)
-    }
-
-    // ── Balls — glossy with floor energy glow (matches in-game drawBall) ──
-    val ballR = cell * 0.33f
-    for ((index, spec) in BALL_STARTS.withIndex()) {
-        val start = spec.start
-        val end = ballPositions.getOrElse(index) { start }
-        val t = settleProgress
-        val eased = easeOutBack(t)
-        val row = start.first + (end.first - start.first) * eased
-        val col = start.second + (end.second - start.second) * eased
-        val cx = faceOrigin + cell * (col + 0.5f)
-        val cy = faceOrigin + cell * (row + 0.5f)
-        drawHomeBall(Offset(cx, cy), ballR, spec.highlight, spec.mid, spec.deep)
-    }
-}
-
-/** Wall block — matches in-game: drop shadow, violet gradient body, bevel, rim. */
-private fun DrawScope.drawHomeWall(
-    x: Float,
-    y: Float,
-    cell: Float,
-) {
-    val inset = cell * 0.045f
-    val rectTopLeft = Offset(x + inset, y + inset)
-    val rectSize = Size(cell - inset * 2, cell - inset * 2)
-    val radius = CornerRadius(cell * 0.17f)
-
-    // Drop shadow
-    drawRoundRect(
-        color = Color.Black.copy(alpha = 0.45f),
-        topLeft = Offset(rectTopLeft.x + cell * 0.015f, rectTopLeft.y + cell * 0.10f),
-        size = rectSize,
-        cornerRadius = radius,
-    )
-
-    // Body — saturated violet with lavender light at top
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                listOf(Color(0xFF7C52E0), Color(0xFF5430B8), Color(0xFF2E1A66)),
-                startY = rectTopLeft.y,
-                endY = rectTopLeft.y + rectSize.height,
-            ),
-        topLeft = rectTopLeft,
-        size = rectSize,
-        cornerRadius = radius,
-    )
-
-    // Top bevel highlight
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
-                startY = rectTopLeft.y,
-                endY = rectTopLeft.y + rectSize.height * 0.35f,
-            ),
-        topLeft = rectTopLeft,
-        size = rectSize,
-        cornerRadius = radius,
-    )
-
-    // Rim — bright outer edge
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.30f),
-        topLeft = rectTopLeft,
-        size = rectSize,
-        cornerRadius = radius,
-        style = Stroke(width = cell * 0.018f),
-    )
-}
-
-/** Glossy ball with radial gradient, floor glow, and specular highlight — matches in-game. */
-private fun DrawScope.drawHomeBall(
-    center: Offset,
-    radius: Float,
-    highlight: Color,
-    mid: Color,
-    deep: Color,
-) {
-    val cx = center.x
-    val cy = center.y
-
-    // Contact shadow
-    drawOval(
-        color = Color.Black.copy(alpha = 0.30f),
-        topLeft = Offset(cx - radius * 0.95f, cy + radius * 0.55f),
-        size = Size(radius * 1.9f, radius * 0.75f),
-    )
-
-    // Floor energy glow ring
-    drawCircle(
-        color = mid.copy(alpha = 0.15f),
-        radius = radius * 1.4f,
-        center = center,
-    )
-    drawCircle(
-        color = mid.copy(alpha = 0.08f),
-        radius = radius * 1.8f,
-        center = center,
-    )
-
-    // Glossy body — radial gradient
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                0.0f to highlight,
-                0.45f to mid,
-                0.85f to deep,
-                1.0f to deep.darken(0.7f),
-                center = Offset(cx - radius * 0.35f, cy - radius * 0.4f),
-                radius = radius * 1.6f,
-            ),
-        radius = radius,
-        center = center,
-    )
-
-    // Bottom reflected light arc
-    drawArc(
-        color = highlight.copy(alpha = 0.35f),
-        startAngle = 35f,
-        sweepAngle = 110f,
-        useCenter = false,
-        topLeft = Offset(cx - radius * 0.82f, cy - radius * 0.82f),
-        size = Size(radius * 1.64f, radius * 1.64f),
-        style = Stroke(width = radius * 0.14f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-    )
-
-    // Specular highlight
-    drawOval(
-        color = Snow.copy(alpha = 0.75f),
-        topLeft = Offset(cx - radius * 0.52f, cy - radius * 0.58f),
-        size = Size(radius * 0.52f, radius * 0.38f),
-    )
-    drawCircle(
-        color = Snow.copy(alpha = 0.85f),
-        radius = radius * 0.13f,
-        center = Offset(cx - radius * 0.34f, cy - radius * 0.40f),
-    )
-}
-
-private fun Color.darken(factor: Float): Color =
-    Color(
-        red = red * factor,
-        green = green * factor,
-        blue = blue * factor,
-        alpha = alpha,
-    )
-
-/** Ease-out with a subtle overshoot — feels physical for a ball settling. */
-private fun easeOutBack(t: Float): Float {
-    val c1 = 1.70158f
-    val c3 = c1 + 1f
-    return 1f + c3 * (t - 1f).let { it * it * it } + c1 * (t - 1f).let { it * it }
 }

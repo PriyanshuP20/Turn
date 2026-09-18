@@ -33,6 +33,7 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
+    <string name="home_board_preview">Live-Rätselvorschau. Zum Spielen aktivieren.</string>
     <string name="home_cta_continue">WEITER</string>
     <string name="home_cta_start">LOS GEHT\'S</string>
     <string name="home_progress_begin">BEGINNE DEINE REISE</string>

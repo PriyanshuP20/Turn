@@ -3,8 +3,8 @@ package com.littlebridge.turn.data.ads.ui
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,8 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -59,6 +59,14 @@ fun AdsBanner(
 
     var adLoaded by remember { mutableStateOf(false) }
 
+    // Smooth fade once the creative arrives — no white-box pop. The layout
+    // slot is already reserved by the caller, so this never shifts content.
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (adLoaded) 1f else 0f,
+        animationSpec = tween(durationMillis = 500),
+        label = "adFade",
+    )
+
     val adUnitId = if (com.littlebridge.turn.BuildConfig.DEBUG) {
         "ca-app-pub-3940256099942544/6300978111"
     } else {
@@ -90,7 +98,7 @@ fun AdsBanner(
                 Log.d("AdsBanner", "loadAd called for ${placement.name}")
             }
         },
-        modifier = modifier,
+        modifier = modifier.graphicsLayer { alpha = contentAlpha },
         onRelease = { adView ->
             adView.destroy()
             Log.d("AdsBanner", "AdView destroyed for ${placement.name}")

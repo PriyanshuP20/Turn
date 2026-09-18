@@ -1,13 +1,19 @@
 package com.littlebridge.turn.presentation.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -41,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,7 +69,7 @@ import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
-import com.littlebridge.turn.ui.theme.CreamBackdrop
+import com.littlebridge.turn.ui.theme.HomeBackdrop
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.MiloMascot
@@ -79,7 +86,7 @@ import kotlinx.coroutines.launch
  *   MODE CARDS → SECONDARY BAR → ADS → PREMIUM
  *
  * No-scroll responsive budget: the whole screen always fits the available
- * window (insets already excluded by [CreamBackdrop]). Gaps compress first,
+ * window (insets already excluded by [HomeBackdrop]). Gaps compress first,
  * then the hero board, then cards / bottom nav; typography only minimally
  * and last. The CTA never drops below 48.dp, the banner keeps its fixed
  * height, and the premium card is always fully visible.
@@ -167,10 +174,18 @@ fun HomeScreen(
     )
     val showPremium = entitlementType == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE
 
-    CreamBackdrop {
+    // Photo background: resolved by name so the app builds before the art
+    // file lands (res/drawable-nodpi/home_bg.jpg). 0 → cream fallback.
+    val homeBgId =
+        remember {
+            context.resources.getIdentifier("home_bg", "drawable", context.packageName)
+        }
+    val onPhotoBg = homeBgId != 0
+
+    HomeBackdrop(artId = homeBgId) {
         // The fixed vertical budget: maxHeight/maxWidth already exclude the
         // status bar, navigation bar, cutouts and gesture insets via
-        // CreamBackdrop's safeDrawing padding — never physical-device consts.
+        // HomeBackdrop's safeDrawing padding — never physical-device consts.
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val layout = homeLayout(availableHeight = maxHeight)
             Column(
@@ -183,6 +198,7 @@ fun HomeScreen(
             ) {
                 GameLogo(
                     layout = layout,
+                    onPhoto = onPhotoBg,
                     reducedMotion = reducedMotion,
                     onSecretLongPress = {
                         scope.launch {
@@ -238,6 +254,7 @@ fun HomeScreen(
                 PrimaryAction(
                     state = state,
                     layout = layout,
+                    onPhoto = onPhotoBg,
                     onClick = {
                         soundManager.tap()
                         onPlayClick()
@@ -379,10 +396,18 @@ fun HomeScreen(
                 )
 
                 // Fixed-height banner slot, reserved before anything flexible
-                // so it can never push the premium card off-screen.
-                if (canShowHomeAd) {
-                    Spacer(modifier = Modifier.height(layout.footerGap))
-                    AdsBanner(placement = AdPlacement.HOME_BOTTOM)
+                // so it can never push the premium card off-screen. Slides in
+                // with fade + expand once eligibility settles — the weighted
+                // hero board above absorbs the growth smoothly, no layout pop.
+                AnimatedVisibility(
+                    visible = canShowHomeAd,
+                    enter = fadeIn(tween(400)) + expandVertically(tween(400)),
+                    exit = fadeOut(tween(250)) + shrinkVertically(tween(250)),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(modifier = Modifier.height(layout.footerGap))
+                        AdsBanner(placement = AdPlacement.HOME_BOTTOM)
+                    }
                 }
 
                 // Premium stays whole and visible — compact density on short
@@ -417,6 +442,7 @@ fun HomeScreen(
 @Composable
 private fun GameLogo(
     layout: HomeLayout,
+    onPhoto: Boolean,
     reducedMotion: Boolean,
     onSecretLongPress: () -> Unit,
     modifier: Modifier = Modifier,
@@ -462,8 +488,8 @@ private fun GameLogo(
         Spacer(modifier = Modifier.height(layout.taglineTop))
         Text(
             text = stringResource(R.string.home_tagline),
-            style = HomeTheme.tagline,
-            color = HomeTheme.textMuted,
+            style = if (onPhoto) HomeTheme.tagline.copy(shadow = PhotoTextShadow) else HomeTheme.tagline,
+            color = if (onPhoto) Color.White else HomeTheme.textMuted,
             textAlign = TextAlign.Center,
         )
     }
@@ -477,6 +503,7 @@ private fun GameLogo(
 private fun PrimaryAction(
     state: HomeUiState,
     layout: HomeLayout,
+    onPhoto: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -555,12 +582,12 @@ private fun PrimaryAction(
         }
 
         Spacer(modifier = Modifier.height(layout.progressGap))
-        ProgressSummary(state = state)
+        ProgressSummary(state = state, onPhoto = onPhoto)
     }
 }
 
 @Composable
-private fun ProgressSummary(state: HomeUiState) {
+private fun ProgressSummary(state: HomeUiState, onPhoto: Boolean) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -568,16 +595,16 @@ private fun ProgressSummary(state: HomeUiState) {
         if (state.hasProgress) {
             Text(
                 text = stringResource(R.string.home_progress_level_format, state.currentLevelNumber, state.currentWorldName),
-                style = HomeTheme.progressPrimary,
-                color = HomeTheme.progressText,
+                style = if (onPhoto) HomeTheme.progressPrimary.copy(shadow = PhotoTextShadow) else HomeTheme.progressPrimary,
+                color = if (onPhoto) Color.White else HomeTheme.progressText,
                 textAlign = TextAlign.Center,
             )
-            CampaignMeter(state = state)
+            CampaignMeter(state = state, onPhoto = onPhoto)
         } else {
             Text(
                 text = stringResource(R.string.home_progress_begin),
-                style = HomeTheme.progressSecondary,
-                color = HomeTheme.textMuted,
+                style = if (onPhoto) HomeTheme.progressSecondary.copy(shadow = PhotoTextShadow) else HomeTheme.progressSecondary,
+                color = if (onPhoto) Color.White.copy(alpha = 0.92f) else HomeTheme.textMuted,
                 textAlign = TextAlign.Center,
             )
         }
@@ -585,7 +612,7 @@ private fun ProgressSummary(state: HomeUiState) {
 }
 
 @Composable
-private fun CampaignMeter(state: HomeUiState) {
+private fun CampaignMeter(state: HomeUiState, onPhoto: Boolean) {
     val progress = state.campaignProgress
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -608,8 +635,8 @@ private fun CampaignMeter(state: HomeUiState) {
         }
         Text(
             text = "${state.completedLevels}/${state.totalLevels}",
-            style = HomeTheme.progressSecondary,
-            color = HomeTheme.meterText,
+            style = if (onPhoto) HomeTheme.progressSecondary.copy(shadow = PhotoTextShadow) else HomeTheme.progressSecondary,
+            color = if (onPhoto) Color.White else HomeTheme.meterText,
         )
     }
 }
@@ -644,6 +671,8 @@ private fun GameModeCard(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
         color = style.skyBottom,
         shadowElevation = 6.dp,
+        // Glass edge — crisp frosted rim over the blurred art.
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
         modifier =
             modifier
                 .height(layout.cardHeight)
@@ -655,6 +684,23 @@ private fun GameModeCard(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawModeScenery(style.scenery, style.skyTop, style.skyBottom)
             }
+            // Glass sheen — soft top light washing over the artwork.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush =
+                                Brush.verticalGradient(
+                                    colors =
+                                        listOf(
+                                            Color.White.copy(alpha = 0.22f),
+                                            Color.White.copy(alpha = 0.05f),
+                                            Color.Transparent,
+                                        ),
+                                ),
+                        ),
+            )
             Column(
                 modifier =
                     Modifier
@@ -828,8 +874,11 @@ private fun SecondaryBar(
 ) {
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
-        color = HomeTheme.barSurface,
+        // Frosted glass — near-opaque white over the blurred art, so busy
+        // photo regions stay muted; the rim + shadow carry the glass read.
+        color = Color.White.copy(alpha = 0.85f),
         shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -879,6 +928,14 @@ private fun SecondaryAction(
 // ═══════════════════════════════════════════════════════════════════
 // RESPONSIVE BUDGET — one centralized configuration, no device hacks
 // ═══════════════════════════════════════════════════════════════════
+
+/** Soft shadow keeping on-photo text readable over the home artwork. */
+private val PhotoTextShadow =
+    Shadow(
+        color = Color.Black.copy(alpha = 0.55f),
+        offset = Offset(0f, 2f),
+        blurRadius = 6f,
+    )
 
 /** Design height where the screen shows full-size metrics. */
 private val HomeFullHeight = 800.dp

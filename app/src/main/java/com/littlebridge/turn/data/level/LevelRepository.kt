@@ -37,6 +37,22 @@ class LevelRepository(private val context: Context) {
         return getAllLevels().find { it.id == id }
     }
 
+    /**
+     * Loads a single level asset without scanning all 100 files — for
+     * lightweight consumers (e.g. the home board preview) that need exactly
+     * one level. Returns null when the asset is missing or malformed.
+     */
+    fun getLevelByNumber(number: Int): Level? {
+        cachedLevels?.find { it.id == "level_%03d".format(number) }?.let { return it }
+        return try {
+            val filename = "level_%03d.json".format(number)
+            val content = context.assets.open("levels/$filename").bufferedReader().readText()
+            json.decodeFromString<Level>(content)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun getLevelsByChapter(): Map<Int, List<Level>> {
         return getAllLevels().chunked(10).mapIndexed { index, levels ->
             (index + 1) to levels

@@ -33,6 +33,7 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">GIRA. PIENSA. RESUELVE.</string>
+    <string name="home_board_preview">Vista previa del puzle en vivo. Activa para jugar.</string>
     <string name="home_cta_continue">CONTINUAR</string>
     <string name="home_cta_start">¡VAMOS!</string>
     <string name="home_progress_begin">INICIA TU VIAJE</string>

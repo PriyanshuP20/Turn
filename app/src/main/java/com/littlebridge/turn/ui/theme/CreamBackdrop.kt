@@ -1,5 +1,7 @@
 package com.littlebridge.turn.ui.theme
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +14,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.ui.theme.HomeTheme
 
 /**
@@ -31,6 +37,70 @@ fun CreamBackdrop(
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawHomeScenery(size.width, size.height)
+        }
+
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * Home background: full-screen photo artwork, softly blurred with a dark overlay.
+ *
+ * The artwork is resolved by the caller via
+ * `resources.getIdentifier("home_bg", "drawable", packageName)` so the app
+ * compiles and runs before the file lands — drop the art at
+ * `res/drawable-nodpi/home_bg.jpg` to enable it. Until then the original
+ * cream scenery is drawn, pixel-identical to [CreamBackdrop].
+ *
+ * The blur (static layer; no-op below API 31) plus the scrim keep the art as
+ * ambient scenery that never competes with the logo, CTA, cards or ads.
+ * Screens must render on-photo text in light colors (see HomeScreen).
+ */
+@Composable
+fun HomeBackdrop(
+    artId: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        if (artId != 0) {
+            Image(
+                painter = painterResource(artId),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                // Soft-focus the art (rendered once; ignored below API 31, where
+                // the scrim alone keeps content legible) so it never competes.
+                modifier = Modifier.fillMaxSize().blur(14.dp),
+            )
+            // Dark overlay — ambient, not a blackout.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush =
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    colors =
+                                        listOf(
+                                            Color.Black.copy(alpha = 0.52f),
+                                            Color.Black.copy(alpha = 0.34f),
+                                            Color.Black.copy(alpha = 0.38f),
+                                            Color.Black.copy(alpha = 0.58f),
+                                        ),
+                                ),
+                        ),
+            )
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawHomeScenery(size.width, size.height)
+            }
         }
 
         Box(
