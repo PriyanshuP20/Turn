@@ -39,31 +39,32 @@ import kotlin.math.sin
 
 /** HERO — level medallion, rank title, star tally, progress bar, portal art. */
 @Composable
-internal fun ExplorerProgressCard(state: StatsUiState) {
+fun ExplorerProgressCard(state: StatsUiState) {
     val currentWorld = state.worlds.firstOrNull { it.solved < it.total } ?: state.worlds.lastOrNull()
     JourneyCard(glowA = JourneyTheme.violet, glowB = JourneyTheme.gold) {
-        Row(
-            modifier = Modifier.padding(JourneyTheme.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LevelMedal(
-                levelsSolved = state.levelsSolved,
-                ribbon = stringResource(R.string.stats_ribbon_format, state.levelsSolved, state.totalLevels),
-                modifier = Modifier.size(width = 96.dp, height = 116.dp),
+        Column(modifier = Modifier.padding(JourneyTheme.cardPadding)) {
+            // Rank title spans the full card width — single-word ranks
+            // (EXPLORER, PATHFINDER, …) can never mid-word-wrap on narrow
+            // screens, in any locale.
+            Text(
+                text = "${state.rank.emoji}  ${state.rank.title}",
+                style = JourneyTheme.rankTitle,
+                color = JourneyTheme.royalPurple,
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${state.rank.emoji}  ${state.rank.title}",
-                    style = JourneyTheme.rankTitle,
-                    color = JourneyTheme.royalPurple,
+            Text(
+                text = state.rank.subtitle,
+                style = JourneyTheme.body,
+                color = JourneyTheme.textSecondary,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LevelMedal(
+                    levelsSolved = state.levelsSolved,
+                    ribbon = stringResource(R.string.stats_ribbon_format, state.levelsSolved, state.totalLevels),
+                    modifier = Modifier.size(width = 80.dp, height = 100.dp),
                 )
-                Text(
-                    text = state.rank.subtitle,
-                    style = JourneyTheme.body,
-                    color = JourneyTheme.textSecondary,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "★", style = JourneyTheme.statNumber, color = JourneyTheme.starGold)
                     Spacer(modifier = Modifier.width(4.dp))
@@ -101,10 +102,11 @@ internal fun ExplorerProgressCard(state: StatsUiState) {
             Spacer(modifier = Modifier.width(12.dp))
             PortalArt(
                 worldIndex = currentWorld?.index ?: 0,
-                modifier = Modifier.size(width = 72.dp, height = 96.dp),
+                modifier = Modifier.size(width = 60.dp, height = 84.dp),
             )
         }
     }
+}
 }
 
 /** Ornate level medallion: gold ring, violet disc, laurel and ribbon. */

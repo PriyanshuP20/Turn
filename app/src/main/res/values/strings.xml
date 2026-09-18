@@ -34,6 +34,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">ROTATE. THINK. SOLVE.</string>
     <string name="home_board_preview">Live puzzle preview. Activate to play.</string>
+    <string name="profile_title">PROFILE</string>
+    <string name="profile_guest_name">Guest player</string>
+    <string name="profile_premium_active">Premium active</string>
+    <string name="profile_tier_premium">Premium</string>
+    <string name="profile_tier_regular">Regular user</string>
     <string name="home_cta_continue">RESUME</string>
     <string name="home_cta_start">LET\'S GO</string>
     <string name="home_progress_begin">BEGIN YOUR JOURNEY</string>
@@ -300,6 +305,7 @@
     <string name="world_stars_chip">%1$d/%2$d</string>
     <string name="world_locked_hint">Finish the previous world to open this region</string>
     <string name="world_coming_soon">Coming Soon</string>
+    <string name="world_coming_soon_short">Soon</string>
     <string name="world_complete_badge">COMPLETE</string>
     <string name="world_active_badge">YOU ARE HERE</string>
     <string name="node_play_hint">PLAY</string>

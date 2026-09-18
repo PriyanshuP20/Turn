@@ -26,7 +26,12 @@ sealed interface AuthState {
     data class Anonymous(val uid: String) : AuthState
 
     /** Permanent session: guest progress was linked to this Google account. */
-    data class Google(val uid: String, val displayName: String?, val email: String?) : AuthState
+    data class Google(
+        val uid: String,
+        val displayName: String?,
+        val email: String?,
+        val photoUrl: String? = null,
+    ) : AuthState
 }
 
 /** Outcome of the Google Sign-In flow, surfaced to Settings / the prompt. */
@@ -78,9 +83,12 @@ class AuthRepository(private val context: Context) {
         return if (user.isAnonymous) {
             AuthState.Anonymous(user.uid)
         } else {
-            AuthState.Google(user.uid, user.displayName, user.email)
+            AuthState.Google(user.uid, user.displayName.nonBlank(), user.email, user.photoUrl?.toString())
         }
     }
+
+    /** Empty/whitespace profile fields are as useless as null — normalize once here. */
+    private fun String?.nonBlank(): String? = this?.takeIf { it.isNotBlank() }
 
     /** Best-effort guest session at app start; never throws, offline-safe. */
     suspend fun signInAnonymously() {
@@ -159,8 +167,9 @@ class AuthRepository(private val context: Context) {
             _state.value =
                 AuthState.Google(
                     uid = resolved.uid,
-                    displayName = resolved.displayName ?: googleCredential.displayName,
+                    displayName = resolved.displayName.nonBlank() ?: googleCredential.displayName.nonBlank(),
                     email = resolved.email,
+                    photoUrl = resolved.photoUrl?.toString(),
                 )
             GoogleSignInResult.Success(resolved.displayName)
         }.getOrElse {
@@ -171,7 +180,13 @@ class AuthRepository(private val context: Context) {
                 val user =
                     auth.signInWithCredential(firebaseCredential).await().user
                         ?: return GoogleSignInResult.Error(it.message ?: "Sign-in failed")
-                _state.value = AuthState.Google(user.uid, user.displayName, user.email)
+                _state.value =
+                    AuthState.Google(
+                        uid = user.uid,
+                        displayName = user.displayName.nonBlank(),
+                        email = user.email,
+                        photoUrl = user.photoUrl?.toString(),
+                    )
                 GoogleSignInResult.Success(user.displayName)
             }.getOrElse {
                 GoogleSignInResult.Error(it.message ?: "Sign-in failed")

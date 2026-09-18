@@ -152,6 +152,9 @@ dependencies {
     // WorkManager — daily reminder notifications (task 5.1)
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
+    // Image loading — Google profile photos (avatar on home + profile)
+    implementation("io.coil-kt:coil-compose:2.6.0")
+
     // Ads — Google Mobile Ads SDK, Firebase Remote Config, UMP consent (ADS_SPEC_PLAN Task 1)
     implementation("com.google.android.gms:play-services-ads:23.3.0")
     implementation("com.google.firebase:firebase-config")

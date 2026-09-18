@@ -34,6 +34,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
     <string name="home_board_preview">Live-Rätselvorschau. Zum Spielen aktivieren.</string>
+    <string name="profile_title">PROFIL</string>
+    <string name="profile_guest_name">Gastspieler</string>
+    <string name="profile_premium_active">Premium aktiv</string>
+    <string name="profile_tier_premium">Premium</string>
+    <string name="profile_tier_regular">Standardnutzer</string>
     <string name="home_cta_continue">WEITER</string>
     <string name="home_cta_start">LOS GEHT\'S</string>
     <string name="home_progress_begin">BEGINNE DEINE REISE</string>
@@ -723,4 +728,5 @@
     <string name="purchase_pending_message">Deine Zahlung wird verarbeitet. Premium wird nach Bestätigung aktiviert.</string>
     <string name="purchase_done">Fertig</string>
     <string name="world_coming_soon">Bald verfügbar</string>
+    <string name="world_coming_soon_short">Bald</string>
 </resources>

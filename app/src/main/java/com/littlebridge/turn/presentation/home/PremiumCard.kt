@@ -105,13 +105,15 @@ fun PremiumUpgradeCard(
 
 @Composable
 private fun UpgradePill(compact: Boolean = false) {
+    // Rich gold worthy of the premium promise: deep gold gradient with dark
+    // plum glyph + label for contrast.
     Box(
         modifier =
             Modifier
                 .background(
                     brush =
                         Brush.verticalGradient(
-                            listOf(HomeTheme.premiumUpgradeTop, HomeTheme.premiumUpgradeBottom),
+                            listOf(HomeTheme.premiumCrownTop, HomeTheme.premiumCrownBottom),
                         ),
                     shape = RoundedCornerShape(18.dp),
                 )
@@ -123,15 +125,36 @@ private fun UpgradePill(compact: Boolean = false) {
         ) {
             HomeIcon(
                 kind = HomeIconKind.CROWN,
-                tint = Color.White,
+                tint = HomeTheme.premiumTitle,
                 modifier = Modifier.size(12.dp),
             )
             Text(
                 text = stringResource(R.string.home_premium_upgrade),
                 style = HomeTheme.premiumUpgradeStyle,
-                color = Color.White,
+                color = HomeTheme.premiumTitle,
                 maxLines = 1,
             )
         }
+    }
+}
+
+/**
+ * Compact UPGRADE pill for the home screen's top premium row. Tapping opens
+ * premium; the pill announces itself with the premium title for TalkBack.
+ */
+@Composable
+fun PremiumPillButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = rememberPressInteraction()
+    val label = stringResource(R.string.premium_title)
+    Box(
+        modifier =
+            modifier
+                .pressScale(interaction)
+                .clickable(interactionSource = interaction, indication = null, onClickLabel = label, onClick = onClick),
+    ) {
+        UpgradePill(compact = true)
     }
 }

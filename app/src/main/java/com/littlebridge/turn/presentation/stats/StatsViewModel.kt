@@ -1,6 +1,11 @@
 package com.littlebridge.turn.presentation.stats
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewModelScope
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.achievement.Achievements
@@ -181,4 +186,32 @@ class StatsViewModel(
                 )
         }
     }
+}
+
+/**
+ * Shared [StatsViewModel] wiring (repositories → factory). Used by every
+ * host of the journey sections so the one-shot fold logic stays identical
+ * wherever the report renders.
+ */
+@Composable
+fun rememberStatsViewModel(): StatsViewModel {
+    val context = LocalContext.current
+    return viewModel(
+        factory =
+            remember {
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        return StatsViewModel(
+                            progressRepository = ProgressRepository(context),
+                            statsRepository = StatsRepository(context),
+                            dailyRepository = DailyRepository(context),
+                            endlessRepository = EndlessRepository(context),
+                            achievementRepository = AchievementRepository(context),
+                            levelRepository = LevelRepository(context),
+                        ) as T
+                    }
+                }
+            },
+    )
 }

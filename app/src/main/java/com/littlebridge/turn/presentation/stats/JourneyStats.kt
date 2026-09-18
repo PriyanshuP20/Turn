@@ -68,7 +68,7 @@ private class StatSpec(
 
 /** CRAFT — four signature stats, each with its own accent identity. */
 @Composable
-internal fun StatsGrid(state: StatsUiState) {
+fun StatsGrid(state: StatsUiState) {
     val tiles =
         listOf(
             StatSpec(
@@ -179,7 +179,7 @@ private fun StatTile(
  * side label lights up and the ring pulses on every flip.
  */
 @Composable
-internal fun RotationBalanceCard(
+fun RotationBalanceCard(
     state: StatsUiState,
     onRingTap: () -> Unit = {},
 ) {

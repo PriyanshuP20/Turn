@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -48,7 +49,7 @@ import com.littlebridge.turn.ui.theme.JourneyTheme
 
 /** WORLDS — a hexagon badge grid covering all 20 worlds. */
 @Composable
-internal fun WorldProgressCard(state: StatsUiState) {
+fun WorldProgressCard(state: StatsUiState) {
     var expanded by remember { mutableStateOf(false) }
     val currentWorldIndex = state.worlds.firstOrNull { it.solved < it.total }?.index ?: state.worlds.size
     JourneyCard(glowA = JourneyTheme.violet, glowB = JourneyTheme.cyan) {
@@ -108,7 +109,12 @@ private fun WorldHexBadge(
     size: Dp,
 ) {
     val locked = !world.comingSoon && world.index > currentWorldIndex && world.solved == 0
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // Fixed badge width: captions can never widen the item past hexSize, so
+    // five-per-row math stays exact and edge badges are never cropped.
+    Column(
+        modifier = Modifier.width(size),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(modifier = Modifier.size(size).clip(HexShape)) {
             if (world.comingSoon) {
                 // Coming-soon: dimmed art teaser with a soft tint.
@@ -134,7 +140,7 @@ private fun WorldHexBadge(
                             .padding(horizontal = size * 0.12f, vertical = size * 0.06f),
                 ) {
                     Text(
-                        text = stringResource(R.string.world_coming_soon),
+                        text = stringResource(R.string.world_coming_soon_short),
                         fontSize = 7.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.90f),
@@ -192,7 +198,7 @@ private fun WorldHexBadge(
         Spacer(modifier = Modifier.height(3.dp))
         if (world.comingSoon) {
             Text(
-                text = stringResource(R.string.world_coming_soon),
+                text = stringResource(R.string.world_coming_soon_short),
                 style = JourneyTheme.label,
                 color = JourneyTheme.textMuted,
                 maxLines = 1,

@@ -34,6 +34,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">GIRA. PIENSA. RESUELVE.</string>
     <string name="home_board_preview">Vista previa del puzle en vivo. Activa para jugar.</string>
+    <string name="profile_title">PERFIL</string>
+    <string name="profile_guest_name">Jugador invitado</string>
+    <string name="profile_premium_active">Premium activo</string>
+    <string name="profile_tier_premium">Premium</string>
+    <string name="profile_tier_regular">Usuario normal</string>
     <string name="home_cta_continue">CONTINUAR</string>
     <string name="home_cta_start">¡VAMOS!</string>
     <string name="home_progress_begin">INICIA TU VIAJE</string>
@@ -723,4 +728,5 @@
     <string name="purchase_pending_message">Tu pago se está procesando. Premium se activará una vez confirmado.</string>
     <string name="purchase_done">Hecho</string>
     <string name="world_coming_soon">Próximamente</string>
+    <string name="world_coming_soon_short">Pronto</string>
 </resources>

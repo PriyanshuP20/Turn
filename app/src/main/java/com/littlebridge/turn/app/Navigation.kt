@@ -3,6 +3,8 @@ package com.littlebridge.turn.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -21,15 +23,14 @@ import com.littlebridge.turn.presentation.game.GameScreen
 import com.littlebridge.turn.presentation.home.HomeScreen
 import com.littlebridge.turn.presentation.levels.LevelSelectScreen
 import com.littlebridge.turn.presentation.monetization.PremiumScreenContainer
+import com.littlebridge.turn.presentation.profile.ProfileScreen
 import com.littlebridge.turn.presentation.settings.SettingsScreen
-import com.littlebridge.turn.presentation.stats.StatsScreen
 
 object Routes {
     const val HOME = "home"
     const val LEVELS = "levels"
     const val GAME = "game/{levelId}"
     const val SETTINGS = "settings"
-    const val STATS = "stats"
     const val ACHIEVEMENTS = "achievements"
     const val DAILY = "daily"
     const val ENDLESS = "endless"
@@ -37,8 +38,33 @@ object Routes {
     const val EDITOR = "editor"
     const val CHARACTERS = "characters"
     const val PREMIUM = "premium"
+    const val PROFILE = "profile"
 
     fun game(levelId: String) = "game/$levelId"
+}
+
+/**
+ * Navigate to a static (argument-less) destination without stacking
+ * duplicates. Rapid taps during transitions used to pile up identical
+ * entries and race pops until the NavHost rendered nothing (gray screen
+ * recoverable only by restart) — with single-top, re-tapping the current
+ * screen is a no-op and the stack can never corrupt that way.
+ */
+private fun NavHostController.navigateSingleTop(route: String) {
+    navigate(route) {
+        launchSingleTop = true
+    }
+}
+
+/**
+ * Pop only when something sits above the start destination.
+ * Bare popBackStack() happily pops the start destination too — a stale tap
+ * landing mid-transition could empty the whole stack, leaving a NavHost
+ * with nothing to render (gray screen, restart-only recovery).
+ */
+private fun NavHostController.popBackStackSafe(): Boolean {
+    if (previousBackStackEntry == null) return false
+    return popBackStack()
 }
 
 @Composable
@@ -49,45 +75,50 @@ fun TurnNavGraph(navController: NavHostController) {
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
+        modifier = Modifier.fillMaxSize(),
     ) {
         composable(Routes.HOME) {
             TrackScreen("home", app.analytics)
             HomeScreen(
                 onPlayClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "home_play"))
-                    navController.navigate(Routes.LEVELS)
+                    navController.navigateSingleTop(Routes.LEVELS)
                 },
                 onLevelsClick = {
                     app.analytics.log(AnalyticsEvents.HOME_MODE_TAP, mapOf("mode" to "levels"))
-                    navController.navigate(Routes.LEVELS)
+                    navController.navigateSingleTop(Routes.LEVELS)
                 },
                 onSettingsClick = {
                     app.analytics.log(AnalyticsEvents.HOME_SECONDARY_TAP, mapOf("item" to "settings"))
-                    navController.navigate(Routes.SETTINGS)
+                    navController.navigateSingleTop(Routes.SETTINGS)
                 },
                 onStatsClick = {
                     app.analytics.log(AnalyticsEvents.HOME_SECONDARY_TAP, mapOf("item" to "stats"))
-                    navController.navigate(Routes.STATS)
+                    navController.navigateSingleTop(Routes.PROFILE)
                 },
                 onDailyClick = {
                     app.analytics.log(AnalyticsEvents.HOME_MODE_TAP, mapOf("mode" to "daily"))
-                    navController.navigate(Routes.DAILY)
+                    navController.navigateSingleTop(Routes.DAILY)
                 },
                 onEndlessClick = {
                     app.analytics.log(AnalyticsEvents.HOME_MODE_TAP, mapOf("mode" to "endless"))
-                    navController.navigate(Routes.ENDLESS)
+                    navController.navigateSingleTop(Routes.ENDLESS)
                 },
                 onCreateClick = {
                     app.analytics.log(AnalyticsEvents.HOME_SECONDARY_TAP, mapOf("item" to "create"))
-                    navController.navigate(Routes.CUSTOM)
+                    navController.navigateSingleTop(Routes.CUSTOM)
                 },
                 onCharactersClick = {
                     app.analytics.log(AnalyticsEvents.HOME_SECONDARY_TAP, mapOf("item" to "characters"))
-                    navController.navigate(Routes.CHARACTERS)
+                    navController.navigateSingleTop(Routes.CHARACTERS)
                 },
                 onPremiumClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "home_premium"))
-                    navController.navigate(Routes.PREMIUM)
+                    navController.navigateSingleTop(Routes.PREMIUM)
+                },
+                onProfileClick = {
+                    app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "home_profile"))
+                    navController.navigateSingleTop(Routes.PROFILE)
                 },
             )
         }
@@ -106,7 +137,7 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "levels_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -121,7 +152,7 @@ fun TurnNavGraph(navController: NavHostController) {
                 levelId = levelId,
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "game_back", "level" to levelId))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
                 onNextLevel = {
                     app.analytics.log(AnalyticsEvents.NEXT_LEVEL_TAP, mapOf("level" to levelId))
@@ -133,11 +164,11 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onSettingsClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "game_settings"))
-                    navController.navigate(Routes.SETTINGS)
+                    navController.navigateSingleTop(Routes.SETTINGS)
                 },
                 onPremiumClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "game_premium"))
-                    navController.navigate(Routes.PREMIUM)
+                    navController.navigateSingleTop(Routes.PREMIUM)
                 },
             )
         }
@@ -147,29 +178,15 @@ fun TurnNavGraph(navController: NavHostController) {
             SettingsScreen(
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "settings_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
                 onCharactersClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "settings_characters"))
-                    navController.navigate(Routes.CHARACTERS)
+                    navController.navigateSingleTop(Routes.CHARACTERS)
                 },
                 onPremiumClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "settings_premium"))
-                    navController.navigate(Routes.PREMIUM)
-                },
-            )
-        }
-
-        composable(Routes.STATS) {
-            TrackScreen("stats", app.analytics)
-            StatsScreen(
-                onBackClick = {
-                    app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "stats_back"))
-                    navController.popBackStack()
-                },
-                onAchievementsClick = {
-                    app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "stats_achievements"))
-                    navController.navigate(Routes.ACHIEVEMENTS)
+                    navController.navigateSingleTop(Routes.PREMIUM)
                 },
             )
         }
@@ -179,7 +196,7 @@ fun TurnNavGraph(navController: NavHostController) {
             AchievementsScreen(
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "achievements_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -193,7 +210,7 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "daily_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -207,7 +224,7 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "endless_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -221,11 +238,11 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onCreateClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "custom_create"))
-                    navController.navigate(Routes.EDITOR)
+                    navController.navigateSingleTop(Routes.EDITOR)
                 },
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "custom_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -243,7 +260,7 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "editor_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -253,7 +270,7 @@ fun TurnNavGraph(navController: NavHostController) {
             CharactersScreen(
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "characters_back"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
                 },
             )
         }
@@ -263,7 +280,25 @@ fun TurnNavGraph(navController: NavHostController) {
             PremiumScreenContainer(
                 onDismiss = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "premium_dismiss"))
-                    navController.popBackStack()
+                    navController.popBackStackSafe()
+                },
+            )
+        }
+
+        composable(Routes.PROFILE) {
+            TrackScreen("profile", app.analytics)
+            ProfileScreen(
+                onBackClick = {
+                    app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "profile_back"))
+                    navController.popBackStackSafe()
+                },
+                onUpgradeClick = {
+                    app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "profile_premium"))
+                    navController.navigateSingleTop(Routes.PREMIUM)
+                },
+                onAchievementsClick = {
+                    app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "profile_achievements"))
+                    navController.navigateSingleTop(Routes.ACHIEVEMENTS)
                 },
             )
         }
@@ -274,8 +309,7 @@ fun TurnNavGraph(navController: NavHostController) {
  * Tracks screen view + exit duration via [ScreenTracker].
  * Place inside each composable destination — the tracker fires
  * SCREEN_VIEW on enter and SCREEN_EXIT on dispose.
- */
-@Composable
+ */@Composable
 private fun TrackScreen(
     screenName: String,
     analytics: com.littlebridge.turn.data.analytics.Analytics,
