@@ -29,13 +29,20 @@ import com.littlebridge.turn.ui.theme.rememberPressInteraction
  * "Go Premium" upgrade card, shared by the home and settings screens.
  * Gold crown medallion, benefit line and a purple UPGRADE pill; the whole
  * card is one tap target. Shown only to free users (caller gates).
+ *
+ * @param compact Slightly denser padding/medallion for short viewports —
+ * title, description, crown and UPGRADE button all stay fully visible.
  */
 @Composable
 fun PremiumUpgradeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val interaction = rememberPressInteraction()
+    val verticalPadding = if (compact) 8.dp else 12.dp
+    val medallionSize = if (compact) 34.dp else 42.dp
+    val crownSize = if (compact) 18.dp else 22.dp
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
         color = HomeTheme.premiumSurface,
@@ -47,7 +54,7 @@ fun PremiumUpgradeCard(
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -55,7 +62,7 @@ fun PremiumUpgradeCard(
             Box(
                 modifier =
                     Modifier
-                        .size(42.dp)
+                        .size(medallionSize)
                         .background(
                             brush =
                                 Brush.verticalGradient(
@@ -63,12 +70,12 @@ fun PremiumUpgradeCard(
                                 ),
                             shape = CircleShape,
                         ),
-            contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center,
             ) {
                 HomeIcon(
                     kind = HomeIconKind.CROWN,
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(crownSize),
                 )
             }
             Column(
@@ -88,13 +95,13 @@ fun PremiumUpgradeCard(
                     maxLines = 2,
                 )
             }
-            UpgradePill()
+            UpgradePill(compact = compact)
         }
     }
 }
 
 @Composable
-private fun UpgradePill() {
+private fun UpgradePill(compact: Boolean = false) {
     Box(
         modifier =
             Modifier
@@ -105,7 +112,7 @@ private fun UpgradePill() {
                         ),
                     shape = RoundedCornerShape(18.dp),
                 )
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

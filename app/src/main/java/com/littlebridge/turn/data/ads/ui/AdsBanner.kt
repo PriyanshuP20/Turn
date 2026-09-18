@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +45,7 @@ fun AdsBanner(
 ) {
     val context = LocalContext.current
     val adsManager = context.turnApp.adsManager
-    val config = adsManager.config.value
+    val config by adsManager.config.collectAsState()
 
     // Don't render if ads disabled or placement disabled
     if (!config.adsEnabled || !config.placementConfig(placement).enabled) return

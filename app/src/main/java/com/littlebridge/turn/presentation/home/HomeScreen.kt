@@ -24,10 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +47,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
@@ -77,10 +78,15 @@ import kotlinx.coroutines.launch
  *   LOGO + MASCOT → HERO BOARD → PRIMARY ACTION → PROGRESS →
  *   MODE CARDS → SECONDARY BAR → ADS → PREMIUM
  *
- * Every value is data-driven via [HomeViewModel]; the layout is responsive
- * and edge-to-edge. All prior behaviour is preserved: navigation callbacks,
- * tap sounds, the secret long-press on the TURN logo, the bottom banner ad
- * gate and the premium entitlement gate.
+ * No-scroll responsive budget: the whole screen always fits the available
+ * window (insets already excluded by [CreamBackdrop]). Gaps compress first,
+ * then the hero board, then cards / bottom nav; typography only minimally
+ * and last. The CTA never drops below 48.dp, the banner keeps its fixed
+ * height, and the premium card is always fully visible.
+ *
+ * Every value is data-driven via [HomeViewModel]; all prior behaviour is
+ * preserved: navigation callbacks, tap sounds, the secret long-press on the
+ * TURN logo, the bottom banner ad gate and the premium entitlement gate.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -139,217 +145,258 @@ fun HomeScreen(
         }
     }
 
+    // Reactive ad gate: canShow() depends on Remote Config + consent + premium
+    // which all settle async after first composition. Collect them as state so
+    // the banner appears once eligibility flips to ALLOWED instead of being
+    // frozen at the first-composition value.
+    val adsConfig by adsManager.config.collectAsStateWithLifecycle()
+    val isPremiumAd by adsManager.entitlementRepository.isPremium.collectAsStateWithLifecycle(initialValue = false)
+    val consentGathered by adsManager.consentManager().consentGathered.collectAsStateWithLifecycle(initialValue = false)
+    val canRequestPersonalized by adsManager.consentManager().canRequestPersonalizedAds.collectAsStateWithLifecycle(
+        initialValue = false,
+    )
+    val canShowHomeAd = remember(adsConfig, isPremiumAd, consentGathered, canRequestPersonalized) {
+        adsManager.canShow(AdPlacement.HOME_BOTTOM)
+    }
+
+    // Go Premium gate — hoisted so the layout budget knows whether the
+    // premium slot (and its spacer) occupies vertical space.
+    val monetizationManager = remember(context) { context.turnApp.monetizationManager }
+    val entitlementType by monetizationManager.entitlementType.collectAsStateWithLifecycle(
+        initialValue = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+    )
+    val showPremium = entitlementType == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE
+
     CreamBackdrop {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = HomeTheme.horizontalPadding)
-                    .padding(top = 20.dp, bottom = HomeTheme.bottomSpacing),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            GameLogo(
-                reducedMotion = reducedMotion,
-                onSecretLongPress = {
-                    scope.launch {
-                        val newly = secretRepository.unlockSecret()
-                        secretToast =
-                            if (newly) {
-                                soundManager.win()
-                                secretUnlockedToast
-                            } else {
-                                secretAlreadyKnownToast
-                            }
-                    }
-                },
+        // The fixed vertical budget: maxHeight/maxWidth already exclude the
+        // status bar, navigation bar, cutouts and gesture insets via
+        // CreamBackdrop's safeDrawing padding — never physical-device consts.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val layout = homeLayout(availableHeight = maxHeight)
+            Column(
                 modifier =
-                    Modifier.graphicsLayer {
-                        alpha = logoAnim.value
-                        translationY = (1f - logoAnim.value) * -12f
-                    },
-            )
-
-            Spacer(modifier = Modifier.height(HomeTheme.heroTopSpacing))
-
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = HomeTheme.horizontalPadding)
+                        .padding(top = layout.topPadding, bottom = layout.bottomPadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val boardSize =
-                    (maxWidth * HomeTheme.heroBoardWidthFraction)
-                        .coerceIn(HomeTheme.heroBoardMin, HomeTheme.heroBoardMax)
-                HomeBoard(
-                    size = boardSize,
+                GameLogo(
+                    layout = layout,
+                    reducedMotion = reducedMotion,
+                    onSecretLongPress = {
+                        scope.launch {
+                            val newly = secretRepository.unlockSecret()
+                            secretToast =
+                                if (newly) {
+                                    soundManager.win()
+                                    secretUnlockedToast
+                                } else {
+                                    secretAlreadyKnownToast
+                                }
+                        }
+                    },
+                    modifier =
+                        Modifier.graphicsLayer {
+                            alpha = logoAnim.value
+                            translationY = (1f - logoAnim.value) * -12f
+                        },
+                )
+
+                Spacer(modifier = Modifier.height(layout.heroGap))
+
+                // Primary compression target: the only weighted slot, so it
+                // absorbs every leftover/squeezed pixel. Square by
+                // construction; capped by the slot so it can never overflow.
+                BoxWithConstraints(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val desired =
+                        (maxWidth * HomeTheme.heroBoardWidthFraction)
+                            .coerceIn(layout.boardMin, layout.boardMax)
+                    HomeBoard(
+                        size = minOf(desired, maxHeight),
+                        onClick = {
+                            soundManager.tap()
+                            onPlayClick()
+                        },
+                        modifier =
+                            Modifier.graphicsLayer {
+                                alpha = boardAnim.value
+                                scaleX = 0.94f + 0.06f * boardAnim.value
+                                scaleY = 0.94f + 0.06f * boardAnim.value
+                            },
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(layout.ctaGap))
+
+                PrimaryAction(
+                    state = state,
+                    layout = layout,
                     onClick = {
                         soundManager.tap()
                         onPlayClick()
                     },
                     modifier =
                         Modifier.graphicsLayer {
-                            alpha = boardAnim.value
-                            scaleX = 0.94f + 0.06f * boardAnim.value
-                            scaleY = 0.94f + 0.06f * boardAnim.value
+                            alpha = ctaAnim.value
+                            translationY = (1f - ctaAnim.value) * 12f
                         },
                 )
-            }
 
-            Spacer(modifier = Modifier.height(HomeTheme.ctaTopSpacing))
+                Spacer(modifier = Modifier.height(layout.modesGap))
 
-            PrimaryAction(
-                state = state,
-                onClick = {
-                    soundManager.tap()
-                    onPlayClick()
-                },
-                modifier =
-                    Modifier.graphicsLayer {
-                        alpha = ctaAnim.value
-                        translationY = (1f - ctaAnim.value) * 12f
-                    },
-            )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(HomeTheme.cardSpacing),
+                ) {
+                    GameModeCard(
+                        icon = HomeIconKind.LEVELS,
+                        layout = layout,
+                        title = stringResource(R.string.home_levels_title),
+                        subtitle = stringResource(R.string.home_levels_subtitle, state.completedLevels, state.totalLevels),
+                        style =
+                            ModeCardStyle(
+                                skyTop = HomeTheme.levelsSkyTop,
+                                skyBottom = HomeTheme.levelsSkyBottom,
+                                iconTint = HomeTheme.levelsIconTint,
+                                scenery = ModeScenery.HILLS,
+                            ),
+                        onClick = {
+                            soundManager.tap()
+                            onLevelsClick()
+                        },
+                        modifier =
+                            Modifier.weight(1f).graphicsLayer {
+                                alpha = modesAnim.value
+                                translationY = (1f - modesAnim.value) * 14f
+                            },
+                    )
+                    GameModeCard(
+                        icon = HomeIconKind.DAILY,
+                        layout = layout,
+                        title = stringResource(R.string.home_daily_title),
+                        subtitle =
+                            when {
+                                state.dailyStreak > 0 -> stringResource(R.string.home_daily_streak_subtitle, state.dailyStreak)
+                                state.dailyCompletedToday -> stringResource(R.string.home_daily_done_today)
+                                else -> stringResource(R.string.home_daily_todays_puzzle)
+                            },
+                        style =
+                            ModeCardStyle(
+                                skyTop = HomeTheme.dailySkyTop,
+                                skyBottom = HomeTheme.dailySkyBottom,
+                                iconTint = if (state.dailyAvailable) HomeTheme.dailyIconTint else HomeTheme.meterFill,
+                                scenery = ModeScenery.DESERT,
+                            ),
+                        onClick = {
+                            soundManager.tap()
+                            onDailyClick()
+                        },
+                        modifier =
+                            Modifier.weight(1f).graphicsLayer {
+                                alpha = modesAnim.value
+                                translationY = (1f - modesAnim.value) * 14f
+                            },
+                    )
+                    GameModeCard(
+                        icon = HomeIconKind.ENDLESS,
+                        layout = layout,
+                        title = stringResource(R.string.home_endless_title),
+                        subtitle = stringResource(R.string.home_endless_subtitle),
+                        style =
+                            ModeCardStyle(
+                                skyTop = HomeTheme.endlessSkyTop,
+                                skyBottom = HomeTheme.endlessSkyBottom,
+                                iconTint = HomeTheme.endlessIconTint,
+                                scenery = ModeScenery.SPACE,
+                            ),
+                        onClick = {
+                            soundManager.tap()
+                            onEndlessClick()
+                        },
+                        modifier =
+                            Modifier.weight(1f).graphicsLayer {
+                                alpha = modesAnim.value
+                                translationY = (1f - modesAnim.value) * 14f
+                            },
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(HomeTheme.modesTopSpacing))
+                Spacer(modifier = Modifier.height(layout.secondaryGap))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(HomeTheme.cardSpacing),
-            ) {
-                GameModeCard(
-                    icon = HomeIconKind.LEVELS,
-                    title = stringResource(R.string.home_levels_title),
-                    subtitle = stringResource(R.string.home_levels_subtitle, state.completedLevels, state.totalLevels),
-                    style =
-                        ModeCardStyle(
-                            skyTop = HomeTheme.levelsSkyTop,
-                            skyBottom = HomeTheme.levelsSkyBottom,
-                            iconTint = HomeTheme.levelsIconTint,
-                            scenery = ModeScenery.HILLS,
+                SecondaryBar(
+                    layout = layout,
+                    items =
+                        listOf(
+                            SecondaryItemSpec(
+                                icon = HomeIconKind.CHARACTER,
+                                label = stringResource(R.string.home_characters_label),
+                                tint = HomeTheme.charactersTint,
+                                onClick = {
+                                    soundManager.tap()
+                                    onCharactersClick()
+                                },
+                            ),
+                            SecondaryItemSpec(
+                                icon = HomeIconKind.CREATE,
+                                label = stringResource(R.string.home_create_label),
+                                tint = HomeTheme.createTint,
+                                onClick = {
+                                    soundManager.tap()
+                                    onCreateClick()
+                                },
+                            ),
+                            SecondaryItemSpec(
+                                icon = HomeIconKind.STATS,
+                                label = stringResource(R.string.home_stats_label),
+                                tint = HomeTheme.statsTint,
+                                onClick = {
+                                    soundManager.tap()
+                                    onStatsClick()
+                                },
+                            ),
+                            SecondaryItemSpec(
+                                icon = HomeIconKind.SETTINGS,
+                                label = stringResource(R.string.home_settings_label),
+                                tint = HomeTheme.settingsTint,
+                                onClick = {
+                                    soundManager.tap()
+                                    onSettingsClick()
+                                },
+                            ),
                         ),
-                    onClick = {
-                        soundManager.tap()
-                        onLevelsClick()
-                    },
                     modifier =
-                        Modifier.weight(1f).graphicsLayer {
-                            alpha = modesAnim.value
-                            translationY = (1f - modesAnim.value) * 14f
+                        Modifier.graphicsLayer {
+                            alpha = secondaryAnim.value
+                            translationY = (1f - secondaryAnim.value) * 10f
                         },
                 )
-                GameModeCard(
-                    icon = HomeIconKind.DAILY,
-                    title = stringResource(R.string.home_daily_title),
-                    subtitle =
-                        when {
-                            state.dailyStreak > 0 -> stringResource(R.string.home_daily_streak_subtitle, state.dailyStreak)
-                            state.dailyCompletedToday -> stringResource(R.string.home_daily_done_today)
-                            else -> stringResource(R.string.home_daily_todays_puzzle)
+
+                // Fixed-height banner slot, reserved before anything flexible
+                // so it can never push the premium card off-screen.
+                if (canShowHomeAd) {
+                    Spacer(modifier = Modifier.height(layout.footerGap))
+                    AdsBanner(placement = AdPlacement.HOME_BOTTOM)
+                }
+
+                // Premium stays whole and visible — compact density on short
+                // viewports, never hidden or clipped.
+                if (showPremium) {
+                    Spacer(modifier = Modifier.height(layout.footerGap))
+                    PremiumUpgradeCard(
+                        onClick = {
+                            soundManager.tap()
+                            onPremiumClick()
                         },
-                    style =
-                        ModeCardStyle(
-                            skyTop = HomeTheme.dailySkyTop,
-                            skyBottom = HomeTheme.dailySkyBottom,
-                            iconTint = if (state.dailyAvailable) HomeTheme.dailyIconTint else HomeTheme.meterFill,
-                            scenery = ModeScenery.DESERT,
-                        ),
-                    onClick = {
-                        soundManager.tap()
-                        onDailyClick()
-                    },
-                    modifier =
-                        Modifier.weight(1f).graphicsLayer {
-                            alpha = modesAnim.value
-                            translationY = (1f - modesAnim.value) * 14f
-                        },
-                )
-                GameModeCard(
-                    icon = HomeIconKind.ENDLESS,
-                    title = stringResource(R.string.home_endless_title),
-                    subtitle = stringResource(R.string.home_endless_subtitle),
-                    style =
-                        ModeCardStyle(
-                            skyTop = HomeTheme.endlessSkyTop,
-                            skyBottom = HomeTheme.endlessSkyBottom,
-                            iconTint = HomeTheme.endlessIconTint,
-                            scenery = ModeScenery.SPACE,
-                        ),
-                    onClick = {
-                        soundManager.tap()
-                        onEndlessClick()
-                    },
-                    modifier =
-                        Modifier.weight(1f).graphicsLayer {
-                            alpha = modesAnim.value
-                            translationY = (1f - modesAnim.value) * 14f
-                        },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(HomeTheme.secondaryTopSpacing))
-
-            SecondaryBar(
-                items =
-                    listOf(
-                        SecondaryItemSpec(
-                            icon = HomeIconKind.CHARACTER,
-                            label = stringResource(R.string.home_characters_label),
-                            tint = HomeTheme.charactersTint,
-                            onClick = {
-                                soundManager.tap()
-                                onCharactersClick()
-                            },
-                        ),
-                        SecondaryItemSpec(
-                            icon = HomeIconKind.CREATE,
-                            label = stringResource(R.string.home_create_label),
-                            tint = HomeTheme.createTint,
-                            onClick = {
-                                soundManager.tap()
-                                onCreateClick()
-                            },
-                        ),
-                        SecondaryItemSpec(
-                            icon = HomeIconKind.STATS,
-                            label = stringResource(R.string.home_stats_label),
-                            tint = HomeTheme.statsTint,
-                            onClick = {
-                                soundManager.tap()
-                                onStatsClick()
-                            },
-                        ),
-                        SecondaryItemSpec(
-                            icon = HomeIconKind.SETTINGS,
-                            label = stringResource(R.string.home_settings_label),
-                            tint = HomeTheme.settingsTint,
-                            onClick = {
-                                soundManager.tap()
-                                onSettingsClick()
-                            },
-                        ),
-                    ),
-                modifier =
-                    Modifier.graphicsLayer {
-                        alpha = secondaryAnim.value
-                        translationY = (1f - secondaryAnim.value) * 10f
-                    },
-            )
-
-            if (adsManager.canShow(AdPlacement.HOME_BOTTOM)) {
-                Spacer(modifier = Modifier.height(12.dp))
-                AdsBanner(placement = AdPlacement.HOME_BOTTOM)
-            }
-
-            // Go Premium — only for free users.
-            val monetizationManager = remember(context) { context.turnApp.monetizationManager }
-            val entitlementType by monetizationManager.entitlementType.collectAsStateWithLifecycle(
-                initialValue = com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
-            )
-            if (entitlementType == com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE) {
-                Spacer(modifier = Modifier.height(12.dp))
-                PremiumUpgradeCard(onClick = {
-                    soundManager.tap()
-                    onPremiumClick()
-                })
+                        compact = layout.premiumCompact,
+                    )
+                }
             }
         }
     }
@@ -369,6 +416,7 @@ fun HomeScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GameLogo(
+    layout: HomeLayout,
     reducedMotion: Boolean,
     onSecretLongPress: () -> Unit,
     modifier: Modifier = Modifier,
@@ -395,6 +443,9 @@ private fun GameLogo(
                 style =
                     HomeTheme.logo.copy(
                         brush = Brush.horizontalGradient(HomeTheme.logoColors),
+                        fontSize = layout.logoFontSize,
+                        lineHeight = layout.logoLineHeight,
+                        letterSpacing = layout.logoLetterSpacing,
                     ),
                 modifier =
                     Modifier.combinedClickable(
@@ -402,13 +453,13 @@ private fun GameLogo(
                         onClick = {},
                     ),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(layout.logoMascotGap))
             MiloMascot(
                 breathPhase = mascotBreath,
-                modifier = Modifier.size(width = 46.dp, height = 42.dp),
+                modifier = Modifier.size(width = layout.mascotWidth, height = layout.mascotHeight),
             )
         }
-        Spacer(modifier = Modifier.height(HomeTheme.taglineTopPadding))
+        Spacer(modifier = Modifier.height(layout.taglineTop))
         Text(
             text = stringResource(R.string.home_tagline),
             style = HomeTheme.tagline,
@@ -425,10 +476,12 @@ private fun GameLogo(
 @Composable
 private fun PrimaryAction(
     state: HomeUiState,
+    layout: HomeLayout,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interaction = rememberPressInteraction()
+    val ctaHeight = layout.ctaHeight
 
     Column(
         modifier = modifier,
@@ -438,13 +491,13 @@ private fun PrimaryAction(
             modifier =
                 Modifier
                     .widthIn(min = HomeTheme.ctaWidthMin, max = HomeTheme.ctaWidthMax)
-                    .height(HomeTheme.ctaHeight)
+                    .height(ctaHeight)
                     .pressScale(interaction)
                     .clickable(interactionSource = interaction, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                shape = RoundedCornerShape(HomeTheme.ctaHeight / 2),
+                shape = RoundedCornerShape(ctaHeight / 2),
                 color = HomeTheme.ctaBottom,
                 shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth(),
@@ -501,7 +554,7 @@ private fun PrimaryAction(
             }
         }
 
-        Spacer(modifier = Modifier.height(HomeTheme.progressTopSpacing))
+        Spacer(modifier = Modifier.height(layout.progressGap))
         ProgressSummary(state = state)
     }
 }
@@ -579,6 +632,7 @@ private data class ModeCardStyle(
 @Composable
 private fun GameModeCard(
     icon: HomeIconKind,
+    layout: HomeLayout,
     title: String,
     subtitle: String,
     style: ModeCardStyle,
@@ -592,7 +646,7 @@ private fun GameModeCard(
         shadowElevation = 6.dp,
         modifier =
             modifier
-                .height(HomeTheme.cardHeight)
+                .height(layout.cardHeight)
                 .pressScale(interaction, pressedScale = 0.98f)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -604,7 +658,7 @@ private fun GameModeCard(
             Column(
                 modifier =
                     Modifier
-                        .padding(HomeTheme.cardInnerPadding)
+                        .padding(layout.cardInner)
                         .fillMaxSize(),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -612,26 +666,34 @@ private fun GameModeCard(
                 Box(
                     modifier =
                         Modifier
-                            .size(HomeTheme.cardBadgeSize)
+                            .size(layout.cardBadge)
                             .background(Color.White, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     HomeIcon(
                         kind = icon,
                         tint = style.iconTint,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(layout.cardIcon),
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
-                        style = HomeTheme.cardTitle,
+                        style =
+                            HomeTheme.cardTitle.copy(
+                                fontSize = layout.cardTitleSize,
+                                lineHeight = layout.cardTitleLine,
+                            ),
                         color = Color.White,
                         maxLines = 1,
                     )
                     Text(
                         text = subtitle,
-                        style = HomeTheme.cardSubtitle,
+                        style =
+                            HomeTheme.cardSubtitle.copy(
+                                fontSize = layout.cardSubSize,
+                                lineHeight = layout.cardSubLine,
+                            ),
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 2,
                     )
@@ -760,6 +822,7 @@ private data class SecondaryItemSpec(
 
 @Composable
 private fun SecondaryBar(
+    layout: HomeLayout,
     items: List<SecondaryItemSpec>,
     modifier: Modifier = Modifier,
 ) {
@@ -773,11 +836,11 @@ private fun SecondaryBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = HomeTheme.barVerticalPadding),
+                    .padding(vertical = layout.barVPadding),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Top,
         ) {
-            items.forEach { item -> SecondaryAction(item = item) }
+            items.forEach { item -> SecondaryAction(item = item, layout = layout) }
         }
     }
 }
@@ -785,6 +848,7 @@ private fun SecondaryBar(
 @Composable
 private fun SecondaryAction(
     item: SecondaryItemSpec,
+    layout: HomeLayout,
     modifier: Modifier = Modifier,
 ) {
     val interaction = rememberPressInteraction()
@@ -794,14 +858,14 @@ private fun SecondaryAction(
                 .widthIn(min = 64.dp)
                 .pressScale(interaction)
                 .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = 4.dp, vertical = layout.itemVPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(HomeTheme.secondarySpacing),
+        verticalArrangement = Arrangement.spacedBy(layout.secondaryItemGap),
     ) {
         HomeIcon(
             kind = item.icon,
             tint = item.tint,
-            modifier = Modifier.size(HomeTheme.secondaryIconSize),
+            modifier = Modifier.size(layout.secondaryIcon),
         )
         Text(
             text = item.label,
@@ -811,3 +875,97 @@ private fun SecondaryAction(
         )
     }
 }
+
+// ═══════════════════════════════════════════════════════════════════
+// RESPONSIVE BUDGET — one centralized configuration, no device hacks
+// ═══════════════════════════════════════════════════════════════════
+
+/** Design height where the screen shows full-size metrics. */
+private val HomeFullHeight = 800.dp
+
+/** Height where maximum compression applies. Anything shorter holds minimums. */
+private val HomeCompactHeight = 600.dp
+
+/**
+ * Per-section responsive metrics derived from the actual available height.
+ *
+ * Compression priority (never uniform scaling):
+ * gaps/padding → hero board → cards/bottom nav → logo type (minimal).
+ * CTA height (≥48.dp), banner height, label readability and all tap targets
+ * are never compromised.
+ */
+private data class HomeLayout(
+    val topPadding: Dp,
+    val bottomPadding: Dp,
+    val heroGap: Dp,
+    val ctaGap: Dp,
+    val modesGap: Dp,
+    val secondaryGap: Dp,
+    val footerGap: Dp,
+    val boardMin: Dp,
+    val boardMax: Dp,
+    val logoFontSize: TextUnit,
+    val logoLineHeight: TextUnit,
+    val logoLetterSpacing: TextUnit,
+    val mascotWidth: Dp,
+    val mascotHeight: Dp,
+    val logoMascotGap: Dp,
+    val taglineTop: Dp,
+    val ctaHeight: Dp,
+    val progressGap: Dp,
+    val cardHeight: Dp,
+    val cardBadge: Dp,
+    val cardIcon: Dp,
+    val cardInner: Dp,
+    val cardTitleSize: TextUnit,
+    val cardTitleLine: TextUnit,
+    val cardSubSize: TextUnit,
+    val cardSubLine: TextUnit,
+    val barVPadding: Dp,
+    val secondaryIcon: Dp,
+    val secondaryItemGap: Dp,
+    val itemVPadding: Dp,
+    val premiumCompact: Boolean,
+)
+
+private fun homeLayout(availableHeight: Dp): HomeLayout {
+    // Continuous 0 (compact) → 1 (full); no stepped breakpoints.
+    val t = ((availableHeight - HomeCompactHeight) / (HomeFullHeight - HomeCompactHeight)).coerceIn(0f, 1f)
+    return HomeLayout(
+        topPadding = lerpDp(6.dp, 20.dp, t),
+        bottomPadding = lerpDp(8.dp, 32.dp, t),
+        heroGap = lerpDp(2.dp, 16.dp, t),
+        ctaGap = lerpDp(4.dp, 20.dp, t),
+        modesGap = lerpDp(4.dp, 18.dp, t),
+        secondaryGap = lerpDp(4.dp, 14.dp, t),
+        footerGap = lerpDp(6.dp, 12.dp, t),
+        boardMin = 110.dp,
+        boardMax = lerpDp(200.dp, 300.dp, t),
+        logoFontSize = lerpSp(38, 44, t),
+        logoLineHeight = lerpSp(42, 48, t),
+        logoLetterSpacing = lerpSp(6, 8, t),
+        mascotWidth = lerpDp(38.dp, 46.dp, t),
+        mascotHeight = lerpDp(34.dp, 42.dp, t),
+        logoMascotGap = lerpDp(8.dp, 10.dp, t),
+        taglineTop = lerpDp(4.dp, 8.dp, t),
+        ctaHeight = lerpDp(48.dp, 56.dp, t),
+        progressGap = lerpDp(6.dp, 12.dp, t),
+        cardHeight = lerpDp(84.dp, 112.dp, t),
+        cardBadge = lerpDp(26.dp, 32.dp, t),
+        cardIcon = lerpDp(15.dp, 18.dp, t),
+        cardInner = lerpDp(8.dp, 12.dp, t),
+        cardTitleSize = lerpSp(12, 13, t),
+        cardTitleLine = lerpSp(15, 17, t),
+        cardSubSize = lerpSp(9, 10, t),
+        cardSubLine = lerpSp(12, 13, t),
+        barVPadding = lerpDp(6.dp, 12.dp, t),
+        secondaryIcon = lerpDp(22.dp, 24.dp, t),
+        secondaryItemGap = lerpDp(4.dp, 6.dp, t),
+        itemVPadding = lerpDp(2.dp, 4.dp, t),
+        premiumCompact = t < 0.5f,
+    )
+}
+
+private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
+
+private fun lerpSp(a: Int, b: Int, t: Float): TextUnit = (a + (b - a) * t).sp
