@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,10 +26,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,21 +52,107 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.littlebridge.turn.R
 import com.littlebridge.turn.data.monetization.billing.BillingProductDetails
 import com.littlebridge.turn.data.monetization.billing.BillingProducts
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.PremiumTheme
 
+// Responsive budget anchors — every dimension lerps continuously between
+// the compact floor (small phones / landscape) and the full layout, so the
+// paywall never scrolls on any screen.
+private val PremiumCompactHeight = 560.dp
+private val PremiumFullHeight = 880.dp
+
+private class PremiumLayout(
+    val closeSize: Dp,
+    val orbSize: Dp,
+    val afterHero: Dp,
+    val titleSize: TextUnit,
+    val titleLine: TextUnit,
+    val afterTitle: Dp,
+    val subtitleSize: TextUnit,
+    val subtitleLine: TextUnit,
+    val afterSubtitle: Dp,
+    val perkIcon: Dp,
+    val perkVPad: Dp,
+    val perkTitleSize: TextUnit,
+    val perkBodySize: TextUnit,
+    val perkBodyLine: TextUnit,
+    val checkSize: Dp,
+    val cardVPad: Dp,
+    val afterCard: Dp,
+    val plansInline: Boolean,
+    val planVPad: Dp,
+    val planGap: Dp,
+    val afterPlans: Dp,
+    val ctaHeight: Dp,
+    val ctaGlowHeight: Dp,
+    val ctaSize: TextUnit,
+    val afterCta: Dp,
+    val restoreVPad: Dp,
+    val afterRestore: Dp,
+    val legalSize: TextUnit,
+    val legalLine: TextUnit,
+)
+
+private fun premiumLayout(
+    availableHeight: Dp,
+    planCount: Int,
+): PremiumLayout {
+    val t =
+        ((availableHeight - PremiumCompactHeight) / (PremiumFullHeight - PremiumCompactHeight))
+            .coerceIn(0f, 1f)
+    return PremiumLayout(
+        closeSize = lerpDp(36.dp, 44.dp, t),
+        orbSize = lerpDp(56.dp, 120.dp, t),
+        afterHero = lerpDp(4.dp, 10.dp, t),
+        titleSize = lerpSp(24, 34, t),
+        titleLine = lerpSp(28, 40, t),
+        afterTitle = lerpDp(2.dp, 6.dp, t),
+        subtitleSize = lerpSp(11, 14, t),
+        subtitleLine = lerpSp(15, 19, t),
+        afterSubtitle = lerpDp(8.dp, 16.dp, t),
+        perkIcon = lerpDp(30.dp, 40.dp, t),
+        perkVPad = lerpDp(4.dp, 10.dp, t),
+        perkTitleSize = lerpSp(12, 15, t),
+        perkBodySize = lerpSp(9, 11, t),
+        perkBodyLine = lerpSp(12, 15, t),
+        checkSize = lerpDp(19.dp, 26.dp, t),
+        cardVPad = lerpDp(4.dp, 8.dp, t),
+        afterCard = lerpDp(8.dp, 14.dp, t),
+        // 3+ plan cards never fit stacked — they switch to one compact row.
+        plansInline = planCount >= 3 || t < 0.35f,
+        planVPad = lerpDp(6.dp, 12.dp, t),
+        planGap = lerpDp(6.dp, 10.dp, t),
+        afterPlans = lerpDp(8.dp, 16.dp, t),
+        ctaHeight = lerpDp(46.dp, 58.dp, t),
+        ctaGlowHeight = lerpDp(58.dp, 74.dp, t),
+        ctaSize = lerpSp(15, 18, t),
+        afterCta = lerpDp(6.dp, 14.dp, t),
+        restoreVPad = lerpDp(4.dp, 8.dp, t),
+        afterRestore = lerpDp(4.dp, 14.dp, t),
+        legalSize = lerpSp(9, 11, t),
+        legalLine = lerpSp(12, 15, t),
+    )
+}
+
+private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
+
+private fun lerpSp(a: Int, b: Int, t: Float): TextUnit = (a + (b - a) * t).sp
+
 /**
  * Premium upgrade screen ("Go Premium") — bright, magical, premium-game
  * paywall (PREMIUM_USER_FLOW_SPEC §9, visual redesign).
  *
- * Composition: light backdrop → close button → crown-orb hero → title +
- * subtitle → jewel feature card (five perks) → plan status (gift banner
- * while plans are pending, or priced plan cards once live) → Continue CTA →
- * restore purchases → legal.
+ * Single-screen responsive layout: a [BoxWithConstraints] budget lerps every
+ * dimension between a compact floor and the full layout, so the whole paywall
+ * always fits without scrolling.  Three or more priced plans switch to one
+ * horizontal row instead of a column.
  *
  * All state comes from [PremiumScreenContainer]: product details, selection,
  * purchase and restore callbacks are unchanged.
@@ -86,44 +171,59 @@ fun PremiumScreen(
     val closeLabel = stringResource(R.string.cd_close)
 
     PremiumBackdrop(modifier = modifier.fillMaxSize()) {
-        Column(
+        // maxHeight already excludes status/nav bars via the backdrop's
+        // safeDrawing inset — this is the fixed vertical budget.
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(horizontal = PremiumTheme.screenPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PremiumCloseButton(onDismiss = onDismiss, closeLabel = closeLabel)
-            Spacer(modifier = Modifier.height(2.dp))
-            PremiumHero(reducedMotion = reducedMotion)
-            Spacer(modifier = Modifier.height(10.dp))
-            PremiumTitle()
-            Spacer(modifier = Modifier.height(6.dp))
-            PremiumSubtitle()
-            Spacer(modifier = Modifier.height(20.dp))
-            PremiumFeatureCard()
-            Spacer(modifier = Modifier.height(18.dp))
-            if (productDetails.isEmpty()) {
-                PremiumPlansPending()
-            } else {
-                productDetails.forEach { product ->
-                    PremiumPlanCard(
-                        product = product,
-                        isSelected = selectedProductId == product.productId,
-                        onClick = { onProductSelected(product.productId) },
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
+            val layout = premiumLayout(maxHeight, productDetails.size)
+
+            PremiumCloseButton(
+                onDismiss = onDismiss,
+                closeLabel = closeLabel,
+                size = layout.closeSize,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                PremiumHero(reducedMotion = reducedMotion, orbSize = layout.orbSize)
+                Spacer(modifier = Modifier.height(layout.afterHero))
+                PremiumTitle(size = layout.titleSize, lineHeight = layout.titleLine)
+                Spacer(modifier = Modifier.height(layout.afterTitle))
+                PremiumSubtitle(size = layout.subtitleSize, lineHeight = layout.subtitleLine)
+                Spacer(modifier = Modifier.height(layout.afterSubtitle))
+                PremiumFeatureCard(layout)
+                Spacer(modifier = Modifier.height(layout.afterCard))
+                PremiumPlans(
+                    productDetails = productDetails,
+                    selectedProductId = selectedProductId,
+                    onProductSelected = onProductSelected,
+                    layout = layout,
+                )
+                Spacer(modifier = Modifier.height(layout.afterPlans))
+                PremiumContinueButton(
+                    reducedMotion = reducedMotion,
+                    onClick = onContinue,
+                    height = layout.ctaHeight,
+                    glowHeight = layout.ctaGlowHeight,
+                    labelSize = layout.ctaSize,
+                )
+                Spacer(modifier = Modifier.height(layout.afterCta))
+                RestorePurchasesButton(
+                    onRestorePurchases = onRestorePurchases,
+                    vPadding = layout.restoreVPad,
+                )
+                Spacer(modifier = Modifier.height(layout.afterRestore))
+                PremiumLegalText(size = layout.legalSize, lineHeight = layout.legalLine)
             }
-            Spacer(modifier = Modifier.height(20.dp))
-            PremiumContinueButton(reducedMotion = reducedMotion, onClick = onContinue)
-            Spacer(modifier = Modifier.height(14.dp))
-            RestorePurchasesButton(onRestorePurchases = onRestorePurchases)
-            Spacer(modifier = Modifier.height(14.dp))
-            PremiumLegalText()
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -133,37 +233,40 @@ fun PremiumScreen(
 private fun PremiumCloseButton(
     onDismiss: () -> Unit,
     closeLabel: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Surface(
-            onClick = onDismiss,
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, PremiumTheme.violet.copy(alpha = 0.25f)),
-            shadowElevation = 10.dp,
-            modifier =
-                Modifier
-                    .size(44.dp)
-                    .semantics {
-                        contentDescription = closeLabel
-                        role = Role.Button
-                    },
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_prem_close),
-                    contentDescription = null,
-                    tint = PremiumTheme.textPrimary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+    Surface(
+        onClick = onDismiss,
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, PremiumTheme.violet.copy(alpha = 0.25f)),
+        shadowElevation = 10.dp,
+        modifier =
+            modifier
+                .size(size)
+                .semantics {
+                    contentDescription = closeLabel
+                    role = Role.Button
+                },
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                painter = painterResource(R.drawable.ic_prem_close),
+                contentDescription = null,
+                tint = PremiumTheme.textPrimary,
+                modifier = Modifier.size(size * 0.4f),
+            )
         }
     }
 }
 
 /** Crown-in-orb hero with a slow floating breath. */
 @Composable
-private fun PremiumHero(reducedMotion: Boolean) {
+private fun PremiumHero(
+    reducedMotion: Boolean,
+    orbSize: Dp,
+) {
     val transition = rememberInfiniteTransition(label = "hero")
     val float by transition.animateFloat(
         initialValue = -5f,
@@ -175,7 +278,7 @@ private fun PremiumHero(reducedMotion: Boolean) {
     androidx.compose.foundation.Canvas(
         modifier =
             Modifier
-                .size(PremiumTheme.orbSize)
+                .size(orbSize)
                 .graphicsLayer {
                     translationY = if (reducedMotion) 0f else float
                     scaleX = if (reducedMotion) 1f else 1f + 0.012f * (float + 5f) / 10f
@@ -188,17 +291,28 @@ private fun PremiumHero(reducedMotion: Boolean) {
 
 /** "Go Premium" in a violet gradient display face. */
 @Composable
-private fun PremiumTitle() {
+private fun PremiumTitle(
+    size: TextUnit,
+    lineHeight: TextUnit,
+) {
     androidx.compose.material3.Text(
         text = stringResource(R.string.premium_title),
-        style = PremiumTheme.screenTitle.copy(brush = PremiumTheme.titleBrush),
+        style =
+            PremiumTheme.screenTitle.copy(
+                brush = PremiumTheme.titleBrush,
+                fontSize = size,
+                lineHeight = lineHeight,
+            ),
         textAlign = TextAlign.Center,
     )
 }
 
 /** Subtitle with the LittleBridge brand highlighted in violet. */
 @Composable
-private fun PremiumSubtitle() {
+private fun PremiumSubtitle(
+    size: TextUnit,
+    lineHeight: TextUnit,
+) {
     val subtitle = stringResource(R.string.premium_subtitle)
     val brand = "LittleBridge"
     val start = subtitle.indexOf(brand)
@@ -216,7 +330,7 @@ private fun PremiumSubtitle() {
         }
     Text(
         text = annotated,
-        style = PremiumTheme.screenSubtitle,
+        style = PremiumTheme.screenSubtitle.copy(fontSize = size, lineHeight = lineHeight),
         color = PremiumTheme.textSecondary,
         textAlign = TextAlign.Center,
     )
@@ -224,7 +338,7 @@ private fun PremiumSubtitle() {
 
 /** The dark jewel panel listing the five premium perks. */
 @Composable
-private fun PremiumFeatureCard() {
+private fun PremiumFeatureCard(layout: PremiumLayout) {
     val shape = RoundedCornerShape(PremiumTheme.cardCorner)
     Box(
         modifier =
@@ -253,35 +367,43 @@ private fun PremiumFeatureCard() {
                         ),
                     ),
         )
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Column(
+            modifier =
+                Modifier.padding(horizontal = 18.dp, vertical = layout.cardVPad),
+        ) {
             PremiumFeatureRow(
                 iconRes = R.drawable.ic_prem_no_ads,
                 title = stringResource(R.string.premium_perk_no_ads),
                 subtitle = stringResource(R.string.premium_perk_no_ads_sub),
+                layout = layout,
             )
-            FeatureSeparator()
+            FeatureSeparator(layout)
             PremiumFeatureRow(
                 iconRes = R.drawable.ic_prem_character,
                 title = stringResource(R.string.premium_perk_characters),
                 subtitle = stringResource(R.string.premium_perk_characters_sub),
+                layout = layout,
             )
-            FeatureSeparator()
+            FeatureSeparator(layout)
             PremiumFeatureRow(
                 iconRes = R.drawable.ic_prem_undo,
                 title = stringResource(R.string.premium_perk_undo),
                 subtitle = stringResource(R.string.premium_perk_undo_sub),
+                layout = layout,
             )
-            FeatureSeparator()
+            FeatureSeparator(layout)
             PremiumFeatureRow(
                 iconRes = R.drawable.ic_prem_hint,
                 title = stringResource(R.string.premium_perk_hints),
                 subtitle = stringResource(R.string.premium_perk_hints_sub),
+                layout = layout,
             )
-            FeatureSeparator()
+            FeatureSeparator(layout)
             PremiumFeatureRow(
                 iconRes = R.drawable.ic_prem_star,
                 title = stringResource(R.string.premium_perk_future),
                 subtitle = stringResource(R.string.premium_perk_future_sub),
+                layout = layout,
             )
         }
     }
@@ -293,15 +415,16 @@ private fun PremiumFeatureRow(
     iconRes: Int,
     title: String,
     subtitle: String,
+    layout: PremiumLayout,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = layout.perkVPad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(44.dp)
+                    .size(layout.perkIcon)
                     .clip(CircleShape)
                     .background(PremiumTheme.discBrush)
                     .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
@@ -311,27 +434,39 @@ private fun PremiumFeatureRow(
                 painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(layout.perkIcon * 0.48f),
             )
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = PremiumTheme.perkTitle, color = PremiumTheme.jewelTitle)
-            Text(text = subtitle, style = PremiumTheme.perkBody, color = PremiumTheme.jewelBody)
+            Text(
+                text = title,
+                style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
+                color = PremiumTheme.jewelTitle,
+            )
+            Text(
+                text = subtitle,
+                style =
+                    PremiumTheme.perkBody.copy(
+                        fontSize = layout.perkBodySize,
+                        lineHeight = layout.perkBodyLine,
+                    ),
+                color = PremiumTheme.jewelBody,
+            )
         }
         Spacer(modifier = Modifier.width(10.dp))
-        GoldCheck()
+        GoldCheck(layout.checkSize)
     }
 }
 
 /** Low-contrast separator between perk rows. */
 @Composable
-private fun FeatureSeparator() {
+private fun FeatureSeparator(layout: PremiumLayout) {
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(start = 58.dp)
+                .padding(start = layout.perkIcon + 14.dp)
                 .height(1.dp)
                 .background(Color.White.copy(alpha = 0.08f)),
     )
@@ -339,11 +474,11 @@ private fun FeatureSeparator() {
 
 /** Circular gold checkmark with a soft glow. */
 @Composable
-private fun GoldCheck() {
+private fun GoldCheck(size: Dp) {
     Box(
         modifier =
             Modifier
-                .size(26.dp)
+                .size(size)
                 .clip(CircleShape)
                 .background(PremiumTheme.gold.copy(alpha = 0.16f))
                 .border(1.5.dp, PremiumTheme.gold, CircleShape),
@@ -358,9 +493,50 @@ private fun GoldCheck() {
     }
 }
 
+/** Plan section: pending banner, a compact row for 3+, or stacked cards. */
+@Composable
+private fun PremiumPlans(
+    productDetails: List<BillingProductDetails>,
+    selectedProductId: String?,
+    onProductSelected: (String) -> Unit,
+    layout: PremiumLayout,
+) {
+    when {
+        productDetails.isEmpty() -> PremiumPlansPending(layout)
+        layout.plansInline -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(layout.planGap),
+            ) {
+                productDetails.forEach { product ->
+                    PremiumPlanPill(
+                        product = product,
+                        isSelected = selectedProductId == product.productId,
+                        onClick = { onProductSelected(product.productId) },
+                        layout = layout,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        else -> {
+            Column(verticalArrangement = Arrangement.spacedBy(layout.planGap)) {
+                productDetails.forEach { product ->
+                    PremiumPlanCard(
+                        product = product,
+                        isSelected = selectedProductId == product.productId,
+                        onClick = { onProductSelected(product.productId) },
+                        layout = layout,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Warm gift banner communicating that plans are still being set up. */
 @Composable
-private fun PremiumPlansPending() {
+private fun PremiumPlansPending(layout: PremiumLayout) {
     val shape = RoundedCornerShape(20.dp)
     Row(
         modifier =
@@ -375,10 +551,12 @@ private fun PremiumPlansPending() {
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(PremiumTheme.giftTop, PremiumTheme.giftBottom)))
                 .border(1.dp, PremiumTheme.giftBorder, shape)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = layout.planVPad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.size(44.dp)) {
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier.size(layout.perkIcon),
+        ) {
             drawGiftBox(size)
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -403,6 +581,7 @@ private fun PremiumPlanCard(
     product: BillingProductDetails,
     isSelected: Boolean,
     onClick: () -> Unit,
+    layout: PremiumLayout,
 ) {
     val shape = RoundedCornerShape(18.dp)
     Surface(
@@ -420,7 +599,7 @@ private fun PremiumPlanCard(
                 .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(layout.planVPad + 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -428,7 +607,7 @@ private fun PremiumPlanCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = planTitle(product.productId),
-                        style = PremiumTheme.perkTitle,
+                        style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
                         color = PremiumTheme.textPrimary,
                     )
                     if (product.isBestValue) {
@@ -436,7 +615,7 @@ private fun PremiumPlanCard(
                         Surface(shape = RoundedCornerShape(6.dp), color = PremiumTheme.gold.copy(alpha = 0.22f)) {
                             Text(
                                 text = stringResource(R.string.premium_best_value),
-                                style = PremiumTheme.bannerBody,
+                                style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
                                 color = PremiumTheme.goldDeep,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -447,15 +626,72 @@ private fun PremiumPlanCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = planSubtitle(product.productId),
-                    style = PremiumTheme.bannerBody,
+                    style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
                     color = PremiumTheme.textSecondary,
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = product.price,
-                style = PremiumTheme.perkTitle,
+                style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
                 color = if (isSelected) PremiumTheme.royalPurple else PremiumTheme.textPrimary,
+            )
+        }
+    }
+}
+
+/** Compact plan pill for the horizontal row when three or more plans exist. */
+@Composable
+private fun PremiumPlanPill(
+    product: BillingProductDetails,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    layout: PremiumLayout,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        shape = shape,
+        color = if (isSelected) PremiumTheme.violet.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.9f),
+        border =
+            BorderStroke(
+                if (isSelected) 2.dp else 1.dp,
+                if (isSelected) PremiumTheme.royalPurple else PremiumTheme.violet.copy(alpha = 0.25f),
+            ),
+        shadowElevation = 8.dp,
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = layout.planVPad),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (product.isBestValue) {
+                Surface(shape = RoundedCornerShape(6.dp), color = PremiumTheme.gold.copy(alpha = 0.22f)) {
+                    Text(
+                        text = stringResource(R.string.premium_best_value),
+                        style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
+                        color = PremiumTheme.goldDeep,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            Text(
+                text = planTitle(product.productId),
+                style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
+                color = PremiumTheme.textPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = product.price,
+                style =
+                    PremiumTheme.bannerTitle.copy(fontSize = layout.perkTitleSize),
+                color = if (isSelected) PremiumTheme.royalPurple else PremiumTheme.textSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
             )
         }
     }
@@ -466,6 +702,9 @@ private fun PremiumPlanCard(
 private fun PremiumContinueButton(
     reducedMotion: Boolean,
     onClick: () -> Unit,
+    height: Dp,
+    glowHeight: Dp,
+    labelSize: TextUnit,
 ) {
     val transition = rememberInfiniteTransition(label = "cta")
     val glow by transition.animateFloat(
@@ -482,7 +721,7 @@ private fun PremiumContinueButton(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(74.dp)
+                    .height(glowHeight)
                     .graphicsLayer { alpha = if (reducedMotion) 0.4f else glow }
                     .clip(RoundedCornerShape(50))
                     .background(
@@ -497,7 +736,7 @@ private fun PremiumContinueButton(
             color = Color.Transparent,
             border = BorderStroke(2.dp, PremiumTheme.ctaBorder),
             shadowElevation = 14.dp,
-            modifier = Modifier.fillMaxWidth().height(58.dp),
+            modifier = Modifier.fillMaxWidth().height(height),
         ) {
             Box(
                 modifier = Modifier.fillMaxSize().background(PremiumTheme.ctaBrush),
@@ -517,7 +756,7 @@ private fun PremiumContinueButton(
                 )
                 Text(
                     text = stringResource(R.string.premium_continue),
-                    style = PremiumTheme.ctaLabel,
+                    style = PremiumTheme.ctaLabel.copy(fontSize = labelSize),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
@@ -528,14 +767,17 @@ private fun PremiumContinueButton(
 
 /** Secondary restore action with the restore glyph. */
 @Composable
-private fun RestorePurchasesButton(onRestorePurchases: () -> Unit) {
+private fun RestorePurchasesButton(
+    onRestorePurchases: () -> Unit,
+    vPadding: Dp,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onRestorePurchases)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = vPadding),
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_set_restore),
@@ -554,10 +796,13 @@ private fun RestorePurchasesButton(onRestorePurchases: () -> Unit) {
 
 /** Muted subscription legal line. */
 @Composable
-private fun PremiumLegalText() {
+private fun PremiumLegalText(
+    size: TextUnit,
+    lineHeight: TextUnit,
+) {
     Text(
         text = stringResource(R.string.premium_disclaimer),
-        style = PremiumTheme.legal,
+        style = PremiumTheme.legal.copy(fontSize = size, lineHeight = lineHeight),
         color = PremiumTheme.textMuted,
         textAlign = TextAlign.Center,
     )
