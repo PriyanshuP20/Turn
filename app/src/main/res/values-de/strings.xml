@@ -731,4 +731,12 @@
     <string name="purchase_done">Fertig</string>
     <string name="world_coming_soon">Bald verfügbar</string>
     <string name="world_coming_soon_short">Bald</string>
+    <string name="win_next_finish">FERTIG</string>
+    <string name="complete_title">REISE ABGESCHLOSSEN</string>
+    <string name="complete_subtitle">Jede Welt bezwungen. Jedes Rätsel gelöst.</string>
+    <string name="complete_stat_levels">LEVEL</string>
+    <string name="complete_stat_stars">STERNE</string>
+    <string name="complete_stat_perfect">PERFEKT</string>
+    <string name="complete_endless">ENDLOS SPIELEN</string>
+    <string name="complete_map">REISEKARTE</string>
 </resources>

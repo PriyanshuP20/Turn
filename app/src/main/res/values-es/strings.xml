@@ -731,4 +731,12 @@
     <string name="purchase_done">Hecho</string>
     <string name="world_coming_soon">Próximamente</string>
     <string name="world_coming_soon_short">Pronto</string>
+    <string name="win_next_finish">FINALIZAR</string>
+    <string name="complete_title">VIAJE COMPLETADO</string>
+    <string name="complete_subtitle">Todos los mundos superados. Todos los puzles resueltos.</string>
+    <string name="complete_stat_levels">NIVELES</string>
+    <string name="complete_stat_stars">ESTRELLAS</string>
+    <string name="complete_stat_perfect">PERFECTOS</string>
+    <string name="complete_endless">MODO INFINITO</string>
+    <string name="complete_map">MAPA DEL VIAJE</string>
 </resources>

@@ -754,4 +754,12 @@
     <string name="purchase_pending_title">Processing…</string>
     <string name="purchase_pending_message">Your payment is being processed. Premium will activate once confirmed.</string>
     <string name="purchase_done">Done</string>
+    <string name="win_next_finish">FINISH</string>
+    <string name="complete_title">JOURNEY COMPLETE</string>
+    <string name="complete_subtitle">Every world cleared. Every puzzle solved.</string>
+    <string name="complete_stat_levels">LEVELS</string>
+    <string name="complete_stat_stars">STARS</string>
+    <string name="complete_stat_perfect">PERFECT</string>
+    <string name="complete_endless">ENTER ENDLESS</string>
+    <string name="complete_map">JOURNEY MAP</string>
 </resources>

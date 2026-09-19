@@ -39,6 +39,7 @@ object Routes {
     const val CHARACTERS = "characters"
     const val PREMIUM = "premium"
     const val PROFILE = "profile"
+    const val CAMPAIGN_COMPLETE = "campaign_complete"
 
     fun game(levelId: String) = "game/$levelId"
 }
@@ -157,9 +158,16 @@ fun TurnNavGraph(navController: NavHostController) {
                 onNextLevel = {
                     app.analytics.log(AnalyticsEvents.NEXT_LEVEL_TAP, mapOf("level" to levelId))
                     val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
-                    val nextLevelId = "level_%03d".format((levelNumber + 1).coerceAtMost(100))
-                    navController.navigate(Routes.game(nextLevelId)) {
-                        popUpTo(Routes.game(levelId)) { inclusive = true }
+                    if (levelNumber >= 100) {
+                        // Last campaign level — celebrate instead of replaying it.
+                        navController.navigate(Routes.CAMPAIGN_COMPLETE) {
+                            popUpTo(Routes.game(levelId)) { inclusive = true }
+                        }
+                    } else {
+                        val nextLevelId = "level_%03d".format(levelNumber + 1)
+                        navController.navigate(Routes.game(nextLevelId)) {
+                            popUpTo(Routes.game(levelId)) { inclusive = true }
+                        }
                     }
                 },
                 onSettingsClick = {
@@ -271,6 +279,18 @@ fun TurnNavGraph(navController: NavHostController) {
                 onBackClick = {
                     app.analytics.log(AnalyticsEvents.NAVIGATION_TAP, mapOf("action" to "characters_back"))
                     navController.popBackStackSafe()
+                },
+            )
+        }
+
+        composable(Routes.CAMPAIGN_COMPLETE) {
+            TrackScreen("campaign_complete", app.analytics)
+            com.littlebridge.turn.presentation.complete.CampaignCompleteScreen(
+                onEndless = {
+                    navController.navigateSingleTop(Routes.ENDLESS)
+                },
+                onJourney = {
+                    navController.navigateSingleTop(Routes.LEVELS)
                 },
             )
         }

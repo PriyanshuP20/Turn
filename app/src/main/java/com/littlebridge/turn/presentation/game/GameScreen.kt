@@ -1576,9 +1576,11 @@ fun GameScreen(
                     isPerfectRun = state.isPerfectRun,
                     levelId = state.levelId,
                     nextLabel =
-                        when (mode) {
-                            GameMode.DAILY -> stringResource(R.string.win_next_done)
-                            GameMode.ENDLESS -> stringResource(R.string.win_next_puzzle)
+                        when {
+                            mode == GameMode.DAILY -> stringResource(R.string.win_next_done)
+                            mode == GameMode.ENDLESS -> stringResource(R.string.win_next_puzzle)
+                            mode == GameMode.CAMPAIGN && state.levelNumber >= 100 ->
+                                stringResource(R.string.win_next_finish)
                             else -> stringResource(R.string.win_next_level)
                         },
                     onNextLevel = {
