@@ -4,6 +4,7 @@ import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.LevelParser
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -18,7 +19,9 @@ import org.junit.Test
  * recordWin is a no-op — we test the core game logic, not persistence.
  */
 class GameViewModelTest {
-    private fun viewModel(): GameViewModel = GameViewModel(progressRepository = null)
+    // Unconfined: solver coroutines run inline so assertions stay synchronous.
+    private fun viewModel(): GameViewModel =
+        GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
 
     private fun loadLevel(
         vm: GameViewModel,
@@ -548,5 +551,108 @@ class GameViewModelTest {
             vm.onHint()
             assertEquals(hintLevelBefore, vm.uiState.value.hintLevel)
         }
+    }
+}
+
+// ── Regression tests: turn-limit failure, experiment mode, trajectories ──
+
+class GameViewModelFixTest {
+    private fun viewModel(): GameViewModel =
+        GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
+
+    /** Ball (3,1) target (1,3): RIGHT then UP solves in 2 moves. */
+    private val twoMoveLevel =
+        listOf(
+            "#####",
+            "#  r#",
+            "#   #",
+            "#R  #",
+            "#####",
+        )
+
+    @Test
+    fun `turn limit fails the run even when the last move would win`() {
+        val vm = viewModel()
+        vm.loadLevel(1, LevelParser.parseToGameState("level_001", twoMoveLevel))
+        vm.setMaxTurns(1)
+
+        vm.onAction(GameAction.RotateClockwise) // ball (3,1) -> (3,3)
+        assertEquals(GameStatus.PLAYING, vm.uiState.value.status)
+
+        vm.onAction(GameAction.RotateClockwise) // (3,3) -> (1,3) — wins, but exceeds the cap
+        assertEquals(GameStatus.FAILED, vm.uiState.value.status)
+        assertTrue(vm.uiState.value.isFailed)
+    }
+
+    @Test
+    fun `turn limit failure is undoable`() {
+        val vm = viewModel()
+        vm.loadLevel(1, LevelParser.parseToGameState("level_001", twoMoveLevel))
+        vm.setMaxTurns(1)
+
+        vm.onAction(GameAction.RotateClockwise)
+        vm.onAction(GameAction.RotateClockwise)
+        assertEquals(GameStatus.FAILED, vm.uiState.value.status)
+
+        vm.onAction(GameAction.Undo)
+        assertEquals(GameStatus.PLAYING, vm.uiState.value.status)
+        assertEquals(1, vm.uiState.value.moveCount)
+    }
+
+    @Test
+    fun `beginExperiment re-enables rotations after a win`() {
+        val vm = viewModel()
+        vm.loadLevel(1, LevelParser.parseToGameState("level_001", twoMoveLevel))
+
+        vm.onAction(GameAction.RotateClockwise)
+        vm.onAction(GameAction.RotateClockwise)
+        assertEquals(GameStatus.WON, vm.uiState.value.status)
+        val solvedMoves = vm.uiState.value.moveCount
+
+        vm.beginExperiment()
+        val ui = vm.uiState.value
+        assertTrue(ui.experimental)
+        assertEquals(GameStatus.PLAYING, ui.status)
+
+        // Engine state is PLAYING again — an experiment rotation lands.
+        val ballBefore = vm.uiState.value.objects.first()
+        vm.onAction(GameAction.RotateClockwise)
+        val ballAfter = vm.uiState.value.objects.first()
+        assertTrue(ballBefore.position != ballAfter.position || solvedMoves != vm.uiState.value.moveCount)
+    }
+
+    @Test
+    fun `experiment undo restores the solved anchor not pre-win history`() {
+        val vm = viewModel()
+        vm.loadLevel(1, LevelParser.parseToGameState("level_001", twoMoveLevel))
+        vm.onAction(GameAction.RotateClockwise)
+        vm.onAction(GameAction.RotateClockwise)
+        assertEquals(GameStatus.WON, vm.uiState.value.status)
+        val solvedObjects = vm.uiState.value.objects
+
+        vm.beginExperiment()
+        vm.onAction(GameAction.RotateClockwise)
+        vm.onAction(GameAction.Undo)
+
+        // Back at the solved anchor — not the move-1 intermediate state.
+        assertEquals(solvedObjects, vm.uiState.value.objects)
+    }
+
+    @Test
+    fun `compressTrajectory keeps corners and drops straight runs`() {
+        val p = { r: Int, c: Int -> com.littlebridge.turn.domain.model.Position(r, c) }
+        // Straight slide — start and end only.
+        assertEquals(
+            listOf(p(1, 3)),
+            compressTrajectory(listOf(p(1, 1), p(1, 2), p(1, 3))),
+        )
+        // Corner at (1,3): slide right then up.
+        assertEquals(
+            listOf(p(1, 3), p(3, 3)),
+            compressTrajectory(listOf(p(1, 1), p(1, 2), p(1, 3), p(2, 3), p(3, 3))),
+        )
+        // Degenerate inputs pass through untouched.
+        assertEquals(emptyList<com.littlebridge.turn.domain.model.Position>(), compressTrajectory(emptyList()))
+        assertEquals(listOf(p(0, 0)), compressTrajectory(listOf(p(0, 0))))
     }
 }

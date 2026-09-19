@@ -133,9 +133,9 @@ object JourneyTheme {
         TextStyle(
             fontFamily = StoryDisplay,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 20.sp,
-            lineHeight = 24.sp,
-            letterSpacing = 1.sp,
+            fontSize = 18.sp,
+            lineHeight = 22.sp,
+            letterSpacing = 0.5.sp,
         )
     val medalNumber =
         TextStyle(

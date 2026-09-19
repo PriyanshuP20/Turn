@@ -16,18 +16,47 @@ data class Level(
 ) {
     fun toGameState(): GameState {
         val parsed = LevelParser.parse(tiles)
+        // The JSON `objects`/`targets` arrays are honored when present —
+        // silently dropping them would load a level missing entities.
+        val extraBalls =
+            objects.filter { it.type == "ball" }.map { obj ->
+                Ball(
+                    id = obj.id,
+                    position = Position(obj.row, obj.column),
+                    color = parseColor(obj.color),
+                )
+            }
+        val extraTargets =
+            targets.map { t ->
+                Target(
+                    id = t.id,
+                    position = Position(t.row, t.column),
+                    color = parseColor(t.color),
+                )
+            }
         return GameState(
             levelId = id,
             board = parsed.board,
-            objects = parsed.balls,
-            targets = parsed.targets,
+            objects = parsed.balls + extraBalls,
+            targets = parsed.targets + extraTargets,
             rotation = BoardRotation.DEG_0,
             moveCount = 0,
             status = GameStatus.PLAYING,
             history = emptyList(),
             physicsMode = if (rules?.bounce == true) PhysicsMode.BOUNCE else PhysicsMode.SLIDE,
+            allowUndo = rules?.allowUndo ?: true,
+            declaredMaxMoves = rules?.maxMoves ?: -1,
         )
     }
+
+    private fun parseColor(name: String?): BallColor =
+        when (name?.lowercase()) {
+            "red", "r" -> BallColor.RED
+            "blue", "b" -> BallColor.BLUE
+            "green", "g" -> BallColor.GREEN
+            "yellow", "y" -> BallColor.YELLOW
+            else -> BallColor.NEUTRAL
+        }
 }
 
 @Serializable

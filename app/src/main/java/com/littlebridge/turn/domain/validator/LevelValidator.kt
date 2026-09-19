@@ -66,6 +66,14 @@ class LevelValidator(
             errors.add("Ball and target overlap at: $overlapping")
         }
 
+        // Portals teleport to "the other portal" — only well-defined as a
+        // single pair.  One portal has no exit (dead tile), 3+ have an
+        // ambiguous, scan-order-dependent pairing.
+        val portalCount = state.board.tiles.count { it.type == TileType.PORTAL }
+        if (portalCount != 0 && portalCount != 2) {
+            errors.add("Portals must appear exactly twice on a board (found $portalCount)")
+        }
+
         if (errors.isEmpty()) {
             val solverResult = solver.solve(state)
             if (!solverResult.solvable) {

@@ -33,6 +33,12 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
+    <string name="home_board_preview">Live-Rätselvorschau. Zum Spielen aktivieren.</string>
+    <string name="profile_title">PROFIL</string>
+    <string name="profile_guest_name">Gastspieler</string>
+    <string name="profile_premium_active">Premium aktiv</string>
+    <string name="profile_tier_premium">Premium</string>
+    <string name="profile_tier_regular">Standardnutzer</string>
     <string name="home_cta_continue">WEITER</string>
     <string name="home_cta_start">LOS GEHT\'S</string>
     <string name="home_progress_begin">BEGINNE DEINE REISE</string>
@@ -283,6 +289,8 @@
     <string name="level_select_subtitle">Drehe die Welt. Führ sie nach Hause.</string>
     <string name="campaign_label">KAMPAGNE</string>
     <string name="campaign_progress_levels">%1$d / %2$d LEVEL</string>
+    <string name="up_next_world">WELT %1$02d</string>
+    <string name="up_next_tagline">ERKUNDEN. LÖSEN. WACHSEN.</string>
     <string name="stars_of_max">von %1$d</string>
     <string name="world_header_complete">WELT %1$02d · VOLLSTÄNDIG</string>
     <string name="world_header">WELT %1$02d</string>
@@ -722,4 +730,14 @@
     <string name="purchase_pending_message">Deine Zahlung wird verarbeitet. Premium wird nach Bestätigung aktiviert.</string>
     <string name="purchase_done">Fertig</string>
     <string name="world_coming_soon">Bald verfügbar</string>
+    <string name="world_coming_soon_short">Bald</string>
+    <string name="win_next_finish">FERTIG</string>
+    <string name="complete_title">REISE ABGESCHLOSSEN</string>
+    <string name="complete_subtitle">Jede Welt bezwungen. Jedes Rätsel gelöst.</string>
+    <string name="complete_stat_levels">LEVEL</string>
+    <string name="complete_stat_stars">STERNE</string>
+    <string name="complete_stat_perfect">PERFEKT</string>
+    <string name="complete_endless">ENDLOS SPIELEN</string>
+    <string name="complete_map">REISEKARTE</string>
+    <string name="endless_generate_failed">Level konnte nicht erzeugt werden — erneut versuchen</string>
 </resources>

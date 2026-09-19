@@ -167,8 +167,8 @@ fun CustomLevelsScreen(
                                     )
                                     LinkText(stringResource(R.string.custom_play), Mint) {
                                         soundManager.tap()
+                                        PendingGame.reset()
                                         PendingGame.level = level
-                                        PendingGame.challenge = null
                                         onPlayLevel()
                                     }
                                 }

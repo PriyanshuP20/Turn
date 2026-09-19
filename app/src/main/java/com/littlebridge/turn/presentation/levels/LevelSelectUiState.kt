@@ -25,6 +25,19 @@ data class MapUiState(
         get() = if (totalLevels <= 0) 0f else completedLevels.toFloat() / totalLevels
 
     fun nodeState(levelId: String): MapNodeState = nodeStates[levelId] ?: MapNodeState()
+
+    /**
+     * True when [levelId] is the first locked level — the node itself is
+     * locked AND its predecessor is reachable.  Skip tokens only work on
+     * the frontier; deeper locked nodes can't jump the queue.
+     */
+    fun isFrontier(levelId: String): Boolean {
+        val levelNum = levelId.removePrefix("level_").toIntOrNull() ?: return false
+        if (levelNum <= 1) return false
+        if (nodeState(levelId).isUnlocked) return false
+        val prevId = "level_%03d".format(levelNum - 1)
+        return nodeState(prevId).isUnlocked
+    }
 }
 
 /** Per-level map status. */

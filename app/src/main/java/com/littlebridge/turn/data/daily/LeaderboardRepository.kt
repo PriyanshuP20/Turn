@@ -17,6 +17,8 @@ data class LeaderboardEntry(
     val moves: Int,
     val stars: Int,
     val isYou: Boolean,
+    /** Epoch ms — deterministic tie-break on equal move counts. */
+    val submittedAt: Long = 0L,
 )
 
 /**
@@ -52,19 +54,35 @@ class LeaderboardRepository(
                 .document(epochDay.toString())
                 .collection("scores")
                 .document(uid)
-        val existing = runCatching { scoreRef.get().await() }.getOrNull()
-        val existingMoves = existing?.getLong("moves")?.toInt() ?: Int.MAX_VALUE
-        if (moves < existingMoves) {
-            scoreRef.set(
-                mapOf(
-                    "uid" to uid,
-                    "displayName" to displayName,
-                    "moves" to moves,
-                    "stars" to stars,
-                    "epochDay" to epochDay,
-                    "submittedAt" to System.currentTimeMillis(),
-                ),
-            ).await()
+        // Transactional best-of: read-then-write in one transaction so two
+        // simultaneous submits can't overwrite each other with a worse score.
+        val improved =
+            runCatching {
+                db.runTransaction { tx ->
+                    val existing = tx.get(scoreRef)
+                    val existingMoves = existing.getLong("moves")?.toInt() ?: Int.MAX_VALUE
+                    val existingStars = existing.getLong("stars")?.toInt() ?: 0
+                    // Improvement: fewer moves, or equal moves with more stars
+                    // (the firestore rule mirrors this pair exactly).
+                    if (moves < existingMoves || (moves == existingMoves && stars > existingStars)) {
+                        tx.set(
+                            scoreRef,
+                            mapOf(
+                                "uid" to uid,
+                                "displayName" to displayName,
+                                "moves" to moves,
+                                "stars" to stars,
+                                "epochDay" to epochDay,
+                                "submittedAt" to System.currentTimeMillis(),
+                            ),
+                        )
+                        true
+                    } else {
+                        false
+                    }
+                }.await() == true
+            }.getOrDefault(false)
+        if (improved) {
             analytics.log(AnalyticsEvents.LEADERBOARD_SCORE, mapOf("moves" to moves, "stars" to stars, "is_best" to true))
         }
     }
@@ -89,16 +107,21 @@ class LeaderboardRepository(
                 .get()
                 .await()
                 .documents
-                .mapIndexed { index, doc ->
+                .map { doc ->
                     LeaderboardEntry(
-                        rank = index + 1,
+                        rank = 0,
                         uid = doc.getString("uid") ?: "",
                         displayName = doc.getString("displayName") ?: "Player",
                         moves = (doc.getLong("moves") ?: 0L).toInt(),
                         stars = (doc.getLong("stars") ?: 0L).toInt(),
                         isYou = myUid != null && doc.getString("uid") == myUid,
+                        submittedAt = doc.getLong("submittedAt") ?: 0L,
                     )
                 }
+                // Deterministic tie-break: equal move counts rank by earliest
+                // submission (Firestore's single orderBy leaves ties unordered).
+                .sortedWith(compareBy({ it.moves }, { it.submittedAt }))
+                .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
         }.getOrDefault(emptyList())
     }
 }

@@ -18,10 +18,36 @@ service cloud.firestore {
 
     // Daily leaderboard (task 5.5): daily_scores/{day}/scores/{uid}
     // Readable by any authenticated player; writable only by the owner
-    // of that uid (can only post/update their own score).
+    // of that uid.  Scores are range-checked so a tampered client can't
+    // post moves=0 to top the board; the doc is bound to the {day} in
+    // its path and can only ever improve (moves strictly decrease).
     match /daily_scores/{day}/scores/{uid} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.moves is int
+        && request.resource.data.moves >= 1
+        && request.resource.data.moves <= 200
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 3
+        && request.resource.data.epochDay == int(day);
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.moves is int
+        && request.resource.data.moves >= 1
+        && request.resource.data.moves <= 200
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 3
+        && request.resource.data.epochDay == int(day)
+        // Only ever improve: strictly fewer moves, or the same moves with
+        // strictly more stars (a better-scored identical run).
+        && (request.resource.data.moves < resource.data.moves
+            || (request.resource.data.moves == resource.data.moves
+                && request.resource.data.stars > resource.data.stars));
     }
 
     // Community levels (task 5.7 — hidden in 1.0.1, ships in 1.0.2 with
@@ -32,8 +58,25 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null
         && request.resource.data.authorUid == request.auth.uid;
+      // Authors may update everything.  Anyone signed in may additionally
+      // update ONLY the aggregate counters (likes, difficulty) — the client
+      // batches those with its own likes/{uid} or ratings/{uid} write.
+      // likes can only move ±1 per write (it's a toggle counter), and
+      // difficulty stays a 0..5 average — counters can't be spam-set.
       allow update: if request.auth != null
-        && resource.data.authorUid == request.auth.uid;
+        && (
+          resource.data.authorUid == request.auth.uid
+          ||
+          (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['likes', 'difficulty'])
+            && request.resource.data.likes is int
+            && request.resource.data.likes >= 0
+            && request.resource.data.likes >= resource.data.likes - 1
+            && request.resource.data.likes <= resource.data.likes + 1
+            && request.resource.data.difficulty is number
+            && request.resource.data.difficulty >= 0
+            && request.resource.data.difficulty <= 5)
+        );
       allow delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
 

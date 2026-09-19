@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,9 @@ import com.littlebridge.turn.ui.theme.TurnTheme
 
 class MainActivity : ComponentActivity() {
     private var soundLifecycleObserver: LifecycleEventObserver? = null
-    private var pendingDailyNav = false
+    // Compose state: a warm-start write must recompose the nav host, and
+    // the navigate itself must run after the graph exists (LaunchedEffect).
+    private var pendingDailyNav by mutableStateOf(false)
     private lateinit var updateManager: UpdateManager
 
     override fun onDestroy() {
@@ -155,9 +158,15 @@ class MainActivity : ComponentActivity() {
                     LocalBackgroundTheme provides unlockedTheme,
                 ) {
                     val navController = rememberNavController()
+                    // Daily deep link (notification open): navigate in a
+                    // side effect so the NavHost graph exists first — calling
+                    // navigate() during composition crashes on cold start,
+                    // and a plain-var flag never re-fired on warm start.
                     if (pendingDailyNav) {
-                        pendingDailyNav = false
-                        navController.navigate(Routes.DAILY)
+                        LaunchedEffect(Unit) {
+                            pendingDailyNav = false
+                            navController.navigate(Routes.DAILY)
+                        }
                     }
                     TurnNavGraph(navController = navController)
 

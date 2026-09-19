@@ -4,6 +4,7 @@ import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.GameStatus
+import com.littlebridge.turn.domain.model.PhysicsMode
 import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.domain.model.Target
@@ -32,6 +33,10 @@ data class GameUiState(
     val highlightedBallId: String? = null,
     val usedUndo: Boolean = false,
     val maxTurns: Int = -1,
+    /** Level rules: declared par turn limit (-1 = unset). */
+    val declaredMaxMoves: Int = -1,
+    /** Level rules: undo permitted for this level. */
+    val allowUndo: Boolean = true,
     val experimental: Boolean = false,
     /** Coin positions collected this run (doc #6: collectibles). */
     val collectedCoins: Set<Position> = emptySet(),
@@ -47,6 +52,17 @@ data class GameUiState(
      * animation.  Consumed by the PuzzleBoard renderer.
      */
     val bouncePaths: Map<String, List<Position>> = emptyMap(),
+    /** Physics model for this level (SLIDE / BOUNCE) — achievements + debug. */
+    val physicsMode: PhysicsMode = PhysicsMode.SLIDE,
+    /** Ball id → hole cell it fell into this settle (death-effect anchor). */
+    val doomedPositions: Map<String, Position> = emptyMap(),
+    /**
+     * Ball id → corner-compressed settle trajectory across ALL physics
+     * steps (ice turns, portal hops, wind nudges, bounce rebounds).  Fed to
+     * the renderer's waypoint animator so multi-step settles follow the
+     * real path instead of a straight line that clips walls.
+     */
+    val trajectoryPaths: Map<String, List<Position>> = emptyMap(),
     /** Whether coins were doubled via rewarded ad (ads feature). */
     val coinsDoubled: Boolean = false,
     /** Coins display count (may differ from collectedCoins.size if doubled). */

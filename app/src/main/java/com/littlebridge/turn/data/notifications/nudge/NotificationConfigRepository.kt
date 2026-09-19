@@ -39,36 +39,41 @@ class NotificationConfigRepository(context: Context) {
         private val MESSAGE_KEYS = listOf(KEY_NOTI_1, KEY_NOTI_2, KEY_NOTI_3, KEY_NOTI_4, KEY_NOTI_5)
     }
 
-    private val remoteConfig: FirebaseRemoteConfig = FirebaseRemoteConfig.getInstance()
+    /** Null when Firebase isn't configured — nudges then run on cached config. */
+    private val remoteConfig: FirebaseRemoteConfig? =
+        runCatching { FirebaseRemoteConfig.getInstance() }.getOrNull()
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _config = MutableStateFlow(loadCachedConfig())
     val config: StateFlow<LocalNotificationConfig> = _config.asStateFlow()
 
     init {
-        val settings = FirebaseRemoteConfigSettings.Builder()
-            .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-            .build()
-        remoteConfig.setConfigSettingsAsync(settings)
-        remoteConfig.setDefaultsAsync(
-            mapOf(
-                KEY_ENABLED to false,
-                KEY_INTERVAL to 1440L,
-                KEY_NOTI_1 to "",
-                KEY_NOTI_2 to "",
-                KEY_NOTI_3 to "",
-                KEY_NOTI_4 to "",
-                KEY_NOTI_5 to "",
-            ),
-        )
+        remoteConfig?.let { rc ->
+            val settings = FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                .build()
+            rc.setConfigSettingsAsync(settings)
+            rc.setDefaultsAsync(
+                mapOf(
+                    KEY_ENABLED to false,
+                    KEY_INTERVAL to 1440L,
+                    KEY_NOTI_1 to "",
+                    KEY_NOTI_2 to "",
+                    KEY_NOTI_3 to "",
+                    KEY_NOTI_4 to "",
+                    KEY_NOTI_5 to "",
+                ),
+            )
+        }
     }
 
     /** Fetch remote config and update cached state. */
     suspend fun fetchAndActivate(): LocalNotificationConfig {
+        val rc = remoteConfig ?: return _config.value
         return try {
             // Try to fetch — but since other components may have already fetched,
             // this just ensures we have the latest. If it fails, we read activated values.
-            runCatching { remoteConfig.fetchAndActivate().await() }
+            runCatching { rc.fetchAndActivate().await() }
             val newConfig = parseRemoteConfig()
             cacheConfig(newConfig)
             _config.value = newConfig
@@ -88,9 +93,10 @@ class NotificationConfigRepository(context: Context) {
 
     /** Parse remote config values into LocalNotificationConfig. */
     private fun parseRemoteConfig(): LocalNotificationConfig {
-        val enabled = remoteConfig.getBoolean(KEY_ENABLED)
-        val rawInterval = remoteConfig.getLong(KEY_INTERVAL)
-        val messages = MESSAGE_KEYS.map { remoteConfig.getString(it) }.filter { it.isNotBlank() }
+        val rc = remoteConfig ?: return loadCachedConfig()
+        val enabled = rc.getBoolean(KEY_ENABLED)
+        val rawInterval = rc.getLong(KEY_INTERVAL)
+        val messages = MESSAGE_KEYS.map { rc.getString(it) }.filter { it.isNotBlank() }
 
         // Validate interval (PRD §11)
         val interval = if (rawInterval < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {

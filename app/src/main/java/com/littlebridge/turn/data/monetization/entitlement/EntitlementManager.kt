@@ -52,9 +52,20 @@ class EntitlementManager(
     suspend fun validateEntitlement() {
         Log.d(TAG, "Validating entitlement")
 
-        // Query both subscriptions and one-time purchases
+        // Query both subscriptions and one-time purchases.  A null result
+        // means the query could not run (billing not ready / Play error) —
+        // that is "unknown", not "no entitlement": keep the cached state
+        // and let the next validation retry instead of revoking premium.
         val subs = billingManager.queryPurchases(ProductType.SUBSCRIPTION)
+            ?: run {
+                Log.w(TAG, "SUBS query failed — keeping cached entitlement")
+                return
+            }
         val oneTime = billingManager.queryPurchases(ProductType.ONE_TIME)
+            ?: run {
+                Log.w(TAG, "INAPP query failed — keeping cached entitlement")
+                return
+            }
         val allPurchases = subs + oneTime
 
         // Find the best entitlement: PREMIUM > REMOVE_ADS > NONE

@@ -66,6 +66,44 @@ fun endlessStackedModifiers(level: Int): List<Challenge> {
 /** Primary modifier (first in the stack) for display purposes. */
 fun endlessModifierFor(level: Int): Challenge? = endlessStackedModifiers(level).firstOrNull()
 
+/**
+ * Generate a level that stays solvable under the stacked modifiers —
+ * MIRROR (and FRAGILE) change the physics, so a board the base validator
+ * passes can be impossible once reflections/shatter rules apply.  Walks
+ * seeds until a board survives every modifier in the stack.
+ */
+internal fun generateSolvableWith(
+    stacked: List<Challenge>,
+    seed: Long,
+    difficulty: Int,
+): Pair<com.littlebridge.turn.domain.model.Level, Long>? {
+    val generator = LevelGenerator()
+    val solver = com.littlebridge.turn.domain.solver.LevelSolver()
+    for (attempt in 0 until 24) {
+        val usedSeed = seed + attempt
+        val level = generator.generate(seed = usedSeed, difficulty = difficulty) ?: continue
+        val state = level.toGameState()
+        // Physics modifiers must validate TOGETHER — a board solvable
+        // under MIRROR alone can still be impossible under MIRROR+FRAGILE.
+        // Solving the fully-flagged state once covers single-modifier
+        // stacks identically.
+        val hasPhysicsModifier =
+            stacked.any { it == Challenge.MIRROR || it == Challenge.FRAGILE }
+        val survives =
+            !hasPhysicsModifier ||
+                solver
+                    .solve(
+                        state.copy(
+                            mirrorMode = Challenge.MIRROR in stacked,
+                            fragileMode = Challenge.FRAGILE in stacked,
+                        ),
+                    )
+                    .solvable
+        if (survives) return level to usedSeed
+    }
+    return null
+}
+
 @Composable
 fun EndlessScreen(
     onPlayClick: () -> Unit,
@@ -80,30 +118,38 @@ fun EndlessScreen(
     var generating by remember { mutableStateOf(false) }
     var seedInput by remember { mutableStateOf("") }
     var seedError by remember { mutableStateOf(false) }
+    var generateFailed by remember { mutableStateOf(false) }
 
     fun startRun(
         seed: Long,
         difficulty: Int,
     ) {
         generating = true
+        generateFailed = false
         soundManager.tap()
         scope.launch {
+            PendingGame.reset()
             PendingGame.endlessDifficulty = difficulty
-            val level =
+            // Stacking modifiers + biome progression (task 6.4):
+            // modifiers accumulate every 3rd level; biome changes by tier.
+            val stacked = endlessStackedModifiers(difficulty)
+            val generated =
                 withContext(Dispatchers.Default) {
-                    LevelGenerator().generate(seed = seed, difficulty = difficulty)
+                    generateSolvableWith(stacked, seed, difficulty)
                 }
-            if (level != null) {
-                PendingGame.level = level.copy(id = "endless")
-                // Stacking modifiers + biome progression (task 6.4):
-                // modifiers accumulate every 3rd level; biome changes by tier.
-                val stacked = endlessStackedModifiers(difficulty)
+            if (generated != null) {
+                PendingGame.level = generated.first.copy(id = "endless")
                 PendingGame.challenge = stacked.firstOrNull()
                 PendingGame.stackedChallenges = stacked
-                PendingGame.seedCode = SeedCodec.encode(seed)
+                // The displayed seed must be the one that generated THIS
+                // level — seed walks during modifier validation change it.
+                PendingGame.seedCode = SeedCodec.encode(generated.second)
                 onPlayClick()
             } else {
+                // 24 seed walks all failed — surface it instead of
+                // silently re-enabling the button.
                 generating = false
+                generateFailed = true
             }
         }
     }
@@ -257,6 +303,16 @@ fun EndlessScreen(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            if (generateFailed) {
+                Text(
+                    text = stringResource(R.string.endless_generate_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Coral,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
 
             val seedInteraction = rememberPressInteraction()
             Surface(

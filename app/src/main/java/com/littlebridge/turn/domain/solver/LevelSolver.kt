@@ -71,7 +71,15 @@ class LevelSolver(
             state.objects.joinToString(",") { obj ->
                 "${obj.id}@${obj.position.row}:${obj.position.column}"
             }
-        return "${state.rotation.name}|$positions"
+        // FRAGILE: same positions with different hit counts are genuinely
+        // different states — a ball at 1 hit can shatter where one at 0
+        // survives, so pruning them together would give false verdicts.
+        val hits =
+            if (state.fragileMode) {
+                "|" + state.wallHits.entries.sortedBy { it.key }
+                    .joinToString(",") { "${it.key}=${it.value}" }
+            } else ""
+        return "${state.rotation.name}|$positions$hits"
     }
 }
 

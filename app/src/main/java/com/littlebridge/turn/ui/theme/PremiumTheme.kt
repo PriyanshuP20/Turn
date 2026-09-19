@@ -57,10 +57,15 @@ object PremiumTheme {
     val giftBorder = Color(0xFFF5D48A)
     val giftTitle = Color(0xFF8A5A12)
 
-    // ── Buttons ────────────────────────────────────────────────────
-    val ctaTop = Color(0xFF9D6BFF)
-    val ctaBottom = Color(0xFF6C3FD8)
-    val ctaGloss = Color(0x66FFFFFF)
+    // ── Gold CTA ───────────────────────────────────────────────────
+    val goldCtaBright = Color(0xFFFFE9A8)
+    val goldCtaTop = Color(0xFFFFD159)
+    val goldCtaBottom = Color(0xFFE89A1F)
+    val goldCtaDeep = Color(0xFFB96E0E)
+    val goldEdge = Color(0xFFFFF6D8)
+    val goldGlow = Color(0xFFFFBE45)
+    val goldShimmer = Color(0xFFFFFFFF)
+    val goldText = Color(0xFF6B4409)
 
     // ── Dimensions ─────────────────────────────────────────────────
     val screenPadding: Dp = 22.dp
@@ -129,8 +134,12 @@ object PremiumTheme {
 
     // ── Shared brushes ─────────────────────────────────────────────
     val titleBrush = Brush.verticalGradient(listOf(Color(0xFF8A5CF6), Color(0xFF5B34C8)))
-    val ctaBrush = Brush.verticalGradient(listOf(ctaTop, ctaBottom))
-    val ctaBorder = Brush.horizontalGradient(listOf(Color(0xFFFFD76A), Color(0xFFFF8BD4), Color(0xFFFFD76A)))
+    val goldCtaBrush =
+        Brush.verticalGradient(
+            listOf(goldCtaBright, goldCtaTop, goldCtaBottom, goldCtaDeep),
+        )
+    val goldEdgeBrush =
+        Brush.horizontalGradient(listOf(goldEdge, goldCtaTop, goldEdge))
     val jewelBrush = Brush.verticalGradient(listOf(jewelTop, jewelBottom))
     val jewelBorderBrush = Brush.horizontalGradient(listOf(gold, jewelBorderInner, gold))
     val goldBrush = Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFF5A623)))

@@ -33,6 +33,12 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">ROTATE. THINK. SOLVE.</string>
+    <string name="home_board_preview">Live puzzle preview. Activate to play.</string>
+    <string name="profile_title">PROFILE</string>
+    <string name="profile_guest_name">Guest player</string>
+    <string name="profile_premium_active">Premium active</string>
+    <string name="profile_tier_premium">Premium</string>
+    <string name="profile_tier_regular">Regular user</string>
     <string name="home_cta_continue">RESUME</string>
     <string name="home_cta_start">LET\'S GO</string>
     <string name="home_progress_begin">BEGIN YOUR JOURNEY</string>
@@ -295,10 +301,13 @@
     <string name="journey_continue">CONTINUE</string>
     <string name="journey_world_position">WORLD %1$02d · %2$s</string>
     <string name="journey_level_number">LEVEL %1$02d</string>
+    <string name="up_next_world">WORLD %1$02d</string>
+    <string name="up_next_tagline">EXPLORE. SOLVE. PROGRESS.</string>
     <string name="journey_campaign_complete">CAMPAIGN COMPLETE</string>
     <string name="world_stars_chip">%1$d/%2$d</string>
     <string name="world_locked_hint">Finish the previous world to open this region</string>
     <string name="world_coming_soon">Coming Soon</string>
+    <string name="world_coming_soon_short">Soon</string>
     <string name="world_complete_badge">COMPLETE</string>
     <string name="world_active_badge">YOU ARE HERE</string>
     <string name="node_play_hint">PLAY</string>
@@ -348,7 +357,7 @@
     <string name="modifier_desc_hidden_walls">Walls are invisible — they only reveal themselves when a ball slides past them.</string>
     <string name="modifier_desc_no_undo">No take-backs. Every rotation is final. Think before you turn.</string>
     <string name="modifier_desc_limited_turns">Solve the puzzle within the optimal turn count + 2. No wasted moves.</string>
-    <string name="modifier_desc_fragile">Any ball hitting a wall shatters the run. Gentle landings only.</string>
+    <string name="modifier_desc_fragile">A ball that hits a wall twice shatters the run. Gentle landings only.</string>
     <string name="modifier_info_title">CHALLENGE MODE</string>
     <string name="modifier_info_got_it">GOT IT</string>
 
@@ -529,7 +538,7 @@
     <string name="challenge_memory_label">MEMORY</string>
     <string name="challenge_memory_description">🧠 The board shows itself only while settling</string>
     <string name="challenge_fragile_label">FRAGILE</string>
-    <string name="challenge_fragile_description">🔮 Any ball hitting a wall shatters the run</string>
+    <string name="challenge_fragile_description">🔮 A ball that hits a wall twice shatters the run</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          Milo story beats
@@ -745,4 +754,13 @@
     <string name="purchase_pending_title">Processing…</string>
     <string name="purchase_pending_message">Your payment is being processed. Premium will activate once confirmed.</string>
     <string name="purchase_done">Done</string>
+    <string name="win_next_finish">FINISH</string>
+    <string name="complete_title">JOURNEY COMPLETE</string>
+    <string name="complete_subtitle">Every world cleared. Every puzzle solved.</string>
+    <string name="complete_stat_levels">LEVELS</string>
+    <string name="complete_stat_stars">STARS</string>
+    <string name="complete_stat_perfect">PERFECT</string>
+    <string name="complete_endless">ENTER ENDLESS</string>
+    <string name="complete_map">JOURNEY MAP</string>
+    <string name="endless_generate_failed">Couldn\'t generate a board — try again</string>
 </resources>

@@ -36,7 +36,7 @@ import com.littlebridge.turn.ui.theme.JourneyTheme
 
 /** DRIVE — daily streak with flame mascot, best tally and the week strip. */
 @Composable
-internal fun StreakCard(state: StatsUiState) {
+fun StreakCard(state: StatsUiState) {
     val shape = RoundedCornerShape(JourneyTheme.cardCorner)
     Box(
         modifier =
@@ -60,7 +60,7 @@ internal fun StreakCard(state: StatsUiState) {
         )
         Column(modifier = Modifier.padding(JourneyTheme.cardPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlameMascot(modifier = Modifier.size(58.dp))
+                FlameMascot(modifier = Modifier.size(52.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -79,7 +79,7 @@ internal fun StreakCard(state: StatsUiState) {
                     style = JourneyTheme.label,
                     color = JourneyTheme.streakTitle,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(104.dp),
+                    modifier = Modifier.width(88.dp),
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))

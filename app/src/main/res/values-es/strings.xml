@@ -33,6 +33,12 @@
          Home screen
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">GIRA. PIENSA. RESUELVE.</string>
+    <string name="home_board_preview">Vista previa del puzle en vivo. Activa para jugar.</string>
+    <string name="profile_title">PERFIL</string>
+    <string name="profile_guest_name">Jugador invitado</string>
+    <string name="profile_premium_active">Premium activo</string>
+    <string name="profile_tier_premium">Premium</string>
+    <string name="profile_tier_regular">Usuario normal</string>
     <string name="home_cta_continue">CONTINUAR</string>
     <string name="home_cta_start">¡VAMOS!</string>
     <string name="home_progress_begin">INICIA TU VIAJE</string>
@@ -283,6 +289,8 @@
     <string name="level_select_subtitle">Gira el mundo. Guíalos a casa.</string>
     <string name="campaign_label">CAMPAMENTO</string>
     <string name="campaign_progress_levels">%1$d / %2$d NIVELES</string>
+    <string name="up_next_world">MUNDO %1$02d</string>
+    <string name="up_next_tagline">EXPLORA. RESUELVE. PROGRESA.</string>
     <string name="stars_of_max">de %1$d</string>
     <string name="world_header_complete">MUNDO %1$02d · COMPLETO</string>
     <string name="world_header">MUNDO %1$02d</string>
@@ -722,4 +730,14 @@
     <string name="purchase_pending_message">Tu pago se está procesando. Premium se activará una vez confirmado.</string>
     <string name="purchase_done">Hecho</string>
     <string name="world_coming_soon">Próximamente</string>
+    <string name="world_coming_soon_short">Pronto</string>
+    <string name="win_next_finish">FINALIZAR</string>
+    <string name="complete_title">VIAJE COMPLETADO</string>
+    <string name="complete_subtitle">Todos los mundos superados. Todos los puzles resueltos.</string>
+    <string name="complete_stat_levels">NIVELES</string>
+    <string name="complete_stat_stars">ESTRELLAS</string>
+    <string name="complete_stat_perfect">PERFECTOS</string>
+    <string name="complete_endless">MODO INFINITO</string>
+    <string name="complete_map">MAPA DEL VIAJE</string>
+    <string name="endless_generate_failed">No se pudo generar el nivel — inténtalo de nuevo</string>
 </resources>

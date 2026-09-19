@@ -185,6 +185,17 @@ fun PuzzleBoard(
     bouncePaths: Map<String, List<com.littlebridge.turn.domain.model.Position>> = emptyMap(),
     /** Coin positions already collected this run — skipped during rendering. */
     collectedCoins: Set<com.littlebridge.turn.domain.model.Position> = emptySet(),
+    /** Ball id → the hole cell it fell into during the last settle.  Removed
+     *  balls are absent from `objects`, so their death cell must come from
+     *  the engine — using their previous resting cell plays the effect at
+     *  the wrong place with the wrong kind. */
+    doomedPositions: Map<String, com.littlebridge.turn.domain.model.Position> = emptyMap(),
+    /** Corner-compressed settle trajectories across ALL physics steps —
+     *  ball-id → ordered turn points ending at the resting cell.  Unlike
+     *  [bouncePaths] (last step only, bounce legs only) this captures ice
+     *  turns, portal hops and wind nudges, so multi-step settles animate
+     *  along the real path instead of a straight line through walls. */
+    trajectoryPaths: Map<String, List<com.littlebridge.turn.domain.model.Position>> = emptyMap(),
 ) {
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
@@ -471,16 +482,15 @@ fun PuzzleBoard(
         val removed = startPositions.keys.subtract(newEnds.keys)
         val effects =
             removed.mapNotNull { id ->
-                val cell = endPositions[id] ?: return@mapNotNull null
-                val col = cell.x.toInt()
-                val row = cell.y.toInt()
-                val fellIntoHole =
-                    board.tiles.any {
-                        it.type == TileType.HOLE &&
-                            it.position.column == col &&
-                            it.position.row == row
-                    }
-                if (fellIntoHole) {
+                // The engine reports the actual hole cell in doomedPositions
+                // (the ball is gone from `objects`); the previous resting
+                // cell is where it left FROM — never the hole it died in.
+                val doomed = doomedPositions[id]
+                val cell =
+                    doomed?.let { Offset(it.column.toFloat(), it.row.toFloat()) }
+                        ?: endPositions[id]
+                        ?: return@mapNotNull null
+                if (doomed != null) {
                     BoardFx(id, FxKind.SHRINK_HOLE, null, cell)
                 } else {
                     BoardFx(id, FxKind.ABSORB, lastBallColors[id], cell)
@@ -500,9 +510,11 @@ fun PuzzleBoard(
         bounceSegment = 0f
         slideEndPositions = emptyMap()
 
-        // Convert bounce paths to Offset coordinates for rendering.
+        // Convert settle paths to Offset coordinates for rendering.  The
+        // full corner-compressed trajectory (all settle steps) is preferred;
+        // bouncePaths (last step's rebound waypoints) is the fallback.
         val currentBounceWaypoints =
-            bouncePaths.mapValues { (_, waypoints) ->
+            (trajectoryPaths.takeIf { it.isNotEmpty() } ?: bouncePaths).mapValues { (_, waypoints) ->
                 waypoints.map { wp -> Offset(wp.column.toFloat(), wp.row.toFloat()) }
             }
 
@@ -2141,6 +2153,17 @@ private fun DrawScope.drawWorld(
         // Fog of war (doc: "Fog of War"): dim the world except around balls.
         if (fog) {
             drawIntoCanvas { canvas ->
+                // The fog must be its own layer: a CLEAR punch on the shared
+                // canvas would erase the board AND the balls underneath.
+                // Inside a saveLayer, CLEAR only removes fog-layer pixels.
+                val layerId =
+                    canvas.nativeCanvas.saveLayer(
+                        0f,
+                        0f,
+                        fieldW,
+                        fieldH,
+                        null,
+                    )
                 val fogPaint =
                     Paint().asFrameworkPaint().apply {
                         color = android.graphics.Color.argb(215, 11, 15, 30)
@@ -2187,6 +2210,7 @@ private fun DrawScope.drawWorld(
                         clear,
                     )
                 }
+                canvas.nativeCanvas.restoreToCount(layerId)
             }
         }
     }

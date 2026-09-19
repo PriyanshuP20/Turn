@@ -28,7 +28,8 @@ private val worldArtIds =
         R.drawable.map_bg_w19, R.drawable.map_bg_w20,
     )
 
-internal fun journeyWorldArt(worldIndex: Int): Int = worldArtIds[worldIndex % worldArtIds.size]
+fun journeyWorldArt(worldIndex: Int): Int = worldArtIds[worldIndex % worldArtIds.size]
+
 
 /**
  * The journey environment: a very pale lavender sky with a soft peach sun,

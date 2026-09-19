@@ -41,45 +41,50 @@ class MonetizationConfig(context: Context) {
         private const val KEY_REMOVE_ADS_ID = "remove_ads_product_id"
     }
 
-    private val remoteConfig: FirebaseRemoteConfig = FirebaseRemoteConfig.getInstance()
+    /** Null when Firebase isn't configured — the app must still boot. */
+    private val remoteConfig: FirebaseRemoteConfig? =
+        runCatching { FirebaseRemoteConfig.getInstance() }.getOrNull()
 
     private val _config = MutableStateFlow(MonetizationFlags())
     val config: StateFlow<MonetizationFlags> = _config.asStateFlow()
 
     init {
-        val settings = FirebaseRemoteConfigSettings.Builder()
-            .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-            .build()
-        remoteConfig.setConfigSettingsAsync(settings)
-        remoteConfig.setDefaultsAsync(
-            mapOf(
-                KEY_PAYMENTS_ENABLED to false,
-                KEY_PREMIUM_ENABLED to false,
-                KEY_SUBSCRIPTIONS_ENABLED to false,
-                KEY_LIFETIME_ENABLED to false,
-                KEY_REMOVE_ADS_ENABLED to false,
-                KEY_PREMIUM_MONTHLY_ID to "premium_monthly",
-                KEY_PREMIUM_YEARLY_ID to "premium_yearly",
-                KEY_LIFETIME_ID to "premium_lifetime",
-                KEY_REMOVE_ADS_ID to "remove_ads",
-            ),
-        )
+        remoteConfig?.let { rc ->
+            val settings = FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                .build()
+            rc.setConfigSettingsAsync(settings)
+            rc.setDefaultsAsync(
+                mapOf(
+                    KEY_PAYMENTS_ENABLED to false,
+                    KEY_PREMIUM_ENABLED to false,
+                    KEY_SUBSCRIPTIONS_ENABLED to false,
+                    KEY_LIFETIME_ENABLED to false,
+                    KEY_REMOVE_ADS_ENABLED to false,
+                    KEY_PREMIUM_MONTHLY_ID to "premium_monthly",
+                    KEY_PREMIUM_YEARLY_ID to "premium_yearly",
+                    KEY_LIFETIME_ID to "premium_lifetime",
+                    KEY_REMOVE_ADS_ID to "remove_ads",
+                ),
+            )
+        }
     }
 
     /** Fetch remote config and update flags. */
     suspend fun fetchAndActivate(): MonetizationFlags {
+        val rc = remoteConfig ?: return _config.value
         return try {
-            remoteConfig.fetchAndActivate().await()
+            rc.fetchAndActivate().await()
             val flags = MonetizationFlags(
-                paymentsEnabled = remoteConfig.getBoolean(KEY_PAYMENTS_ENABLED),
-                premiumEnabled = remoteConfig.getBoolean(KEY_PREMIUM_ENABLED),
-                subscriptionsEnabled = remoteConfig.getBoolean(KEY_SUBSCRIPTIONS_ENABLED),
-                lifetimeEnabled = remoteConfig.getBoolean(KEY_LIFETIME_ENABLED),
-                removeAdsEnabled = remoteConfig.getBoolean(KEY_REMOVE_ADS_ENABLED),
-                premiumMonthlyProductId = remoteConfig.getString(KEY_PREMIUM_MONTHLY_ID),
-                premiumYearlyProductId = remoteConfig.getString(KEY_PREMIUM_YEARLY_ID),
-                lifetimeProductId = remoteConfig.getString(KEY_LIFETIME_ID),
-                removeAdsProductId = remoteConfig.getString(KEY_REMOVE_ADS_ID),
+                paymentsEnabled = rc.getBoolean(KEY_PAYMENTS_ENABLED),
+                premiumEnabled = rc.getBoolean(KEY_PREMIUM_ENABLED),
+                subscriptionsEnabled = rc.getBoolean(KEY_SUBSCRIPTIONS_ENABLED),
+                lifetimeEnabled = rc.getBoolean(KEY_LIFETIME_ENABLED),
+                removeAdsEnabled = rc.getBoolean(KEY_REMOVE_ADS_ENABLED),
+                premiumMonthlyProductId = rc.getString(KEY_PREMIUM_MONTHLY_ID),
+                premiumYearlyProductId = rc.getString(KEY_PREMIUM_YEARLY_ID),
+                lifetimeProductId = rc.getString(KEY_LIFETIME_ID),
+                removeAdsProductId = rc.getString(KEY_REMOVE_ADS_ID),
             )
             _config.value = flags
             Log.d(TAG, "Fetched monetization config: $flags")

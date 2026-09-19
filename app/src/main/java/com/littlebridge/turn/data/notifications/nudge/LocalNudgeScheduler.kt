@@ -25,6 +25,19 @@ class LocalNudgeScheduler(
 ) {
     companion object {
         private const val TAG = "NudgeScheduler"
+
+        /**
+         * Process-wide foreground flag (PRD §20/§21 — "don't fire while the
+         * app is active").  Lives on the companion so [LocalNudgeWorker] —
+         * which has no reference to the scheduler instance — can read it.
+         */
+        @Volatile
+        var isAppInForeground: Boolean = false
+            private set
+
+        internal fun setForeground(foreground: Boolean) {
+            isAppInForeground = foreground
+        }
     }
 
     private val appContext = context.applicationContext
@@ -35,8 +48,8 @@ class LocalNudgeScheduler(
         private set
 
     /** Whether the app is currently in the foreground (PRD §20, §21). */
-    @Volatile
-    var appInForeground: Boolean = false
+    val appInForeground: Boolean
+        get() = isAppInForeground
 
     /**
      * Initialize the scheduler — call on app startup.
@@ -84,7 +97,13 @@ class LocalNudgeScheduler(
             .setInitialDelay(config.intervalMinutes, TimeUnit.MINUTES)
             .build()
 
-        WorkManager.getInstance(appContext).enqueueUniqueWork(
+        val workManager = workManagerOrNull() ?: run {
+            Log.w(TAG, "WorkManager unavailable — cannot schedule")
+            analytics.logScheduleFailed("workmanager_unavailable")
+            state = NotificationSchedulerState.ERROR
+            return
+        }
+        workManager.enqueueUniqueWork(
             LocalNudgeWorker.WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,
@@ -99,11 +118,18 @@ class LocalNudgeScheduler(
      * Cancel all scheduled nudge work (PRD §12).
      */
     fun cancel() {
-        WorkManager.getInstance(appContext).cancelUniqueWork(LocalNudgeWorker.WORK_NAME)
+        workManagerOrNull()?.cancelUniqueWork(LocalNudgeWorker.WORK_NAME)
         state = NotificationSchedulerState.DISABLED
         analytics.logCancelled("disabled")
         Log.d(TAG, "Cancelled nudge work")
     }
+
+    /**
+     * WorkManager can be unavailable (provider disabled, test environments)
+     * — never let it crash the app boot chain.
+     */
+    private fun workManagerOrNull(): WorkManager? =
+        runCatching { WorkManager.getInstance(appContext) }.getOrNull()
 
     /**
      * Fire a notification immediately (debug only — PRD §32).
@@ -154,13 +180,13 @@ class LocalNudgeScheduler(
 
     /** Called when app enters foreground (PRD §20, §21). */
     fun onForeground() {
-        appInForeground = true
+        setForeground(true)
         Log.d(TAG, "App entered foreground")
     }
 
     /** Called when app enters background (PRD §20, §21). */
     fun onBackground() {
-        appInForeground = false
+        setForeground(false)
         Log.d(TAG, "App entered background")
     }
 }

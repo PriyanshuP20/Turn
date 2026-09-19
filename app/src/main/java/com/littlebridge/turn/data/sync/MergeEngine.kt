@@ -52,16 +52,22 @@ object MergeEngine {
         val result = local.toMutableMap()
         for ((key, cloudEntry) in cloud) {
             val localEntry = local[key]
+            // Per-key merge is total: a malformed entry (wrong type) must not
+            // abort the whole store restore — fall back to local ?? cloud.
             val merged =
-                when (store) {
-                    STORE_PROGRESS -> mergeProgressKey(key, localEntry, cloudEntry)
-                    STORE_DAILY -> mergeDailyKey(key, localEntry, cloudEntry)
-                    STORE_STATS -> maxInt(localEntry, cloudEntry)
-                    STORE_ACHIEVEMENTS -> mergeAchievementKey(key, localEntry, cloudEntry)
-                    STORE_SECRETS -> trueWins(localEntry, cloudEntry)
-                    STORE_ENDLESS -> maxInt(localEntry, cloudEntry)
-                    else -> localEntry ?: cloudEntry
-                } ?: cloudEntry
+                (
+                    runCatching {
+                        when (store) {
+                            STORE_PROGRESS -> mergeProgressKey(key, localEntry, cloudEntry)
+                            STORE_DAILY -> mergeDailyKey(key, localEntry, cloudEntry)
+                            STORE_STATS -> maxInt(localEntry, cloudEntry)
+                            STORE_ACHIEVEMENTS -> mergeAchievementKey(key, localEntry, cloudEntry)
+                            STORE_SECRETS -> trueWins(localEntry, cloudEntry)
+                            STORE_ENDLESS -> maxInt(localEntry, cloudEntry)
+                            else -> localEntry ?: cloudEntry
+                        }
+                    }.getOrNull() ?: localEntry
+                ) ?: cloudEntry
             if (merged != null) result[key] = merged
         }
         return result
@@ -84,6 +90,7 @@ object MergeEngine {
             key.endsWith("_completed") || key.endsWith("_skipped") -> trueStringWins(local, cloud)
             key.endsWith("_best_moves") -> minInt(local, cloud)
             key == "skip_tokens" -> maxInt(local, cloud)
+            key == "total_coins_collected" -> maxInt(local, cloud)
             key.endsWith("_stars") -> maxInt(local, cloud)
             key.endsWith("_replay") -> local ?: cloud
             else -> local
@@ -113,14 +120,25 @@ object MergeEngine {
             else -> maxInt(local, cloud)
         }
 
+    private fun SyncEntry?.asIntOrNull(): Int? =
+        this?.let { runCatching { it.asInt() }.getOrNull() }
+
     private fun maxInt(
         local: SyncEntry?,
         cloud: SyncEntry,
     ): SyncEntry? =
         when {
             local == null -> cloud
-            cloud.asInt() > local.asInt() -> cloud
-            else -> local
+            else -> {
+                val l = local.asIntOrNull()
+                val c = cloud.asIntOrNull()
+                when {
+                    c == null -> local // malformed cloud — keep local
+                    l == null -> cloud // malformed local — cloud repairs it
+                    c > l -> cloud
+                    else -> local
+                }
+            }
         }
 
     private fun minInt(
@@ -130,9 +148,14 @@ object MergeEngine {
         when {
             local == null -> cloud
             else -> {
-                val l = local.asInt()
-                val c = runCatching { cloud.asInt() }.getOrDefault(Int.MAX_VALUE)
-                if (c in 1 until l) cloud else local
+                val l = local.asIntOrNull()
+                val c = cloud.asIntOrNull()
+                when {
+                    l == null -> cloud // malformed local — cloud repairs it
+                    c == null -> local // malformed cloud — keep local
+                    c in 1 until l -> cloud
+                    else -> local
+                }
             }
         }
 
@@ -162,7 +185,15 @@ object MergeEngine {
     ): SyncEntry? =
         when {
             local == null -> cloud
-            else -> SyncEntry.ofStringSet(local.asStringSet() + cloud.asStringSet())
+            else -> {
+                val l = runCatching { local.asStringSet() }.getOrNull()
+                val c = runCatching { cloud.asStringSet() }.getOrNull()
+                when {
+                    l == null -> cloud // malformed local — cloud repairs it
+                    c == null -> local // malformed cloud — keep local
+                    else -> SyncEntry.ofStringSet(l + c)
+                }
+            }
         }
 
     const val STORE_PROGRESS = "turn_progress"

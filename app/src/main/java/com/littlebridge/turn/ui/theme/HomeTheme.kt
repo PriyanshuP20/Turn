@@ -84,6 +84,15 @@ object HomeTheme {
     val statsTint = Color(0xFFF5A63B)
     val settingsTint = Color(0xFF8A94A6)
 
+    // ── Secondary bar, neon-night restyle ────────────────────────────
+    // Dark navy glass pill with a neon rim, glowing icon tiles, dividers
+    // and end bolts (matches the neon-bar reference art).
+    val barDeepTop = Color(0xFF2B3670)
+    val barDeepBottom = Color(0xFF12173A)
+    val barNeonCyan = Color(0xFF59D8FF)
+    val barNeonViolet = Color(0xFF8A6CFF)
+    val barLabelIdle = Color(0xFFAEB9E8)
+
     // ── Premium card ───────────────────────────────────────────────
     val premiumSurface = Color(0xFFF7E9F6)
     val premiumTitle = Color(0xFF5E3A6E)

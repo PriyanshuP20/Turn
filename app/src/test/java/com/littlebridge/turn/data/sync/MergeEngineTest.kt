@@ -178,3 +178,38 @@ class MergeEngineTest {
         assertTrue(MergeEngine.merge(MergeEngine.STORE_PROGRESS, emptyMap(), emptyMap()).isEmpty())
     }
 }
+
+// ── Regression: per-key resilience + lifetime counters (doc #12/#28) ──
+
+class MergeEngineFixTest {
+    @Test
+    fun `malformed cloud entry falls back to the local value`() {
+        val local = mapOf("level_007_stars" to SyncEntry.ofInt(2))
+        // A string where a number belongs — merge must not throw or write junk.
+        val cloud = mapOf("level_007_stars" to SyncEntry.ofString("not-a-number"))
+        val merged = MergeEngine.merge(MergeEngine.STORE_PROGRESS, local, cloud)
+        assertEquals(2, merged["level_007_stars"]!!.asInt())
+    }
+
+    @Test
+    fun `malformed local entry still allows a valid cloud value`() {
+        val local = mapOf("level_007_stars" to SyncEntry.ofString("junk"))
+        val cloud = mapOf("level_007_stars" to SyncEntry.ofInt(3))
+        val merged = MergeEngine.merge(MergeEngine.STORE_PROGRESS, local, cloud)
+        assertEquals(3, merged["level_007_stars"]!!.asInt())
+    }
+
+    @Test
+    fun `total_coins_collected merges by maximum`() {
+        val local = mapOf("total_coins_collected" to SyncEntry.ofInt(40))
+        val cloud = mapOf("total_coins_collected" to SyncEntry.ofInt(15))
+        assertEquals(
+            40,
+            MergeEngine.merge(MergeEngine.STORE_STATS, local, cloud)["total_coins_collected"]!!.asInt(),
+        )
+        assertEquals(
+            40,
+            MergeEngine.merge(MergeEngine.STORE_STATS, cloud, local)["total_coins_collected"]!!.asInt(),
+        )
+    }
+}

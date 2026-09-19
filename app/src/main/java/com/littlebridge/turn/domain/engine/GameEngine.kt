@@ -5,6 +5,7 @@ import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.GameSnapshot
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
+import com.littlebridge.turn.domain.model.mirroredHorizontally
 import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
 
@@ -29,31 +30,57 @@ class GameEngine(
                 Rotation.COUNTER_CLOCKWISE -> state.rotation.rotateCounterClockwise()
             }
 
+        // Settle under the new gravity BEFORE committing the move — a
+        // rotation that moves nothing stays free: the board still turns
+        // but no move is counted and no history entry is pushed.
+        val rotatedState =
+            state.copy(
+                rotation = newRotation,
+                status = GameStatus.SIMULATING,
+                // Death positions / trajectories are transient — they
+                // describe this settle only.
+                doomedPositions = emptyMap(),
+                trajectoryPaths = emptyMap(),
+            )
+
+        var settled = physicsEngine.settle(rotatedState)
+
+        // MIRROR challenge: balls reflect horizontally after the gravity
+        // settle, then re-settle — a mirrored ball may land on a wall,
+        // portal, or hole (doc #12).  Folding the flip into rotate() keeps
+        // solver, preview, isStuck and undo consistent with real play.
+        // A mirrored ball CAN die on a hole — the modifier is dangerous.
+        if (state.mirrorMode && settled.status != GameStatus.FAILED) {
+            settled = physicsEngine.settle(settled.mirroredHorizontally())
+        }
+
+        if (settled.objects == state.objects) {
+            return SimulationResult(state = state.copy(rotation = newRotation))
+        }
+
         val snapshot =
             GameSnapshot(
                 objects = state.objects,
                 rotation = state.rotation,
                 moveCount = state.moveCount,
+                collectedCoins = state.collectedCoins,
+                wallHits = state.wallHits,
             )
 
-        val rotatedState =
-            state.copy(
-                rotation = newRotation,
+        val movedState =
+            settled.copy(
                 moveCount = state.moveCount + 1,
                 history = state.history + snapshot,
-                status = GameStatus.SIMULATING,
             )
 
-        val settled = physicsEngine.settle(rotatedState)
-
         val finalState =
-            when (settled.status) {
-                GameStatus.FAILED -> settled
+            when (movedState.status) {
+                GameStatus.FAILED -> movedState
                 else -> {
-                    if (isSolved(settled)) {
-                        settled.copy(status = GameStatus.WON)
+                    if (isSolved(movedState)) {
+                        movedState.copy(status = GameStatus.WON)
                     } else {
-                        settled.copy(status = GameStatus.PLAYING)
+                        movedState.copy(status = GameStatus.PLAYING)
                     }
                 }
             }
@@ -76,24 +103,13 @@ class GameEngine(
             status = GameStatus.PLAYING,
             history = history.dropLast(1),
             physicsMode = state.physicsMode,
+            allowUndo = state.allowUndo,
+            declaredMaxMoves = state.declaredMaxMoves,
+            fragileMode = state.fragileMode,
+            mirrorMode = state.mirrorMode,
+            collectedCoins = snapshot.collectedCoins,
+            wallHits = snapshot.wallHits,
         )
-    }
-
-    /**
-     * Re-runs physics settle without incrementing the move count or
-     * adding history. Used by the mirror modifier (doc #12): after
-     * balls are flipped horizontally, some may land on wall tiles —
-     * this lets gravity slide them off to valid positions.
-     */
-    fun resettle(state: GameState): GameState {
-        if (state.status == GameStatus.FAILED || state.status == GameStatus.WON) {
-            return state
-        }
-        val settled = physicsEngine.settle(state.copy(status = GameStatus.SIMULATING))
-        return when (settled.status) {
-            GameStatus.FAILED -> settled
-            else -> if (isSolved(settled)) settled.copy(status = GameStatus.WON) else settled.copy(status = GameStatus.PLAYING)
-        }
     }
 
     fun isSolved(state: GameState): Boolean {
@@ -148,27 +164,23 @@ class GameEngine(
     }
 
     /**
-     * Predict the full travel path for every ball after a rotation (task 6.2:
-     * "continuous gravity during drag").  Returns ball-id → ordered list of
-     * positions (start, waypoints, final).  Used by the drag preview to
-     * interpolate balls along their actual path instead of a straight line.
+     * Predict the true travel path for every ball under a rotation by
+     * running the REAL settle — magnets, wind, portal chains, multi-step
+     * ice turns — instead of a single-step slide.  Returns ball-id →
+     * [start, …traversed cells…, final].  Doomed balls end at their hole
+     * (trajectoryPaths records cells through the hole).  Used by the drag
+     * preview so ghost destinations match what actually happens.
      */
-    fun previewAllPaths(
+    fun previewFullPaths(
         state: GameState,
         rotation: Rotation,
     ): List<Pair<String, List<Position>>> {
         if (state.status != GameStatus.PLAYING) return emptyList()
-
-        val newRotation =
-            when (rotation) {
-                Rotation.CLOCKWISE -> state.rotation.rotateClockwise()
-                Rotation.COUNTER_CLOCKWISE -> state.rotation.rotateCounterClockwise()
-            }
-        val rotatedState = state.copy(rotation = newRotation)
-
-        val currentBalls = state.objects.filterIsInstance<Ball>()
-        return currentBalls.map { ball ->
-            ball.id to physicsEngine.ballPath(ball, rotatedState)
+        val settled = rotate(state, rotation).state
+        return state.objects.filterIsInstance<Ball>().map { ball ->
+            // trajectoryPaths already starts at the ball's position —
+            // a no-op has no entry, so fall back to the singleton.
+            ball.id to settled.trajectoryPaths[ball.id].orEmpty().ifEmpty { listOf(ball.position) }
         }
     }
 }

@@ -42,7 +42,7 @@ import com.littlebridge.turn.ui.theme.JourneyTheme
 
 /** STYLE — the player's thinking persona with a crystal orb. */
 @Composable
-internal fun PuzzleStyleCard(
+fun PuzzleStyleCard(
     state: StatsUiState,
     modifier: Modifier = Modifier,
 ) {
@@ -91,7 +91,7 @@ internal fun PuzzleStyleCard(
 
 /** TROPHY — achievement medal strip into the full trophy case. */
 @Composable
-internal fun TrophyCaseCard(
+fun TrophyCaseCard(
     state: StatsUiState,
     onViewAll: () -> Unit,
     modifier: Modifier = Modifier,
@@ -222,7 +222,7 @@ private fun TrophyBadge(
 
 /** SEED OF THE WEEK — the shared weekly puzzle code with a sprout. */
 @Composable
-internal fun SeedOfWeekCard(modifier: Modifier = Modifier) {
+fun SeedOfWeekCard(modifier: Modifier = Modifier) {
     JourneyCard(modifier = modifier, glowA = JourneyTheme.emerald, glowB = JourneyTheme.cyan) {
         Row(
             modifier = Modifier.padding(JourneyTheme.cardPadding),
