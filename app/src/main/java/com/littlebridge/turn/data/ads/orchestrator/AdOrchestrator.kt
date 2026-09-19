@@ -216,6 +216,9 @@ class AdOrchestrator(
         return kotlinx.coroutines.withTimeoutOrNull(SHOW_TIMEOUT_MS) {
             suspendCancellableCoroutine<ShowOutcome> { cont ->
                 var callbackFired = false
+                // Atomic with the timeout's cancellation — no window where
+                // the coroutine is dead but callbacks still read stale=false.
+                cont.invokeOnCancellation { stale.set(true) }
                 provider.showAd(
                     adObject = adObject,
                     onShown = {
