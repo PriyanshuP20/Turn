@@ -586,11 +586,11 @@ private fun PremiumPlanCard(
     val shape = RoundedCornerShape(18.dp)
     Surface(
         shape = shape,
-        color = if (isSelected) PremiumTheme.violet.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.9f),
+        color = if (isSelected) PremiumTheme.gold.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f),
         border =
             BorderStroke(
                 if (isSelected) 2.dp else 1.dp,
-                if (isSelected) PremiumTheme.royalPurple else PremiumTheme.violet.copy(alpha = 0.25f),
+                if (isSelected) PremiumTheme.goldDeep else PremiumTheme.violet.copy(alpha = 0.25f),
             ),
         shadowElevation = 8.dp,
         modifier =
@@ -634,7 +634,7 @@ private fun PremiumPlanCard(
             Text(
                 text = product.price,
                 style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
-                color = if (isSelected) PremiumTheme.royalPurple else PremiumTheme.textPrimary,
+                color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textPrimary,
             )
         }
     }
@@ -652,11 +652,11 @@ private fun PremiumPlanPill(
     val shape = RoundedCornerShape(16.dp)
     Surface(
         shape = shape,
-        color = if (isSelected) PremiumTheme.violet.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.9f),
+        color = if (isSelected) PremiumTheme.gold.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.9f),
         border =
             BorderStroke(
                 if (isSelected) 2.dp else 1.dp,
-                if (isSelected) PremiumTheme.royalPurple else PremiumTheme.violet.copy(alpha = 0.25f),
+                if (isSelected) PremiumTheme.goldDeep else PremiumTheme.violet.copy(alpha = 0.25f),
             ),
         shadowElevation = 8.dp,
         modifier = modifier.clickable(onClick = onClick),
@@ -689,7 +689,7 @@ private fun PremiumPlanPill(
                 text = product.price,
                 style =
                     PremiumTheme.bannerTitle.copy(fontSize = layout.perkTitleSize),
-                color = if (isSelected) PremiumTheme.royalPurple else PremiumTheme.textSecondary,
+                color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textSecondary,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
@@ -697,7 +697,7 @@ private fun PremiumPlanPill(
     }
 }
 
-/** Huge premium CTA: violet gradient, gold border, gloss and a glow pulse. */
+/** Huge premium CTA: liquid-gold body, travelling shimmer, warm glow pulse. */
 @Composable
 private fun PremiumContinueButton(
     reducedMotion: Boolean,
@@ -708,25 +708,38 @@ private fun PremiumContinueButton(
 ) {
     val transition = rememberInfiniteTransition(label = "cta")
     val glow by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.65f,
+        initialValue = 0.4f,
+        targetValue = 0.85f,
         animationSpec =
             infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "ctaGlow",
     )
+    // A bright band that sweeps left → right across the button forever —
+    // the "shiny" tell.
+    val shimmer by transition.animateFloat(
+        initialValue = -0.3f,
+        targetValue = 1.3f,
+        animationSpec =
+            infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "ctaShimmer",
+    )
     val shape = RoundedCornerShape(50)
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-        // Soft outer glow.
+        // Warm gold halo behind the button.
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(glowHeight)
-                    .graphicsLayer { alpha = if (reducedMotion) 0.4f else glow }
+                    .graphicsLayer { alpha = if (reducedMotion) 0.45f else glow }
                     .clip(RoundedCornerShape(50))
                     .background(
                         Brush.horizontalGradient(
-                            listOf(PremiumTheme.violet.copy(alpha = 0.5f), PremiumTheme.magenta.copy(alpha = 0.5f)),
+                            listOf(
+                                PremiumTheme.goldGlow.copy(alpha = 0.55f),
+                                PremiumTheme.goldCtaTop.copy(alpha = 0.7f),
+                                PremiumTheme.goldGlow.copy(alpha = 0.55f),
+                            ),
                         ),
                     ),
         )
@@ -734,30 +747,60 @@ private fun PremiumContinueButton(
             onClick = onClick,
             shape = shape,
             color = Color.Transparent,
-            border = BorderStroke(2.dp, PremiumTheme.ctaBorder),
-            shadowElevation = 14.dp,
+            border = BorderStroke(2.dp, PremiumTheme.goldEdgeBrush),
+            shadowElevation = 16.dp,
             modifier = Modifier.fillMaxWidth().height(height),
         ) {
             Box(
-                modifier = Modifier.fillMaxSize().background(PremiumTheme.ctaBrush),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(shape)
+                        .background(PremiumTheme.goldCtaBrush),
                 contentAlignment = Alignment.Center,
             ) {
-                // Glossy highlight across the top half.
+                // Top-half metallic sheen.
                 Box(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .fillMaxHeight(0.55f)
+                            .fillMaxHeight(0.5f)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(PremiumTheme.ctaGloss, Color.Transparent),
+                                    listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
                                 ),
                             ),
                 )
+                if (!reducedMotion) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val bandWidth = maxWidth * 0.45f
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .width(bandWidth)
+                                    .graphicsLayer {
+                                        translationX = shimmer * (maxWidth.toPx() + bandWidth.toPx()) - bandWidth.toPx()
+                                        rotationZ = 18f
+                                        scaleY = 1.6f
+                                    }
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                PremiumTheme.goldShimmer.copy(alpha = 0.65f),
+                                                Color.Transparent,
+                                            ),
+                                        ),
+                                    ),
+                        )
+                    }
+                }
                 Text(
                     text = stringResource(R.string.premium_continue),
                     style = PremiumTheme.ctaLabel.copy(fontSize = labelSize),
-                    color = Color.White,
+                    color = PremiumTheme.goldText,
+                    fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
                 )
             }
