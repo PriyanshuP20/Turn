@@ -287,10 +287,18 @@ fun TurnNavGraph(navController: NavHostController) {
             TrackScreen("campaign_complete", app.analytics)
             com.littlebridge.turn.presentation.complete.CampaignCompleteScreen(
                 onEndless = {
-                    navController.navigateSingleTop(Routes.ENDLESS)
+                    // The celebration is a one-shot — pop it so back never
+                    // returns to it from the destination it leads to.
+                    navController.navigate(Routes.ENDLESS) {
+                        launchSingleTop = true
+                        popUpTo(Routes.CAMPAIGN_COMPLETE) { inclusive = true }
+                    }
                 },
                 onJourney = {
-                    navController.navigateSingleTop(Routes.LEVELS)
+                    navController.navigate(Routes.LEVELS) {
+                        launchSingleTop = true
+                        popUpTo(Routes.CAMPAIGN_COMPLETE) { inclusive = true }
+                    }
                 },
             )
         }
