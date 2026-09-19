@@ -77,4 +77,62 @@ class LevelValidatorTest {
         assertFalse(result.valid)
         assertTrue(result.errors.any { it.contains("inside a wall") })
     }
+
+    @Test
+    fun `single portal fails pairing check`() {
+        val state =
+            LevelParser.parseToGameState(
+                "one_portal",
+                listOf(
+                    "####",
+                    "#rP#",
+                    "# R#",
+                    "####",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("Portals") })
+    }
+
+    @Test
+    fun `three portals fail pairing check`() {
+        val state =
+            LevelParser.parseToGameState(
+                "three_portals",
+                listOf(
+                    "#####",
+                    "#rP.#",
+                    "# P #",
+                    "#.RP#",
+                    "#####",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("Portals") })
+    }
+
+    @Test
+    fun `portal pair passes the count check`() {
+        val state =
+            LevelParser.parseToGameState(
+                "portal_pair",
+                listOf(
+                    "#####",
+                    "#rP.#",
+                    "# R.#",
+                    "#P..#",
+                    "#####",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertTrue(result.errors.none { it.contains("Portals") })
+    }
 }

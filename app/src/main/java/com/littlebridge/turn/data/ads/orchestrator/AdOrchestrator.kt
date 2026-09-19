@@ -81,16 +81,17 @@ class AdOrchestrator(
             if (!loaded) return AdResult.NotAvailable
         }
 
-        val adObject = cache.take(placement) ?: return AdResult.NotAvailable
+        val cached = cache.take(placement) ?: return AdResult.NotAvailable
 
-        // Find which provider loaded this ad — for analytics.
-        // In practice, the orchestrator tracks the provider that loaded.
-        // For simplicity, we use the first available provider for show.
+        // A cached ad can only be shown by the provider that loaded it —
+        // handing it to a different provider produces a foreign ad object.
         val providers = registry.getProvidersForType(config, placement.adType)
-        val provider = providers.firstOrNull() ?: return AdResult.NotAvailable
+        val provider =
+            providers.firstOrNull { it.providerId == cached.providerId }
+                ?: return AdResult.NotAvailable
 
         provider.showAd(
-            adObject = adObject,
+            adObject = cached.adObject,
             onShown = {
                 analytics.logShown(placement, provider.providerId)
                 onShown()
@@ -114,7 +115,13 @@ class AdOrchestrator(
 
     /**
      * Try to show an ad, falling back through providers if the first fails.
-     * This is the full waterfall — load + show with fallback.
+     * This is the full waterfall — cached preload first, then load + show
+     * per provider.
+     *
+     * Failure semantics: the [AdResult] return value is the single failure
+     * signal — AdsManager already calls its own onFailed on NotAvailable,
+     * so this function takes no failure callback at all (a param would
+     * invite double-firing).
      */
     suspend fun showWithFallback(
         config: AdConfig,
@@ -122,11 +129,26 @@ class AdOrchestrator(
         onShown: () -> Unit = {},
         onDismissed: () -> Unit = {},
         onReward: () -> Unit = {},
-        onFailed: (AdFailureReason) -> Unit = {},
     ): AdResult {
         val providers = registry.getProvidersForType(config, placement.adType)
         if (providers.isEmpty()) return AdResult.NotAvailable
 
+        // 1) Preload cache first — a cached ad was loaded earlier by one of
+        //    these providers; without this the whole preload system is dead
+        //    code and every show pays a fresh network load.
+        val cached = cache.take(placement)
+        if (cached != null) {
+            // Show through the provider that loaded it — a different
+            // provider can't show a foreign ad object.
+            providers.firstOrNull { it.providerId == cached.providerId }?.let { provider ->
+                when (awaitShow(provider, cached.adObject, placement, onShown, onDismissed, onReward)) {
+                    ShowOutcome.DISMISSED -> return AdResult.Shown
+                    is ShowOutcome.FAILED -> { /* stale cached ad — fall through to fresh loads */ }
+                }
+            }
+        }
+
+        // 2) Fresh waterfall: load then show per provider.
         for ((index, provider) in providers.withIndex()) {
             // Log fallback if not the first provider
             if (index > 0) {
@@ -159,8 +181,34 @@ class AdOrchestrator(
                 }
             }
 
-            // Show the ad from this provider — wait for show/dismiss/fail callback
-            val showResult = suspendCancellableCoroutine<ShowOutcome> { cont ->
+            when (awaitShow(provider, adObject, placement, onShown, onDismissed, onReward)) {
+                ShowOutcome.DISMISSED -> return AdResult.Shown
+                is ShowOutcome.FAILED -> {
+                    // Show failed — try next provider
+                    continue
+                }
+            }
+        }
+
+        // All providers failed — the caller surfaces failure via the result.
+        return AdResult.NotAvailable
+    }
+
+    /**
+     * Show [adObject] via [provider], suspending until dismiss/fail — with a
+     * hard timeout so a provider that never calls back can't hang the user
+     * flow forever.
+     */
+    private suspend fun awaitShow(
+        provider: AdProvider,
+        adObject: Any,
+        placement: AdPlacement,
+        onShown: () -> Unit,
+        onDismissed: () -> Unit,
+        onReward: () -> Unit,
+    ): ShowOutcome =
+        kotlinx.coroutines.withTimeoutOrNull(SHOW_TIMEOUT_MS) {
+            suspendCancellableCoroutine<ShowOutcome> { cont ->
                 var callbackFired = false
                 provider.showAd(
                     adObject = adObject,
@@ -190,24 +238,21 @@ class AdOrchestrator(
                     },
                 )
             }
-
-            when (showResult) {
-                ShowOutcome.DISMISSED -> return AdResult.Shown
-                is ShowOutcome.FAILED -> {
-                    // Show failed — try next provider
-                    continue
-                }
-            }
+        } ?: run {
+            // Provider never called back — treat as a show failure so the
+            // waterfall can continue instead of hanging the caller.
+            analytics.logShowFailed(placement, provider.providerId, AdFailureReason.INTERNAL_ERROR)
+            ShowOutcome.FAILED(AdFailureReason.INTERNAL_ERROR)
         }
-
-        // All providers failed
-        onFailed(AdFailureReason.NO_FILL)
-        return AdResult.NotAvailable
-    }
 
     /** Internal show outcome for suspendCancellableCoroutine. */
     private sealed class ShowOutcome {
         data object DISMISSED : ShowOutcome()
         data class FAILED(val reason: AdFailureReason) : ShowOutcome()
+    }
+
+    private companion object {
+        /** Max wait for a provider's show callbacks (dismiss/fail). */
+        const val SHOW_TIMEOUT_MS = 60_000L
     }
 }

@@ -9,14 +9,20 @@ import com.littlebridge.turn.domain.engine.GameEngine
 import com.littlebridge.turn.domain.engine.PhysicsEngine
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
+import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
-import com.littlebridge.turn.domain.model.mirroredHorizontally
 import com.littlebridge.turn.domain.solver.LevelSolver
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface GameAction {
     data object RotateClockwise : GameAction
@@ -36,7 +42,12 @@ class GameViewModel(
     private val progressRepository: ProgressRepository? = null,
     private val analytics: Analytics? = null,
     private val levelSolver: LevelSolver = LevelSolver(),
+    /** Dispatcher for solver work — BFS never runs on the main thread.
+     *  Tests inject Unconfined so solves complete inline and assertions
+     *  stay synchronous. */
+    solverDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    private val solverScope = CoroutineScope(SupervisorJob() + solverDispatcher)
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
@@ -49,9 +60,14 @@ class GameViewModel(
     private var moveHistory: List<Rotation> = emptyList()
     private var usedUndo: Boolean = false
     private var maxTurns: Int = -1
-    private var mirror: Boolean = false
     private var sandbox: Boolean = false
+    private var fragile: Boolean = false
     private var solvedState: GameState? = null
+
+    override fun onCleared() {
+        solverScope.cancel()
+        super.onCleared()
+    }
 
     /** Challenge: fail the level once more than [max] turns are used. */
     fun setMaxTurns(max: Int) {
@@ -60,12 +76,26 @@ class GameViewModel(
 
     /** Challenge: the world reflects horizontally after every rotation. */
     fun setMirror(enabled: Boolean) {
-        mirror = enabled
+        // mirrorMode lives on the GameState so rotate() applies it inside
+        // the engine — solver, preview, isStuck and undo all see the same
+        // physics as the player.  Apply to every stored anchor: setMirror
+        // runs in a LaunchedEffect that may land after loadLevel.
+        initialState = initialState?.copy(mirrorMode = enabled)
+        currentState = currentState?.copy(mirrorMode = enabled)
+        solvedState = solvedState?.copy(mirrorMode = enabled)
     }
 
     /** Sandbox/LAB: physics toy — no win/fail transitions, no recording. */
     fun setSandbox(enabled: Boolean) {
         sandbox = enabled
+    }
+
+    /** FRAGILE challenge: a ball that hits a wall twice shatters the run. */
+    fun setFragile(enabled: Boolean) {
+        fragile = enabled
+        // Apply immediately to both anchors — loadLevel may not have run yet.
+        initialState = initialState?.copy(fragileMode = enabled)
+        currentState = currentState?.copy(fragileMode = enabled)
     }
 
     /**
@@ -76,7 +106,11 @@ class GameViewModel(
         val current = currentState ?: return
         if (current.status != GameStatus.WON) return
         solvedState = current
-        currentState = current
+        // The engine state must also be PLAYING — rotate() is a no-op on
+        // WON states, so without this every experiment turn does nothing.
+        // History is cleared too: undo inside an experiment must not pop
+        // a pre-win snapshot while the UI shows the experiment bar.
+        currentState = current.copy(status = GameStatus.PLAYING, history = emptyList())
         _uiState.value =
             _uiState.value.copy(
                 status = GameStatus.PLAYING,
@@ -97,7 +131,8 @@ class GameViewModel(
             )
     }
 
-    /** Optimal solution from the untouched start state (doc: "Ghost Solution"). */
+    /** Optimal solution from the untouched start state (doc: "Ghost Solution").
+     *  BFS over settles — callers must invoke off the main thread. */
     fun optimalSolution(): List<Rotation> {
         val initial = initialState ?: return emptyList()
         return levelSolver.solve(initial).solution
@@ -129,22 +164,36 @@ class GameViewModel(
         val current = currentState ?: return emptyList()
         if (current.status != GameStatus.PLAYING) return emptyList()
         val rotation = if (clockwise) Rotation.CLOCKWISE else Rotation.COUNTER_CLOCKWISE
-        return gameEngine.previewAllPaths(current, rotation)
+        // Full-settle preview — ghosts/drag paths match what the rotation
+        // will actually do (magnets, wind, portal chains, multi-step ice).
+        return gameEngine.previewFullPaths(current, rotation)
     }
 
     fun loadLevel(
         levelNumber: Int,
         state: GameState,
     ) {
-        initialState = state
-        currentState = state
+        // Challenge flags set before/after load must survive the swap.
+        val applied = if (fragile != state.fragileMode) state.copy(fragileMode = fragile) else state
+        initialState = applied
+        currentState = applied
         moveHistory = emptyList()
         usedUndo = false
         maxTurns = -1
         solvedState = null
+        // Show the level immediately — the solver runs off the main thread
+        // (BFS over settle steps can take tens of ms on complex boards) and
+        // patches optimalMoves in when it lands.
         _uiState.value =
-            state.toUiState(levelId = state.levelId, levelNumber = levelNumber, physicsEngine = physicsEngine)
-                .copy(optimalMoves = levelSolver.solve(state).optimalMoves)
+            applied.toUiState(levelId = applied.levelId, levelNumber = levelNumber, physicsEngine = physicsEngine)
+                .copy(optimalMoves = applied.declaredMaxMoves)
+        solverScope.launch {
+            val optimal = levelSolver.solve(applied).optimalMoves
+            // Guard: a newer load may have replaced the state while solving.
+            if (initialState === applied) {
+                _uiState.value = _uiState.value.copy(optimalMoves = optimal)
+            }
+        }
     }
 
     fun setLoadError(message: String) {
@@ -191,6 +240,9 @@ class GameViewModel(
                 currentState = init
                 moveHistory = emptyList()
                 usedUndo = false
+                // Restart also exits "What If?" mode — the stale solved
+                // anchor must not linger into the fresh run.
+                solvedState = null
                 _uiState.value =
                     init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                         .copy(
@@ -201,6 +253,7 @@ class GameViewModel(
                             hintText = null,
                             hintSolution = emptyList(),
                             highlightedBallId = null,
+                            experimental = false,
                         )
             }
             is GameAction.Resume -> {
@@ -210,6 +263,7 @@ class GameViewModel(
                 currentState = init
                 moveHistory = emptyList()
                 usedUndo = false
+                solvedState = null
                 _uiState.value =
                     init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
                         .copy(
@@ -220,6 +274,7 @@ class GameViewModel(
                             hintText = null,
                             hintSolution = emptyList(),
                             highlightedBallId = null,
+                            experimental = false,
                         )
             }
         }
@@ -236,42 +291,48 @@ class GameViewModel(
 
         val ui = _uiState.value
         val nextLevel = (ui.hintLevel + 1).coerceAtMost(4)
-        val result = levelSolver.solve(current)
-        if (!result.solvable) return
+        // Solver is BFS over settle steps — never on the main thread.
+        solverScope.launch {
+            val result = levelSolver.solve(current)
+            if (!result.solvable) return@launch
+            // The board may have changed while solving — bail rather than
+            // show a hint for a stale position.
+            if (currentState !== current) return@launch
 
-        var highlight: String? = ui.highlightedBallId
-        var text: String? = ui.hintText
-        var solution: List<Rotation> = ui.hintSolution
+            var highlight: String? = ui.highlightedBallId
+            var text: String? = ui.hintText
+            var solution: List<Rotation> = ui.hintSolution
 
-        when (nextLevel) {
-            1 -> {
-                text = "Think about where gravity pulls after the next rotation."
-                highlight = null
-                solution = emptyList()
+            when (nextLevel) {
+                1 -> {
+                    text = "Think about where gravity pulls after the next rotation."
+                    highlight = null
+                    solution = emptyList()
+                }
+                2 -> {
+                    highlight = firstMovedBall(current, result.solution)
+                    text = "This ball reaches its target first."
+                    solution = emptyList()
+                }
+                3 -> {
+                    text = firstMoveLabel(result.solution.firstOrNull())
+                    solution = emptyList()
+                }
+                else -> {
+                    text = "Full solution:"
+                    solution = result.solution
+                    highlight = null
+                }
             }
-            2 -> {
-                highlight = firstMovedBall(current, result.solution)
-                text = "This ball reaches its target first."
-                solution = emptyList()
-            }
-            3 -> {
-                text = firstMoveLabel(result.solution.firstOrNull())
-                solution = emptyList()
-            }
-            else -> {
-                text = "Full solution:"
-                solution = result.solution
-                highlight = null
-            }
+
+            _uiState.value =
+                _uiState.value.copy(
+                    hintLevel = nextLevel,
+                    hintText = text,
+                    hintSolution = solution,
+                    highlightedBallId = highlight,
+                )
         }
-
-        _uiState.value =
-            ui.copy(
-                hintLevel = nextLevel,
-                hintText = text,
-                hintSolution = solution,
-                highlightedBallId = highlight,
-            )
     }
 
     private fun firstMovedBall(
@@ -317,12 +378,8 @@ class GameViewModel(
                 "move_number" to (current.moveCount + 1),
             ),
         )
-        if (mirror && state.status != GameStatus.FAILED) {
-            state = state.mirroredHorizontally()
-            // Walls are static — a flipped ball may land on a wall tile.
-            // Re-settle so gravity slides it off to a valid position.
-            state = gameEngine.resettle(state)
-        }
+        // Mirror is applied inside GameEngine.rotate via state.mirrorMode —
+        // nothing extra needed here; solver/preview/undo share the rule.
 
         // Experiment/sandbox: falls snap back instead of ending the run.
         if (experimenting && state.status == GameStatus.FAILED) {
@@ -385,6 +442,15 @@ class GameViewModel(
                 _uiState.value = newUi.copy(earnedStars = ui.earnedStars)
             }
 
+            // Challenge: turn limit is a hard cap — exceeding it fails even
+            // when the last move solved the board.  Skipped during free-play
+            // experiments.  The failure is written into the engine state so
+            // rotations actually stop and undo can still rewind the move.
+            maxTurns > 0 && state.moveCount > maxTurns && !ui.experimental -> {
+                currentState = state.copy(status = GameStatus.FAILED)
+                _uiState.value = newUi.copy(status = GameStatus.FAILED)
+            }
+
             state.status == GameStatus.WON -> {
                 val stars = calculateStars(state.moveCount, ui.optimalMoves)
                 val elegance = calculateElegance(moveHistory)
@@ -401,12 +467,11 @@ class GameViewModel(
                         totalCoins = totalCoins,
                         isPerfectRun = perfectRun,
                     )
-                recordWin(ui.levelId, state.moveCount, stars)
-            }
-
-            // Challenge: turn limit exhausted without solving.
-            maxTurns > 0 && state.moveCount > maxTurns -> {
-                _uiState.value = newUi.copy(status = GameStatus.FAILED)
+                // Only campaign levels record progress/stats — daily,
+                // endless and custom wins must not pollute campaign totals.
+                if (ui.levelId.matches(CAMPAIGN_LEVEL_ID)) {
+                    recordWin(ui.levelId, state.moveCount, stars)
+                }
             }
 
             else -> _uiState.value = newUi
@@ -461,6 +526,12 @@ class GameViewModel(
             coinsDoubled = true,
             coinsDisplay = doubled,
         )
+        // Persist the extra coins — the win already recorded the base count,
+        // so credit the same amount again to actually double the lifetime total.
+        val repo = progressRepository ?: return
+        if (ui.collectedCoins.isNotEmpty()) {
+            viewModelScope.launch { repo.addCoinsCollected(ui.collectedCoins.size) }
+        }
     }
 
     private fun calculateStars(
@@ -491,6 +562,10 @@ class GameViewModel(
             else -> 1
         }
     }
+
+    private companion object {
+        val CAMPAIGN_LEVEL_ID = Regex("level_\\d+")
+    }
 }
 
 private fun GameState.toUiState(
@@ -507,11 +582,37 @@ private fun GameState.toUiState(
         status = status,
         levelId = levelId,
         levelNumber = levelNumber,
-        isUndoAvailable = history.isNotEmpty(),
+        isUndoAvailable = history.isNotEmpty() && allowUndo,
+        allowUndo = allowUndo,
+        declaredMaxMoves = declaredMaxMoves,
         collectedCoins = collectedCoins,
         totalCoins = board.tiles.count { it.type == com.littlebridge.turn.domain.model.TileType.COIN },
         // Stuck only matters while actively playing; skip the full ball-path
         // simulation on WON/FAILED states (perf task 1.7/1.8).
         isStuck = if (status == GameStatus.PLAYING) physicsEngine.isStuck(this) else false,
         bouncePaths = bouncePaths,
+        physicsMode = physicsMode,
+        doomedPositions = doomedPositions,
+        trajectoryPaths =
+            trajectoryPaths.mapValues { (_, cells) -> compressTrajectory(cells) },
     )
+
+/**
+ * Reduce a per-cell trajectory to its turn-points: the cells where travel
+ * direction changes, plus the final cell.  A straight slide compresses to
+ * [end]; an ice turn to [corner, end]; a portal hop keeps both portal
+ * cells.  These become the renderer's waypoint list.
+ */
+internal fun compressTrajectory(cells: List<Position>): List<Position> {
+    if (cells.size <= 1) return cells
+    val out = ArrayList<Position>(cells.size / 2 + 1)
+    for (i in 1 until cells.size) {
+        val isLast = i == cells.size - 1
+        val dx = cells[i].column - cells[i - 1].column
+        val dy = cells[i].row - cells[i - 1].row
+        val ndx = if (isLast) 0 else cells[i + 1].column - cells[i].column
+        val ndy = if (isLast) 0 else cells[i + 1].row - cells[i].row
+        if (isLast || ndx != dx || ndy != dy) out += cells[i]
+    }
+    return out
+}

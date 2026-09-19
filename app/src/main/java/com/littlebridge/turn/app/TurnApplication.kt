@@ -180,10 +180,19 @@ class TurnApplication : Application() {
         // backend is unconfigured or offline — local play never depends on it.
         applicationScope.launch { authRepository.signInAnonymously() }
 
-        // Disable Crashlytics collection in debug builds
+        // Cloud sync must exist from launch: its init-block collector runs
+        // the post-Google-sign-in restore. It used to be first touched inside
+        // GameScreen, so restore never ran until a game was opened.
+        cloudSyncRepository
+
+        // Disable Crashlytics collection in debug builds — guarded: without
+        // a Firebase config (unit tests, CI, dev devices w/o google-services)
+        // getInstance() throws and takes the whole app down at boot.
         if (BuildConfig.DEBUG) {
-            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
-                .setCrashlyticsCollectionEnabled(false)
+            runCatching {
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
+                    .setCrashlyticsCollectionEnabled(false)
+            }
         }
 
         // ── Global Crashlytics custom keys ───────────────────────────

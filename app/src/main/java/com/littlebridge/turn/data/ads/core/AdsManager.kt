@@ -131,7 +131,6 @@ class AdsManager(
                 onShown()
             },
             onDismissed = onDismissed,
-            onFailed = { _ -> onFailed() },
         )
 
         if (result is AdResult.NotAvailable) {
@@ -200,7 +199,6 @@ class AdsManager(
                     analytics.logRewardDuplicate(placement, "admob")
                 }
             },
-            onFailed = { _ -> onFailed() },
         )
 
         if (result is AdResult.NotAvailable) {

@@ -49,7 +49,9 @@ class LevelGenerator(
             when {
                 difficulty <= 2 -> 5
                 difficulty <= 4 -> if (random.nextBoolean()) 5 else 6
-                else -> 6
+                // 4 ball pairs + the full special budget don't fit a 6x6 —
+                // d5 rolls a 7x7 half the time so the big palette is real.
+                else -> if (random.nextBoolean()) 6 else 7
             }
 
         // Outer ring is always wall, matching the campaign's visual language.
@@ -71,16 +73,53 @@ class LevelGenerator(
         val wallCount = (interiorCells.size * (0.12f + 0.05f * difficulty)).toInt()
         interiorCells.take(wallCount).forEach { (row, column) -> grid[row][column] = '#' }
 
+        // Feature budgets are decided up-front so ball/target pairs only
+        // consume the cells specials don't need — a bigger palette must not
+        // starve switches, coins, ice or holes.
+        val holeCount =
+            when {
+                difficulty >= 5 -> 2
+                difficulty >= 3 -> 1
+                else -> 0
+            }
+        val iceCount =
+            when {
+                difficulty >= 5 -> 3
+                difficulty >= 4 -> 2
+                difficulty >= 3 -> 1
+                else -> 0
+            }
+        val switchCount =
+            when {
+                difficulty >= 5 -> 2
+                difficulty >= 4 -> 1
+                else -> 0
+            }
+        val coinCount =
+            when {
+                difficulty >= 4 -> 2
+                difficulty >= 2 -> 1
+                else -> 0
+            }
+
         // Ball + target pairs, spread over distinct rows and columns.
         val openCells = interiorCells.drop(wallCount).toMutableList()
         val pairCells = mutableListOf<Pair<Int, Int>>()
-        val pairs = if (difficulty >= 4 && openCells.size >= 8) 2 else 1
         val colorPalette =
             when {
                 difficulty >= 5 -> charArrayOf('R', 'B', 'G', 'Y')
                 difficulty >= 3 -> charArrayOf('R', 'B', 'G')
                 else -> charArrayOf('R', 'B')
             }
+        // Pairs scale with difficulty AND the declared palette — previously
+        // pairs maxed at 2, so the difficulty-5 four-color palette never
+        // produced a green or yellow ball.  Specials keep a floor of cells
+        // (they truncate gracefully anyway), pairs share what remains.
+        val reservedForSpecials = (holeCount + iceCount + switchCount + coinCount).coerceAtMost(4)
+        val desiredPairs = (colorPalette.size).coerceAtMost(difficulty - 1).coerceAtLeast(1)
+        val pairs =
+            min(desiredPairs, ((openCells.size - reservedForSpecials) / 2))
+                .coerceAtLeast(1)
         for (pairIndex in 0 until pairs) {
             if (openCells.size < 2) break
             val ballCell = openCells.removeAt(random.nextInt(openCells.size))
@@ -94,12 +133,6 @@ class LevelGenerator(
 
         // Holes never share a row or column with a ball, so no ball is born
         // staring into an abyss it cannot avoid.
-        val holeCount =
-            when {
-                difficulty >= 5 -> 2
-                difficulty >= 3 -> 1
-                else -> 0
-            }
         val safeForHoles =
             openCells.filter { (row, column) ->
                 pairCells.filterIndexed { index, _ -> index % 2 == 0 }.none { (ballRow, ballColumn) ->
@@ -114,13 +147,6 @@ class LevelGenerator(
         // ICE tiles (task 6.1): balls slide until they hit a wall or hole.
         // Introduced at difficulty 3+ — adds prediction depth without
         // making early levels confusing.
-        val iceCount =
-            when {
-                difficulty >= 5 -> 3
-                difficulty >= 4 -> 2
-                difficulty >= 3 -> 1
-                else -> 0
-            }
         repeat(min(iceCount, openCells.size)) {
             if (openCells.isEmpty()) return@repeat
             val (row, column) = openCells.removeAt(random.nextInt(openCells.size))
@@ -131,12 +157,6 @@ class LevelGenerator(
         // Introduced at difficulty 4+ — requires multi-step planning.
         // The switch is placed on an open cell; the door replaces a wall
         // so it creates a new passage when activated.
-        val switchCount =
-            when {
-                difficulty >= 5 -> 2
-                difficulty >= 4 -> 1
-                else -> 0
-            }
         repeat(switchCount) {
             if (openCells.size < 1) return@repeat
             val (swRow, swCol) = openCells.removeAt(random.nextInt(openCells.size))
@@ -156,12 +176,6 @@ class LevelGenerator(
 
         // COIN (task 6.1): collectible bonus, placed on an open cell.
         // Introduced at difficulty 2+ — a light reward signal.
-        val coinCount =
-            when {
-                difficulty >= 4 -> 2
-                difficulty >= 2 -> 1
-                else -> 0
-            }
         repeat(min(coinCount, openCells.size)) {
             if (openCells.isEmpty()) return@repeat
             val (row, column) = openCells.removeAt(random.nextInt(openCells.size))

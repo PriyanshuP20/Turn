@@ -14,7 +14,7 @@ enum class Challenge(
     HIDDEN_WALLS("HIDDEN WALLS", "Walls reveal themselves only sideways"),
     FOG("FOG OF WAR", "👁️ Only the space around your balls is lit"),
     MEMORY("MEMORY", "🧠 The board shows itself only while settling"),
-    FRAGILE("FRAGILE", "🔮 Any ball hitting a wall shatters the run"),
+    FRAGILE("FRAGILE", "🔮 A ball that hits a wall twice shatters the run"),
 }
 
 /**
@@ -62,6 +62,20 @@ object PendingGame {
         seedCode = snapshot.seedCode
         sandbox = snapshot.sandbox
         stackedChallenges = snapshot.stackedChallenges
+    }
+
+    /**
+     * Clear every field. Call before parking a new payload so modifiers from
+     * a previous session (sandbox flag, challenge picks) cannot leak into an
+     * unrelated level launch.
+     */
+    fun reset() {
+        level = null
+        challenge = null
+        endlessDifficulty = 0
+        seedCode = null
+        sandbox = false
+        stackedChallenges = emptyList()
     }
 }
 

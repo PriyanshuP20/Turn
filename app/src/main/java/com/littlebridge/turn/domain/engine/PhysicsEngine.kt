@@ -8,6 +8,7 @@ import com.littlebridge.turn.domain.model.Direction
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
+import com.littlebridge.turn.domain.model.mirroredHorizontally
 import com.littlebridge.turn.domain.model.PhysicsMode
 import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.TileType
@@ -16,11 +17,16 @@ class PhysicsEngine {
     fun settle(state: GameState): GameState {
         var current = state
         var steps = 0
+        val seen = hashSetOf(stateKey(current))
 
         while (current.status != GameStatus.FAILED && steps < MAX_SETTLE_STEPS) {
             val result = step(current)
             current = result.state
             if (!result.changed) break
+            // Cycle guard: step() is deterministic on (rotation, status,
+            // object positions), so a repeat means an endless loop (portal
+            // ping-pong, wind/ice oscillation). Stop at the repeated state.
+            if (!seen.add(stateKey(current))) break
             steps++
         }
 
@@ -39,19 +45,16 @@ class PhysicsEngine {
      */
     fun isStuck(state: GameState): Boolean {
         if (state.status == GameStatus.FAILED || state.status == GameStatus.WON) return false
-        val gravity = state.rotation.toGravity()
-        val balls = state.objects.filterIsInstance<Ball>()
-        val switchesActive =
-            balls.any { ball ->
-                state.board.tileAt(ball.position)?.type == TileType.SWITCH
-            }
-        return balls.none { ball ->
-            calculateNextPosition(
-                ball, gravity, state.board, state.objects,
-                state.rotation, state.physicsMode == PhysicsMode.BOUNCE,
-                switchesActive,
-            ) != ball.position
+        // One real step — identical semantics to settle(), so magnet pulls,
+        // wind pushes, ice turns and portal teleports all count as movement.
+        if (step(state).changed) return false
+        // MIRROR: a rotation still reflects the balls even when gravity
+        // can't move them — the board is only truly stuck when the world
+        // is horizontally symmetric under reflection too.
+        if (state.mirrorMode && state.mirroredHorizontally().objects != state.objects) {
+            return false
         }
+        return true
     }
 
     /**
@@ -109,13 +112,9 @@ class PhysicsEngine {
                 state.physicsMode == PhysicsMode.BOUNCE,
                 switchesActive,
             )
-        return buildList {
-            add(ball.position)
-            addAll(path.waypoints)
-            if (path.waypoints.isEmpty() || path.finalPosition != path.waypoints.last()) {
-                add(path.finalPosition)
-            }
-        }
+        // Full cell-by-cell trajectory (slide legs, ice turns, portal exit,
+        // bounce segments) — strictly better fidelity than waypoints+final.
+        return path.cells.ifEmpty { listOf(ball.position) }
     }
 
     private fun step(state: GameState): StepResult {
@@ -201,6 +200,8 @@ class PhysicsEngine {
 
         val desiredMovements = mutableMapOf<String, Position>()
         val newBouncePaths = mutableMapOf<String, List<Position>>()
+        val newPathCells = mutableMapOf<String, List<Position>>()
+        val newHitWalls = mutableMapOf<String, Boolean>()
         // Build an adjusted objects list that reflects magnet+wind pre-gravity
         // positions, so gravity slides see the correct ball positions.
         val adjustedObjects = state.objects.map { obj ->
@@ -225,6 +226,8 @@ class PhysicsEngine {
                 )
             if (path.finalPosition != ball.position) {
                 desiredMovements[ball.id] = path.finalPosition
+                newPathCells[ball.id] = path.cells
+                newHitWalls[ball.id] = path.hitWall
                 if (path.waypoints.isNotEmpty()) {
                     newBouncePaths[ball.id] = path.waypoints
                 }
@@ -251,30 +254,41 @@ class PhysicsEngine {
 
         var fellIntoHole = false
         val newCollected = state.collectedCoins.toMutableSet()
+        val newDoomed = state.doomedPositions.toMutableMap()
+        // Trajectories accumulate across settle steps so the renderer can
+        // animate the complete path (ice turns, portal hops, wind nudges),
+        // not just the final step's leg.
+        val newTrajectories = state.trajectoryPaths.toMutableMap()
+        for ((id, cells) in newPathCells) {
+            if (cells.isEmpty()) continue
+            val prev = newTrajectories[id].orEmpty()
+            // Drop a duplicated joint cell when a step starts where the
+            // previous one ended.
+            val joint = if (prev.isNotEmpty() && prev.last() == cells.first()) cells.drop(1) else cells
+            newTrajectories[id] = prev + joint
+        }
         val newObjects =
             state.objects.mapNotNull { obj ->
                 if (obj is Ball && obj.id in safeMovements) {
-                    var newPos = safeMovements.getValue(obj.id)
-                    // Task 6.7: PORTAL — if the ball lands on a portal tile,
-                    // teleport it to the matching portal exit (the other
-                    // portal tile on the board).
-                    val tileAtNew = state.board.tileAt(newPos)?.type
-                    if (tileAtNew == TileType.PORTAL) {
-                        val portals = findAllTiles(state.board, TileType.PORTAL)
-                        val exit = portals.firstOrNull { it != newPos }
-                        if (exit != null) {
-                            newPos = exit
-                        }
-                    }
+                    // Portal teleport already resolved inside the path —
+                    // newPos is the true resting cell (post-teleport).
+                    val newPos = safeMovements.getValue(obj.id)
                     if (state.board.tileAt(newPos)?.type == TileType.HOLE) {
                         fellIntoHole = true
+                        // Remember the actual hole cell so the renderer can
+                        // shrink the ball there — not at its old resting cell.
+                        newDoomed[obj.id] = newPos
                         null
                     } else {
-                        // Collect any coin tiles the ball passes through or lands on.
-                        if (state.board.tileAt(newPos)?.type == TileType.COIN &&
-                            newPos !in state.collectedCoins
-                        ) {
-                            newCollected.add(newPos)
+                        // Collect every coin tile the ball passes through
+                        // or lands on (doc #6) — the full traversed path,
+                        // not just the destination cell.
+                        newPathCells[obj.id]?.forEach { cell ->
+                            if (state.board.tileAt(cell)?.type == TileType.COIN &&
+                                cell !in state.collectedCoins
+                            ) {
+                                newCollected.add(cell)
+                            }
                         }
                         obj.copy(position = newPos)
                     }
@@ -283,12 +297,32 @@ class PhysicsEngine {
                 }
             }
 
+        // FRAGILE challenge: a ball that hits a wall twice shatters the run.
+        // Hits accumulate across steps and turns (undo restores the counts).
+        var shattered = false
+        val newWallHits =
+            if (state.fragileMode) {
+                state.wallHits.toMutableMap().apply {
+                    for ((id, hit) in newHitWalls) {
+                        if (!hit) continue
+                        val count = (get(id) ?: 0) + 1
+                        put(id, count)
+                        if (count >= 2) shattered = true
+                    }
+                }
+            } else {
+                state.wallHits
+            }
+
         return StepResult(
             state =
                 state.copy(
                     objects = newObjects,
-                    status = if (fellIntoHole) GameStatus.FAILED else state.status,
+                    status = if (fellIntoHole || shattered) GameStatus.FAILED else state.status,
                     collectedCoins = newCollected,
+                    wallHits = newWallHits,
+                    doomedPositions = newDoomed,
+                    trajectoryPaths = newTrajectories,
                     bouncePaths = newBouncePaths,
                 ),
             changed = true,
@@ -306,31 +340,54 @@ class PhysicsEngine {
     ): PassableResult {
         if (!board.isInBounds(next)) return PassableResult.BLOCKED
         val tile = board.tileAt(next) ?: return PassableResult.BLOCKED
+        val blockedByObject = objects.any { it.position == next && it.id != ballId }
         return when (tile.type) {
             TileType.WALL -> PassableResult.BLOCKED
             // Doors: blocked unless a switch is pressed (doc #3 / design guide).
             TileType.DOOR ->
-                if (switchesActive) {
+                if (switchesActive && !blockedByObject) {
                     PassableResult.OPEN
                 } else {
                     PassableResult.BLOCKED
                 }
             TileType.HOLE -> PassableResult.HOLE
-            // Coins are passable — balls collect them by passing through (doc #6).
-            TileType.COIN -> PassableResult.OPEN
-            // Task 6.7: portals, magnets, and wind are passable terrain.
-            TileType.PORTAL -> PassableResult.OPEN
-            TileType.MAGNET -> PassableResult.OPEN
-            TileType.WIND_UP, TileType.WIND_DOWN,
-            TileType.WIND_LEFT, TileType.WIND_RIGHT -> PassableResult.OPEN
-            else -> {
-                val blockedByObject = objects.any { it.position == next && it.id != ballId }
-                if (blockedByObject) PassableResult.BLOCKED else PassableResult.OPEN
-            }
+            // Everything else is passable terrain (empty, targets, switches,
+            // ice, coins, portals, magnets, wind — doc #6, task 6.7) — but a
+            // ball already resting on the cell still blocks it.
+            else -> if (blockedByObject) PassableResult.BLOCKED else PassableResult.OPEN
         }
     }
 
     private enum class PassableResult { OPEN, BLOCKED, HOLE }
+
+    /** What ended a slide leg — used by the FRAGILE challenge (wall hits). */
+    private enum class Blocker { WALL, BALL, DOOR, BOUNDARY }
+
+    private data class SlideOutcome(
+        val pos: Position,
+        val blocker: Blocker?,
+    )
+
+    /**
+     * What physically blocks [pos] when [isPassable] says BLOCKED —
+     * a resting ball is a soft stop; walls, closed doors and the board
+     * boundary are hard hits (FRAGILE challenge).
+     */
+    private fun blockerAt(
+        pos: Position,
+        board: Board,
+        objects: List<GameObject>,
+        ballId: String,
+    ): Blocker =
+        if (objects.any { it.id != ballId && it.position == pos }) {
+            Blocker.BALL
+        } else {
+            when (board.tileAt(pos)?.type) {
+                null -> Blocker.BOUNDARY
+                TileType.DOOR -> Blocker.DOOR
+                else -> Blocker.WALL
+            }
+        }
 
     private fun slideDirection(
         pos: Position,
@@ -340,14 +397,23 @@ class PhysicsEngine {
         ballId: String,
         rotation: BoardRotation,
         switchesActive: Boolean,
-    ): Position {
+        cells: MutableList<Position>? = null,
+    ): SlideOutcome {
         var current = pos
         while (true) {
             val next = direction.step(current)
             when (isPassable(next, board, objects, ballId, rotation, switchesActive)) {
-                PassableResult.OPEN -> current = next
-                PassableResult.HOLE -> return next
-                PassableResult.BLOCKED -> return current
+                PassableResult.OPEN -> {
+                    current = next
+                    cells?.add(next)
+                }
+                PassableResult.HOLE -> {
+                    cells?.add(next)
+                    return SlideOutcome(next, null)
+                }
+                PassableResult.BLOCKED -> {
+                    return SlideOutcome(current, blockerAt(next, board, objects, ballId))
+                }
             }
         }
     }
@@ -375,8 +441,12 @@ class PhysicsEngine {
         bounce: Boolean,
         switchesActive: Boolean,
     ): BallPath {
+        // Every cell the ball occupies this step, in order (start first) —
+        // used for pass-through coin collection and renderer trajectories.
+        val cells = mutableListOf(ball.position)
+
         // Phase 1 — slide in the gravity direction until blocked.
-        var pos =
+        val phase1 =
             slideDirection(
                 ball.position,
                 direction,
@@ -385,16 +455,29 @@ class PhysicsEngine {
                 ball.id,
                 rotation,
                 switchesActive,
+                cells,
             )
-        val initialDistance =
-            when (direction) {
-                Direction.DOWN, Direction.UP -> kotlin.math.abs(pos.row - ball.position.row)
-                Direction.LEFT, Direction.RIGHT -> kotlin.math.abs(pos.column - ball.position.column)
+        var pos = phase1.pos
+        // FRAGILE challenge: a leg that ends on a wall/door/boundary is a
+        // hit — being stopped by another ball is not.
+        var hitWall = phase1.blocker != null && phase1.blocker != Blocker.BALL
+        fun axisDistance(
+            a: Position,
+            b: Position,
+            dir: Direction,
+        ): Int =
+            when (dir) {
+                Direction.DOWN, Direction.UP -> kotlin.math.abs(b.row - a.row)
+                Direction.LEFT, Direction.RIGHT -> kotlin.math.abs(b.column - a.column)
             }
+        // The direction + distance of the leg that actually hits the wall —
+        // that's what the rebound runs on (ice turns change both).
+        var legDir = direction
+        var legDistance = axisDistance(ball.position, pos, direction)
 
         // Hole encountered during phase 1 — ball is gone.
         if (board.tileAt(pos)?.type == TileType.HOLE) {
-            return BallPath(ball.id, listOf(pos), pos)
+            return BallPath(ball.id, listOf(pos), pos, cells)
         }
 
         // Phase 2 — ICE slide (doc #3): a ball that ends its slide on an
@@ -403,7 +486,8 @@ class PhysicsEngine {
         // per step (prevents infinite loops).
         if (board.tileAt(pos)?.type == TileType.ICE) {
             val iceDir = direction.rotateClockwise()
-            val icePos =
+            val iceStart = pos
+            val ice =
                 slideDirection(
                     pos,
                     iceDir,
@@ -412,16 +496,46 @@ class PhysicsEngine {
                     ball.id,
                     rotation,
                     switchesActive,
+                    cells,
                 )
+            val icePos = ice.pos
             if (board.tileAt(icePos)?.type == TileType.HOLE) {
-                return BallPath(ball.id, listOf(icePos), icePos)
+                return BallPath(ball.id, listOf(icePos), icePos, cells)
+            }
+            // If the ice leg actually moved, ITS wall impact is what the
+            // ball rebounds from — same axis and distance as that leg.
+            if (icePos != iceStart) {
+                legDir = iceDir
+                legDistance = axisDistance(iceStart, icePos, iceDir)
+                hitWall = ice.blocker != null && ice.blocker != Blocker.BALL
             }
             pos = icePos
         }
 
+        // PORTAL (task 6.7): landing on a portal teleports the ball to the
+        // paired exit, provided the exit is free.  A ball that merely starts
+        // the step parked on a portal does not re-teleport — that keeps
+        // two-portal ping-pong converging instead of looping forever.
+        fun resolvePortal(landing: Position): Position {
+            if (landing == ball.position) return landing
+            if (board.tileAt(landing)?.type != TileType.PORTAL) return landing
+            val exit =
+                findAllTiles(board, TileType.PORTAL).firstOrNull { it != landing }
+                    ?: return landing
+            return if (isPassable(exit, board, objects, ball.id, rotation, switchesActive) ==
+                PassableResult.OPEN
+            ) {
+                exit
+            } else {
+                landing
+            }
+        }
+
         // Slide mode: ball stops where it is.
-        if (!bounce || initialDistance == 0) {
-            return BallPath(ball.id, emptyList(), pos)
+        if (!bounce || legDistance == 0) {
+            val resolved = resolvePortal(pos)
+            if (resolved != pos) cells.add(resolved)
+            return BallPath(ball.id, if (resolved != pos) listOf(pos) else emptyList(), resolved, cells, hitWall)
         }
 
         // Phase 3 — multi-bounce with decaying restitution (doc #2).
@@ -434,43 +548,50 @@ class PhysicsEngine {
         // so the renderer can animate: start → wall → bounce → bounce → settle.
         val waypoints = mutableListOf<Position>(pos)
         var currentPos = pos
-        var currentDir = direction.reverse()
-        var currentDistance = initialDistance
+        var currentDir = legDir.reverse()
+        var currentDistance = legDistance
         var bounces = 0
 
-        while (currentDistance >= 1 && bounces < MAX_BOUNCES) {
-            val bounceDistance = (currentDistance + 1) / 2 // ceil(d/2), restitution ~0.5
+        while (bounces < MAX_BOUNCES) {
+            val bounceDistance = currentDistance / 2 // floor(d/2), restitution ~0.5
+            if (bounceDistance < 1) break // restitution exhausted — stop dead
             var bouncePos = currentPos
             var hitHole = false
             for (i in 0 until bounceDistance) {
                 val next = currentDir.step(bouncePos)
                 when (isPassable(next, board, objects, ball.id, rotation, switchesActive)) {
-                    PassableResult.OPEN -> bouncePos = next
+                    PassableResult.OPEN -> {
+                        bouncePos = next
+                        cells.add(next)
+                    }
                     PassableResult.HOLE -> {
                         bouncePos = next
+                        cells.add(next)
                         hitHole = true
                         break
                     }
-                    PassableResult.BLOCKED -> break
+                    PassableResult.BLOCKED -> {
+                        // A rebound stopped by a hard blocker is a wall hit.
+                        if (blockerAt(next, board, objects, ball.id) != Blocker.BALL) hitWall = true
+                        break
+                    }
                 }
             }
             waypoints.add(bouncePos)
             if (hitHole) {
                 // Ball fell into a hole during bounce — trajectory ends here.
-                return BallPath(ball.id, waypoints, bouncePos)
+                return BallPath(ball.id, waypoints, bouncePos, cells)
             }
-            val actualBounceDistance =
-                when (currentDir) {
-                    Direction.DOWN, Direction.UP -> kotlin.math.abs(bouncePos.row - currentPos.row)
-                    Direction.LEFT, Direction.RIGHT -> kotlin.math.abs(bouncePos.column - currentPos.column)
-                }
+            val actualBounceDistance = axisDistance(currentPos, bouncePos, currentDir)
             currentPos = bouncePos
             currentDir = currentDir.reverse()
             currentDistance = actualBounceDistance
             bounces++
         }
 
-        return BallPath(ball.id, waypoints, currentPos)
+        val finalPos = resolvePortal(currentPos)
+        if (finalPos != currentPos) cells.add(finalPos)
+        return BallPath(ball.id, waypoints, finalPos, cells, hitWall)
     }
 
     /**
@@ -514,6 +635,28 @@ class PhysicsEngine {
         }
         return result
     }
+
+    /**
+     * Identity of everything that can change future motion: rotation,
+     * status, and each object's position.  `collectedCoins`/`bouncePaths`
+     * are intentionally excluded — they don't affect where balls move, and
+     * excluding them lets the cycle guard still fire while a loop keeps
+     * re-collecting nothing new.
+     */
+    private fun stateKey(state: GameState): String =
+        buildString {
+            append(state.rotation)
+            append('|')
+            append(state.status)
+            state.objects.sortedBy { it.id }.forEach { obj ->
+                append('|')
+                append(obj.id)
+                append('@')
+                append(obj.position.row)
+                append(',')
+                append(obj.position.column)
+            }
+        }
 
     /** Task 6.7: Pull a position one cell toward a target position. */
     private fun pullToward(

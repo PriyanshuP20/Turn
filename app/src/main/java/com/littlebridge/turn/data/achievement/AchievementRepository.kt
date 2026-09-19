@@ -66,6 +66,7 @@ class AchievementRepository(private val context: Context) {
     private val unlockedKey = stringSetPreferencesKey("unlocked")
     private val winsWithoutUndoKey = intPreferencesKey("wins_without_undo")
     private val perfectCountKey = intPreferencesKey("perfect_count")
+    private val allCoinsCountKey = intPreferencesKey("all_coins_count")
 
     val unlocked: Flow<Set<String>> =
         context.achievementStore.data.map { prefs ->
@@ -153,8 +154,10 @@ class AchievementRepository(private val context: Context) {
 
             if (oneDirection) tryUnlock("one_direction")
             if (allCoinsCollected) {
-                val coinCount = (prefs[perfectCountKey] ?: 0) + 1
-                prefs[perfectCountKey] = coinCount
+                // Own counter — sharing perfectCountKey conflated this with
+                // the 3-star "perfect_10" counter.
+                val coinCount = (prefs[allCoinsCountKey] ?: 0) + 1
+                prefs[allCoinsCountKey] = coinCount
                 if (coinCount >= 10) tryUnlock("coin_collector")
             }
             if (colorCount >= 4) tryUnlock("all_colors")

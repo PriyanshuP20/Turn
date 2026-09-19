@@ -32,7 +32,7 @@ class GameScreenUiTest {
 
     @Before
     fun setup() {
-        viewModel = GameViewModel(progressRepository = null)
+        viewModel = GameViewModel(progressRepository = null, solverDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
     }
 
     private fun loadLevel(rows: List<String>) {

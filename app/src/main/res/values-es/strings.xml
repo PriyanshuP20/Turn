@@ -289,6 +289,8 @@
     <string name="level_select_subtitle">Gira el mundo. Guíalos a casa.</string>
     <string name="campaign_label">CAMPAMENTO</string>
     <string name="campaign_progress_levels">%1$d / %2$d NIVELES</string>
+    <string name="up_next_world">MUNDO %1$02d</string>
+    <string name="up_next_tagline">EXPLORA. RESUELVE. PROGRESA.</string>
     <string name="stars_of_max">de %1$d</string>
     <string name="world_header_complete">MUNDO %1$02d · COMPLETO</string>
     <string name="world_header">MUNDO %1$02d</string>

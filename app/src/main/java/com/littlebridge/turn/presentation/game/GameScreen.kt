@@ -109,6 +109,7 @@ import com.littlebridge.turn.domain.generate.SeedCodec
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
+import com.littlebridge.turn.presentation.endless.generateSolvableWith
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Coral
 import com.littlebridge.turn.ui.theme.GameButton
@@ -130,10 +131,12 @@ import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -198,6 +201,13 @@ fun GameScreen(
     // hydrates PendingGame asynchronously from PendingGameStore and must
     // recompose the whole screen with the recovered challenge.
     var challenge by remember { mutableStateOf(PendingGame.challenge) }
+    // Task 6.4: all stacked modifiers apply simultaneously (endless mode
+    // accumulates them). `challenge` stays the primary for dialogs/labels.
+    val activeChallenges =
+        remember(challenge, PendingGame.stackedChallenges) {
+            (PendingGame.stackedChallenges + listOfNotNull(challenge)).toSet()
+        }
+    fun hasChallenge(c: Challenge) = c in activeChallenges
     var showModifierInfo by remember { mutableStateOf(false) }
     // Element info dialog (info icon) and new-element tutorial dialog.
     var showElementInfo by remember { mutableStateOf(false) }
@@ -284,10 +294,14 @@ fun GameScreen(
             if (hapticsEnabled) gameHaptics.rotateStart()
         }
         scope.launch { statsRepository.recordRotation(clockwise) }
+        val movesBefore = viewModel.uiState.value.moveCount
         viewModel.onAction(
             if (clockwise) GameAction.RotateClockwise else GameAction.RotateCounterClockwise,
         )
-        awaitingSettle = true
+        // Free no-op rotations don't change moveCount — engaging the settle
+        // lock here would deadlock all input forever, since the unblock
+        // effect only re-arms on a moveCount/status change.
+        awaitingSettle = viewModel.uiState.value.moveCount != movesBefore
     }
 
     // Queued swipe (doc: "input buffering"): a full swipe that lands while
@@ -295,27 +309,42 @@ fun GameScreen(
     // swipe-swipe-swipe play never drops input.  The moveCount snapshot
     // invalidates the queue if the player undoes / restarts instead.
     var pendingTurn by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
-    LaunchedEffect(awaitingSettle, pendingTurn) {
+    LaunchedEffect(awaitingSettle, pendingTurn, state.moveCount) {
         val pending = pendingTurn ?: return@LaunchedEffect
-        if (!awaitingSettle && state.moveCount == pending.second) {
-            pendingTurn = null
+        if (awaitingSettle) return@LaunchedEffect
+        pendingTurn = null
+        // Fire only if the world still sits exactly where the swipe queued —
+        // an undo/restart diverged the moveCount, so a stale queue is dropped
+        // rather than firing as a ghost rotation turns later.
+        if (state.moveCount == pending.second) {
             commitTurn(pending.first)
         }
     }
 
     // Memory challenge: 2s preview, then the board contents hide until settle.
     var memoryRevealed by remember { mutableStateOf(true) }
-    LaunchedEffect(levelId, challenge) {
-        if (challenge == Challenge.MEMORY) {
+    LaunchedEffect(levelId, activeChallenges) {
+        if (hasChallenge(Challenge.MEMORY)) {
             memoryRevealed = true
             delay(2000)
             memoryRevealed = false
         }
     }
 
-    LaunchedEffect(levelId, challenge) {
-        viewModel.setMirror(challenge == Challenge.MIRROR)
+    LaunchedEffect(levelId, activeChallenges) {
+        viewModel.setMirror(hasChallenge(Challenge.MIRROR))
+        viewModel.setFragile(hasChallenge(Challenge.FRAGILE))
         viewModel.setSandbox(mode == GameMode.SANDBOX || PendingGame.sandbox)
+    }
+
+    // Failsafe: the lock must never outlive the settle window by much —
+    // restart/undo-to-0 while settling, or any missed release path, would
+    // otherwise freeze every input until the level is re-entered.
+    LaunchedEffect(awaitingSettle) {
+        if (awaitingSettle) {
+            delay(SETTLE_DURATION_MS * 5)
+            awaitingSettle = false
+        }
     }
 
     LaunchedEffect(state.moveCount, state.status) {
@@ -356,6 +385,10 @@ fun GameScreen(
                     }
                     else -> Unit
                 }
+            } else {
+                // moveCount reset to 0 — restart or undo-to-empty while the
+                // lock was armed.  Release it or all input wedges.
+                awaitingSettle = false
             }
         } else {
             awaitingSettle = false
@@ -451,6 +484,28 @@ fun GameScreen(
 
             GameMode.CUSTOM, GameMode.SANDBOX -> Unit
         }
+
+        // Secret achievements (doc #10) — play-pattern unlocks on any real
+        // win.  checkSecrets was never called before, so all five secrets
+        // were unobtainable.
+        if (mode == GameMode.CAMPAIGN || mode == GameMode.DAILY || mode == GameMode.ENDLESS) {
+            val ballColors =
+                state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>()
+                    .map { it.color }.toSet()
+            achievementRepository.checkSecrets(
+                oneDirection = state.moveHistory.toSet().size <= 1,
+                allCoinsCollected = state.totalCoins > 0 && state.collectedCoins.size >= state.totalCoins,
+                colorCount = ballColors.size,
+                isBounceLevel = state.physicsMode == com.littlebridge.turn.domain.model.PhysicsMode.BOUNCE,
+                isIceLevel =
+                    state.board?.tiles?.any {
+                        it.type == com.littlebridge.turn.domain.model.TileType.ICE
+                    } == true,
+                isPerfect = state.isPerfectRun,
+            ).forEach { id ->
+                analytics.log(AnalyticsEvents.ACHIEVEMENT_UNLOCKED, mapOf("achievement" to id))
+            }
+        }
     }
 
     // "Keep this progress forever?" (§7 B.4) — once, after the first daily
@@ -502,10 +557,13 @@ fun GameScreen(
     // Element info popup — lists all special elements in the current level.
     if (showElementInfo && state.board != null) {
         val boardElements = ElementInfo.elementsInBoard(state.board!!)
-        analytics.log(
-            AnalyticsEvents.ELEMENT_INFO_OPENED,
-            mapOf("level" to state.levelId, "element_count" to boardElements.size),
-        )
+        // Logged once per open — composition re-fires on every recompose.
+        LaunchedEffect(Unit) {
+            analytics.log(
+                AnalyticsEvents.ELEMENT_INFO_OPENED,
+                mapOf("level" to state.levelId, "element_count" to boardElements.size),
+            )
+        }
         ElementInfoDialog(
             elements = boardElements,
             onDismiss = { showElementInfo = false },
@@ -516,10 +574,13 @@ fun GameScreen(
     // Shows ALL elements in the level, with new ones highlighted as "New!"
     newElementIntro?.let { newElements ->
         val allBoardElements = state.board?.let { ElementInfo.elementsInBoard(it) } ?: emptySet()
-        analytics.log(
-            AnalyticsEvents.NEW_ELEMENT_DIALOG_SHOWN,
-            mapOf("level" to state.levelId, "new_elements" to newElements.size),
-        )
+        // Logged once per dialog — composition re-fires on every recompose.
+        LaunchedEffect(newElements) {
+            analytics.log(
+                AnalyticsEvents.NEW_ELEMENT_DIALOG_SHOWN,
+                mapOf("level" to state.levelId, "new_elements" to newElements.size),
+            )
+        }
         NewElementDialog(
             allElements = allBoardElements,
             newElements = newElements,
@@ -643,10 +704,15 @@ fun GameScreen(
         }
     }
 
-    // Challenge: turn limit is optimal + 2.
-    LaunchedEffect(state.optimalMoves, challenge) {
-        if (challenge == Challenge.MAX_TURNS && state.optimalMoves > 0) {
-            viewModel.setMaxTurns(state.optimalMoves + 2)
+    // Challenge: turn limit — the level's declared par when it has one,
+    // otherwise solver-optimal + 2.  Neither may exist yet while the async
+    // solver is still running — don't arm a bogus cap of 1 in that window.
+    LaunchedEffect(state.optimalMoves, state.declaredMaxMoves, activeChallenges) {
+        if (hasChallenge(Challenge.MAX_TURNS)) {
+            val limit =
+                state.declaredMaxMoves.takeIf { it > 0 }
+                    ?: state.optimalMoves.takeIf { it > 0 }?.plus(2)
+            if (limit != null) viewModel.setMaxTurns(limit)
         }
     }
 
@@ -981,9 +1047,9 @@ fun GameScreen(
                                 targets = state.targets,
                                 rotation = state.rotation,
                                 highlightBallId = state.highlightedBallId,
-                                wallsHidden = challenge == Challenge.HIDDEN_WALLS,
-                                fog = challenge == Challenge.FOG,
-                                contentsHidden = challenge == Challenge.MEMORY && !memoryRevealed && !awaitingSettle,
+                                wallsHidden = hasChallenge(Challenge.HIDDEN_WALLS),
+                                fog = hasChallenge(Challenge.FOG),
+                                contentsHidden = hasChallenge(Challenge.MEMORY) && !memoryRevealed && !awaitingSettle,
                                 dragProgressProvider = { fingerProgress + releaseTilt.value },
                                 onDragConsumed = {
                                     // Board captured the tilt — clear the gesture
@@ -1042,6 +1108,8 @@ fun GameScreen(
                                     },
                                 bouncePaths = state.bouncePaths,
                                 collectedCoins = state.collectedCoins,
+                                doomedPositions = state.doomedPositions,
+                                trajectoryPaths = state.trajectoryPaths,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -1308,7 +1376,7 @@ fun GameScreen(
                             }
 
                             // Blind challenge: the world hides itself mid-turn.
-                            if (challenge == Challenge.BLIND && awaitingSettle) {
+                            if (hasChallenge(Challenge.BLIND) && awaitingSettle) {
                                 Box(
                                     modifier =
                                         Modifier
@@ -1407,13 +1475,15 @@ fun GameScreen(
                                     enabled =
                                         state.isUndoAvailable &&
                                             state.status == GameStatus.PLAYING &&
-                                            challenge != Challenge.NO_UNDO,
+                                            !hasChallenge(Challenge.NO_UNDO),
                                     // Hold to rewind through history (doc: "Time-Rewind").
                                     holdRepeat = {
                                         if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
                                             if (state.usedUndo && isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM) {
                                                 showPaywall = "undo_limit"
                                             } else {
+                                                awaitingSettle = false
+                                                pendingTurn = null
                                                 soundManager.undo()
                                                 viewModel.onAction(GameAction.Undo)
                                             }
@@ -1533,19 +1603,27 @@ fun GameScreen(
                                 val nextRun = endlessSolvedThisRun + 1
                                 val difficulty = (1 + nextRun / 3).coerceAtMost(5)
                                 PendingGame.endlessDifficulty = difficulty
-                                val seed = System.currentTimeMillis()
-                                val level = LevelGenerator().generate(seed, difficulty)
-                                if (level != null) {
-                                    PendingGame.level = level.copy(id = "endless")
-                                    // Stack modifiers based on total run count.
-                                    val stacked = endlessStackedModifiers(nextRun)
-                                    PendingGame.challenge = stacked.firstOrNull()
-                                    PendingGame.stackedChallenges = stacked
-                                    challenge = stacked.firstOrNull()
-                                    PendingGame.seedCode = SeedCodec.encode(seed)
-                                    scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
-                                    awaitingSettle = false
-                                    viewModel.loadLevel(0, level.toGameState())
+                                // Stack modifiers based on total run count.
+                                val stacked = endlessStackedModifiers(nextRun)
+                                scope.launch {
+                                    // MIRROR/FRAGILE in the stack change the
+                                    // physics — generate under those rules so
+                                    // a stacked board can't be impossible.
+                                    val generated =
+                                        withContext(Dispatchers.Default) {
+                                            generateSolvableWith(stacked, System.currentTimeMillis(), difficulty)
+                                        }
+                                    if (generated != null) {
+                                        val (level, usedSeed) = generated
+                                        PendingGame.level = level.copy(id = "endless")
+                                        PendingGame.challenge = stacked.firstOrNull()
+                                        PendingGame.stackedChallenges = stacked
+                                        challenge = stacked.firstOrNull()
+                                        PendingGame.seedCode = SeedCodec.encode(usedSeed)
+                                        scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
+                                        awaitingSettle = false
+                                        viewModel.loadLevel(0, level.toGameState())
+                                    }
                                 }
                             }
 
@@ -1566,6 +1644,7 @@ fun GameScreen(
                         analytics.log(AnalyticsEvents.LEVEL_RESTART, mapOf("mode" to mode.name, "level" to state.levelId))
                         analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "replay", "level" to state.levelId))
                         awaitingSettle = false
+                        pendingTurn = null
                         viewModel.onAction(GameAction.Restart)
                     },
                     onExperiment =
@@ -1602,10 +1681,16 @@ fun GameScreen(
                             {
                                 soundManager.tap()
                                 analytics.log(AnalyticsEvents.WIN_OVERLAY_TAP, mapOf("action" to "show_optimal", "level" to state.levelId))
-                                val solution = viewModel.optimalSolution()
-                                if (solution.isNotEmpty()) {
-                                    replayLabel = optimalSolutionLabelText
-                                    replayMoves = solution
+                                // BFS solve — off the main thread.
+                                scope.launch {
+                                    val solution =
+                                        withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                            viewModel.optimalSolution()
+                                        }
+                                    if (solution.isNotEmpty()) {
+                                        replayLabel = optimalSolutionLabelText
+                                        replayMoves = solution
+                                    }
                                 }
                             }
                         } else {
@@ -1679,7 +1764,7 @@ fun GameScreen(
 
             OverlayAnimated(visible = state.isFailed && !awaitingSettle) {
                 FailOverlay(
-                    turnLimit = challenge == Challenge.MAX_TURNS,
+                    turnLimit = hasChallenge(Challenge.MAX_TURNS),
                     onWatchAdForExtraLife =
                         if (mode == GameMode.ENDLESS && adsManager.canShow(
                                 com.littlebridge.turn.data.ads.core.AdPlacement.EXTRA_LIFE
@@ -1719,18 +1804,21 @@ fun GameScreen(
                                     PendingGame.stackedChallenges = emptyList()
                                     PendingGame.challenge = null
                                     challenge = null
+                                    val seed = System.currentTimeMillis()
                                     val level =
                                         LevelGenerator().generate(
-                                            seed = System.currentTimeMillis(),
+                                            seed = seed,
                                             difficulty = 1,
                                         )
                                     if (level != null) {
                                         PendingGame.level = level.copy(id = "endless")
-                                        PendingGame.seedCode = SeedCodec.encode(System.currentTimeMillis())
+                                        PendingGame.seedCode = SeedCodec.encode(seed)
                                         scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
                                         awaitingSettle = false
                                         viewModel.loadLevel(0, level.toGameState())
                                     } else {
+                                        awaitingSettle = false
+                                        pendingTurn = null
                                         viewModel.onAction(GameAction.Restart)
                                     }
                                 }
@@ -1746,6 +1834,7 @@ fun GameScreen(
                             else -> {
                                 analytics.log(AnalyticsEvents.LEVEL_RESTART, mapOf("mode" to mode.name, "level" to state.levelId))
                                 awaitingSettle = false
+                                pendingTurn = null
                                 viewModel.onAction(GameAction.Restart)
                             }
                         }
@@ -1828,7 +1917,8 @@ private fun showRotateHint(
         state.moveCount == 0 &&
         state.status == GameStatus.PLAYING
 
-private fun worldOf(levelNumber: Int): Int = (levelNumber - 1) / 5 + 1
+private fun worldOf(levelNumber: Int): Int =
+    (levelNumber - 1) / com.littlebridge.turn.data.progress.SettingsRepository.LEVELS_PER_WORLD + 1
 
 /** Recent rotation history (doc: "Undo History"): oldest first, latest emphasized. */
 @Composable

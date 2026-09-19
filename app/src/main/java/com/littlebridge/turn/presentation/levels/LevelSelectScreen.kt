@@ -12,10 +12,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +75,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,12 +94,15 @@ import com.littlebridge.turn.data.ads.ui.AdsBanner
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
+import com.littlebridge.turn.presentation.stats.journeyWorldArt
 import com.littlebridge.turn.ui.theme.MapTheme
 import com.littlebridge.turn.ui.theme.worldThemes
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -212,6 +219,9 @@ fun LevelSelectScreen(
     fun playLevel(node: MapNode) {
         soundManager.tap()
         hapticsManager.grab()
+        // Campaign tap carries no payload — clear leftovers (sandbox flag,
+        // challenge picks) from a previous daily/endless/LAB session.
+        PendingGame.reset()
         onLevelClick(node.level.id)
     }
 
@@ -219,7 +229,10 @@ fun LevelSelectScreen(
         val nodeState = state.nodeState(node.level.id)
         when {
             nodeState.isUnlocked -> playLevel(node)
-            state.skipTokens > 0 -> {
+            state.skipTokens > 0 && state.isFrontier(node.level.id) -> {
+                // The token passes the gate on the level blocking this node
+                // — only the frontier (previous level reachable) can be
+                // skipped; deeper locked nodes can't jump the queue.
                 soundManager.toggle()
                 skipNode = node
             }
@@ -402,17 +415,43 @@ fun LevelSelectScreen(
     }
 
     challengeNode?.let { node ->
-        ChallengeDialog(
-            levelNumber = node.levelNumber,
-            onDismiss = { challengeNode = null },
-            onChallenge = { challenge ->
-                challengeNode = null
-                soundManager.tap()
-                PendingGame.level = null
-                PendingGame.challenge = challenge
-                onLevelClick(node.level.id)
-            },
-        )
+        // Physics-bending modifiers can make a level impossible — ~60% of
+        // the campaign is unsolvable under MIRROR alone.  Solve the board
+        // under each modifier's rules off the main thread and only offer
+        // challenges that can actually be won.
+        val viableChallenges by produceState<List<Challenge>?>(
+            initialValue = null,
+            node.level.id,
+        ) {
+            value = withContext(Dispatchers.Default) {
+                val solver = com.littlebridge.turn.domain.solver.LevelSolver()
+                val levelState = node.level.toGameState()
+                Challenge.entries.filter { challenge ->
+                    when (challenge) {
+                        Challenge.MIRROR ->
+                            solver.solve(levelState.copy(mirrorMode = true)).solvable
+                        Challenge.FRAGILE ->
+                            solver.solve(levelState.copy(fragileMode = true)).solvable
+                        else -> true
+                    }
+                }
+            }
+        }
+        viableChallenges?.let { viable ->
+            ChallengeDialog(
+                levelNumber = node.levelNumber,
+                challenges = viable,
+                onDismiss = { challengeNode = null },
+                onChallenge = { challenge ->
+                    challengeNode = null
+                    soundManager.tap()
+                    PendingGame.reset()
+                    PendingGame.challenge = challenge
+                    PendingGame.stackedChallenges = listOf(challenge)
+                    onLevelClick(node.level.id)
+                },
+            )
+        }
     }
 
     skipNode?.let { node ->
@@ -576,7 +615,7 @@ private fun MapTopBar(
             modifier
                 .fillMaxWidth()
                 .background(MapTheme.glassFill.copy(alpha = 0.60f))
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Back button — cream circle, warm ink chevron.
@@ -625,19 +664,16 @@ private fun MapTopBar(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
+            // Single-line where it fits, clean two-line word break on
+            // narrow screens — never more.
             Text(
                 text = stringResource(R.string.level_select_title),
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 2.sp,
+                letterSpacing = 1.5.sp,
                 color = MapTheme.textPrimary,
-            )
-            Text(
-                text = stringResource(R.string.level_select_subtitle),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.4.sp,
-                color = MapTheme.textMuted,
+                maxLines = 2,
+                lineHeight = 24.sp,
             )
         }
 
@@ -704,10 +740,10 @@ private fun JourneyHeroCard(
     ) {
         Box {
             Row(
-                modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1.02f)) {
                 // Up-next label — or the victory line once everything is done.
                 Text(
                     text =
@@ -716,9 +752,9 @@ private fun JourneyHeroCard(
                         } else {
                             stringResource(R.string.journey_up_next)
                         },
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.5.sp,
+                    letterSpacing = 3.sp,
                     color =
                         if (campaignComplete) {
                             MapTheme.ribbonGold
@@ -726,30 +762,36 @@ private fun JourneyHeroCard(
                             MapTheme.accentViolet
                         },
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text =
                         currentSection?.let { section ->
-                            stringResource(
-                                R.string.journey_world_position,
-                                section.theme.number,
-                                section.theme.name,
-                            )
+                            stringResource(R.string.up_next_world, section.theme.number)
                         } ?: stringResource(R.string.campaign_label),
-                    fontSize = 15.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp,
+                    letterSpacing = 0.sp,
                     color = MapTheme.textPrimary,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = continueNode?.let { stringResource(R.string.journey_level_number, it.levelNumber) } ?: "",
-                    fontSize = 10.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.5.sp,
                     color = MapTheme.accentViolet,
                 )
-                Spacer(modifier = Modifier.height(9.dp))
+                Text(
+                    text = currentSection?.theme?.name ?: "",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 2.sp,
+                    color = MapTheme.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Campaign progress bar with percentage.
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -776,67 +818,164 @@ private fun JourneyHeroCard(
                         color = MapTheme.progressText,
                     )
                 }
-                Spacer(modifier = Modifier.height(7.dp))
-                Text(
-                    text = stringResource(R.string.campaign_progress_levels, state.completedLevels, state.totalLevels),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp,
-                    color = MapTheme.textMuted,
-                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Compact grid glyph — levels at a glance.
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(42.dp)
+                                .background(Color.White.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(modifier = Modifier.size(20.dp)) {
+                            val cell = size.width / 2f
+                            val gutter = cell * 0.18f
+                            val side = cell - gutter * 2f
+                            val radius = CornerRadius(side * 0.28f)
+                            drawRoundRect(
+                                color = MapTheme.textPrimary,
+                                topLeft = Offset(gutter, gutter),
+                                size = androidx.compose.ui.geometry.Size(side, side),
+                                cornerRadius = radius,
+                            )
+                            drawRoundRect(
+                                color = MapTheme.textPrimary,
+                                topLeft = Offset(cell + gutter, gutter),
+                                size = androidx.compose.ui.geometry.Size(side, side),
+                                cornerRadius = radius,
+                            )
+                            drawRoundRect(
+                                color = MapTheme.textPrimary,
+                                topLeft = Offset(gutter, cell + gutter),
+                                size = androidx.compose.ui.geometry.Size(side, side),
+                                cornerRadius = radius,
+                            )
+                            drawRoundRect(
+                                color = MapTheme.textPrimary,
+                                topLeft = Offset(cell + gutter, cell + gutter),
+                                size = androidx.compose.ui.geometry.Size(side, side),
+                                cornerRadius = radius,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.campaign_progress_levels, state.completedLevels, state.totalLevels),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            color = MapTheme.textPrimary,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = stringResource(R.string.up_next_tagline),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.sp,
+                            color = MapTheme.textMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-            // CONTINUE — the one prominent action on the screen.
-            if (continueNode != null) {
+            Column(modifier = Modifier.weight(0.98f)) {
+                // Scenic preview of the current world.
                 Box(
                     modifier =
                         Modifier
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(MapTheme.heroCtaTop, MapTheme.heroCtaBottom),
-                                ),
-                                RoundedCornerShape(50),
-                            ).combinedClickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                onClick = { onContinue(continueNode) },
-                            ).padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .aspectRatio(0.95f)
+                            .clip(RoundedCornerShape(20.dp)),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Play glyph in a bright disc — instantly readable.
+                    Image(
+                        painter = painterResource(journeyWorldArt(currentSection?.index ?: 0)),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    if (continueNode != null) {
                         Box(
                             modifier =
                                 Modifier
-                                    .size(26.dp)
-                                    .background(Color.White, CircleShape),
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Canvas(modifier = Modifier.size(10.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                drawPath(
-                                    path =
-                                        Path().apply {
-                                            moveTo(w * 0.22f, h * 0.08f)
-                                            lineTo(w * 0.92f, h * 0.5f)
-                                            lineTo(w * 0.22f, h * 0.92f)
-                                            close()
-                                        },
-                                    color = MapTheme.heroCtaTop,
-                                )
-                            }
+                            Text(
+                                text = "%02d".format(continueNode.levelNumber),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.journey_continue),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = MapTheme.heroCtaText,
-                        )
+                    }
+                }
+
+                // CONTINUE — the one prominent action on the screen.
+                if (continueNode != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .shadow(8.dp, RoundedCornerShape(50), spotColor = MapTheme.heroCtaTop)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(MapTheme.heroCtaTop, MapTheme.heroCtaBottom),
+                                    ),
+                                    RoundedCornerShape(50),
+                                ).combinedClickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                    onClick = { onContinue(continueNode) },
+                                ).padding(horizontal = 8.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            // Play glyph in a bright disc — instantly readable.
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(22.dp)
+                                        .background(Color.White, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Canvas(modifier = Modifier.size(10.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    drawPath(
+                                        path =
+                                            Path().apply {
+                                                moveTo(w * 0.22f, h * 0.08f)
+                                                lineTo(w * 0.92f, h * 0.5f)
+                                                lineTo(w * 0.22f, h * 0.92f)
+                                                close()
+                                            },
+                                        color = MapTheme.heroCtaTop,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.journey_continue),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                                color = MapTheme.heroCtaText,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -1621,26 +1760,27 @@ private fun MapNodeButton(
                     crownPath = nodeBrushes.crownPath,
                 )
             }
-            Text(
-                text = "%02d".format(node.levelNumber),
-                fontSize = MapTheme.levelNumberSize,
-                fontWeight = MapTheme.levelNumberWeight,
-                color =
-                    if (visualState == NodeVisualState.LOCKED) {
-                        Color.White.copy(alpha = 0.75f)
-                    } else {
-                        Color.White
-                    },
-            )
+            // Locked nodes show the lock alone — a ghosted number behind it
+            // reads as a rendering glitch.
+            if (visualState != NodeVisualState.LOCKED) {
+                Text(
+                    text = "%02d".format(node.levelNumber),
+                    fontSize = MapTheme.levelNumberSize,
+                    fontWeight = MapTheme.levelNumberWeight,
+                    color = Color.White,
+                )
+            }
         }
 
         // Footer: PLAY pill under the current node, stars under solved ones.
+        // The footer must stay within the inter-node gap (56dp node +
+        // ~32dp footer ≤ 92dp spacing) so the next node never covers it.
         when {
             isCurrent -> {
                 val pillInteraction = rememberPressInteraction()
                 Box(contentAlignment = Alignment.Center) {
                     // Soft green glow radiating from the pill.
-                    Canvas(modifier = Modifier.size(width = 110.dp, height = 46.dp)) {
+                    Canvas(modifier = Modifier.size(width = 84.dp, height = 32.dp)) {
                         drawCircle(
                             brush =
                                 Brush.radialGradient(
@@ -1672,7 +1812,7 @@ private fun MapNodeButton(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
                         Canvas(modifier = Modifier.size(7.dp)) {
                             val w = size.width
@@ -2062,6 +2202,7 @@ private fun MapMilo(
 @Composable
 private fun ChallengeDialog(
     levelNumber: Int,
+    challenges: List<Challenge>,
     onDismiss: () -> Unit,
     onChallenge: (Challenge) -> Unit,
 ) {
@@ -2094,7 +2235,7 @@ private fun ChallengeDialog(
                             .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Challenge.entries.forEach { challenge ->
+                    challenges.forEach { challenge ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = Color.White.copy(alpha = 0.55f),

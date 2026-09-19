@@ -48,7 +48,7 @@ class AdPreloader(
 
         return when (result) {
             is com.littlebridge.turn.data.ads.core.AdLoadResult.Loaded -> {
-                cache.put(placement, result.adObject)
+                cache.put(placement, result.adObject, provider.providerId)
                 true
             }
             else -> false

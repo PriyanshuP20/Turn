@@ -61,6 +61,14 @@ class CommunityRepository(
     ): Boolean {
         val db = firestore ?: return false
         val uid = authRepository.currentUid() ?: return false
+        // Enforce playability at the repository too — the editor gates this,
+        // but anything reaching the community must be a real, solvable level.
+        val valid =
+            runCatching {
+                com.littlebridge.turn.domain.validator.LevelValidator()
+                    .validate(level.copy(id = "upload").toGameState()).valid
+            }.getOrDefault(false)
+        if (!valid) return false
         val levelJson =
             runCatching {
                 Json.encodeToString(Level.serializer(), level)
@@ -171,6 +179,15 @@ class CommunityRepository(
             levelRef.collection("ratings").document(uid).set(
                 mapOf("uid" to uid, "rating" to rating.coerceIn(1, 5)),
             ).await()
+            // Aggregate into the level doc so the BEST sort has data — the
+            // rules allow counter-only updates by any signed-in player.
+            val average =
+                levelRef.collection("ratings").get().await()
+                    .documents.mapNotNull { it.getLong("rating") }
+                    .average()
+            if (!average.isNaN()) {
+                levelRef.update("difficulty", average).await()
+            }
             analytics.log(AnalyticsEvents.COMMUNITY_RATE, mapOf("level_id" to levelId, "rating" to rating.coerceIn(1, 5)))
         }
     }

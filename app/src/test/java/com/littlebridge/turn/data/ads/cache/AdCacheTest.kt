@@ -12,8 +12,8 @@ class AdCacheTest {
     fun putAndGetReturnsAdObject() {
         val cache = AdCache()
         val adObject = Any()
-        cache.put(AdPlacement.LEVEL_COMPLETE, adObject)
-        assertEquals(adObject, cache.get(AdPlacement.LEVEL_COMPLETE))
+        cache.put(AdPlacement.LEVEL_COMPLETE, adObject, "admob")
+        assertEquals(adObject, cache.get(AdPlacement.LEVEL_COMPLETE)?.adObject)
     }
 
     @Test
@@ -25,7 +25,7 @@ class AdCacheTest {
     @Test
     fun hasValidReturnsTrueAfterPut() {
         val cache = AdCache()
-        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "admob")
         assertTrue(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
     }
 
@@ -39,8 +39,8 @@ class AdCacheTest {
     fun takeRemovesAdFromCache() {
         val cache = AdCache()
         val adObject = Any()
-        cache.put(AdPlacement.LEVEL_COMPLETE, adObject)
-        assertEquals(adObject, cache.take(AdPlacement.LEVEL_COMPLETE))
+        cache.put(AdPlacement.LEVEL_COMPLETE, adObject, "admob")
+        assertEquals(adObject, cache.take(AdPlacement.LEVEL_COMPLETE)?.adObject)
         assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
     }
 
@@ -53,8 +53,8 @@ class AdCacheTest {
     @Test
     fun invalidateRemovesSpecificPlacement() {
         val cache = AdCache()
-        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
-        cache.put(AdPlacement.EXTRA_LIFE, Any())
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "admob")
+        cache.put(AdPlacement.EXTRA_LIFE, Any(), "admob")
         cache.invalidate(AdPlacement.LEVEL_COMPLETE)
         assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
         assertTrue(cache.hasValid(AdPlacement.EXTRA_LIFE))
@@ -63,8 +63,8 @@ class AdCacheTest {
     @Test
     fun clearRemovesAllEntries() {
         val cache = AdCache()
-        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
-        cache.put(AdPlacement.EXTRA_LIFE, Any())
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "admob")
+        cache.put(AdPlacement.EXTRA_LIFE, Any(), "admob")
         cache.clear()
         assertFalse(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
         assertFalse(cache.hasValid(AdPlacement.EXTRA_LIFE))
@@ -73,7 +73,7 @@ class AdCacheTest {
     @Test
     fun expiredEntryReturnsNull() {
         val cache = AdCache(ttlMillis = 1L, clock = { System.currentTimeMillis() })
-        cache.put(AdPlacement.LEVEL_COMPLETE, Any())
+        cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "admob")
         Thread.sleep(10)
         assertNull(cache.get(AdPlacement.LEVEL_COMPLETE))
     }

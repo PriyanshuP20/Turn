@@ -15,6 +15,10 @@ import com.littlebridge.turn.data.monetization.config.MonetizationFlags
 import com.littlebridge.turn.data.monetization.entitlement.EntitlementManager
 import com.littlebridge.turn.data.monetization.entitlement.EntitlementType
 import com.littlebridge.turn.data.monetization.entitlement.FeatureAccess
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.littlebridge.turn.data.monetization.entitlement.PremiumState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -37,17 +41,19 @@ class MonetizationManager(context: Context) {
 
     val config = MonetizationConfig(context)
 
-    private val _billingManager = BillingManager(context) { purchases ->
-        // This callback runs on the main thread — launch a coroutine to handle
-        pendingPurchaseUpdates = purchases
+    private val _billingManager: BillingManager =
+        BillingManager(context) { purchases: List<com.android.billingclient.api.Purchase> ->
+        // Process immediately — deferring to the next onResume could lose
+        // purchases entirely (a second callback would overwrite the field)
+        // and delays grants until the user backgrounds the app.
+        scope.launch { purchaseProcessor.handlePurchaseUpdate(purchases) }
     }
 
-    /** Pending purchase updates from the billing callback. */
-    @Volatile
-    private var pendingPurchaseUpdates: List<com.android.billingclient.api.Purchase>? = null
+    /** App-lifetime scope for billing callbacks — this manager is a singleton. */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    val entitlementManager = EntitlementManager(context, _billingManager)
-    val purchaseProcessor = PurchaseProcessor(_billingManager, entitlementManager, monetizationAnalytics)
+    val entitlementManager: EntitlementManager = EntitlementManager(context, _billingManager)
+    val purchaseProcessor: PurchaseProcessor = PurchaseProcessor(_billingManager, entitlementManager, monetizationAnalytics)
 
     /** Feature access gates — use throughout the app. */
     fun features(): FeatureAccess = entitlementManager.features()
@@ -98,11 +104,6 @@ class MonetizationManager(context: Context) {
     suspend fun onResume() {
         if (_billingManager.connectionState.value == com.littlebridge.turn.data.monetization.billing.BillingConnectionState.CONNECTED) {
             entitlementManager.validateEntitlement()
-        }
-        // Process any pending purchase updates
-        pendingPurchaseUpdates?.let { purchases ->
-            pendingPurchaseUpdates = null
-            purchaseProcessor.handlePurchaseUpdate(purchases)
         }
     }
 

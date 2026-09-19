@@ -117,19 +117,40 @@ class ProgressRepository(private val context: Context) {
             if (levelNum == 1) return@map true
 
             val prevLevelId = "level_%03d".format(levelNum - 1)
+            // A level opens when the previous one was completed OR skipped —
+            // the token passes the gate on the blocker, not the level after.
+            // skipped(levelId) stays checked for replay of already-skipped
+            // levels written by older versions.
             prefs[levelCompletedKey(prevLevelId)] == "true" ||
+                prefs[levelSkippedKey(prevLevelId)] == "true" ||
                 prefs[levelSkippedKey(levelId)] == "true"
         }
     }
 
-    /** Spend a skip token to unlock [levelId] without completing the prior (doc #9). */
+    /**
+     * Spend a skip token to unlock [levelId] (doc #9). The token skips the
+     * level *blocking* it — the previous level — which must be the current
+     * frontier: unlocked (its predecessor passed) but not yet completed or
+     * already skipped. This keeps one token = one gate passed.
+     */
     suspend fun skipLevel(levelId: String): Boolean {
+        val levelNum = levelId.removePrefix("level_").toIntOrNull() ?: return false
+        if (levelNum <= 1) return false
+        val prevId = "level_%03d".format(levelNum - 1)
+        val prevPrevId = "level_%03d".format(levelNum - 2)
         var success = false
         context.dataStore.edit { prefs ->
             val tokens = prefs[skipTokensKey] ?: 0
-            if (tokens > 0 && prefs[levelSkippedKey(levelId)] != "true") {
+            val prevIsFrontier =
+                levelNum - 1 == 1 ||
+                    prefs[levelCompletedKey(prevPrevId)] == "true" ||
+                    prefs[levelSkippedKey(prevPrevId)] == "true"
+            if (tokens > 0 && prevIsFrontier &&
+                prefs[levelCompletedKey(prevId)] != "true" &&
+                prefs[levelSkippedKey(prevId)] != "true"
+            ) {
                 prefs[skipTokensKey] = tokens - 1
-                prefs[levelSkippedKey(levelId)] = "true"
+                prefs[levelSkippedKey(prevId)] = "true"
                 success = true
             }
         }

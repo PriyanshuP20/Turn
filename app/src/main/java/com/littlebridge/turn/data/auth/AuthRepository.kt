@@ -199,6 +199,10 @@ class AuthRepository(private val context: Context) {
         runCatching { FirebaseAuth.getInstance().signOut() }
         runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
         _state.value = AuthState.SignedOut
+        // Anonymous-first: sign-out falls straight back to a fresh guest
+        // session — otherwise uid stays null and leaderboard/community/sync
+        // silently no-op for the rest of the session.
+        signInAnonymously()
     }
 
     /** Current uid when a session (guest or Google) exists, else null. */

@@ -289,6 +289,8 @@
     <string name="level_select_subtitle">Drehe die Welt. Führ sie nach Hause.</string>
     <string name="campaign_label">KAMPAGNE</string>
     <string name="campaign_progress_levels">%1$d / %2$d LEVEL</string>
+    <string name="up_next_world">WELT %1$02d</string>
+    <string name="up_next_tagline">ERKUNDEN. LÖSEN. WACHSEN.</string>
     <string name="stars_of_max">von %1$d</string>
     <string name="world_header_complete">WELT %1$02d · VOLLSTÄNDIG</string>
     <string name="world_header">WELT %1$02d</string>

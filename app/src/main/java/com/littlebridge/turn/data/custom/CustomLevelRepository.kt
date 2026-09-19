@@ -28,20 +28,28 @@ class CustomLevelRepository(context: Context) {
             ?.sortedByDescending { it.id }
             ?: emptyList()
 
+    /**
+     * Ids become filenames — keep them strictly path-safe so a hostile or
+     * malformed id can never traverse out of the level directory.
+     */
+    private fun fileFor(id: String): File? =
+        if (id.matches(ID_SAFE)) File(dir, "$id.json") else null
+
     fun load(id: String): Level? =
-        File(dir, "$id.json").takeIf { it.exists() }?.let { file ->
+        fileFor(id)?.takeIf { it.exists() }?.let { file ->
             runCatching { json.decodeFromString<Level>(file.readText()) }.getOrNull()
         }
 
     fun save(level: Level): Level {
         val id = level.id.ifBlank { "custom_${System.currentTimeMillis()}" }
         val stored = level.copy(id = id)
-        File(dir, "$id.json").writeText(json.encodeToString(Level.serializer(), stored))
+        fileFor(id)?.writeText(json.encodeToString(Level.serializer(), stored))
+            ?: throw IllegalArgumentException("Unsafe level id: $id")
         return stored
     }
 
     fun delete(id: String) {
-        File(dir, "$id.json").delete()
+        fileFor(id)?.delete()
     }
 
     fun export(level: Level): String = json.encodeToString(Level.serializer(), level)
@@ -50,6 +58,17 @@ class CustomLevelRepository(context: Context) {
         runCatching {
             val level = json.decodeFromString<Level>(payload.trim())
             require(level.id.startsWith("custom_") || level.id.isBlank()) { "Not a TURN custom level" }
+            // Reject boards that can't be played — an unsolvable or
+            // malformed payload shouldn't land in the collection.
+            val validation = com.littlebridge.turn.domain.validator.LevelValidator()
+                .validate(level.copy(id = "x").toGameState())
+            require(validation.valid) {
+                "Invalid level: ${validation.errors.firstOrNull() ?: "unsolvable"}"
+            }
             save(level.copy(id = "custom_${System.currentTimeMillis()}"))
         }.getOrNull()
+
+    private companion object {
+        val ID_SAFE = Regex("[A-Za-z0-9_-]+")
+    }
 }

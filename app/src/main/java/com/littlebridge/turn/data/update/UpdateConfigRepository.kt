@@ -33,33 +33,38 @@ class UpdateConfigRepository(context: Context) {
         private const val CACHE_VALIDITY_MS = 24 * 60 * 60 * 1000L // 24 hours
     }
 
-    private val remoteConfig: FirebaseRemoteConfig = FirebaseRemoteConfig.getInstance()
+    /** Null when Firebase isn't configured — update checks fall back to cache. */
+    private val remoteConfig: FirebaseRemoteConfig? =
+        runCatching { FirebaseRemoteConfig.getInstance() }.getOrNull()
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _config = MutableStateFlow(loadCachedConfig())
     val config: StateFlow<UpdateConfig?> = _config.asStateFlow()
 
     init {
-        // Set minimum fetch interval to 1 hour in production, 0 in debug
-        val settings = FirebaseRemoteConfigSettings.Builder()
-            .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-            .build()
-        remoteConfig.setConfigSettingsAsync(settings)
-        // Set defaults so the first fetch has something to work with
-        remoteConfig.setDefaultsAsync(
-            mapOf(
-                KEY_FORCE to 0L,
-                KEY_SOFT to 0L,
-            ),
-        )
+        remoteConfig?.let { rc ->
+            // Set minimum fetch interval to 1 hour in production, 0 in debug
+            val settings = FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                .build()
+            rc.setConfigSettingsAsync(settings)
+            // Set defaults so the first fetch has something to work with
+            rc.setDefaultsAsync(
+                mapOf(
+                    KEY_FORCE to 0L,
+                    KEY_SOFT to 0L,
+                ),
+            )
+        }
     }
 
     /** Fetch remote config and update the cached state. Call on startup and periodically. */
     suspend fun fetchAndActivate(): UpdateConfig? {
+        val rc = remoteConfig ?: return _config.value
         return try {
-            remoteConfig.fetchAndActivate().await()
-            val force = remoteConfig.getLong(KEY_FORCE)
-            val soft = remoteConfig.getLong(KEY_SOFT)
+            rc.fetchAndActivate().await()
+            val force = rc.getLong(KEY_FORCE)
+            val soft = rc.getLong(KEY_SOFT)
             val newConfig = UpdateConfig(forceUpdateVersion = force, softUpdateVersion = soft)
 
             if (newConfig.isValid) {

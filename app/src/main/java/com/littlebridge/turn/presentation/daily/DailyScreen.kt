@@ -41,8 +41,8 @@ import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.daily.LeaderboardEntry
-import com.littlebridge.turn.domain.generate.LevelGenerator
 import com.littlebridge.turn.domain.model.Level
+import com.littlebridge.turn.presentation.endless.generateSolvableWith
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.Mint
@@ -88,7 +88,14 @@ fun DailyScreen(
     LaunchedEffect(epochDay) {
         level =
             withContext(Dispatchers.Default) {
-                LevelGenerator().generate(seed = epochDay * 1_000_003L, difficulty = 3)
+                // Physics modifiers change solvability — a MIRROR daily on
+                // a base-validated board can be impossible.  Walk seeds
+                // until one survives the day's modifier rules.
+                generateSolvableWith(
+                    listOfNotNull(dailyChallenge),
+                    seed = epochDay * 1_000_003L,
+                    difficulty = 3,
+                )?.first
             }
     }
 
@@ -233,8 +240,10 @@ fun DailyScreen(
                             val currentLevel = level
                             if (currentLevel != null) {
                                 soundManager.tap()
+                                PendingGame.reset()
                                 PendingGame.level = currentLevel
                                 PendingGame.challenge = dailyChallenge
+                                PendingGame.stackedChallenges = listOfNotNull(dailyChallenge)
                                 onPlayClick()
                             }
                         },

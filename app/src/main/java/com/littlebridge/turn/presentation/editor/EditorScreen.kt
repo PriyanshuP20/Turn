@@ -433,8 +433,8 @@ fun EditorScreen(
                                 indication = null,
                             ) {
                                 soundManager.tap()
+                                PendingGame.reset()
                                 PendingGame.level = buildLevel().copy(id = "sandbox")
-                                PendingGame.challenge = null
                                 PendingGame.sandbox = true
                                 onPlayInLab()
                             }.padding(vertical = 13.dp),

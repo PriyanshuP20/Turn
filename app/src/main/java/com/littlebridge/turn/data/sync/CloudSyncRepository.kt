@@ -3,7 +3,6 @@ package com.littlebridge.turn.data.sync
 import android.content.Context
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
@@ -227,9 +226,12 @@ class CloudSyncRepository(
         entries: Map<String, SyncEntry>,
     ) {
         val encoded = entries.mapValues { (_, e) -> mapOf("t" to e.type, "v" to firestoreSafe(e.value)) }
+        // Full-snapshot overwrite — NOT merge: merge() would resurrect keys
+        // deleted locally (e.g. "Reset progress" would come back on the next
+        // restore). Every push already carries the complete store snapshot.
         db.collection(USERS).document(uid)
             .collection(STORES).document(store)
-            .set(encoded, SetOptions.merge()).await()
+            .set(encoded).await()
     }
 
     private suspend fun fetchStore(

@@ -68,9 +68,12 @@ class LocalNudgeWorker(
         val configRepo = NotificationConfigRepository(context)
         val config = configRepo.config.value
 
+        // Every early-out MUST still schedule the next run — returning
+        // without scheduleNext silently ends the whole nudge chain.
         // 1. Check if enabled
         if (!config.enabled) {
             Log.d(TAG, "Notifications disabled — skipping")
+            scheduleNext(context, config.intervalMinutes)
             return Result.success()
         }
 
@@ -79,12 +82,22 @@ class LocalNudgeWorker(
             PackageManager.PERMISSION_GRANTED
         ) {
             Log.d(TAG, "No notification permission — skipping")
+            scheduleNext(context, config.intervalMinutes)
+            return Result.success()
+        }
+
+        // 2b. Don't fire while the app is in the foreground (PRD §20/§21) —
+        //     a nudge popping up mid-game is noise, not re-engagement.
+        if (LocalNudgeScheduler.isAppInForeground) {
+            Log.d(TAG, "App in foreground — skipping this tick")
+            scheduleNext(context, config.intervalMinutes)
             return Result.success()
         }
 
         // 3. Check valid messages
         if (config.messages.isEmpty()) {
             Log.d(TAG, "No valid messages — skipping")
+            scheduleNext(context, config.intervalMinutes)
             return Result.success()
         }
 
@@ -103,6 +116,7 @@ class LocalNudgeWorker(
         val selection = messageProvider.getRandomMessage(config.messages, lastKey)
         if (selection == null) {
             Log.w(TAG, "Message selection failed — skipping")
+            scheduleNext(context, config.intervalMinutes)
             return Result.success()
         }
 

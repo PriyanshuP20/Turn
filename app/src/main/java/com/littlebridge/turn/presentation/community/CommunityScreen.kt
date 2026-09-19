@@ -180,11 +180,8 @@ fun CommunityScreen(
                                 soundManager.tap()
                                 val parsed = level.toLevel()
                                 if (parsed != null) {
+                                    PendingGame.reset()
                                     PendingGame.level = parsed
-                                    PendingGame.challenge = null
-                                    PendingGame.stackedChallenges = emptyList()
-                                    PendingGame.seedCode = null
-                                    PendingGame.sandbox = false
                                     onPlayClick()
                                 }
                             },

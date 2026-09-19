@@ -137,3 +137,39 @@ class LevelGeneratorTest {
         }
     }
 }
+
+// ── Regression: difficulty-5 four-color palette (doc #41) ──
+
+class LevelGeneratorPaletteTest {
+    private val generator = LevelGenerator(LevelValidator())
+
+    @Test
+    fun `difficulty 5 can produce green and yellow balls`() {
+        // Before the fix pairs maxed at 2 — G/Y were declared in the palette
+        // but unreachable. Scan seeds until both colors appear (deterministic).
+        val seen = mutableSetOf<Char>()
+        for (seed in 0L until 400) {
+            val level = generator.generate(seed = seed, difficulty = 5) ?: continue
+            for (row in level.tiles) {
+                for (c in row) {
+                    if (c in "RBGY") seen.add(c)
+                }
+            }
+            if (seen.containsAll(setOf('G', 'Y'))) break
+        }
+        assertTrue("expected all 4 ball colors across d5 levels, got $seen", seen.containsAll(setOf('G', 'Y')))
+    }
+
+    @Test
+    fun `difficulty 5 pairs do not starve special tiles`() {
+        // Feature budgets are reserved before sizing pairs — a level should
+        // still contain specials, not just balls.
+        var sawSpecial = false
+        for (seed in 0L until 30) {
+            val level = generator.generate(seed = seed, difficulty = 5) ?: continue
+            val all = level.tiles.joinToString("")
+            if (all.any { it in "OISCDPM^v<>" }) { sawSpecial = true; break }
+        }
+        assertTrue("no d5 seed produced a special tile", sawSpecial)
+    }
+}
