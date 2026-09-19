@@ -586,23 +586,34 @@ private fun PremiumPlanCard(
     val shape = RoundedCornerShape(18.dp)
     Surface(
         shape = shape,
-        color = if (isSelected) PremiumTheme.gold.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f),
+        color = if (isSelected) PremiumTheme.gold.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.55f),
         border =
             BorderStroke(
                 if (isSelected) 2.dp else 1.dp,
-                if (isSelected) PremiumTheme.goldDeep else PremiumTheme.violet.copy(alpha = 0.25f),
+                if (isSelected) PremiumTheme.goldDeep else Color.White.copy(alpha = 0.7f),
             ),
-        shadowElevation = 8.dp,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(layout.planVPad + 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box {
+            // Glass sheen — a soft highlight across the top half of the card.
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
+                            ),
+                        ),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(layout.planVPad + 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -636,6 +647,7 @@ private fun PremiumPlanCard(
                 style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
                 color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textPrimary,
             )
+            }
         }
     }
 }
@@ -652,13 +664,12 @@ private fun PremiumPlanPill(
     val shape = RoundedCornerShape(16.dp)
     Surface(
         shape = shape,
-        color = if (isSelected) PremiumTheme.gold.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.9f),
+        color = if (isSelected) PremiumTheme.gold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.55f),
         border =
             BorderStroke(
                 if (isSelected) 2.dp else 1.dp,
-                if (isSelected) PremiumTheme.goldDeep else PremiumTheme.violet.copy(alpha = 0.25f),
+                if (isSelected) PremiumTheme.goldDeep else Color.White.copy(alpha = 0.7f),
             ),
-        shadowElevation = 8.dp,
         modifier = modifier.clickable(onClick = onClick),
     ) {
         Column(
