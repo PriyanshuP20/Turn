@@ -739,4 +739,5 @@
     <string name="complete_stat_perfect">PERFEKT</string>
     <string name="complete_endless">ENDLOS SPIELEN</string>
     <string name="complete_map">REISEKARTE</string>
+    <string name="endless_generate_failed">Level konnte nicht erzeugt werden — erneut versuchen</string>
 </resources>

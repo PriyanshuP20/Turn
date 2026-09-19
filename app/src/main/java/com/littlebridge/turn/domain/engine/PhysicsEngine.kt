@@ -504,10 +504,12 @@ class PhysicsEngine {
             }
             // If the ice leg actually moved, ITS wall impact is what the
             // ball rebounds from — same axis and distance as that leg.
+            // The phase-1 wall hit still counts: slamming a wall then
+            // turning on ice is two consequences, not one.
             if (icePos != iceStart) {
                 legDir = iceDir
                 legDistance = axisDistance(iceStart, icePos, iceDir)
-                hitWall = ice.blocker != null && ice.blocker != Blocker.BALL
+                hitWall = hitWall || (ice.blocker != null && ice.blocker != Blocker.BALL)
             }
             pos = icePos
         }

@@ -43,7 +43,11 @@ service cloud.firestore {
         && request.resource.data.stars >= 1
         && request.resource.data.stars <= 3
         && request.resource.data.epochDay == int(day)
-        && request.resource.data.moves < resource.data.moves;
+        // Only ever improve: strictly fewer moves, or the same moves with
+        // strictly more stars (a better-scored identical run).
+        && (request.resource.data.moves < resource.data.moves
+            || (request.resource.data.moves == resource.data.moves
+                && request.resource.data.stars > resource.data.stars));
     }
 
     // Community levels (task 5.7 — hidden in 1.0.1, ships in 1.0.2 with

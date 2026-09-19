@@ -59,8 +59,12 @@ class LeaderboardRepository(
         val improved =
             runCatching {
                 db.runTransaction { tx ->
-                    val existingMoves = tx.get(scoreRef).getLong("moves")?.toInt() ?: Int.MAX_VALUE
-                    if (moves < existingMoves) {
+                    val existing = tx.get(scoreRef)
+                    val existingMoves = existing.getLong("moves")?.toInt() ?: Int.MAX_VALUE
+                    val existingStars = existing.getLong("stars")?.toInt() ?: 0
+                    // Improvement: fewer moves, or equal moves with more stars
+                    // (the firestore rule mirrors this pair exactly).
+                    if (moves < existingMoves || (moves == existingMoves && stars > existingStars)) {
                         tx.set(
                             scoreRef,
                             mapOf(

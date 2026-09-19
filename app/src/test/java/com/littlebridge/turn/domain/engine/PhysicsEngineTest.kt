@@ -730,6 +730,29 @@ class GameEngineTest {
     }
 
     @Test
+    fun `fragile wall hit survives an ice turn that ends on a ball`() {
+        // A slides RIGHT onto ice (hard wall at (2,6) = hit), turns DOWN,
+        // moves one cell, and is stopped by parked ball B — a soft stop.
+        // The phase-1 wall hit must survive the ice turn.
+        val initial =
+            LevelParser.parseToGameState(
+                "fragile-ice",
+                listOf(
+                    "#######",
+                    "#.....#",
+                    "#R...I#",
+                    "#.....#",
+                    "#.r..B#",
+                    "#######",
+                ),
+            ).copy(fragileMode = true)
+
+        val after = engine.rotate(initial, Rotation.CLOCKWISE).state
+        assertEquals(GameStatus.PLAYING, after.status)
+        assertEquals(1, after.wallHits.values.single())
+    }
+
+    @Test
     fun `fragile hit counter survives undo`() {
         val initial =
             LevelParser.parseToGameState(

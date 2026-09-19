@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -181,6 +183,10 @@ fun PremiumScreen(
                     .padding(horizontal = PremiumTheme.screenPadding),
         ) {
             val layout = premiumLayout(maxHeight, productDetails.size)
+            // Escape hatch: below the compact floor even the smallest
+            // layout can't fit — allow scrolling rather than clipping the
+            // CTA/legal off-screen.
+            val mustScroll = maxHeight < PremiumCompactHeight
 
             PremiumCloseButton(
                 onDismiss = onDismiss,
@@ -190,9 +196,14 @@ fun PremiumScreen(
             )
 
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (mustScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                        ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = if (mustScroll) Arrangement.Top else Arrangement.Center,
             ) {
                 PremiumHero(reducedMotion = reducedMotion, orbSize = layout.orbSize)
                 Spacer(modifier = Modifier.height(layout.afterHero))

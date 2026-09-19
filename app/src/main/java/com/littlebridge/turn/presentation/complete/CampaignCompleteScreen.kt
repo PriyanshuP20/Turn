@@ -274,7 +274,9 @@ private fun ConfettiField(reducedMotion: Boolean) {
     )
     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
         bits.forEach { bit ->
-            val cycle = (t * bit.speed + bit.phase) % 1f
+            // Reduced-motion: pin the field at a static scatter — still
+            // festive, just not moving.
+            val cycle = if (reducedMotion) bit.phase else (t * bit.speed + bit.phase) % 1f
             val x = bit.x * size.width + sin(cycle * 2 * PI.toFloat()) * bit.sway
             val y = cycle * (size.height + 60f) - 30f
             drawCircle(

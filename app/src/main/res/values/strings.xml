@@ -762,4 +762,5 @@
     <string name="complete_stat_perfect">PERFECT</string>
     <string name="complete_endless">ENTER ENDLESS</string>
     <string name="complete_map">JOURNEY MAP</string>
+    <string name="endless_generate_failed">Couldn\'t generate a board — try again</string>
 </resources>

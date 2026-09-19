@@ -206,20 +206,26 @@ class AdOrchestrator(
         onShown: () -> Unit,
         onDismissed: () -> Unit,
         onReward: () -> Unit,
-    ): ShowOutcome =
-        kotlinx.coroutines.withTimeoutOrNull(SHOW_TIMEOUT_MS) {
+    ): ShowOutcome {
+        // Set when the timeout fires — callbacks arriving afterwards are
+        // stale: the waterfall has already moved on, so they may log for
+        // diagnostics but must NOT drive user-facing side effects (a late
+        // dismiss would navigate atop a different screen; a late reward
+        // would double-credit).
+        val stale = java.util.concurrent.atomic.AtomicBoolean(false)
+        return kotlinx.coroutines.withTimeoutOrNull(SHOW_TIMEOUT_MS) {
             suspendCancellableCoroutine<ShowOutcome> { cont ->
                 var callbackFired = false
                 provider.showAd(
                     adObject = adObject,
                     onShown = {
                         analytics.logShown(placement, provider.providerId)
-                        onShown()
+                        if (!stale.get()) onShown()
                         // Don't resume here — wait for dismiss/fail to know the ad finished
                     },
                     onDismissed = {
                         analytics.logDismissed(placement, provider.providerId)
-                        onDismissed()
+                        if (!stale.get()) onDismissed()
                         if (cont.isActive && !callbackFired) {
                             callbackFired = true
                             cont.resume(ShowOutcome.DISMISSED)
@@ -227,7 +233,7 @@ class AdOrchestrator(
                     },
                     onReward = {
                         analytics.logRewardCompleted(placement, provider.providerId)
-                        onReward()
+                        if (!stale.get()) onReward()
                     },
                     onFailed = { reason ->
                         analytics.logShowFailed(placement, provider.providerId, reason)
@@ -241,9 +247,11 @@ class AdOrchestrator(
         } ?: run {
             // Provider never called back — treat as a show failure so the
             // waterfall can continue instead of hanging the caller.
+            stale.set(true)
             analytics.logShowFailed(placement, provider.providerId, AdFailureReason.INTERNAL_ERROR)
             ShowOutcome.FAILED(AdFailureReason.INTERNAL_ERROR)
         }
+    }
 
     /** Internal show outcome for suspendCancellableCoroutine. */
     private sealed class ShowOutcome {

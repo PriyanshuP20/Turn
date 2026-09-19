@@ -739,4 +739,5 @@
     <string name="complete_stat_perfect">PERFECTOS</string>
     <string name="complete_endless">MODO INFINITO</string>
     <string name="complete_map">MAPA DEL VIAJE</string>
+    <string name="endless_generate_failed">No se pudo generar el nivel — inténtalo de nuevo</string>
 </resources>

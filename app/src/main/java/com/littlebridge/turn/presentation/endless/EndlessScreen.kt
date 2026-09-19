@@ -83,15 +83,23 @@ internal fun generateSolvableWith(
         val usedSeed = seed + attempt
         val level = generator.generate(seed = usedSeed, difficulty = difficulty) ?: continue
         val state = level.toGameState()
-        val survivesAll =
-            stacked.all { challenge ->
-                when (challenge) {
-                    Challenge.MIRROR -> solver.solve(state.copy(mirrorMode = true)).solvable
-                    Challenge.FRAGILE -> solver.solve(state.copy(fragileMode = true)).solvable
-                    else -> true
-                }
-            }
-        if (survivesAll) return level to usedSeed
+        // Physics modifiers must validate TOGETHER — a board solvable
+        // under MIRROR alone can still be impossible under MIRROR+FRAGILE.
+        // Solving the fully-flagged state once covers single-modifier
+        // stacks identically.
+        val hasPhysicsModifier =
+            stacked.any { it == Challenge.MIRROR || it == Challenge.FRAGILE }
+        val survives =
+            !hasPhysicsModifier ||
+                solver
+                    .solve(
+                        state.copy(
+                            mirrorMode = Challenge.MIRROR in stacked,
+                            fragileMode = Challenge.FRAGILE in stacked,
+                        ),
+                    )
+                    .solvable
+        if (survives) return level to usedSeed
     }
     return null
 }
@@ -110,12 +118,14 @@ fun EndlessScreen(
     var generating by remember { mutableStateOf(false) }
     var seedInput by remember { mutableStateOf("") }
     var seedError by remember { mutableStateOf(false) }
+    var generateFailed by remember { mutableStateOf(false) }
 
     fun startRun(
         seed: Long,
         difficulty: Int,
     ) {
         generating = true
+        generateFailed = false
         soundManager.tap()
         scope.launch {
             PendingGame.reset()
@@ -136,7 +146,10 @@ fun EndlessScreen(
                 PendingGame.seedCode = SeedCodec.encode(generated.second)
                 onPlayClick()
             } else {
+                // 24 seed walks all failed — surface it instead of
+                // silently re-enabling the button.
                 generating = false
+                generateFailed = true
             }
         }
     }
@@ -290,6 +303,16 @@ fun EndlessScreen(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            if (generateFailed) {
+                Text(
+                    text = stringResource(R.string.endless_generate_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Coral,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
 
             val seedInteraction = rememberPressInteraction()
             Surface(
