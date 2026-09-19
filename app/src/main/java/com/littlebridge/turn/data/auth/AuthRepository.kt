@@ -83,9 +83,25 @@ class AuthRepository(private val context: Context) {
         return if (user.isAnonymous) {
             AuthState.Anonymous(user.uid)
         } else {
-            AuthState.Google(user.uid, user.displayName.nonBlank(), user.email, user.photoUrl?.toString())
+            AuthState.Google(
+                user.uid,
+                user.displayName.nonBlank() ?: user.providerData.mapNotNull { it.displayName.nonBlank() }.firstOrNull(),
+                user.email,
+                user.photoUrl?.toString(),
+            )
         }
     }
+
+    /** Best available display name: Firebase profile → provider data → the
+     * Google credential's name/given name. */
+    private fun resolveDisplayName(
+        user: com.google.firebase.auth.FirebaseUser,
+        googleCredential: GoogleIdTokenCredential,
+    ): String? =
+        user.displayName.nonBlank()
+            ?: user.providerData.mapNotNull { it.displayName.nonBlank() }.firstOrNull()
+            ?: googleCredential.displayName.nonBlank()
+            ?: googleCredential.givenName.nonBlank()
 
     /** Empty/whitespace profile fields are as useless as null — normalize once here. */
     private fun String?.nonBlank(): String? = this?.takeIf { it.isNotBlank() }
@@ -164,14 +180,37 @@ class AuthRepository(private val context: Context) {
                     auth.signInWithCredential(firebaseCredential).await().user
                 }
             val resolved = user ?: return GoogleSignInResult.Error("No user after sign-in")
+            // linkWithCredential often leaves the top-level profile blank —
+            // the name/photo only exist in provider data or the Google
+            // credential itself.  Resolve once, then persist onto the
+            // Firebase profile so every later read (initialState, UI) sees it.
+            val displayName = resolveDisplayName(resolved, googleCredential)
+            val photoUrl =
+                resolved.photoUrl?.toString()
+                    ?: googleCredential.profilePictureUri?.toString()
+            if (resolved.displayName.nonBlank() == null && displayName != null) {
+                runCatching {
+                    resolved
+                        .updateProfile(
+                            com.google.firebase.auth.UserProfileChangeRequest
+                                .Builder()
+                                .setDisplayName(displayName)
+                                .apply {
+                                    photoUrl?.let { setPhotoUri(android.net.Uri.parse(it)) }
+                                }
+                                .build(),
+                        )
+                        .await()
+                }
+            }
             _state.value =
                 AuthState.Google(
                     uid = resolved.uid,
-                    displayName = resolved.displayName.nonBlank() ?: googleCredential.displayName.nonBlank(),
-                    email = resolved.email,
-                    photoUrl = resolved.photoUrl?.toString(),
+                    displayName = displayName,
+                    email = resolved.email ?: googleCredential.id,
+                    photoUrl = photoUrl,
                 )
-            GoogleSignInResult.Success(resolved.displayName)
+            GoogleSignInResult.Success(displayName)
         }.getOrElse {
             // Link can fail with credential-already-in-use when this Google
             // account has cloud data from another device — fall back to a
@@ -183,11 +222,11 @@ class AuthRepository(private val context: Context) {
                 _state.value =
                     AuthState.Google(
                         uid = user.uid,
-                        displayName = user.displayName.nonBlank(),
-                        email = user.email,
-                        photoUrl = user.photoUrl?.toString(),
+                        displayName = resolveDisplayName(user, googleCredential),
+                        email = user.email ?: googleCredential.id,
+                        photoUrl = user.photoUrl?.toString() ?: googleCredential.profilePictureUri?.toString(),
                     )
-                GoogleSignInResult.Success(user.displayName)
+                GoogleSignInResult.Success(resolveDisplayName(user, googleCredential))
             }.getOrElse {
                 GoogleSignInResult.Error(it.message ?: "Sign-in failed")
             }
