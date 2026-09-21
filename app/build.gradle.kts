@@ -29,8 +29,8 @@ android {
         //
         // To release: bump versionCode and versionName together.
         // Play staged rollout: 10% → 50% → 100%, crash-free gate at each stage.
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
     }
 
     androidResources {
