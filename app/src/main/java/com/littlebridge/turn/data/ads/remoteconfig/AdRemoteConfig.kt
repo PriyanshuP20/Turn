@@ -62,14 +62,22 @@ class AdRemoteConfig(context: Context) {
 
     /** Parse all Remote Config keys into an [AdConfig], falling back to defaults. */
     private fun parseRemoteConfig(rc: FirebaseRemoteConfig): AdConfig {
+        // A key ABSENT from the remote template returns SOURCE_STATIC with the
+        // SDK's zero value (false/0) — not our default.  Treat STATIC as
+        // "not configured" so a missing key can never silently disable ads
+        // (root cause of the per-device ads lottery: devices where the fetch
+        // succeeded got adsEnabled=false, fetch-failure devices kept true).
+        fun isStatic(key: String): Boolean =
+            rc.getValue(key).source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC
+
         fun bool(key: String, default: Boolean): Boolean =
-            runCatching { rc.getBoolean(key) }.getOrDefault(default)
+            if (isStatic(key)) default else runCatching { rc.getBoolean(key) }.getOrDefault(default)
 
         fun long(key: String, default: Long): Long =
-            runCatching { rc.getLong(key) }.getOrDefault(default)
+            if (isStatic(key)) default else runCatching { rc.getLong(key) }.getOrDefault(default)
 
         fun int(key: String, default: Int): Int =
-            runCatching { rc.getLong(key).toInt() }.getOrDefault(default)
+            if (isStatic(key)) default else runCatching { rc.getLong(key).toInt() }.getOrDefault(default)
 
         // Parse per-placement overrides
         val placements = DefaultAdConfig.placementConfigs.toMutableMap()
