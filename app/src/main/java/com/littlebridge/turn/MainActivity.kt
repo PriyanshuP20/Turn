@@ -31,6 +31,8 @@ import com.littlebridge.turn.data.update.UpdateManager
 import com.littlebridge.turn.data.update.UpdateUiState
 import com.littlebridge.turn.presentation.update.ForceUpdateBottomSheet
 import com.littlebridge.turn.presentation.update.SoftUpdateDialog
+import com.littlebridge.turn.presentation.update.UpdateDownloadBanner
+import com.littlebridge.turn.presentation.update.UpdateReadySnackbar
 import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -113,6 +115,10 @@ class MainActivity : ComponentActivity() {
         // Resume in-progress immediate update if Activity was recreated (PRD §34)
         updateManager.resumeUpdateIfNeeded(this)
 
+        // Observe flexible downloads — recovers DOWNLOADING / DOWNLOADED
+        // states that began before this process existed.
+        updateManager.observeFlexibleInstall()
+
         // Request UMP consent on first launch
         lifecycleScope.launch {
             turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
@@ -151,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 // ── Update enforcement layer (PRD §27) ──
                 val updateState by updateManager.state.collectAsState()
                 var softUpdateDismissed by remember { mutableStateOf(false) }
+                var installSnackbarDismissed by remember { mutableStateOf(false) }
 
                 CompositionLocalProvider(
                     LocalReducedMotion provides reducedMotion,
@@ -197,6 +204,17 @@ class MainActivity : ComponentActivity() {
                                     onLaterClick = {
                                         softUpdateDismissed = true
                                     },
+                                )
+                            }
+                        }
+                        is UpdateUiState.Downloading -> {
+                            UpdateDownloadBanner(progress = state.progress)
+                        }
+                        is UpdateUiState.Downloaded -> {
+                            if (!installSnackbarDismissed) {
+                                UpdateReadySnackbar(
+                                    onRestartClick = { updateManager.completeUpdate() },
+                                    onLaterClick = { installSnackbarDismissed = true },
                                 )
                             }
                         }

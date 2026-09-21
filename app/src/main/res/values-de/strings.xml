@@ -701,6 +701,18 @@
     <string name="update_button_maybe_later">Vielleicht später</string>
     <string name="update_button_launching">Aktualisierung wird geöffnet…</string>
 
+    <!-- Download / Installation des flexiblen Updates -->
+    <string name="update_downloading_title">Update wird heruntergeladen…</string>
+    <string name="update_download_percent">%1$d%%</string>
+    <string name="update_downloaded_title">Update heruntergeladen</string>
+    <string name="update_downloaded_message">Neu starten, um die Installation der neuesten Version abzuschließen.</string>
+    <string name="update_button_restart">Neu starten</string>
+    <string name="update_notification_channel">App-Updates</string>
+    <string name="update_notification_downloading">Update wird heruntergeladen</string>
+    <string name="update_notification_progress">%1$d%% heruntergeladen</string>
+    <string name="update_notification_ready_title">Update bereit</string>
+    <string name="update_notification_ready_body">Neu starten, um die Installation der neuesten Version abzuschließen.</string>
+
     <!-- Premium / Monetarisierung -->
     <string name="premium_title">Premium holen</string>
     <string name="premium_subtitle">Schalte die volle LittleBridge-Erfenschaft frei.</string>

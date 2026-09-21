@@ -46,4 +46,21 @@ sealed interface UpdateUiState {
         val targetVersionCode: Long,
         val currentVersionName: String,
     ) : UpdateUiState
+
+    /** Flexible (soft) update downloading — carries byte progress for the progress bar. */
+    data class Downloading(
+        val bytesDownloaded: Long,
+        val totalBytesToDownload: Long,
+    ) : UpdateUiState {
+        /** 0f–1f, or null while Play hasn't reported the total size yet. */
+        val progress: Float?
+            get() = if (totalBytesToDownload > 0) {
+                (bytesDownloaded.toFloat() / totalBytesToDownload).coerceIn(0f, 1f)
+            } else {
+                null
+            }
+    }
+
+    /** Flexible update fully downloaded — a restart finishes the install. */
+    data object Downloaded : UpdateUiState
 }

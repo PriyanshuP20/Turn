@@ -54,6 +54,8 @@ object AnalyticsEvents {
     const val UPDATE_FLOW_CANCELLED = "update_flow_cancelled"
     const val UPDATE_BLOCKER_SHOWN = "update_blocker_shown"
     const val UPDATE_BLOCKER_RESHOWN = "update_blocker_reshown"
+    const val UPDATE_DOWNLOAD_COMPLETED = "update_download_completed"
+    const val UPDATE_RESTART_TAPPED = "update_restart_tapped"
 
     // Monetization / Premium events (PREMIUM_USER_FLOW_SPEC §11)
     const val PREMIUM_SCREEN_VIEWED = "premium_screen_viewed"

@@ -8,6 +8,7 @@ import android.util.Log
 import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallStateUpdatedListener
 import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.UpdateAvailability
 import kotlinx.coroutines.tasks.await
@@ -86,6 +87,43 @@ class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
         } catch (e: Exception) {
             Log.w(TAG, "Flexible update flow failed: ${e.message}")
             fallbackToPlayStore(activity)
+        }
+    }
+
+    /** Observe flexible download progress / completion (DOWNLOADING, DOWNLOADED, …). */
+    fun registerInstallListener(listener: InstallStateUpdatedListener) {
+        appUpdateManager.registerListener(listener)
+    }
+
+    fun unregisterInstallListener(listener: InstallStateUpdatedListener) {
+        appUpdateManager.unregisterListener(listener)
+    }
+
+    /**
+     * One-shot install-status check — recovers a DOWNLOADING / DOWNLOADED
+     * state after process death, which the listener alone can't see
+     * (it only observes transitions that happen while registered).
+     */
+    fun fetchInstallStatus(onResult: (status: Int, bytesDownloaded: Long, totalBytes: Long) -> Unit) {
+        try {
+            appUpdateManager.appUpdateInfo
+                .addOnSuccessListener { info ->
+                    onResult(info.installStatus(), info.bytesDownloaded(), info.totalBytesToDownload())
+                }
+                .addOnFailureListener { e ->
+                    Log.w(TAG, "Failed to fetch install status: ${e.message}")
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to fetch install status: ${e.message}")
+        }
+    }
+
+    /** Complete a downloaded flexible update — installs it and restarts the app. */
+    fun completeUpdate() {
+        try {
+            appUpdateManager.completeUpdate()
+        } catch (e: Exception) {
+            Log.w(TAG, "completeUpdate failed: ${e.message}")
         }
     }
 
