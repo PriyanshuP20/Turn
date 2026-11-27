@@ -78,8 +78,7 @@ class StringResourceParityTest {
         return entries
     }
 
-    private fun formatArguments(text: String): List<Int> =
-        ARGUMENT_PATTERN.findAll(text).map { it.groupValues[1].toInt() }.distinct().toList()
+    private fun formatArguments(text: String): List<Int> = ARGUMENT_PATTERN.findAll(text).map { it.groupValues[1].toInt() }.toList()
 
     private fun resourceFile(relativePath: String): File = File(resourceDir(), relativePath)
 
@@ -104,6 +103,6 @@ class StringResourceParityTest {
 
     private companion object {
         const val MAX_SEARCH_DEPTH = 6
-        val ARGUMENT_PATTERN = Regex("""%(\d+)\$[a-z]""")
+        val ARGUMENT_PATTERN = Regex("""%(\d+)\$""")
     }
 }

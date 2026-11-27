@@ -132,9 +132,9 @@ class LocalNudgeWorker(
             // 8. Analytics
             val analytics = NotificationAnalytics(Analytics(context))
             analytics.logFired(messageIndex, "local_nudge_$notificationId")
-        }
 
-        Log.d(TAG, "Notification fired: id=$notificationId, messageIndex=$messageIndex")
+            Log.d(TAG, "Notification fired: id=$notificationId, messageIndex=$messageIndex")
+        }
 
         // 9. Schedule next
         scheduleNext(context, config.intervalMinutes)

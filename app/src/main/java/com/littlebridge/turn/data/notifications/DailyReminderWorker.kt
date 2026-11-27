@@ -59,16 +59,19 @@ class DailyReminderWorker(
             val hour = LocalTime.now().hour
             val title: String
             val body: String
+            val analyticsParams: Map<String, Any>
             if (streak >= 3 && hour >= 18) {
                 title = applicationContext.getString(R.string.notification_streak_saver_title, streak)
                 body = applicationContext.getString(R.string.notification_streak_saver_body)
-                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, mapOf("type" to "streak_saver", "streak" to streak))
+                analyticsParams = mapOf("type" to "streak_saver", "streak" to streak)
             } else {
                 title = applicationContext.getString(R.string.notification_daily_title)
                 body = applicationContext.getString(R.string.notification_daily_body)
-                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, mapOf("type" to "daily"))
+                analyticsParams = mapOf("type" to "daily")
             }
-            showNotification(applicationContext, title, body)
+            if (showNotification(applicationContext, title, body)) {
+                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, analyticsParams)
+            }
         }
 
         // Schedule tomorrow's check.
@@ -80,16 +83,17 @@ class DailyReminderWorker(
         private const val CHANNEL_ID = "turn_daily"
         private const val NOTIFICATION_ID = 5001
 
+        /** Posts the notification when permitted; returns true only if it was actually posted. */
         internal fun showNotification(
             context: Context,
             title: String,
             body: String,
-        ) {
+        ): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
-                return
+                return false
             }
             val intent =
                 Intent(context, MainActivity::class.java).apply {
@@ -114,6 +118,7 @@ class DailyReminderWorker(
                     .setContentIntent(pendingIntent)
                     .build()
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            return true
         }
     }
 }

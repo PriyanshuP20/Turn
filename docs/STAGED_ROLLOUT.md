@@ -31,8 +31,8 @@ Before starting a rollout:
    - `./gradlew :app:ktlintCheck`
    - `./gradlew :app:detekt`
    - `./gradlew assembleDebug`
-   - `./gradlew test`
-   - `./gradlew lintRelease`
+   - `./gradlew testDebugUnitTest`
+   - `./gradlew :app:lintRelease`
 
 2. **Release build succeeds**:
    ```bash

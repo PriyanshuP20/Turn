@@ -14,8 +14,10 @@ import kotlinx.coroutines.tasks.await
  * Fetches ads config from Firebase Remote Config and merges with [DefaultAdConfig]
  * (PRD §37 / B.8). If fetch fails → local defaults. App never unusable.
  *
- * The 75 Remote Config parameters were published to Firebase project `turn-b4f1c`
- * (version 1). All values are tunable at runtime without an app release.
+ * The Remote Config parameters are defined in the checked-in `remoteconfig.json`
+ * template. Publishing them to Firebase project `turn-b4f1c` requires approval
+ * in the Firebase console — nothing is live until that approval is granted.
+ * Once published, all values are tunable at runtime without an app release.
  */
 class AdRemoteConfig(context: Context) {
     private val applicationContext = context.applicationContext
