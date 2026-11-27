@@ -9,9 +9,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -78,9 +78,7 @@ class LocalNudgeWorker(
         }
 
         // 2. Check permission
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!NotificationPermissionManager(context).hasPermission()) {
             Log.d(TAG, "No notification permission — skipping")
             scheduleNext(context, config.intervalMinutes)
             return Result.success()
@@ -125,14 +123,16 @@ class LocalNudgeWorker(
 
         // 6. Fire notification
         ensureChannel(context)
-        fireNotification(context, messageText, messageIndex, notificationId)
+        val fired = fireNotification(context, messageText, messageIndex, notificationId)
 
-        // 7. Record state
-        persistence.recordNotification(messageIndex)
+        if (fired) {
+            // 7. Record state
+            persistence.recordNotification(messageIndex)
 
-        // 8. Analytics
-        val analytics = NotificationAnalytics(Analytics(context))
-        analytics.logFired(messageIndex, "local_nudge_$notificationId")
+            // 8. Analytics
+            val analytics = NotificationAnalytics(Analytics(context))
+            analytics.logFired(messageIndex, "local_nudge_$notificationId")
+        }
 
         Log.d(TAG, "Notification fired: id=$notificationId, messageIndex=$messageIndex")
 
@@ -141,12 +141,20 @@ class LocalNudgeWorker(
         return Result.success()
     }
 
-    private fun fireNotification(
+    internal fun fireNotification(
         context: Context,
         messageText: String,
         messageIndex: Int,
         notificationId: Int,
-    ) {
+    ): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.d(TAG, "No notification permission — not firing")
+            return false
+        }
+
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 action = "com.littlebridge.turn.NUDGE"
@@ -174,6 +182,7 @@ class LocalNudgeWorker(
                 .build()
 
         NotificationManagerCompat.from(context).notify(notificationId, notification)
+        return true
     }
 
     internal fun scheduleNext(

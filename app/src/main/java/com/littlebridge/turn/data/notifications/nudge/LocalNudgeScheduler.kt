@@ -1,7 +1,11 @@
 package com.littlebridge.turn.data.notifications.nudge
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -144,6 +148,14 @@ class LocalNudgeScheduler(
         val config = configRepo.config.value
         if (config.messages.isEmpty()) {
             Log.w(TAG, "No messages configured — cannot fire")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.d(TAG, "No notification permission — skipping debug fire")
             return
         }
 

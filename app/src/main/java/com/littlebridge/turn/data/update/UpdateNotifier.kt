@@ -100,6 +100,12 @@ class UpdateNotifier(private val context: Context) {
             PackageManager.PERMISSION_GRANTED
 
     private fun post(builder: NotificationCompat.Builder) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         runCatching {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
         }.onFailure { Log.w(TAG, "notify failed: ${it.message}") }
