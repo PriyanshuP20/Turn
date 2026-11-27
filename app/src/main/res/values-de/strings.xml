@@ -298,6 +298,18 @@
     <string name="toast_level_unlocked">Level %1$02d freigeschaltet</string>
     <string name="toast_no_tokens">Keine Token mehr</string>
 
+    <!-- Level select: deluxe journey map -->
+    <string name="journey_up_next">ALS NÄCHSTES</string>
+    <string name="journey_continue">WEITER</string>
+    <string name="journey_world_position">WELT %1$02d · %2$s</string>
+    <string name="journey_level_number">LEVEL %1$02d</string>
+    <string name="journey_campaign_complete">KAMPAGNE KOMPLETT</string>
+    <string name="world_stars_chip">%1$d/%2$d</string>
+    <string name="world_locked_hint">Schließe die vorherige Welt ab, um diese Region zu öffnen</string>
+    <string name="world_complete_badge">VOLLSTÄNDIG</string>
+    <string name="world_active_badge">DU BIST HIER</string>
+    <string name="node_play_hint">SPIELEN</string>
+
     <!-- Level select: challenge dialog -->
     <string name="challenge_dialog_title">HERAUSFORDERUNG %1$02d</string>
     <string name="challenge_dialog_body">Löse %1$02d mit einer Einschränkung — verdien dir die Prahlrechte.</string>
