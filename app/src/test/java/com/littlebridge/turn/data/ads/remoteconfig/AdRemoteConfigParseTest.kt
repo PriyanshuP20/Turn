@@ -50,55 +50,75 @@ internal class AdRemoteConfigParseTest {
 
     @Test
     fun templateDefaultsAreRespected() {
-        val booleans = mutableMapOf<String, Boolean>()
-        val longs = mutableMapOf<String, Long>()
+        val booleans = flippedBooleanMap()
+        val longs = offsetLongMap()
 
-        // Global booleans — flip every default so a pass proves the source won.
-        booleans["ads_enabled"] = false
-        booleans["banner_enabled"] = false
-        booleans["interstitial_enabled"] = false
-        booleans["rewarded_enabled"] = false
-        booleans["native_enabled"] = true
-        booleans["app_open_enabled"] = true
-        booleans["premium_reward_auto_grant"] = false
-        booleans["tag_for_child_directed_treatment"] = true
-        booleans["tag_for_under_age_of_consent"] = true
-        booleans["provider_admob_enabled"] = false
-        booleans["provider_unity_enabled"] = true
-        booleans["provider_meta_enabled"] = true
-        booleans["provider_applovin_enabled"] = true
-
-        // Global numbers — use recognisably non-default values.
-        longs["interstitial_cooldown"] = 999L
-        longs["interstitial_session_limit"] = 1L
-        longs["interstitial_daily_limit"] = 2L
-        longs["rewarded_cooldown"] = 111L
-        longs["first_session_grace_minutes"] = 7L
-        longs["min_actions_before_first"] = 9L
-        longs["provider_admob_priority"] = 11L
-        longs["provider_unity_priority"] = 22L
-        longs["provider_meta_priority"] = 33L
-        longs["provider_applovin_priority"] = 44L
-
-        // Per-placement values — flip enabled and offset numeric defaults.
         for (placement in AdPlacement.entries) {
-            val prefix = "placement_${placement.name.lowercase()}_"
-            val default = DefaultAdConfig.placementConfigs.getValue(placement)
-            booleans["${prefix}enabled"] = !default.enabled
-            longs["${prefix}cooldown"] = default.cooldownSeconds + 100L
-            longs["${prefix}max_session"] = (default.maxPerSession + 1).toLong()
-            longs["${prefix}max_day"] = (default.maxPerDay + 1).toLong()
+            addPlacementOverrides(placement, booleans, longs)
         }
 
-        val source =
-            FakeAdConfigSource(
-                configured = { true },
-                booleans = booleans,
-                longs = longs,
+        val config =
+            parseAdConfig(
+                FakeAdConfigSource(
+                    configured = { true },
+                    booleans = booleans,
+                    longs = longs,
+                ),
             )
 
-        val config = parseAdConfig(source)
+        assertGlobalBooleans(config, booleans)
+        assertGlobalLongs(config, longs)
+        assertPlacementConfigs(config, booleans, longs)
+    }
 
+    private fun flippedBooleanMap(): MutableMap<String, Boolean> =
+        mutableMapOf(
+            "ads_enabled" to false,
+            "banner_enabled" to false,
+            "interstitial_enabled" to false,
+            "rewarded_enabled" to false,
+            "native_enabled" to true,
+            "app_open_enabled" to true,
+            "premium_reward_auto_grant" to false,
+            "tag_for_child_directed_treatment" to true,
+            "tag_for_under_age_of_consent" to true,
+            "provider_admob_enabled" to false,
+            "provider_unity_enabled" to true,
+            "provider_meta_enabled" to true,
+            "provider_applovin_enabled" to true,
+        )
+
+    private fun offsetLongMap(): MutableMap<String, Long> =
+        mutableMapOf(
+            "interstitial_cooldown" to 999L,
+            "interstitial_session_limit" to 1L,
+            "interstitial_daily_limit" to 2L,
+            "rewarded_cooldown" to 111L,
+            "first_session_grace_minutes" to 7L,
+            "min_actions_before_first" to 9L,
+            "provider_admob_priority" to 11L,
+            "provider_unity_priority" to 22L,
+            "provider_meta_priority" to 33L,
+            "provider_applovin_priority" to 44L,
+        )
+
+    private fun addPlacementOverrides(
+        placement: AdPlacement,
+        booleans: MutableMap<String, Boolean>,
+        longs: MutableMap<String, Long>,
+    ) {
+        val prefix = "placement_${placement.name.lowercase()}_"
+        val default = DefaultAdConfig.placementConfigs.getValue(placement)
+        booleans["${prefix}enabled"] = !default.enabled
+        longs["${prefix}cooldown"] = default.cooldownSeconds + 100L
+        longs["${prefix}max_session"] = (default.maxPerSession + 1).toLong()
+        longs["${prefix}max_day"] = (default.maxPerDay + 1).toLong()
+    }
+
+    private fun assertGlobalBooleans(
+        config: AdConfig,
+        booleans: Map<String, Boolean>,
+    ) {
         assertEquals(booleans["ads_enabled"], config.adsEnabled)
         assertEquals(booleans["banner_enabled"], config.bannerEnabled)
         assertEquals(booleans["interstitial_enabled"], config.interstitialEnabled)
@@ -112,7 +132,12 @@ internal class AdRemoteConfigParseTest {
         assertEquals(booleans["provider_unity_enabled"], config.providerUnityEnabled)
         assertEquals(booleans["provider_meta_enabled"], config.providerMetaEnabled)
         assertEquals(booleans["provider_applovin_enabled"], config.providerApplovinEnabled)
+    }
 
+    private fun assertGlobalLongs(
+        config: AdConfig,
+        longs: Map<String, Long>,
+    ) {
         assertEquals(longs["interstitial_cooldown"], config.interstitialCooldownSeconds)
         assertEquals(longs["interstitial_session_limit"], config.interstitialSessionLimit.toLong())
         assertEquals(longs["interstitial_daily_limit"], config.interstitialDailyLimit.toLong())
@@ -123,7 +148,13 @@ internal class AdRemoteConfigParseTest {
         assertEquals(longs["provider_unity_priority"], config.providerUnityPriority.toLong())
         assertEquals(longs["provider_meta_priority"], config.providerMetaPriority.toLong())
         assertEquals(longs["provider_applovin_priority"], config.providerApplovinPriority.toLong())
+    }
 
+    private fun assertPlacementConfigs(
+        config: AdConfig,
+        booleans: Map<String, Boolean>,
+        longs: Map<String, Long>,
+    ) {
         for (placement in AdPlacement.entries) {
             val prefix = "placement_${placement.name.lowercase()}_"
             val default = DefaultAdConfig.placementConfigs.getValue(placement)
