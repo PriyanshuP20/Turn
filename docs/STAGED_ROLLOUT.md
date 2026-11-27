@@ -8,19 +8,26 @@ with crash-free gates at each stage.
 
 ## Versioning
 
-- **versionCode**: `major * 10000 + minor * 100 + patch` (monotonic integer)
+- **versionCode**: a monotonically increasing integer, incremented with each
+  `versionName` release (`1.0.6` → 7, `1.0.7` → 8). It is not derived from the
+  semantic version.
 - **versionName**: `major.minor.patch` (semantic, for display)
-
-Example: `1.2.3` → `versionCode = 10203`, `versionName = "1.2.3"`
 
 Each release MUST bump both `versionCode` and `versionName` in
 `app/build.gradle.kts`.
+
+**Published version codes cannot be reused.** Play rejects any upload whose
+`versionCode` is not strictly greater than every code already published for the
+app, including codes shipped to closed or internal tracks. A rollback or hotfix
+therefore also needs a fresh, higher `versionCode` — you cannot re-upload an
+earlier build or reuse a number.
 
 ## Pre-release Checklist
 
 Before starting a rollout:
 
-1. **All CI checks pass** on the release branch:
+1. **All release checks pass** on the release branch (run these locally while
+   the CI workflow is disabled):
    - `./gradlew :app:ktlintCheck`
    - `./gradlew :app:detekt`
    - `./gradlew assembleDebug`
@@ -93,9 +100,12 @@ If any stage fails the crash-free gate:
 
 ## Automation
 
-The CI workflow (`.github/workflows/ci.yml`) runs all pre-release checks
-on every push and PR. A future GitHub Actions workflow can automate the
-AAB build and upload via the Play Console API.
+The CI workflow (`.github/workflows/ci.yml`) is configured to run these checks
+on pushes and pull requests targeting `main`, `development/**` and `release/**`.
+The workflow is currently **disabled at the GitHub level**, so it does not run
+until it is explicitly enabled; until then, run the checks locally before a
+release. A future GitHub Actions workflow can automate the AAB build and upload
+via the Play Console API.
 
 ### Manual AAB build for release
 

@@ -164,10 +164,13 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### CI & tooling
 - [x] **4.7 — GitHub Actions CI** ✅ FIXED 🟠 `M`
-  - `.github/workflows/ci.yml`: PR checks run compile, `test`, `lint`, `assembleRelease` on push/PR.
+  - `.github/workflows/ci.yml`: the workflow triggers on pushes to `main`, `development/**` and `release/**`, and on pull requests targeting those branches. Jobs run `:app:ktlintCheck`, `:app:detekt`, `assembleDebug`, `testDebugUnitTest`, `:app:lintRelease` and the static jank gate.
+  - ⚠️ The workflow is **currently disabled at the GitHub level**. The YAML filters are correct, but no run is triggered until the workflow is enabled, which needs explicit approval. Until then, local Gradle runs are the source of truth for gate status.
 
 - [x] **4.8 — ktlint/detekt + lint config** ✅ FIXED 🟡 `S`
-  - ktlint + detekt integrated into Gradle (`config/detekt/detekt.yml`); both pass.
+  - ktlint + detekt integrated into Gradle (`config/detekt/detekt.yml`); ktlint style is pinned to `ktlint_official` in `.editorconfig`.
+  - `:app:ktlintCheck` and `:app:lintRelease` are verified green **locally**. `:app:detekt` uses the project's existing baseline mechanism (`app/detekt-baseline.xml`, refreshed in this release-readiness pass) to accept long-standing structural debt in the large Compose files (e.g. `LongMethod` in `GameScreen.kt` / `PuzzleBoard.kt`); the gate still fails on any new finding, with no threshold changes or new suppressions.
+  - These gates were not enforced by CI while the workflow is disabled, so a green local run is the current source of truth.
 
 - [x] **4.9 — Dependency updates** ✅ FIXED 🟡 `S`
   - Compose BOM 2024.12.01 → 2025.08.01; activity 1.9.3 → 1.10.1; lifecycle 2.8.7 → 2.9.2; navigation 2.8.5 → 2.9.2; core-ktx 1.15.0 → 1.16.0.
@@ -175,8 +178,8 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### Release
 - [x] **4.10 — Versioning scheme** ✅ FIXED ⚪ `S`
-  - versionCode = major * 10000 + minor * 100 + patch; versionName = semantic "major.minor.patch".
-  - `versionCode` strategy for staged rollout (e.g. build-number based).
+  - `versionCode` is a monotonically increasing integer bumped with each `versionName` release (`1.0.6` → 7, `1.0.7` → 8); it is not derived from the version name. `versionName` stays semantic `"major.minor.patch"`.
+  - Published version codes cannot be reused. Every upload — including a rollback or hotfix — needs a higher `versionCode` than anything already on Play.
 
 - [x] **4.11 — Play staged rollout workflow** ✅ FIXED ⚪ `M`
   - `docs/STAGED_ROLLOUT.md`: 10% → 50% → 100% with crash-free gates; pre-release checklist, AAB build, rollback plan.
@@ -264,7 +267,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ## Verification Checklist (run after each phase)
 - [ ] `./gradlew test` green
-- [ ] `./gradlew lintRelease` green (once 4.8 lands)
+- [ ] `./gradlew :app:lintRelease` green
 - [ ] Perfetto trace: 0 allocations in draw path during a full rotation + settle
 - [ ] 60fps rotate on a low-end device (or cold-start emulator profile)
 - [ ] Cold start: no white flash; splash → home transition smooth
