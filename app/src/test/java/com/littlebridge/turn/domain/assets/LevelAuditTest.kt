@@ -87,16 +87,6 @@ class LevelAuditTest {
 }
 
 class EndlessAuditTest {
-    private fun stackFor(level: Int): List<com.littlebridge.turn.app.Challenge> {
-        val mods = mutableListOf<com.littlebridge.turn.app.Challenge>()
-        if (level >= 3) mods.add(com.littlebridge.turn.app.Challenge.FOG)
-        if (level >= 6) mods.add(com.littlebridge.turn.app.Challenge.BLIND)
-        if (level >= 9) mods.add(com.littlebridge.turn.app.Challenge.MIRROR)
-        if (level >= 12) mods.add(com.littlebridge.turn.app.Challenge.HIDDEN_WALLS)
-        if (level >= 15) mods.add(com.littlebridge.turn.app.Challenge.MEMORY)
-        return mods
-    }
-
     @Test
     fun `endless generation audit`() {
         val solver = LevelSolver()

@@ -37,9 +37,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Symbol rendered inside the update orb. */
-enum class UpdateOrbSymbol { REFRESH, SPARKLE }
-
 /**
  * Premium 3D glass orb with a refresh/sparkle symbol, soft light bloom
  * underneath and tiny floating sparkles — the shared hero illustration
@@ -50,7 +47,6 @@ fun UpdateOrb(
     modifier: Modifier = Modifier,
     symbol: UpdateOrbSymbol = UpdateOrbSymbol.REFRESH,
     accentTop: Color = PlayTop,
-    accentBottom: Color = PlayBottom,
     glowColor: Color = PlayGlow,
 ) {
     val reducedMotion = LocalReducedMotion.current

@@ -60,7 +60,6 @@ import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.GreenBall
-import com.littlebridge.turn.ui.theme.HoleVoid
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.NeutralBall
@@ -1965,44 +1964,15 @@ private fun DrawScope.drawWorld(
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * 0.42f
                     // Per-direction colors: arrow, glow, stream
-                    val arrowColor: Color
-                    val glowColor: Color
-                    val streamColor: Color
-                    val darkColor: Color
-                    when (windDir) {
-                        Direction.UP -> {
-                            arrowColor = Color(0xFF00E060)
-                            glowColor = Color(0xFF00E060)
-                            streamColor = Color(0xFF80FFA0)
-                            darkColor = Color(0xFF008030)
-                        }
-                        Direction.DOWN -> {
-                            arrowColor = Color(0xFF00D0FF)
-                            glowColor = Color(0xFF00D0FF)
-                            streamColor = Color(0xFF80E0FF)
-                            darkColor = Color(0xFF0060A0)
-                        }
-                        Direction.LEFT -> {
-                            arrowColor = Color(0xFFB060FF)
-                            glowColor = Color(0xFFB060FF)
-                            streamColor = Color(0xFFD0A0FF)
-                            darkColor = Color(0xFF6020A0)
-                        }
-                        Direction.RIGHT -> {
-                            arrowColor = Color(0xFFFFC020)
-                            glowColor = Color(0xFFFFC020)
-                            streamColor = Color(0xFFFFE080)
-                            darkColor = Color(0xFFA07010)
-                        }
-                    }
+                    val windColors = windDir.colors()
                     // Outer glow
-                    drawCircle(glowColor.copy(alpha = 0.08f), r * 1.1f, Offset(cx, cy))
+                    drawCircle(windColors.glow.copy(alpha = 0.08f), r * 1.1f, Offset(cx, cy))
                     // Dark base disc for depth
                     drawCircle(Color(0xFF0A0A1A).copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy))
                     // Tinted inner
-                    drawCircle(glowColor.copy(alpha = 0.12f), r * 0.75f, Offset(cx, cy))
+                    drawCircle(windColors.glow.copy(alpha = 0.12f), r * 0.75f, Offset(cx, cy))
                     // Ring — glowing
-                    drawCircle(arrowColor.copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy), style = Stroke(cell * 0.025f))
+                    drawCircle(windColors.arrow.copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy), style = Stroke(cell * 0.025f))
                     // Direction vector
                     val (dx, dy) =
                         when (windDir) {
@@ -2025,8 +1995,8 @@ private fun DrawScope.drawWorld(
                         val sy2 = cy + perpY * (offset + r * 0.08f * kotlin.math.sin(streamPhase + i)) - dy * r * 0.15f
                         val sx3 = cx + perpX * offset + dx * r * 0.1f
                         val sy3 = cy + perpY * offset + dy * r * 0.1f
-                        drawLine(streamColor.copy(alpha = streamAlpha), Offset(sx1, sy1), Offset(sx2, sy2), cell * 0.02f)
-                        drawLine(streamColor.copy(alpha = streamAlpha * 0.7f), Offset(sx2, sy2), Offset(sx3, sy3), cell * 0.015f)
+                        drawLine(windColors.stream.copy(alpha = streamAlpha), Offset(sx1, sy1), Offset(sx2, sy2), cell * 0.02f)
+                        drawLine(windColors.stream.copy(alpha = streamAlpha * 0.7f), Offset(sx2, sy2), Offset(sx3, sy3), cell * 0.015f)
                     }
                     // Arrow shadow for depth
                     val arrowSw = cell * 0.13f
@@ -2036,19 +2006,19 @@ private fun DrawScope.drawWorld(
                     val tipY = cy + dy * r * 0.5f
                     // Dark arrow outline
                     drawLine(
-                        darkColor,
+                        windColors.dark,
                         Offset(tailX + cell * 0.01f, tailY + cell * 0.01f),
                         Offset(tipX + cell * 0.01f, tipY + cell * 0.01f),
                         arrowSw + cell * 0.02f,
                     )
                     // Main arrow — bright
-                    drawLine(arrowColor, Offset(tailX, tailY), Offset(tipX, tipY), arrowSw)
+                    drawLine(windColors.arrow, Offset(tailX, tailY), Offset(tipX, tipY), arrowSw)
                     // Arrowhead — dark outline then bright
                     val headLen = r * 0.32f
                     val headAngle = 2.4f
                     val aRad = Math.atan2(dy.toDouble(), dx.toDouble()).toFloat()
                     drawLine(
-                        darkColor,
+                        windColors.dark,
                         Offset(tipX, tipY),
                         Offset(
                             tipX - headLen * kotlin.math.cos(aRad + headAngle),
@@ -2057,7 +2027,7 @@ private fun DrawScope.drawWorld(
                         arrowSw + cell * 0.02f,
                     )
                     drawLine(
-                        darkColor,
+                        windColors.dark,
                         Offset(tipX, tipY),
                         Offset(
                             tipX - headLen * kotlin.math.cos(aRad - headAngle),
@@ -2066,7 +2036,7 @@ private fun DrawScope.drawWorld(
                         arrowSw + cell * 0.02f,
                     )
                     drawLine(
-                        arrowColor,
+                        windColors.arrow,
                         Offset(tipX, tipY),
                         Offset(
                             tipX - headLen * kotlin.math.cos(aRad + headAngle),
@@ -2075,7 +2045,7 @@ private fun DrawScope.drawWorld(
                         arrowSw,
                     )
                     drawLine(
-                        arrowColor,
+                        windColors.arrow,
                         Offset(tipX, tipY),
                         Offset(
                             tipX - headLen * kotlin.math.cos(aRad - headAngle),
@@ -2085,7 +2055,7 @@ private fun DrawScope.drawWorld(
                     )
                     // Arrow glossy highlight — thin bright line on top
                     drawLine(
-                        streamColor.copy(alpha = 0.6f),
+                        windColors.stream.copy(alpha = 0.6f),
                         Offset(tailX, tailY),
                         Offset(tipX, tipY),
                         cell * 0.03f,
@@ -2096,7 +2066,7 @@ private fun DrawScope.drawWorld(
                         val pr = r * (0.5f + 0.15f * kotlin.math.sin(pa * 2f))
                         val px = cx + pr * kotlin.math.cos(pa)
                         val py = cy + pr * kotlin.math.sin(pa)
-                        drawCircle(streamColor.copy(alpha = 0.5f), cell * 0.02f, Offset(px, py))
+                        drawCircle(windColors.stream.copy(alpha = 0.5f), cell * 0.02f, Offset(px, py))
                     }
                 }
             }
@@ -2977,37 +2947,6 @@ private fun DrawScope.drawFx(
     }
 }
 
-private fun DrawScope.drawHole(
-    x: Float,
-    y: Float,
-    cell: Float,
-) {
-    val center = Offset(x + cell / 2, y + cell / 2)
-    val radius = cell * 0.42f
-
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(HoleVoid, Color(0xFF12162B)),
-                center = center,
-                radius = radius,
-            ),
-        radius = radius,
-        center = center,
-    )
-    // Rim shadow sells the depth.
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
-                center = center,
-                radius = radius,
-            ),
-        radius = radius,
-        center = center,
-    )
-}
-
 private fun DrawScope.drawTarget(
     target: Target,
     cell: Float,
@@ -3550,6 +3489,45 @@ private fun DrawScope.drawGravityHint(
         }
     }
 }
+
+private data class WindColors(
+    val arrow: Color,
+    val glow: Color,
+    val stream: Color,
+    val dark: Color,
+)
+
+private fun Direction.colors(): WindColors =
+    when (this) {
+        Direction.UP ->
+            WindColors(
+                arrow = Color(0xFF00E060),
+                glow = Color(0xFF00E060),
+                stream = Color(0xFF80FFA0),
+                dark = Color(0xFF008030),
+            )
+        Direction.DOWN ->
+            WindColors(
+                arrow = Color(0xFF00D0FF),
+                glow = Color(0xFF00D0FF),
+                stream = Color(0xFF80E0FF),
+                dark = Color(0xFF0060A0),
+            )
+        Direction.LEFT ->
+            WindColors(
+                arrow = Color(0xFFB060FF),
+                glow = Color(0xFFB060FF),
+                stream = Color(0xFFD0A0FF),
+                dark = Color(0xFF6020A0),
+            )
+        Direction.RIGHT ->
+            WindColors(
+                arrow = Color(0xFFFFC020),
+                glow = Color(0xFFFFC020),
+                stream = Color(0xFFFFE080),
+                dark = Color(0xFFA07010),
+            )
+    }
 
 private fun Color.lighten(factor: Float): Color =
     Color(

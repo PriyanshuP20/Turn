@@ -3,7 +3,6 @@ package com.littlebridge.turn.domain.engine
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallPath
 import com.littlebridge.turn.domain.model.Board
-import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.Direction
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.GameState
@@ -78,7 +77,6 @@ class PhysicsEngine {
             gravity,
             state.board,
             state.objects,
-            state.rotation,
             state.physicsMode == PhysicsMode.BOUNCE,
             switchesActive,
         )
@@ -108,7 +106,6 @@ class PhysicsEngine {
                 gravity,
                 state.board,
                 state.objects,
-                state.rotation,
                 state.physicsMode == PhysicsMode.BOUNCE,
                 switchesActive,
             )
@@ -157,7 +154,7 @@ class PhysicsEngine {
                         }
                     if (pulled != ball.position &&
                         !blockedByBall &&
-                        isPassable(pulled, state.board, state.objects, ball.id, state.rotation, switchesActive) == PassableResult.OPEN
+                        isPassable(pulled, state.board, state.objects, ball.id, switchesActive) == PassableResult.OPEN
                     ) {
                         result[ball.id] = pulled
                         claimedPositions[ball.id] = pulled
@@ -188,7 +185,7 @@ class PhysicsEngine {
                             it.key != ballId && it.value == pushed
                         }
                     if (!blockedByBall &&
-                        isPassable(pushed, state.board, state.objects, ballId, state.rotation, switchesActive) == PassableResult.OPEN
+                        isPassable(pushed, state.board, state.objects, ballId, switchesActive) == PassableResult.OPEN
                     ) {
                         windClaimed[ballId] = pushed
                         pushed
@@ -223,7 +220,6 @@ class PhysicsEngine {
                     gravity,
                     state.board,
                     adjustedObjects,
-                    state.rotation,
                     bounce,
                     switchesActive,
                 )
@@ -338,13 +334,12 @@ class PhysicsEngine {
         )
     }
 
-    /** True if [next] is passable for a ball moving in [direction]. */
+    /** True if [next] can be entered by the ball with id [ballId]. */
     private fun isPassable(
         next: Position,
         board: Board,
         objects: List<GameObject>,
         ballId: String,
-        rotation: BoardRotation,
         switchesActive: Boolean,
     ): PassableResult {
         if (!board.isInBounds(next)) return PassableResult.BLOCKED
@@ -404,14 +399,13 @@ class PhysicsEngine {
         board: Board,
         objects: List<GameObject>,
         ballId: String,
-        rotation: BoardRotation,
         switchesActive: Boolean,
         cells: MutableList<Position>? = null,
     ): SlideOutcome {
         var current = pos
         while (true) {
             val next = direction.step(current)
-            when (isPassable(next, board, objects, ballId, rotation, switchesActive)) {
+            when (isPassable(next, board, objects, ballId, switchesActive)) {
                 PassableResult.OPEN -> {
                     current = next
                     cells?.add(next)
@@ -446,7 +440,6 @@ class PhysicsEngine {
         direction: Direction,
         board: Board,
         objects: List<GameObject>,
-        rotation: BoardRotation,
         bounce: Boolean,
         switchesActive: Boolean,
     ): BallPath {
@@ -462,7 +455,6 @@ class PhysicsEngine {
                 board,
                 objects,
                 ball.id,
-                rotation,
                 switchesActive,
                 cells,
             )
@@ -504,7 +496,6 @@ class PhysicsEngine {
                     board,
                     objects,
                     ball.id,
-                    rotation,
                     switchesActive,
                     cells,
                 )
@@ -534,7 +525,7 @@ class PhysicsEngine {
             val exit =
                 findAllTiles(board, TileType.PORTAL).firstOrNull { it != landing }
                     ?: return landing
-            return if (isPassable(exit, board, objects, ball.id, rotation, switchesActive) ==
+            return if (isPassable(exit, board, objects, ball.id, switchesActive) ==
                 PassableResult.OPEN
             ) {
                 exit
@@ -571,7 +562,7 @@ class PhysicsEngine {
             var hitHole = false
             for (i in 0 until bounceDistance) {
                 val next = currentDir.step(bouncePos)
-                when (isPassable(next, board, objects, ball.id, rotation, switchesActive)) {
+                when (isPassable(next, board, objects, ball.id, switchesActive)) {
                     PassableResult.OPEN -> {
                         bouncePos = next
                         cells.add(next)
@@ -616,7 +607,6 @@ class PhysicsEngine {
         direction: Direction,
         board: Board,
         objects: List<GameObject>,
-        rotation: BoardRotation,
         bounce: Boolean = false,
         switchesActive: Boolean = false,
     ): Position {
@@ -625,7 +615,6 @@ class PhysicsEngine {
             direction,
             board,
             objects,
-            rotation,
             bounce,
             switchesActive,
         ).finalPosition

@@ -1987,27 +1987,6 @@ private fun DrawScope.drawMapNode(
     }
 }
 
-/** Tiny three-spike crown — the mark of a conquered level. */
-private fun DrawScope.drawCrown(
-    center: Offset,
-    width: Float,
-    color: Color,
-) {
-    val h = width * 0.62f
-    val path =
-        Path().apply {
-            moveTo(center.x - width / 2f, center.y + h / 2f)
-            lineTo(center.x - width / 2f, center.y - h / 4f)
-            lineTo(center.x - width / 4f, center.y + h * 0.05f)
-            lineTo(center.x, center.y - h / 2f)
-            lineTo(center.x + width / 4f, center.y + h * 0.05f)
-            lineTo(center.x + width / 2f, center.y - h / 4f)
-            lineTo(center.x + width / 2f, center.y + h / 2f)
-            close()
-        }
-    drawPath(path, color)
-}
-
 /** Small four-point sparkle used as a path milestone / card decoration. */
 private fun DrawScope.drawSparkle(
     center: Offset,
