@@ -10,7 +10,6 @@ import com.littlebridge.turn.data.monetization.billing.BillingProducts
  * through this single class — no scattered isPremium checks.
  */
 class FeatureAccess(private val entitlementManager: EntitlementManager) {
-
     /** True if the user has any active entitlement that removes ads. */
     fun isAdsRemoved(): Boolean {
         val type = entitlementManager.currentEntitlementType()
@@ -39,7 +38,8 @@ class FeatureAccess(private val entitlementManager: EntitlementManager) {
         return when (productId) {
             BillingProducts.PREMIUM_MONTHLY,
             BillingProducts.PREMIUM_YEARLY,
-            BillingProducts.PREMIUM_LIFETIME -> EntitlementType.PREMIUM
+            BillingProducts.PREMIUM_LIFETIME,
+            -> EntitlementType.PREMIUM
             BillingProducts.REMOVE_ADS -> EntitlementType.REMOVE_ADS
             else -> EntitlementType.NONE
         }

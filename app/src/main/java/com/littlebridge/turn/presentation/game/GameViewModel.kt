@@ -16,13 +16,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface GameAction {
     data object RotateClockwise : GameAction
@@ -522,10 +521,11 @@ class GameViewModel(
         if (ui.status != GameStatus.WON) return
         if (ui.coinsDoubled) return // idempotent
         val doubled = ui.collectedCoins.size * 2
-        _uiState.value = ui.copy(
-            coinsDoubled = true,
-            coinsDisplay = doubled,
-        )
+        _uiState.value =
+            ui.copy(
+                coinsDoubled = true,
+                coinsDisplay = doubled,
+            )
         // Persist the extra coins — the win already recorded the base count,
         // so credit the same amount again to actually double the lifetime total.
         val repo = progressRepository ?: return

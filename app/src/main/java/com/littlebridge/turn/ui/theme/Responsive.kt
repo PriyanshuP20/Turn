@@ -6,7 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
-/**
+/*
  * Responsive layout helpers (task 2.5: tablet / landscape / foldable).
  *
  * The game was designed portrait-first.  On tablets and foldables the

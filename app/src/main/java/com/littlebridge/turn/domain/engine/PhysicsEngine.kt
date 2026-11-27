@@ -8,10 +8,10 @@ import com.littlebridge.turn.domain.model.Direction
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
-import com.littlebridge.turn.domain.model.mirroredHorizontally
 import com.littlebridge.turn.domain.model.PhysicsMode
 import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.TileType
+import com.littlebridge.turn.domain.model.mirroredHorizontally
 
 class PhysicsEngine {
     fun settle(state: GameState): GameState {
@@ -151,9 +151,10 @@ class PhysicsEngine {
                     val pulled = pullToward(ball.position, nearest)
                     // Check passability against the board AND against other
                     // balls' already-pulled positions (not just originals).
-                    val blockedByBall = claimedPositions.entries.any {
-                        it.key != ball.id && it.value == pulled
-                    }
+                    val blockedByBall =
+                        claimedPositions.entries.any {
+                            it.key != ball.id && it.value == pulled
+                        }
                     if (pulled != ball.position &&
                         !blockedByBall &&
                         isPassable(pulled, state.board, state.objects, ball.id, state.rotation, switchesActive) == PassableResult.OPEN
@@ -182,9 +183,10 @@ class PhysicsEngine {
                 val windDir = tile?.type?.windDirection()
                 if (windDir != null) {
                     val pushed = windDir.step(pos)
-                    val blockedByBall = windClaimed.entries.any {
-                        it.key != ballId && it.value == pushed
-                    }
+                    val blockedByBall =
+                        windClaimed.entries.any {
+                            it.key != ballId && it.value == pushed
+                        }
                     if (!blockedByBall &&
                         isPassable(pushed, state.board, state.objects, ballId, state.rotation, switchesActive) == PassableResult.OPEN
                     ) {
@@ -204,13 +206,14 @@ class PhysicsEngine {
         val newHitWalls = mutableMapOf<String, Boolean>()
         // Build an adjusted objects list that reflects magnet+wind pre-gravity
         // positions, so gravity slides see the correct ball positions.
-        val adjustedObjects = state.objects.map { obj ->
-            if (obj is Ball) {
-                obj.copy(position = windAdjustedBalls[obj.id] ?: obj.position)
-            } else {
-                obj
+        val adjustedObjects =
+            state.objects.map { obj ->
+                if (obj is Ball) {
+                    obj.copy(position = windAdjustedBalls[obj.id] ?: obj.position)
+                } else {
+                    obj
+                }
             }
-        }
         for (ball in balls) {
             // Use the magnet+wind-adjusted position as the starting point for gravity.
             val adjustedBall = ball.copy(position = windAdjustedBalls[ball.id] ?: ball.position)
@@ -245,9 +248,15 @@ class PhysicsEngine {
         // Safety: if two balls somehow target the same cell (e.g. via portal
         // teleport), keep only the first and cancel the other's movement.
         val seenDestinations = mutableSetOf<Position>()
-        val safeMovements = desiredMovements.filter { (_, dest) ->
-            if (dest in seenDestinations) false else { seenDestinations.add(dest); true }
-        }
+        val safeMovements =
+            desiredMovements.filter { (_, dest) ->
+                if (dest in seenDestinations) {
+                    false
+                } else {
+                    seenDestinations.add(dest)
+                    true
+                }
+            }
         if (safeMovements.isEmpty()) {
             return StepResult(state = state, changed = false)
         }
@@ -461,6 +470,7 @@ class PhysicsEngine {
         // FRAGILE challenge: a leg that ends on a wall/door/boundary is a
         // hit — being stopped by another ball is not.
         var hitWall = phase1.blocker != null && phase1.blocker != Blocker.BALL
+
         fun axisDistance(
             a: Position,
             b: Position,

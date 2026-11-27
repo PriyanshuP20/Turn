@@ -10,7 +10,6 @@ import org.junit.Test
  * Unit tests for NotificationMessageProvider (PRD §35 — Randomization Tests).
  */
 class NotificationMessageProviderTest {
-
     private val provider = NotificationMessageProvider()
 
     @Test

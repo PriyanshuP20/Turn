@@ -11,6 +11,8 @@ trim_trailing_whitespace = true
 max_line_length = 140
 
 [*.{kt,kts}]
+ktlint_code_style = ktlint_official
+
 # ktlint rules
 ktlint_standard_no-wildcard-imports = disabled
 ktlint_standard_function-naming = disabled

@@ -1,11 +1,6 @@
 package com.littlebridge.turn.presentation.monetization
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -13,15 +8,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.littlebridge.turn.R
 import com.littlebridge.turn.data.monetization.billing.PurchaseState
-import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.Mint
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.NightElevated

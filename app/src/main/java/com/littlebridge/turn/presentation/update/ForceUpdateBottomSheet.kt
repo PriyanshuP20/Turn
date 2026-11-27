@@ -34,7 +34,6 @@ import com.littlebridge.turn.ui.theme.Cyan
 import com.littlebridge.turn.ui.theme.EndlessBottom
 import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.Mint
-import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.PlayBottom
 import com.littlebridge.turn.ui.theme.PlayTop
 import com.littlebridge.turn.ui.theme.Snow
@@ -93,12 +92,13 @@ fun ForceUpdateBottomSheet(
                         }
                     }
                     ForceSheetState.LOADING -> LoadingContent()
-                    ForceSheetState.ERROR -> ErrorContent(
-                        onTryAgain = {
-                            sheetState = ForceSheetState.LOADING
-                            onUpdateClick()
-                        },
-                    )
+                    ForceSheetState.ERROR ->
+                        ErrorContent(
+                            onTryAgain = {
+                                sheetState = ForceSheetState.LOADING
+                                onUpdateClick()
+                            },
+                        )
                 }
             }
         }
@@ -152,29 +152,30 @@ private fun IdleContent(
 }
 
 @Composable
-private fun forceUpdateFeatures(): List<UpdateFeatureItem> = listOf(
-    UpdateFeatureItem(
-        title = stringResource(R.string.update_perk_features),
-        subtitle = stringResource(R.string.update_perk_features_desc),
-        icon = UpdateFeatureIcon.STAR,
-        accentTop = PlayTop,
-        accentBottom = PlayBottom,
-    ),
-    UpdateFeatureItem(
-        title = stringResource(R.string.update_perk_performance),
-        subtitle = stringResource(R.string.update_perk_performance_desc),
-        icon = UpdateFeatureIcon.SPEED,
-        accentTop = Cyan,
-        accentBottom = EndlessBottom,
-    ),
-    UpdateFeatureItem(
-        title = stringResource(R.string.update_perk_bugs),
-        subtitle = stringResource(R.string.update_perk_bugs_desc),
-        icon = UpdateFeatureIcon.SHIELD,
-        accentTop = Mint,
-        accentBottom = SuccessBottom,
-    ),
-)
+private fun forceUpdateFeatures(): List<UpdateFeatureItem> =
+    listOf(
+        UpdateFeatureItem(
+            title = stringResource(R.string.update_perk_features),
+            subtitle = stringResource(R.string.update_perk_features_desc),
+            icon = UpdateFeatureIcon.STAR,
+            accentTop = PlayTop,
+            accentBottom = PlayBottom,
+        ),
+        UpdateFeatureItem(
+            title = stringResource(R.string.update_perk_performance),
+            subtitle = stringResource(R.string.update_perk_performance_desc),
+            icon = UpdateFeatureIcon.SPEED,
+            accentTop = Cyan,
+            accentBottom = EndlessBottom,
+        ),
+        UpdateFeatureItem(
+            title = stringResource(R.string.update_perk_bugs),
+            subtitle = stringResource(R.string.update_perk_bugs_desc),
+            icon = UpdateFeatureIcon.SHIELD,
+            accentTop = Mint,
+            accentBottom = SuccessBottom,
+        ),
+    )
 
 // ═════════════════════════════════════════════════════════════════
 // STATE: RETURNED — User came back without updating
@@ -243,11 +244,12 @@ private fun LoadingContent() {
     ) {
         Text(
             text = stringResource(R.string.force_update_loading_warning),
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = Gold.copy(alpha = 0.85f),
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp,
-            ),
+            style =
+                MaterialTheme.typography.labelSmall.copy(
+                    color = Gold.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp,
+                ),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         )

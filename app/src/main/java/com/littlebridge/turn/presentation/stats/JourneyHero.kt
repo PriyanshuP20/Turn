@@ -65,48 +65,48 @@ fun ExplorerProgressCard(state: StatsUiState) {
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "★", style = JourneyTheme.statNumber, color = JourneyTheme.starGold)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    CountUpText(target = state.totalStars, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "★", style = JourneyTheme.statNumber, color = JourneyTheme.starGold)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        CountUpText(target = state.totalStars, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
+                        Text(
+                            text = stringResource(R.string.stats_max_stars, state.maxStars),
+                            style = JourneyTheme.label,
+                            color = JourneyTheme.textSecondary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "●", style = JourneyTheme.statNumber, color = JourneyTheme.starGold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        CountUpText(target = state.totalCoins, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
+                        Text(
+                            text = " coins collected",
+                            style = JourneyTheme.label,
+                            color = JourneyTheme.textSecondary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    JourneyProgressBar(
+                        fraction = if (state.totalLevels > 0) state.levelsSolved.toFloat() / state.totalLevels else 0f,
+                        fill = JourneyTheme.progressBrush,
+                        track = JourneyTheme.heroTrack,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.stats_max_stars, state.maxStars),
+                        text = stringResource(R.string.stats_insight, state.insight),
                         style = JourneyTheme.label,
                         color = JourneyTheme.textSecondary,
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "●", style = JourneyTheme.statNumber, color = JourneyTheme.starGold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    CountUpText(target = state.totalCoins, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
-                    Text(
-                        text = " coins collected",
-                        style = JourneyTheme.label,
-                        color = JourneyTheme.textSecondary,
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                JourneyProgressBar(
-                    fraction = if (state.totalLevels > 0) state.levelsSolved.toFloat() / state.totalLevels else 0f,
-                    fill = JourneyTheme.progressBrush,
-                    track = JourneyTheme.heroTrack,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.stats_insight, state.insight),
-                    style = JourneyTheme.label,
-                    color = JourneyTheme.textSecondary,
+                Spacer(modifier = Modifier.width(12.dp))
+                PortalArt(
+                    worldIndex = currentWorld?.index ?: 0,
+                    modifier = Modifier.size(width = 60.dp, height = 84.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            PortalArt(
-                worldIndex = currentWorld?.index ?: 0,
-                modifier = Modifier.size(width = 60.dp, height = 84.dp),
-            )
         }
     }
-}
 }
 
 /** Ornate level medallion: gold ring, violet disc, laurel and ribbon. */

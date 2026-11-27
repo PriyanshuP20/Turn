@@ -1,7 +1,6 @@
 package com.littlebridge.turn.domain.model
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -10,7 +9,6 @@ import org.junit.Test
  * (doc #42). Both schema styles must now be honored.
  */
 class LevelToGameStateTest {
-
     private fun level(
         tiles: List<String>,
         objects: List<LevelObject> = emptyList(),

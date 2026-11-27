@@ -57,7 +57,6 @@ import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.Violet
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 

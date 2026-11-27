@@ -11,14 +11,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,10 +52,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -183,9 +183,10 @@ fun HomeScreen(
     val canRequestPersonalized by adsManager.consentManager().canRequestPersonalizedAds.collectAsStateWithLifecycle(
         initialValue = false,
     )
-    val canShowHomeAd = remember(adsConfig, isPremiumAd, consentGathered, canRequestPersonalized) {
-        adsManager.canShow(AdPlacement.HOME_BOTTOM)
-    }
+    val canShowHomeAd =
+        remember(adsConfig, isPremiumAd, consentGathered, canRequestPersonalized) {
+            adsManager.canShow(AdPlacement.HOME_BOTTOM)
+        }
 
     // Go Premium gate — hoisted so the layout budget knows whether the
     // premium slot (and its spacer) occupies vertical space.
@@ -452,9 +453,7 @@ fun HomeScreen(
                             translationY = (1f - secondaryAnim.value) * 10f
                         },
                 )
-
             }
-
         }
     }
 
@@ -619,7 +618,10 @@ private fun PrimaryAction(
 }
 
 @Composable
-private fun ProgressSummary(state: HomeUiState, onPhoto: Boolean) {
+private fun ProgressSummary(
+    state: HomeUiState,
+    onPhoto: Boolean,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -644,7 +646,10 @@ private fun ProgressSummary(state: HomeUiState, onPhoto: Boolean) {
 }
 
 @Composable
-private fun CampaignMeter(state: HomeUiState, onPhoto: Boolean) {
+private fun CampaignMeter(
+    state: HomeUiState,
+    onPhoto: Boolean,
+) {
     val progress = state.campaignProgress
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1199,6 +1204,14 @@ private fun homeLayout(availableHeight: Dp): HomeLayout {
     )
 }
 
-private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
+private fun lerpDp(
+    a: Dp,
+    b: Dp,
+    t: Float,
+): Dp = a + (b - a) * t
 
-private fun lerpSp(a: Int, b: Int, t: Float): TextUnit = (a + (b - a) * t).sp
+private fun lerpSp(
+    a: Int,
+    b: Int,
+    t: Float,
+): TextUnit = (a + (b - a) * t).sp

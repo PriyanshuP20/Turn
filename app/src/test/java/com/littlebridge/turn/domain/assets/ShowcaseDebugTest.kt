@@ -10,20 +10,24 @@ class ShowcaseDebugTest {
     @Test
     fun `debug showcase level tiles`() {
         val file = File("src/main/assets/levels/level_001.json")
-        val json = Json { ignoreUnknownKeys = true; isLenient = true }
+        val json =
+            Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+            }
         val level = json.decodeFromString<com.littlebridge.turn.domain.model.Level>(file.readText())
         val parsed = LevelParser.parse(level.tiles)
-        
+
         println("=== SHOWCASE DEBUG ===")
         println("Board: ${parsed.board.rows}x${parsed.board.columns}")
         println("Total tiles: ${parsed.board.tiles.size}")
-        
+
         // Count each tile type
         val typeCounts = parsed.board.tiles.groupBy { it.type }.mapValues { it.value.size }
         for ((type, count) in typeCounts) {
             println("  $type: $count")
         }
-        
+
         // Find specific tiles
         for (tile in parsed.board.tiles) {
             if (tile.type == TileType.SWITCH) {

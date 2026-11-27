@@ -98,7 +98,9 @@ enum class ElementInfo(
          * Returns the subset of [newElements] that are NOT in [alreadySeen].
          * Used to determine which elements to introduce via tutorial dialog.
          */
-        fun newElements(newElements: Set<ElementInfo>, alreadySeen: Set<String>): Set<ElementInfo> =
-            newElements.filter { it.name !in alreadySeen }.toSet()
+        fun newElements(
+            newElements: Set<ElementInfo>,
+            alreadySeen: Set<String>,
+        ): Set<ElementInfo> = newElements.filter { it.name !in alreadySeen }.toSet()
     }
 }

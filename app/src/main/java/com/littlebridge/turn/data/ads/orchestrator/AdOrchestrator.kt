@@ -41,7 +41,10 @@ class AdOrchestrator(
      * Load an ad for a placement, trying providers in priority order.
      * Stores the loaded ad in cache. Returns true if an ad is ready to show.
      */
-    suspend fun load(config: AdConfig, placement: AdPlacement): Boolean {
+    suspend fun load(
+        config: AdConfig,
+        placement: AdPlacement,
+    ): Boolean {
         // Check cache first
         if (cache.hasValid(placement)) return true
 
@@ -157,29 +160,31 @@ class AdOrchestrator(
 
             analytics.logRequest(placement, provider.providerId)
             val request = AdRequest(placement = placement)
-            val loadResult = when (placement.adType) {
-                AdType.BANNER -> provider.loadBanner(request)
-                AdType.INTERSTITIAL -> provider.loadInterstitial(request)
-                AdType.REWARDED -> provider.loadRewarded(request)
-                AdType.NATIVE -> provider.loadNative(request)
-                AdType.APP_OPEN -> provider.loadInterstitial(request)
-                else -> return AdResult.NotAvailable
-            }
+            val loadResult =
+                when (placement.adType) {
+                    AdType.BANNER -> provider.loadBanner(request)
+                    AdType.INTERSTITIAL -> provider.loadInterstitial(request)
+                    AdType.REWARDED -> provider.loadRewarded(request)
+                    AdType.NATIVE -> provider.loadNative(request)
+                    AdType.APP_OPEN -> provider.loadInterstitial(request)
+                    else -> return AdResult.NotAvailable
+                }
 
-            val adObject = when (loadResult) {
-                is AdLoadResult.Loaded -> {
-                    analytics.logLoaded(placement, provider.providerId)
-                    loadResult.adObject
+            val adObject =
+                when (loadResult) {
+                    is AdLoadResult.Loaded -> {
+                        analytics.logLoaded(placement, provider.providerId)
+                        loadResult.adObject
+                    }
+                    AdLoadResult.NoFill -> {
+                        analytics.logNoFill(placement, provider.providerId)
+                        continue
+                    }
+                    is AdLoadResult.Error -> {
+                        analytics.logLoadFailed(placement, provider.providerId, loadResult.reason)
+                        continue
+                    }
                 }
-                AdLoadResult.NoFill -> {
-                    analytics.logNoFill(placement, provider.providerId)
-                    continue
-                }
-                is AdLoadResult.Error -> {
-                    analytics.logLoadFailed(placement, provider.providerId, loadResult.reason)
-                    continue
-                }
-            }
 
             when (awaitShow(provider, adObject, placement, onShown, onDismissed, onReward)) {
                 ShowOutcome.DISMISSED -> return AdResult.Shown
@@ -259,6 +264,7 @@ class AdOrchestrator(
     /** Internal show outcome for suspendCancellableCoroutine. */
     private sealed class ShowOutcome {
         data object DISMISSED : ShowOutcome()
+
         data class FAILED(val reason: AdFailureReason) : ShowOutcome()
     }
 

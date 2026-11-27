@@ -32,8 +32,7 @@ class CustomLevelRepository(context: Context) {
      * Ids become filenames — keep them strictly path-safe so a hostile or
      * malformed id can never traverse out of the level directory.
      */
-    private fun fileFor(id: String): File? =
-        if (id.matches(ID_SAFE)) File(dir, "$id.json") else null
+    private fun fileFor(id: String): File? = if (id.matches(ID_SAFE)) File(dir, "$id.json") else null
 
     fun load(id: String): Level? =
         fileFor(id)?.takeIf { it.exists() }?.let { file ->
@@ -60,8 +59,9 @@ class CustomLevelRepository(context: Context) {
             require(level.id.startsWith("custom_") || level.id.isBlank()) { "Not a TURN custom level" }
             // Reject boards that can't be played — an unsolvable or
             // malformed payload shouldn't land in the collection.
-            val validation = com.littlebridge.turn.domain.validator.LevelValidator()
-                .validate(level.copy(id = "x").toGameState())
+            val validation =
+                com.littlebridge.turn.domain.validator.LevelValidator()
+                    .validate(level.copy(id = "x").toGameState())
             require(validation.valid) {
                 "Invalid level: ${validation.errors.firstOrNull() ?: "unsolvable"}"
             }

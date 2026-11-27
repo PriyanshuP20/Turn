@@ -24,7 +24,6 @@ private val Context.entitlementStore: DataStore<Preferences> by preferencesDataS
  * against Play Billing on every app launch.
  */
 class EntitlementRepository(context: Context) {
-
     companion object {
         private const val TAG = "EntitlementRepo"
     }
@@ -38,13 +37,14 @@ class EntitlementRepository(context: Context) {
     }
 
     /** Cached entitlement type — used for fast UI render on launch. */
-    val cachedEntitlementType: Flow<EntitlementType> = store.data.map { prefs ->
-        when (prefs[Keys.entitlementType]) {
-            "PREMIUM" -> EntitlementType.PREMIUM
-            "REMOVE_ADS" -> EntitlementType.REMOVE_ADS
-            else -> EntitlementType.NONE
+    val cachedEntitlementType: Flow<EntitlementType> =
+        store.data.map { prefs ->
+            when (prefs[Keys.entitlementType]) {
+                "PREMIUM" -> EntitlementType.PREMIUM
+                "REMOVE_ADS" -> EntitlementType.REMOVE_ADS
+                else -> EntitlementType.NONE
+            }
         }
-    }
 
     /** Save entitlement after successful purchase verification. */
     suspend fun saveEntitlement(

@@ -32,12 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -432,7 +431,11 @@ private fun IdentityCard(authState: AuthState) {
 }
 
 @Composable
-private fun AccountCard(authState: AuthState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+private fun AccountCard(
+    authState: AuthState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
         color = Color.White.copy(alpha = 0.92f),
@@ -474,7 +477,12 @@ private fun AccountCard(authState: AuthState, onSignIn: () -> Unit, onSignOut: (
 
 /** Settings-style account row: person bubble, title + description, pill action. */
 @Composable
-private fun AccountRow(title: String, description: String, actionLabel: String, onClick: () -> Unit) {
+private fun AccountRow(
+    title: String,
+    description: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+) {
     val interaction = rememberPressInteraction()
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -518,7 +526,10 @@ private fun AccountRow(title: String, description: String, actionLabel: String, 
 }
 
 @Composable
-private fun NavyPillButton(label: String, onClick: () -> Unit) {
+private fun NavyPillButton(
+    label: String,
+    onClick: () -> Unit,
+) {
     val interaction = rememberPressInteraction()
     Box(
         modifier =
@@ -591,7 +602,12 @@ private fun AboutCard() {
 }
 
 @Composable
-private fun AboutRow(title: String, description: String, actionLabel: String? = null, onClick: (() -> Unit)? = null) {
+private fun AboutRow(
+    title: String,
+    description: String,
+    actionLabel: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -632,7 +648,10 @@ private const val PRIVACY_POLICY_URL = "https://priyanshup20.github.io/privacy-p
 private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds"
 
 @Composable
-private fun PremiumCard(isPremium: Boolean, onUpgradeClick: () -> Unit) {
+private fun PremiumCard(
+    isPremium: Boolean,
+    onUpgradeClick: () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
         color = Color.White.copy(alpha = 0.92f),

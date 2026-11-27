@@ -49,10 +49,11 @@ enum class RewardType {
 /**
  * Map a ad placement to its reward type.
  */
-fun AdPlacement.rewardType(): RewardType? = when (this) {
-    AdPlacement.EXTRA_LIFE -> RewardType.EXTRA_LIFE
-    AdPlacement.DOUBLE_REWARD -> RewardType.DOUBLE_REWARD
-    AdPlacement.HINT_REFRESH -> RewardType.HINT_REFRESH
-    AdPlacement.CHARACTER_UNLOCK -> RewardType.CHARACTER_UNLOCK
-    else -> null
-}
+fun AdPlacement.rewardType(): RewardType? =
+    when (this) {
+        AdPlacement.EXTRA_LIFE -> RewardType.EXTRA_LIFE
+        AdPlacement.DOUBLE_REWARD -> RewardType.DOUBLE_REWARD
+        AdPlacement.HINT_REFRESH -> RewardType.HINT_REFRESH
+        AdPlacement.CHARACTER_UNLOCK -> RewardType.CHARACTER_UNLOCK
+        else -> null
+    }

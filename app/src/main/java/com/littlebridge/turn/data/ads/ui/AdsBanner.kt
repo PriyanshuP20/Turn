@@ -6,8 +6,6 @@ import android.widget.FrameLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,11 +65,12 @@ fun AdsBanner(
         label = "adFade",
     )
 
-    val adUnitId = if (com.littlebridge.turn.BuildConfig.DEBUG) {
-        "ca-app-pub-3940256099942544/6300978111"
-    } else {
-        "ca-app-pub-3483434340240364/5563021668"
-    }
+    val adUnitId =
+        if (com.littlebridge.turn.BuildConfig.DEBUG) {
+            "ca-app-pub-3940256099942544/6300978111"
+        } else {
+            "ca-app-pub-3483434340240364/5563021668"
+        }
 
     // Create the AdView in the factory — destroyed in onRelease to prevent leaks
     AndroidView(
@@ -79,21 +78,23 @@ fun AdsBanner(
             AdView(ctx).apply {
                 setAdSize(AdSize.BANNER)
                 setAdUnitId(adUnitId)
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                adListener = object : com.google.android.gms.ads.AdListener() {
-                    override fun onAdLoaded() {
-                        adLoaded = true
-                        Log.d("AdsBanner", "Ad loaded for ${placement.name}")
-                    }
+                layoutParams =
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                adListener =
+                    object : com.google.android.gms.ads.AdListener() {
+                        override fun onAdLoaded() {
+                            adLoaded = true
+                            Log.d("AdsBanner", "Ad loaded for ${placement.name}")
+                        }
 
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        adLoaded = false
-                        Log.w("AdsBanner", "Ad failed to load for ${placement.name}: ${error.code} ${error.message}")
+                        override fun onAdFailedToLoad(error: LoadAdError) {
+                            adLoaded = false
+                            Log.w("AdsBanner", "Ad failed to load for ${placement.name}: ${error.code} ${error.message}")
+                        }
                     }
-                }
                 loadAd(AdRequest.Builder().build())
                 Log.d("AdsBanner", "loadAd called for ${placement.name}")
             }

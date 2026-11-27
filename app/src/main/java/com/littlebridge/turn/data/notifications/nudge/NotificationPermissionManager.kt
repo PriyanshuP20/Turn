@@ -14,7 +14,6 @@ import androidx.core.content.ContextCompat
  * The engine only checks whether permission is granted.
  */
 class NotificationPermissionManager(private val context: Context) {
-
     /** True if notification permission is granted. */
     fun hasPermission(): Boolean {
         return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {

@@ -1,6 +1,6 @@
 package com.littlebridge.turn.data.update
 
-/**
+/*
  * Remote-controlled app update system (PRD: Remote-Controlled App Update System).
  *
  * versionCode is the single source of truth for decisions — never compare versionName strings.
@@ -37,11 +37,14 @@ data class UpdateDecision(
 /** UI state for the update enforcement layer. */
 sealed interface UpdateUiState {
     data object Checking : UpdateUiState
+
     data object UpToDate : UpdateUiState
+
     data class SoftUpdate(
         val targetVersionCode: Long,
         val currentVersionName: String,
     ) : UpdateUiState
+
     data class ForceUpdate(
         val targetVersionCode: Long,
         val currentVersionName: String,
@@ -54,11 +57,12 @@ sealed interface UpdateUiState {
     ) : UpdateUiState {
         /** 0f–1f, or null while Play hasn't reported the total size yet. */
         val progress: Float?
-            get() = if (totalBytesToDownload > 0) {
-                (bytesDownloaded.toFloat() / totalBytesToDownload).coerceIn(0f, 1f)
-            } else {
-                null
-            }
+            get() =
+                if (totalBytesToDownload > 0) {
+                    (bytesDownloaded.toFloat() / totalBytesToDownload).coerceIn(0f, 1f)
+                } else {
+                    null
+                }
     }
 
     /** Flexible update fully downloaded — a restart finishes the install. */

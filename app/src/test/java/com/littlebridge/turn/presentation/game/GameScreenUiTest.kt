@@ -251,7 +251,8 @@ class GameScreenUiTest {
         }
         // The solver's solution should solve the level.
         assertTrue(
-            "Expected WON after applying optimal solution ($solution), got ${viewModel.uiState.value.status} (moves=${viewModel.uiState.value.moveCount})",
+            "Expected WON after applying optimal solution ($solution), " +
+                "got ${viewModel.uiState.value.status} (moves=${viewModel.uiState.value.moveCount})",
             viewModel.uiState.value.isWon,
         )
 

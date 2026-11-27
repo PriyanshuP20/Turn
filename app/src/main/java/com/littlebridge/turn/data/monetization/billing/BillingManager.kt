@@ -34,7 +34,6 @@ class BillingManager(
     context: Context,
     private val onPurchasesUpdated: (List<Purchase>) -> Unit,
 ) : PurchasesUpdatedListener {
-
     companion object {
         private const val TAG = "BillingManager"
     }
@@ -44,14 +43,15 @@ class BillingManager(
     /** Billing callbacks land on arbitrary threads — launch re-queries here. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    val billingClient: BillingClient = BillingClient.newBuilder(appContext)
-        .setListener(this)
-        .enablePendingPurchases(
-            com.android.billingclient.api.PendingPurchasesParams.newBuilder()
-                .enableOneTimeProducts()
-                .build(),
-        )
-        .build()
+    val billingClient: BillingClient =
+        BillingClient.newBuilder(appContext)
+            .setListener(this)
+            .enablePendingPurchases(
+                com.android.billingclient.api.PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build(),
+            )
+            .build()
 
     private val _connectionState = MutableStateFlow(BillingConnectionState.DISCONNECTED)
     val connectionState: StateFlow<BillingConnectionState> = _connectionState.asStateFlow()
@@ -61,49 +61,56 @@ class BillingManager(
         if (billingClient.isReady) return true
 
         return suspendCancellableCoroutine { cont ->
-            billingClient.startConnection(object : BillingClientStateListener {
-                override fun onBillingSetupFinished(billingResult: BillingResult) {
-                    if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                        _connectionState.value = BillingConnectionState.CONNECTED
-                        Log.d(TAG, "Billing client connected")
-                        if (cont.isActive) cont.resume(true)
-                    } else {
-                        _connectionState.value = BillingConnectionState.FAILED
-                        Log.w(TAG, "Billing setup failed: ${billingResult.responseCode}")
-                        if (cont.isActive) cont.resume(false)
+            billingClient.startConnection(
+                object : BillingClientStateListener {
+                    override fun onBillingSetupFinished(billingResult: BillingResult) {
+                        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                            _connectionState.value = BillingConnectionState.CONNECTED
+                            Log.d(TAG, "Billing client connected")
+                            if (cont.isActive) cont.resume(true)
+                        } else {
+                            _connectionState.value = BillingConnectionState.FAILED
+                            Log.w(TAG, "Billing setup failed: ${billingResult.responseCode}")
+                            if (cont.isActive) cont.resume(false)
+                        }
                     }
-                }
 
-                override fun onBillingServiceDisconnected() {
-                    _connectionState.value = BillingConnectionState.DISCONNECTED
-                    Log.d(TAG, "Billing client disconnected")
-                }
-            })
+                    override fun onBillingServiceDisconnected() {
+                        _connectionState.value = BillingConnectionState.DISCONNECTED
+                        Log.d(TAG, "Billing client disconnected")
+                    }
+                },
+            )
         }
     }
 
     /** Query product details from Google Play. */
-    suspend fun queryProductDetails(productIds: List<String>, productType: ProductType): List<ProductDetails> {
+    suspend fun queryProductDetails(
+        productIds: List<String>,
+        productType: ProductType,
+    ): List<ProductDetails> {
         if (!billingClient.isReady) {
             val connected = connect()
             if (!connected) return emptyList()
         }
 
-        val billingType = when (productType) {
-            ProductType.SUBSCRIPTION -> BillingClient.ProductType.SUBS
-            ProductType.ONE_TIME -> BillingClient.ProductType.INAPP
-        }
+        val billingType =
+            when (productType) {
+                ProductType.SUBSCRIPTION -> BillingClient.ProductType.SUBS
+                ProductType.ONE_TIME -> BillingClient.ProductType.INAPP
+            }
 
-        val params = QueryProductDetailsParams.newBuilder()
-            .setProductList(
-                productIds.map { productId ->
-                    QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(productId)
-                        .setProductType(billingType)
-                        .build()
-                },
-            )
-            .build()
+        val params =
+            QueryProductDetailsParams.newBuilder()
+                .setProductList(
+                    productIds.map { productId ->
+                        QueryProductDetailsParams.Product.newBuilder()
+                            .setProductId(productId)
+                            .setProductType(billingType)
+                            .build()
+                    },
+                )
+                .build()
 
         return suspendCancellableCoroutine { cont ->
             billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsResult ->
@@ -128,19 +135,21 @@ class BillingManager(
     suspend fun queryPurchases(productType: ProductType): List<Purchase>? {
         if (!billingClient.isReady) return null
 
-        val billingType = when (productType) {
-            ProductType.SUBSCRIPTION -> BillingClient.ProductType.SUBS
-            ProductType.ONE_TIME -> BillingClient.ProductType.INAPP
-        }
+        val billingType =
+            when (productType) {
+                ProductType.SUBSCRIPTION -> BillingClient.ProductType.SUBS
+                ProductType.ONE_TIME -> BillingClient.ProductType.INAPP
+            }
 
-        val params = QueryPurchasesParams.newBuilder()
-            .setProductType(billingType)
-            .build()
+        val params =
+            QueryPurchasesParams.newBuilder()
+                .setProductType(billingType)
+                .build()
 
         return suspendCancellableCoroutine { cont ->
             billingClient.queryPurchasesAsync(params) { billingResult, purchasesList ->
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    Log.d(TAG, "Queried ${purchasesList.size} purchases (${billingType})")
+                    Log.d(TAG, "Queried ${purchasesList.size} purchases ($billingType)")
                     if (cont.isActive) cont.resume(purchasesList)
                 } else {
                     Log.w(TAG, "Purchases query failed: ${billingResult.responseCode}")
@@ -161,16 +170,18 @@ class BillingManager(
             return false
         }
 
-        val productDetailsParamsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
-            .setProductDetails(productDetails)
+        val productDetailsParamsBuilder =
+            BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(productDetails)
 
         if (offerToken != null) {
             productDetailsParamsBuilder.setOfferToken(offerToken)
         }
 
-        val params = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
-            .build()
+        val params =
+            BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
+                .build()
 
         val result = billingClient.launchBillingFlow(activity, params)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
@@ -186,9 +197,10 @@ class BillingManager(
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return false
         if (purchase.isAcknowledged) return true
 
-        val params = com.android.billingclient.api.AcknowledgePurchaseParams.newBuilder()
-            .setPurchaseToken(purchase.purchaseToken)
-            .build()
+        val params =
+            com.android.billingclient.api.AcknowledgePurchaseParams.newBuilder()
+                .setPurchaseToken(purchase.purchaseToken)
+                .build()
 
         return suspendCancellableCoroutine { cont ->
             billingClient.acknowledgePurchase(params) { billingResult ->

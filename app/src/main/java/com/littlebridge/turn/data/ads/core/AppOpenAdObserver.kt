@@ -1,6 +1,5 @@
 package com.littlebridge.turn.data.ads.core
 
-import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner

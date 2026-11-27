@@ -34,10 +34,8 @@ class AdSessionTracker {
     }
 
     /** Count of ads shown at a placement this session. */
-    fun sessionCount(placement: AdPlacement): Int =
-        shownAdsByPlacement[placement]?.get() ?: 0
+    fun sessionCount(placement: AdPlacement): Int = shownAdsByPlacement[placement]?.get() ?: 0
 
     /** Count of ads shown of a type this session. */
-    fun sessionCountByType(adType: AdType): Int =
-        shownAdsByType[adType]?.get() ?: 0
+    fun sessionCountByType(adType: AdType): Int = shownAdsByType[adType]?.get() ?: 0
 }

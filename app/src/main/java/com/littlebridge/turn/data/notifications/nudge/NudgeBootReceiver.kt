@@ -17,12 +17,14 @@ import kotlinx.coroutines.launch
  * in case WorkManager's persistence was cleared.
  */
 class NudgeBootReceiver : BroadcastReceiver() {
-
     companion object {
         private const val TAG = "NudgeBootReceiver"
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == "android.intent.action.MY_PACKAGE_REPLACED"
         ) {

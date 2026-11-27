@@ -4,12 +4,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import com.littlebridge.turn.R
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.littlebridge.turn.R
 import com.littlebridge.turn.ui.theme.Cyan
 import com.littlebridge.turn.ui.theme.EndlessBottom
 import com.littlebridge.turn.ui.theme.Mint
@@ -77,26 +77,27 @@ fun SoftUpdateDialog(
 }
 
 @Composable
-private fun softUpdateFeatures(): List<UpdateFeatureItem> = listOf(
-    UpdateFeatureItem(
-        title = stringResource(R.string.update_perk_performance),
-        subtitle = null,
-        icon = UpdateFeatureIcon.SPEED,
-        accentTop = Cyan,
-        accentBottom = EndlessBottom,
-    ),
-    UpdateFeatureItem(
-        title = stringResource(R.string.update_perk_improvements),
-        subtitle = null,
-        icon = UpdateFeatureIcon.STAR,
-        accentTop = PlayTop,
-        accentBottom = PlayBottom,
-    ),
-    UpdateFeatureItem(
-        title = stringResource(R.string.update_perk_bugs),
-        subtitle = null,
-        icon = UpdateFeatureIcon.SHIELD,
-        accentTop = Mint,
-        accentBottom = SuccessBottom,
-    ),
-)
+private fun softUpdateFeatures(): List<UpdateFeatureItem> =
+    listOf(
+        UpdateFeatureItem(
+            title = stringResource(R.string.update_perk_performance),
+            subtitle = null,
+            icon = UpdateFeatureIcon.SPEED,
+            accentTop = Cyan,
+            accentBottom = EndlessBottom,
+        ),
+        UpdateFeatureItem(
+            title = stringResource(R.string.update_perk_improvements),
+            subtitle = null,
+            icon = UpdateFeatureIcon.STAR,
+            accentTop = PlayTop,
+            accentBottom = PlayBottom,
+        ),
+        UpdateFeatureItem(
+            title = stringResource(R.string.update_perk_bugs),
+            subtitle = null,
+            icon = UpdateFeatureIcon.SHIELD,
+            accentTop = Mint,
+            accentBottom = SuccessBottom,
+        ),
+    )

@@ -15,7 +15,9 @@ import com.littlebridge.turn.R
  * by the caller; icons are always paired with a text label, so they are
  * decorative for accessibility purposes.
  */
-enum class HomeIconKind(@DrawableRes val resId: Int) {
+enum class HomeIconKind(
+    @DrawableRes val resId: Int,
+) {
     PLAY(R.drawable.ic_home_play),
     LEVELS(R.drawable.ic_home_levels),
     DAILY(R.drawable.ic_home_daily),

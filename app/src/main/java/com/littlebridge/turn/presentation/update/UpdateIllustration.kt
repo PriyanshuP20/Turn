@@ -70,60 +70,65 @@ fun UpdateOrb(
         // Light bloom beneath the orb.
         val bloomC = Offset(c.x, c.y + orbR * 1.05f)
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(glowColor.copy(alpha = 0.38f), Color.Transparent),
-                center = bloomC,
-                radius = orbR * 1.9f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(glowColor.copy(alpha = 0.38f), Color.Transparent),
+                    center = bloomC,
+                    radius = orbR * 1.9f,
+                ),
             center = bloomC,
             radius = orbR * 1.9f,
         )
 
         // Ambient halo.
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(glowColor.copy(alpha = 0.25f), Color.Transparent),
-                center = c,
-                radius = orbR * 1.8f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(glowColor.copy(alpha = 0.25f), Color.Transparent),
+                    center = c,
+                    radius = orbR * 1.8f,
+                ),
             center = c,
             radius = orbR * 1.8f,
         )
 
         // Glass body — light lavender top-left falling into deep indigo.
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFFD7CBFF), Color(0xFF9C79FA), Color(0xFF4A3194)),
-                center = Offset(c.x - orbR * 0.35f, c.y - orbR * 0.5f),
-                radius = orbR * 2.3f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(Color(0xFFD7CBFF), Color(0xFF9C79FA), Color(0xFF4A3194)),
+                    center = Offset(c.x - orbR * 0.35f, c.y - orbR * 0.5f),
+                    radius = orbR * 2.3f,
+                ),
             radius = orbR,
             center = c,
         )
 
         // Lower inner shading for depth.
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color.Transparent, Color(0xFF160D2C).copy(alpha = 0.5f)),
-                center = Offset(c.x, c.y + orbR * 0.75f),
-                radius = orbR * 1.4f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(Color.Transparent, Color(0xFF160D2C).copy(alpha = 0.5f)),
+                    center = Offset(c.x, c.y + orbR * 0.75f),
+                    radius = orbR * 1.4f,
+                ),
             radius = orbR,
             center = c,
         )
 
         // Rim light.
         drawCircle(
-            brush = Brush.sweepGradient(
-                listOf(
-                    Snow.copy(alpha = 0.65f),
-                    accentTop.copy(alpha = 0.15f),
-                    Snow.copy(alpha = 0.06f),
-                    accentTop.copy(alpha = 0.35f),
-                    Snow.copy(alpha = 0.65f),
+            brush =
+                Brush.sweepGradient(
+                    listOf(
+                        Snow.copy(alpha = 0.65f),
+                        accentTop.copy(alpha = 0.15f),
+                        Snow.copy(alpha = 0.06f),
+                        accentTop.copy(alpha = 0.35f),
+                        Snow.copy(alpha = 0.65f),
+                    ),
+                    center = c,
                 ),
-                center = c,
-            ),
             radius = orbR,
             center = c,
             style = Stroke(width = 1.4.dp.toPx()),
@@ -132,11 +137,12 @@ fun UpdateOrb(
         // Specular highlight.
         val specC = Offset(c.x - orbR * 0.42f, c.y - orbR * 0.52f)
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Snow.copy(alpha = 0.5f), Color.Transparent),
-                center = specC,
-                radius = orbR * 0.5f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(Snow.copy(alpha = 0.5f), Color.Transparent),
+                    center = specC,
+                    radius = orbR * 0.5f,
+                ),
             radius = orbR * 0.5f,
             center = specC,
         )
@@ -151,7 +157,10 @@ fun UpdateOrb(
 }
 
 /** Two curved arrows forming a circular refresh symbol. */
-private fun DrawScope.drawRefreshSymbol(c: Offset, orbR: Float) {
+private fun DrawScope.drawRefreshSymbol(
+    c: Offset,
+    orbR: Float,
+) {
     val r = orbR * 0.52f
     val strokeW = orbR * 0.13f
     val arcStyle = Stroke(width = strokeW, cap = StrokeCap.Round)
@@ -165,7 +174,12 @@ private fun DrawScope.drawRefreshSymbol(c: Offset, orbR: Float) {
     drawArrowHead(c, r, 140f, strokeW)
 }
 
-private fun DrawScope.drawArrowHead(c: Offset, r: Float, angleDeg: Float, size: Float) {
+private fun DrawScope.drawArrowHead(
+    c: Offset,
+    r: Float,
+    angleDeg: Float,
+    size: Float,
+) {
     val rad = Math.toRadians(angleDeg.toDouble())
     val dir = Offset(cos(rad).toFloat(), sin(rad).toFloat())
     val tangent = Offset(-dir.y, dir.x)
@@ -187,7 +201,11 @@ private fun DrawScope.drawArrowHead(c: Offset, r: Float, angleDeg: Float, size: 
 }
 
 /** Four-point sparkle symbol with a gentle breathing scale. */
-private fun DrawScope.drawSparkleSymbol(c: Offset, orbR: Float, phase: Float) {
+private fun DrawScope.drawSparkleSymbol(
+    c: Offset,
+    orbR: Float,
+    phase: Float,
+) {
     val breathe = 0.94f + 0.06f * sin((phase * 2f * PI).toFloat())
     val r = orbR * 0.55f * breathe
     drawFourPointStar(c, r, r * 0.28f, Snow)
@@ -195,16 +213,20 @@ private fun DrawScope.drawSparkleSymbol(c: Offset, orbR: Float, phase: Float) {
 }
 
 /** Tiny colorful sparkles floating around the orb. */
-private fun DrawScope.drawFloatingSparkles(size: Size, phase: Float) {
+private fun DrawScope.drawFloatingSparkles(
+    size: Size,
+    phase: Float,
+) {
     val w = size.width
     val h = size.height
-    val specs = listOf(
-        Triple(0.12f, 0.22f, Snow),
-        Triple(0.88f, 0.14f, Coral),
-        Triple(0.07f, 0.58f, Cyan),
-        Triple(0.92f, 0.55f, PlayTop),
-        Triple(0.30f, 0.04f, Gold),
-    )
+    val specs =
+        listOf(
+            Triple(0.12f, 0.22f, Snow),
+            Triple(0.88f, 0.14f, Coral),
+            Triple(0.07f, 0.58f, Cyan),
+            Triple(0.92f, 0.55f, PlayTop),
+            Triple(0.30f, 0.04f, Gold),
+        )
     specs.forEachIndexed { i, (fx, fy, color) ->
         val bob = sin(((phase + i * 0.19f) * 2f * PI).toFloat()) * size.minDimension * 0.02f
         val twinkle = 0.5f + 0.5f * sin(((phase + i * 0.31f) * 2f * PI).toFloat())
@@ -218,7 +240,12 @@ private fun DrawScope.drawFloatingSparkles(size: Size, phase: Float) {
     }
 }
 
-internal fun DrawScope.drawFourPointStar(c: Offset, outer: Float, inner: Float, color: Color) {
+internal fun DrawScope.drawFourPointStar(
+    c: Offset,
+    outer: Float,
+    inner: Float,
+    color: Color,
+) {
     val path = Path()
     for (i in 0 until 8) {
         val angle = (i * PI / 4 - PI / 2).toFloat()
@@ -236,7 +263,10 @@ internal fun DrawScope.drawFourPointStar(c: Offset, outer: Float, inner: Float, 
  * spinning around a softly pulsing core.
  */
 @Composable
-fun UpdateProgressRing(modifier: Modifier = Modifier, ringSize: Dp = 64.dp) {
+fun UpdateProgressRing(
+    modifier: Modifier = Modifier,
+    ringSize: Dp = 64.dp,
+) {
     val transition = rememberInfiniteTransition(label = "updateRing")
     val rotation by transition.animateFloat(
         initialValue = 0f,
@@ -256,21 +286,23 @@ fun UpdateProgressRing(modifier: Modifier = Modifier, ringSize: Dp = 64.dp) {
         val r = size.minDimension / 2f - 4.dp.toPx()
 
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(PlayGlow.copy(alpha = 0.30f), Color.Transparent),
-                center = c,
-                radius = r * 1.6f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(PlayGlow.copy(alpha = 0.30f), Color.Transparent),
+                    center = c,
+                    radius = r * 1.6f,
+                ),
             center = c,
             radius = r * 1.6f,
         )
         drawCircle(OutlineSoft.copy(alpha = 0.4f), r, c, style = Stroke(3.dp.toPx()))
         rotate(rotation, c) {
             drawArc(
-                brush = Brush.sweepGradient(
-                    listOf(Color.Transparent, PlayTop, PlayBottom),
-                    center = c,
-                ),
+                brush =
+                    Brush.sweepGradient(
+                        listOf(Color.Transparent, PlayTop, PlayBottom),
+                        center = c,
+                    ),
                 startAngle = 0f,
                 sweepAngle = 270f,
                 useCenter = false,
@@ -290,34 +322,37 @@ fun UpdateWarningIllustration(modifier: Modifier = Modifier) {
         val r = size.minDimension * 0.36f
 
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Coral.copy(alpha = 0.30f), Color.Transparent),
-                center = c,
-                radius = r * 1.9f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(Coral.copy(alpha = 0.30f), Color.Transparent),
+                    center = c,
+                    radius = r * 1.9f,
+                ),
             center = c,
             radius = r * 1.9f,
         )
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFF4A2438), Color(0xFF2A1424)),
-                center = c,
-                radius = r,
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(Color(0xFF4A2438), Color(0xFF2A1424)),
+                    center = c,
+                    radius = r,
+                ),
             radius = r,
             center = c,
         )
         drawCircle(
-            brush = Brush.sweepGradient(
-                listOf(
-                    Coral.copy(alpha = 0.5f),
-                    Color.Transparent,
-                    Coral.copy(alpha = 0.25f),
-                    Color.Transparent,
-                    Coral.copy(alpha = 0.5f),
+            brush =
+                Brush.sweepGradient(
+                    listOf(
+                        Coral.copy(alpha = 0.5f),
+                        Color.Transparent,
+                        Coral.copy(alpha = 0.25f),
+                        Color.Transparent,
+                        Coral.copy(alpha = 0.5f),
+                    ),
+                    center = c,
                 ),
-                center = c,
-            ),
             radius = r,
             center = c,
             style = Stroke(1.2.dp.toPx()),
@@ -336,7 +371,10 @@ fun UpdateWarningIllustration(modifier: Modifier = Modifier) {
 
 /** Tiny padlock used in the mandatory-update footer note. */
 @Composable
-fun UpdateLockIcon(modifier: Modifier = Modifier, tint: Color = Mist) {
+fun UpdateLockIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = Mist,
+) {
     Canvas(modifier.size(11.dp)) {
         val w = size.width
         val h = size.height
@@ -360,7 +398,10 @@ fun UpdateLockIcon(modifier: Modifier = Modifier, tint: Color = Mist) {
 
 /** Small download glyph for the primary CTA. */
 @Composable
-fun UpdateDownloadIcon(modifier: Modifier = Modifier, tint: Color = Snow) {
+fun UpdateDownloadIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = Snow,
+) {
     Canvas(modifier.size(16.dp)) {
         val w = size.width
         val h = size.height

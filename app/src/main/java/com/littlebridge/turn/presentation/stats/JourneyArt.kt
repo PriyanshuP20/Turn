@@ -30,7 +30,6 @@ private val worldArtIds =
 
 fun journeyWorldArt(worldIndex: Int): Int = worldArtIds[worldIndex % worldArtIds.size]
 
-
 /**
  * The journey environment: a very pale lavender sky with a soft peach sun,
  * scattered sparkles and a faint violet bloom — light, airy, magical.

@@ -42,11 +42,12 @@ class AdRemoteConfig(context: Context) {
      * On any failure, the current config (defaults or last successful fetch) remains.
      */
     suspend fun fetchAndActivate() {
-        val rc = remoteConfig ?: run {
-            // No Firebase available — use defaults.
-            _config.value = AdConfig()
-            return
-        }
+        val rc =
+            remoteConfig ?: run {
+                // No Firebase available — use defaults.
+                _config.value = AdConfig()
+                return
+            }
 
         runCatching {
             rc.fetchAndActivate().await()
@@ -67,32 +68,38 @@ class AdRemoteConfig(context: Context) {
         // "not configured" so a missing key can never silently disable ads
         // (root cause of the per-device ads lottery: devices where the fetch
         // succeeded got adsEnabled=false, fetch-failure devices kept true).
-        fun isStatic(key: String): Boolean =
-            rc.getValue(key).source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC
+        fun isStatic(key: String): Boolean = rc.getValue(key).source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC
 
-        fun bool(key: String, default: Boolean): Boolean =
-            if (isStatic(key)) default else runCatching { rc.getBoolean(key) }.getOrDefault(default)
+        fun bool(
+            key: String,
+            default: Boolean,
+        ): Boolean = if (isStatic(key)) default else runCatching { rc.getBoolean(key) }.getOrDefault(default)
 
-        fun long(key: String, default: Long): Long =
-            if (isStatic(key)) default else runCatching { rc.getLong(key) }.getOrDefault(default)
+        fun long(
+            key: String,
+            default: Long,
+        ): Long = if (isStatic(key)) default else runCatching { rc.getLong(key) }.getOrDefault(default)
 
-        fun int(key: String, default: Int): Int =
-            if (isStatic(key)) default else runCatching { rc.getLong(key).toInt() }.getOrDefault(default)
+        fun int(
+            key: String,
+            default: Int,
+        ): Int = if (isStatic(key)) default else runCatching { rc.getLong(key).toInt() }.getOrDefault(default)
 
         // Parse per-placement overrides
         val placements = DefaultAdConfig.placementConfigs.toMutableMap()
         for (placement in AdPlacement.entries) {
             val prefix = "placement_${placement.name.lowercase()}_"
             val default = DefaultAdConfig.placementConfigs.getValue(placement)
-            placements[placement] = AdConfiguration(
-                enabled = bool("${prefix}enabled", default.enabled),
-                cooldownSeconds = long("${prefix}cooldown", default.cooldownSeconds),
-                maxPerSession = int("${prefix}max_session", default.maxPerSession),
-                maxPerDay = int("${prefix}max_day", default.maxPerDay),
-                requiresUserAction = default.requiresUserAction,
-                eligibleForFreeUsers = default.eligibleForFreeUsers,
-                eligibleForPremiumUsers = default.eligibleForPremiumUsers,
-            )
+            placements[placement] =
+                AdConfiguration(
+                    enabled = bool("${prefix}enabled", default.enabled),
+                    cooldownSeconds = long("${prefix}cooldown", default.cooldownSeconds),
+                    maxPerSession = int("${prefix}max_session", default.maxPerSession),
+                    maxPerDay = int("${prefix}max_day", default.maxPerDay),
+                    requiresUserAction = default.requiresUserAction,
+                    eligibleForFreeUsers = default.eligibleForFreeUsers,
+                    eligibleForPremiumUsers = default.eligibleForPremiumUsers,
+                )
         }
 
         return AdConfig(

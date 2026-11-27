@@ -19,7 +19,6 @@ data class AdRequest(
     val screen: String? = null,
 ) {
     companion object {
-        private fun generateRewardId(): String =
-            UUID.randomUUID().toString()
+        private fun generateRewardId(): String = UUID.randomUUID().toString()
     }
 }

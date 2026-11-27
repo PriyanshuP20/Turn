@@ -12,7 +12,10 @@ class AdPlacementResolver {
     /**
      * Get the configuration for a placement from the current config snapshot.
      */
-    fun resolve(config: AdConfig, placement: AdPlacement): AdConfiguration {
+    fun resolve(
+        config: AdConfig,
+        placement: AdPlacement,
+    ): AdConfiguration {
         return config.placementConfig(placement)
     }
 }

@@ -21,7 +21,6 @@ import kotlinx.coroutines.tasks.await
  * Fail-safe: if remote fetch fails, uses cached config. If no cache, returns disabled config.
  */
 class NotificationConfigRepository(context: Context) {
-
     companion object {
         private const val TAG = "NudgeConfigRepo"
         private const val KEY_ENABLED = "local_notification_enabled"
@@ -49,9 +48,10 @@ class NotificationConfigRepository(context: Context) {
 
     init {
         remoteConfig?.let { rc ->
-            val settings = FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-                .build()
+            val settings =
+                FirebaseRemoteConfigSettings.Builder()
+                    .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                    .build()
             rc.setConfigSettingsAsync(settings)
             rc.setDefaultsAsync(
                 mapOf(
@@ -77,7 +77,10 @@ class NotificationConfigRepository(context: Context) {
             val newConfig = parseRemoteConfig()
             cacheConfig(newConfig)
             _config.value = newConfig
-            Log.d(TAG, "Fetched config: enabled=${newConfig.enabled}, interval=${newConfig.intervalMinutes}, messages=${newConfig.messages.size}")
+            Log.d(
+                TAG,
+                "Fetched config: enabled=${newConfig.enabled}, interval=${newConfig.intervalMinutes}, messages=${newConfig.messages.size}",
+            )
             newConfig
         } catch (e: Exception) {
             Log.w(TAG, "Remote config fetch failed — reading activated values: ${e.message}")
@@ -99,12 +102,13 @@ class NotificationConfigRepository(context: Context) {
         val messages = MESSAGE_KEYS.map { rc.getString(it) }.filter { it.isNotBlank() }
 
         // Validate interval (PRD §11)
-        val interval = if (rawInterval < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
-            Log.w(TAG, "Interval $rawInterval below minimum — using fallback")
-            LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
-        } else {
-            rawInterval
-        }
+        val interval =
+            if (rawInterval < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
+                Log.w(TAG, "Interval $rawInterval below minimum — using fallback")
+                LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
+            } else {
+                rawInterval
+            }
 
         return LocalNotificationConfig(
             enabled = enabled,

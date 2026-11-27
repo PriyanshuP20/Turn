@@ -122,16 +122,17 @@ class AdsManager(
             return AdResult.NotEligible(reason)
         }
 
-        val result = orchestrator.showWithFallback(
-            config = config,
-            placement = placement,
-            onShown = {
-                sessionTracker.recordAdShown(placement)
-                frequencyTracker.recordAdShown(placement)
-                onShown()
-            },
-            onDismissed = onDismissed,
-        )
+        val result =
+            orchestrator.showWithFallback(
+                config = config,
+                placement = placement,
+                onShown = {
+                    sessionTracker.recordAdShown(placement)
+                    frequencyTracker.recordAdShown(placement)
+                    onShown()
+                },
+                onDismissed = onDismissed,
+            )
 
         if (result is AdResult.NotAvailable) {
             diagnostics.recordBlock(placement, AdEligibilityReason.NO_AD)
@@ -177,29 +178,31 @@ class AdsManager(
         }
 
         val request = AdRequest(placement = placement)
-        val rewardId = request.rewardId ?: run {
-            onFailed()
-            return AdResult.NotEligible(AdEligibilityReason.INVALID_STATE)
-        }
+        val rewardId =
+            request.rewardId ?: run {
+                onFailed()
+                return AdResult.NotEligible(AdEligibilityReason.INVALID_STATE)
+            }
 
-        val result = orchestrator.showWithFallback(
-            config = config,
-            placement = placement,
-            onShown = {
-                sessionTracker.recordAdShown(placement)
-                frequencyTracker.recordAdShown(placement)
-            },
-            onDismissed = onDismissed,
-            onReward = {
-                // Idempotent reward grant — duplicate callbacks ignored
-                if (rewardTransactionManager.tryGrantReward(rewardId)) {
-                    analytics.logRewardCompleted(placement, "admob")
-                    onReward()
-                } else {
-                    analytics.logRewardDuplicate(placement, "admob")
-                }
-            },
-        )
+        val result =
+            orchestrator.showWithFallback(
+                config = config,
+                placement = placement,
+                onShown = {
+                    sessionTracker.recordAdShown(placement)
+                    frequencyTracker.recordAdShown(placement)
+                },
+                onDismissed = onDismissed,
+                onReward = {
+                    // Idempotent reward grant — duplicate callbacks ignored
+                    if (rewardTransactionManager.tryGrantReward(rewardId)) {
+                        analytics.logRewardCompleted(placement, "admob")
+                        onReward()
+                    } else {
+                        analytics.logRewardDuplicate(placement, "admob")
+                    }
+                },
+            )
 
         if (result is AdResult.NotAvailable) {
             diagnostics.recordBlock(placement, AdEligibilityReason.NO_AD)

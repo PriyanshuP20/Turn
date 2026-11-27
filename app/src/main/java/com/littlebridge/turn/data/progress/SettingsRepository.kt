@@ -77,9 +77,10 @@ class SettingsRepository(private val context: Context) {
             val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
             val now = System.currentTimeMillis()
             val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
-            val isAdUnlocked = adUnlocked.any { entry ->
-                entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
-            }
+            val isAdUnlocked =
+                adUnlocked.any { entry ->
+                    entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
+                }
             if (character.unlocked || isAdUnlocked) {
                 raw
             } else {
@@ -127,9 +128,10 @@ class SettingsRepository(private val context: Context) {
             val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
             val now = System.currentTimeMillis()
             val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
-            val isAdUnlocked = adUnlocked.any { entry ->
-                entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
-            }
+            val isAdUnlocked =
+                adUnlocked.any { entry ->
+                    entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
+                }
             if (!character.unlocked && !isAdUnlocked) {
                 prefs[Keys.selectedCharacter] = "CLASSIC_BALL"
             }
@@ -179,7 +181,10 @@ class SettingsRepository(private val context: Context) {
                 .toMap()
         }
 
-    suspend fun unlockCharacterAd(name: String, durationHours: Int = 3) {
+    suspend fun unlockCharacterAd(
+        name: String,
+        durationHours: Int = 3,
+    ) {
         context.settingsStore.edit { prefs ->
             val current = prefs[Keys.adUnlockedCharacters] ?: emptySet()
             val expiry = System.currentTimeMillis() + durationHours * 60 * 60 * 1000L

@@ -5,9 +5,9 @@ import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.GameSnapshot
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
-import com.littlebridge.turn.domain.model.mirroredHorizontally
 import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
+import com.littlebridge.turn.domain.model.mirroredHorizontally
 
 data class SimulationResult(
     val state: GameState,

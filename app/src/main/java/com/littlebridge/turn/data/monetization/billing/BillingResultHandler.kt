@@ -8,7 +8,6 @@ import com.android.billingclient.api.Purchase
  * Maps Play Billing results to app-level outcomes (PREMIUM_USER_FLOW_SPEC §12).
  */
 object BillingResultHandler {
-
     private const val TAG = "BillingResult"
 
     /** Classify a billing response code into a user-facing outcome. */
@@ -45,7 +44,10 @@ object BillingResultHandler {
     }
 
     /** Log a billing result for debugging. */
-    fun logResult(result: BillingResult, context: String) {
+    fun logResult(
+        result: BillingResult,
+        context: String,
+    ) {
         val outcome = classify(result.responseCode)
         Log.d(TAG, "$context: ${outcome.name} (${result.responseCode}) — ${result.debugMessage}")
     }

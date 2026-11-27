@@ -120,8 +120,7 @@ object MergeEngine {
             else -> maxInt(local, cloud)
         }
 
-    private fun SyncEntry?.asIntOrNull(): Int? =
-        this?.let { runCatching { it.asInt() }.getOrNull() }
+    private fun SyncEntry?.asIntOrNull(): Int? = this?.let { runCatching { it.asInt() }.getOrNull() }
 
     private fun maxInt(
         local: SyncEntry?,

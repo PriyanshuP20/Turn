@@ -60,17 +60,19 @@ fun Paywall(
         containerColor = NightElevated,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp, vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // ✨ icon
             Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Gold.copy(alpha = 0.15f)),
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Gold.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(text = "✨", fontSize = 22.sp)

@@ -6,21 +6,18 @@ import android.util.Log
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.monetization.analytics.MonetizationAnalytics
 import com.littlebridge.turn.data.monetization.billing.BillingManager
-import com.littlebridge.turn.data.monetization.billing.BillingProducts
 import com.littlebridge.turn.data.monetization.billing.PurchaseProcessor
-import com.littlebridge.turn.data.monetization.billing.PurchaseState
-import com.littlebridge.turn.data.monetization.billing.ProductType
 import com.littlebridge.turn.data.monetization.config.MonetizationConfig
 import com.littlebridge.turn.data.monetization.config.MonetizationFlags
 import com.littlebridge.turn.data.monetization.entitlement.EntitlementManager
 import com.littlebridge.turn.data.monetization.entitlement.EntitlementType
 import com.littlebridge.turn.data.monetization.entitlement.FeatureAccess
+import com.littlebridge.turn.data.monetization.entitlement.PremiumState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import com.littlebridge.turn.data.monetization.entitlement.PremiumState
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Top-level monetization manager (PREMIUM_USER_FLOW_SPEC §6).
@@ -31,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
  * Inject this into TurnApplication and access throughout the app.
  */
 class MonetizationManager(context: Context) {
-
     companion object {
         private const val TAG = "MonetizationManager"
     }
@@ -43,11 +39,11 @@ class MonetizationManager(context: Context) {
 
     private val _billingManager: BillingManager =
         BillingManager(context) { purchases: List<com.android.billingclient.api.Purchase> ->
-        // Process immediately — deferring to the next onResume could lose
-        // purchases entirely (a second callback would overwrite the field)
-        // and delays grants until the user backgrounds the app.
-        scope.launch { purchaseProcessor.handlePurchaseUpdate(purchases) }
-    }
+            // Process immediately — deferring to the next onResume could lose
+            // purchases entirely (a second callback would overwrite the field)
+            // and delays grants until the user backgrounds the app.
+            scope.launch { purchaseProcessor.handlePurchaseUpdate(purchases) }
+        }
 
     /** App-lifetime scope for billing callbacks — this manager is a singleton. */
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -87,9 +83,10 @@ class MonetizationManager(context: Context) {
         runCatching { config.fetchAndActivate() }
 
         // Connect billing client and validate (with timeout — don't block forever)
-        val connected = kotlinx.coroutines.withTimeoutOrNull(5000L) {
-            _billingManager.connect()
-        } ?: false
+        val connected =
+            kotlinx.coroutines.withTimeoutOrNull(5000L) {
+                _billingManager.connect()
+            } ?: false
         if (connected) {
             entitlementManager.validateEntitlement()
         } else {
@@ -115,7 +112,10 @@ class MonetizationManager(context: Context) {
     /**
      * Start a purchase for the given product ID.
      */
-    fun startPurchase(activity: Activity, productId: String): Boolean {
+    fun startPurchase(
+        activity: Activity,
+        productId: String,
+    ): Boolean {
         Log.d(TAG, "startPurchase called — productId=$productId")
         val result = purchaseProcessor.startPurchase(activity, productId)
         Log.d(TAG, "startPurchase result=$result")

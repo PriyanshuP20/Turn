@@ -76,9 +76,12 @@ class LevelSolver(
         // survives, so pruning them together would give false verdicts.
         val hits =
             if (state.fragileMode) {
-                "|" + state.wallHits.entries.sortedBy { it.key }
-                    .joinToString(",") { "${it.key}=${it.value}" }
-            } else ""
+                "|" +
+                    state.wallHits.entries.sortedBy { it.key }
+                        .joinToString(",") { "${it.key}=${it.value}" }
+            } else {
+                ""
+            }
         return "${state.rotation.name}|$positions$hits"
     }
 }

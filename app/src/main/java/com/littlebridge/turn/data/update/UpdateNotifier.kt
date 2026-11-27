@@ -23,7 +23,6 @@ import com.littlebridge.turn.R
  * UI; this keeps the state visible if the user leaves the app mid-download.
  */
 class UpdateNotifier(private val context: Context) {
-
     companion object {
         private const val TAG = "UpdateNotifier"
         private const val CHANNEL_ID = "turn_app_update"
@@ -32,11 +31,12 @@ class UpdateNotifier(private val context: Context) {
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.update_notification_channel),
-                NotificationManager.IMPORTANCE_LOW,
-            )
+            val channel =
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.update_notification_channel),
+                    NotificationManager.IMPORTANCE_LOW,
+                )
             context.getSystemService(NotificationManager::class.java)
                 ?.createNotificationChannel(channel)
         }
@@ -45,10 +45,11 @@ class UpdateNotifier(private val context: Context) {
     /** Progress notification; [percent] null → indeterminate spinner. */
     fun showProgress(percent: Int?) {
         if (!canNotify()) return
-        val builder = baseBuilder()
-            .setContentTitle(context.getString(R.string.update_notification_downloading))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
+        val builder =
+            baseBuilder()
+                .setContentTitle(context.getString(R.string.update_notification_downloading))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
         if (percent != null) {
             builder
                 .setContentText(context.getString(R.string.update_notification_progress, percent))
@@ -81,8 +82,9 @@ class UpdateNotifier(private val context: Context) {
             .setContentIntent(openAppIntent())
 
     private fun openAppIntent(): PendingIntent? {
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: return null
+        val intent =
+            context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: return null
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         return PendingIntent.getActivity(
             context,

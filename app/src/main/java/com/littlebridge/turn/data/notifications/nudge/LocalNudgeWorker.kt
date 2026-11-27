@@ -39,7 +39,6 @@ class LocalNudgeWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
-
     companion object {
         private const val TAG = "LocalNudgeWorker"
         const val WORK_NAME = "turn_local_nudge"
@@ -48,13 +47,14 @@ class LocalNudgeWorker(
 
         internal fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    "Reminders",
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ).apply {
-                    description = "Re-engagement reminders"
-                }
+                val channel =
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        "Reminders",
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ).apply {
+                        description = "Re-engagement reminders"
+                    }
                 val manager = context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(channel)
             }
@@ -147,43 +147,51 @@ class LocalNudgeWorker(
         messageIndex: Int,
         notificationId: Int,
     ) {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = "com.littlebridge.turn.NUDGE"
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("notification_id", notificationId)
-            putExtra("message_key", messageIndex)
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                action = "com.littlebridge.turn.NUDGE"
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("notification_id", notificationId)
+                putExtra("message_key", messageIndex)
+            }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                notificationId,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(messageText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
+        val notification =
+            NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(messageText)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
 
         NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
 
-    internal fun scheduleNext(context: Context, intervalMinutes: Long) {
-        val effectiveInterval = if (intervalMinutes < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
-            LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
-        } else {
-            intervalMinutes
-        }
+    internal fun scheduleNext(
+        context: Context,
+        intervalMinutes: Long,
+    ) {
+        val effectiveInterval =
+            if (intervalMinutes < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
+                LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
+            } else {
+                intervalMinutes
+            }
 
-        val request = OneTimeWorkRequestBuilder<LocalNudgeWorker>()
-            .setInitialDelay(effectiveInterval, TimeUnit.MINUTES)
-            .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
-            .build()
+        val request =
+            OneTimeWorkRequestBuilder<LocalNudgeWorker>()
+                .setInitialDelay(effectiveInterval, TimeUnit.MINUTES)
+                .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
+                .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,

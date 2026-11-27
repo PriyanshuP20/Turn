@@ -256,63 +256,77 @@ object BoardImageRenderer {
         val slab = Paint().apply { color = BoardSurface.toArgb() }
         canvas.drawRoundRect(RectF(left, top, left + boardSize, top + boardSize), cornerRadius, cornerRadius, slab)
 
-        val block = Paint().apply {
-            color = WallBase.toArgb()
-            isAntiAlias = true
-        }
-        val cellPaint = Paint().apply {
-            color = BoardCell.toArgb()
-            isAntiAlias = true
-        }
-        val holePaint = Paint().apply {
-            color = HoleVoid.toArgb()
-            isAntiAlias = true
-        }
-        val holeRing = Paint().apply {
-            color = Violet.copy(alpha = 0.7f).toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.05f
-            isAntiAlias = true
-        }
-        val doorPaint = Paint().apply {
-            color = Mist.copy(alpha = 0.85f).toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.08f
-            isAntiAlias = true
-        }
-        val coinPaint = Paint().apply {
-            color = Gold.toArgb()
-            isAntiAlias = true
-        }
-        val icePaint = Paint().apply {
-            color = Cyan.copy(alpha = 0.30f).toArgb()
-            isAntiAlias = true
-        }
-        val switchPaint = Paint().apply {
-            color = Mint.copy(alpha = 0.85f).toArgb()
-            isAntiAlias = true
-        }
-        val portalPaint = Paint().apply {
-            color = Violet.toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.07f
-            isAntiAlias = true
-        }
-        val magnetPaint = Paint().apply {
-            color = RedBall.toArgb()
-            isAntiAlias = true
-        }
-        val windPaint = Paint().apply {
-            color = Mist.toArgb()
-            textSize = cell * 0.55f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-            isFakeBoldText = true
-        }
+        val block =
+            Paint().apply {
+                color = WallBase.toArgb()
+                isAntiAlias = true
+            }
+        val cellPaint =
+            Paint().apply {
+                color = BoardCell.toArgb()
+                isAntiAlias = true
+            }
+        val holePaint =
+            Paint().apply {
+                color = HoleVoid.toArgb()
+                isAntiAlias = true
+            }
+        val holeRing =
+            Paint().apply {
+                color = Violet.copy(alpha = 0.7f).toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = cell * 0.05f
+                isAntiAlias = true
+            }
+        val doorPaint =
+            Paint().apply {
+                color = Mist.copy(alpha = 0.85f).toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = cell * 0.08f
+                isAntiAlias = true
+            }
+        val coinPaint =
+            Paint().apply {
+                color = Gold.toArgb()
+                isAntiAlias = true
+            }
+        val icePaint =
+            Paint().apply {
+                color = Cyan.copy(alpha = 0.30f).toArgb()
+                isAntiAlias = true
+            }
+        val switchPaint =
+            Paint().apply {
+                color = Mint.copy(alpha = 0.85f).toArgb()
+                isAntiAlias = true
+            }
+        val portalPaint =
+            Paint().apply {
+                color = Violet.toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = cell * 0.07f
+                isAntiAlias = true
+            }
+        val magnetPaint =
+            Paint().apply {
+                color = RedBall.toArgb()
+                isAntiAlias = true
+            }
+        val windPaint =
+            Paint().apply {
+                color = Mist.toArgb()
+                textSize = cell * 0.55f
+                textAlign = Paint.Align.CENTER
+                isAntiAlias = true
+                isFakeBoldText = true
+            }
 
         fun cellLeft(tile: com.littlebridge.turn.domain.model.Tile) = offX + tile.position.column * cell
+
         fun cellTop(tile: com.littlebridge.turn.domain.model.Tile) = offY + tile.position.row * cell
+
         fun cellCenterX(tile: com.littlebridge.turn.domain.model.Tile) = cellLeft(tile) + cell / 2
+
         fun cellCenterY(tile: com.littlebridge.turn.domain.model.Tile) = cellTop(tile) + cell / 2
 
         for (tile in board.tiles) {

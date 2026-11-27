@@ -20,8 +20,7 @@ import org.junit.Test
  */
 class GameViewModelTest {
     // Unconfined: solver coroutines run inline so assertions stay synchronous.
-    private fun viewModel(): GameViewModel =
-        GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
+    private fun viewModel(): GameViewModel = GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
 
     private fun loadLevel(
         vm: GameViewModel,
@@ -557,8 +556,7 @@ class GameViewModelTest {
 // ── Regression tests: turn-limit failure, experiment mode, trajectories ──
 
 class GameViewModelFixTest {
-    private fun viewModel(): GameViewModel =
-        GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
+    private fun viewModel(): GameViewModel = GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
 
     /** Ball (3,1) target (1,3): RIGHT then UP solves in 2 moves. */
     private val twoMoveLevel =

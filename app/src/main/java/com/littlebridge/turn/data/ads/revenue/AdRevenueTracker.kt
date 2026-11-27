@@ -20,7 +20,12 @@ class AdRevenueTracker {
      * @param currency Currency code (e.g. "USD")
      * @param provider Which provider generated the revenue
      */
-    fun recordRevenue(placement: AdPlacement, valueMicros: Long, currency: String, provider: String) {
+    fun recordRevenue(
+        placement: AdPlacement,
+        valueMicros: Long,
+        currency: String,
+        provider: String,
+    ) {
         if (valueMicros <= 0) return
         val valueUsd = valueMicros / 1_000_000.0
         totalRevenue.updateAndGet { it + valueUsd }

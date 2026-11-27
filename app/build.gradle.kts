@@ -22,9 +22,9 @@ android {
         targetSdk = 36
 
         // Versioning scheme (task 4.10):
-        // versionCode: monotonic integer = major * 10000 + minor * 100 + patch
-        //   - Each release bumps this so Play staged rollout can gate on it.
-        //   - Allows up to 100 patch releases per minor, 100 minor per major.
+        // versionCode: monotonically increasing integer, bumped with each
+        //   versionName release (1.0.6 → 7, 1.0.7 → 8). Published codes cannot
+        //   be reused, so Play staged rollout can gate on it.
         // versionName: semantic version "major.minor.patch" for display.
         //
         // To release: bump versionCode and versionName together.
@@ -190,6 +190,8 @@ detekt {
 }
 
 ktlint {
-    android.set(true)
+    // Code style is pinned to ktlint_official in .editorconfig
+    // (ktlint_code_style). The android.set(true) flag is ignored by
+    // ktlint >= 0.49 and was removed as misleading.
     outputColorName.set("RED")
 }

@@ -21,7 +21,6 @@ import org.junit.Test
  * Invalid config (force > soft) → NONE (fail-open, PRD §5).
  */
 class UpdateCheckerTest {
-
     private fun checker(currentVersionCode: Long): UpdateChecker {
         return UpdateChecker(FakeVersionProvider(currentVersionCode))
     }
@@ -179,6 +178,7 @@ class UpdateCheckerTest {
     /** Fake version provider for testing. */
     private class FakeVersionProvider(private val versionCode: Long) : VersionProvider {
         override fun getVersionCode(): Long = versionCode
+
         override fun getVersionName(): String = "1.0.0"
     }
 }

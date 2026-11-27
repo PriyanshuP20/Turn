@@ -124,12 +124,13 @@ fun UpdateSheetOverlay(
 
         // Dark translucent scrim — consumes all touches.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.80f))
-                .pointerInput(dismissable, onDismiss) {
-                    detectTapGestures { if (dismissable) onDismiss() }
-                },
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.80f))
+                    .pointerInput(dismissable, onDismiss) {
+                        detectTapGestures { if (dismissable) onDismiss() }
+                    },
         )
 
         // Ambient violet glow rising from behind the sheet.
@@ -138,11 +139,12 @@ fun UpdateSheetOverlay(
             val cy = size.height * 0.94f
             val radius = size.width * 0.85f
             drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(PlayGlow.copy(alpha = 0.20f * entrance.value), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = radius,
-                ),
+                brush =
+                    Brush.radialGradient(
+                        listOf(PlayGlow.copy(alpha = 0.20f * entrance.value), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = radius,
+                    ),
                 center = Offset(cx, cy),
                 radius = radius,
             )
@@ -150,77 +152,82 @@ fun UpdateSheetOverlay(
 
         // Floating glass sheet.
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = UpdateSheetTokens.SheetMarginBottom)
-                .padding(horizontal = UpdateSheetTokens.SheetMarginHorizontal)
-                .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
-                .fillMaxWidth()
-                .heightIn(max = sheetMaxHeight)
-                .pointerInput(Unit) { detectTapGestures { /* Consume taps on the sheet body */ } }
-                .graphicsLayer {
-                    translationY = (1f - entrance.value) * 140.dp.toPx()
-                    alpha = entrance.value
-                }
-                .shadow(
-                    elevation = 28.dp,
-                    shape = UpdateSheetTokens.SheetShape,
-                    ambientColor = PlayGlow.copy(alpha = 0.35f),
-                    spotColor = PlayGlow.copy(alpha = 0.45f),
-                )
-                .clip(UpdateSheetTokens.SheetShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(UpdateSheetTokens.SheetTop, UpdateSheetTokens.SheetBottom),
-                    ),
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            UpdateSheetTokens.SheetBorderTop,
-                            UpdateSheetTokens.SheetBorderBottom,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = UpdateSheetTokens.SheetMarginBottom)
+                    .padding(horizontal = UpdateSheetTokens.SheetMarginHorizontal)
+                    .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
+                    .fillMaxWidth()
+                    .heightIn(max = sheetMaxHeight)
+                    .pointerInput(Unit) { detectTapGestures { /* Consume taps on the sheet body */ } }
+                    .graphicsLayer {
+                        translationY = (1f - entrance.value) * 140.dp.toPx()
+                        alpha = entrance.value
+                    }
+                    .shadow(
+                        elevation = 28.dp,
+                        shape = UpdateSheetTokens.SheetShape,
+                        ambientColor = PlayGlow.copy(alpha = 0.35f),
+                        spotColor = PlayGlow.copy(alpha = 0.45f),
+                    )
+                    .clip(UpdateSheetTokens.SheetShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(UpdateSheetTokens.SheetTop, UpdateSheetTokens.SheetBottom),
                         ),
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush =
+                            Brush.verticalGradient(
+                                listOf(
+                                    UpdateSheetTokens.SheetBorderTop,
+                                    UpdateSheetTokens.SheetBorderBottom,
+                                ),
+                            ),
+                        shape = UpdateSheetTokens.SheetShape,
                     ),
-                    shape = UpdateSheetTokens.SheetShape,
-                ),
         ) {
             // Inner top highlight — a thin light catch along the rim.
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, Snow.copy(alpha = 0.28f), Color.Transparent),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, Snow.copy(alpha = 0.28f), Color.Transparent),
+                            ),
                         ),
-                    ),
             )
 
             // Drag handle.
             Box(
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Snow.copy(alpha = 0.30f))
-                    .align(Alignment.CenterHorizontally),
+                modifier =
+                    Modifier
+                        .padding(top = 12.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Snow.copy(alpha = 0.30f))
+                        .align(Alignment.CenterHorizontally),
             )
 
             // Scrollable content — never clips on small screens, staggered entrance.
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .graphicsLayer {
-                        val p = ((entrance.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
-                        alpha = p
-                        translationY = (1f - p) * 24.dp.toPx()
-                    }
-                    .padding(horizontal = UpdateSheetTokens.ContentPaddingHorizontal)
-                    .padding(top = 18.dp, bottom = 14.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .graphicsLayer {
+                            val p = ((entrance.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                            alpha = p
+                            translationY = (1f - p) * 24.dp.toPx()
+                        }
+                        .padding(horizontal = UpdateSheetTokens.ContentPaddingHorizontal)
+                        .padding(top = 18.dp, bottom = 14.dp),
             ) {
                 content()
             }
@@ -230,15 +237,19 @@ fun UpdateSheetOverlay(
 
 /** Large gradient headline — the strongest textual element of the sheet. */
 @Composable
-fun UpdateTitle(text: String, modifier: Modifier = Modifier) {
+fun UpdateTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
-        style = MaterialTheme.typography.headlineSmall.copy(
-            fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.3.sp,
-            brush = Brush.verticalGradient(listOf(Snow, Color(0xFFC9B8FF))),
-        ),
+        style =
+            MaterialTheme.typography.headlineSmall.copy(
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.3.sp,
+                brush = Brush.verticalGradient(listOf(Snow, Color(0xFFC9B8FF))),
+            ),
         textAlign = TextAlign.Center,
         modifier = modifier.fillMaxWidth(),
     )
@@ -246,23 +257,31 @@ fun UpdateTitle(text: String, modifier: Modifier = Modifier) {
 
 /** Sheet description — comfortable, centered, softly lit body copy. */
 @Composable
-fun UpdateBodyText(text: String, modifier: Modifier = Modifier) {
+fun UpdateBodyText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            color = Mist.copy(alpha = 0.9f),
-            lineHeight = 21.sp,
-        ),
+        style =
+            MaterialTheme.typography.bodyMedium.copy(
+                color = Mist.copy(alpha = 0.9f),
+                lineHeight = 21.sp,
+            ),
         textAlign = TextAlign.Center,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp),
     )
 }
 
 /** Small muted note under the CTA (e.g. "Update is required to continue"). */
 @Composable
-fun UpdateFooterNote(text: String, modifier: Modifier = Modifier) {
+fun UpdateFooterNote(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -272,10 +291,11 @@ fun UpdateFooterNote(text: String, modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = UpdateSheetTokens.TextMuted,
-                letterSpacing = 0.4.sp,
-            ),
+            style =
+                MaterialTheme.typography.labelSmall.copy(
+                    color = UpdateSheetTokens.TextMuted,
+                    letterSpacing = 0.4.sp,
+                ),
             textAlign = TextAlign.Center,
         )
     }

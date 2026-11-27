@@ -5,10 +5,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.littlebridge.turn.R
@@ -74,8 +73,8 @@ import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
-import kotlin.random.Random
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 private val miloPupil = Color(0xFF141830)
 
@@ -247,8 +246,9 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 ) { index ->
                     val character = CharacterId.entries[index]
                     val adExpiry = adUnlocked[character.name]
-                    val owned = character.unlocked || adExpiry != null ||
-                        isPremium == EntitlementType.PREMIUM
+                    val owned =
+                        character.unlocked || adExpiry != null ||
+                            isPremium == EntitlementType.PREMIUM
                     val equipped = character == selected
                     CollectionCard(
                         character = character,
@@ -437,7 +437,6 @@ private fun CosmicBackdrop() {
     }
 }
 
-
 private fun DrawScope.drawPlanet(
     center: Offset,
     radius: Float,
@@ -543,7 +542,10 @@ private fun HeroPodium(
 
 /** Countdown label for an ad-unlocked equipped character. */
 @Composable
-private fun AdUnlockCountdown(adExpiry: Long?, now: Long) {
+private fun AdUnlockCountdown(
+    adExpiry: Long?,
+    now: Long,
+) {
     val timeLeft = adExpiry ?: return
     if (timeLeft <= now) return
     val hours = (timeLeft - now) / 3_600_000
@@ -805,7 +807,6 @@ private fun CollectionCard(
                         ),
             )
         }
-
     }
 }
 

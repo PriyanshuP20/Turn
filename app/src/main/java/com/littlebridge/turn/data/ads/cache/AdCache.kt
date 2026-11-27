@@ -28,7 +28,11 @@ class AdCache(
     private val cache = ConcurrentHashMap<AdPlacement, CacheEntry>()
 
     /** Store a loaded ad for a placement. */
-    fun put(placement: AdPlacement, adObject: Any, providerId: String) {
+    fun put(
+        placement: AdPlacement,
+        adObject: Any,
+        providerId: String,
+    ) {
         cache[placement] = CacheEntry(adObject, providerId, clock())
     }
 

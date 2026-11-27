@@ -4,13 +4,12 @@ import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.Purchase
 import com.littlebridge.turn.data.monetization.billing.BillingManager
-import com.littlebridge.turn.data.monetization.billing.BillingProducts
 import com.littlebridge.turn.data.monetization.billing.BillingResultHandler
 import com.littlebridge.turn.data.monetization.billing.ProductType
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * Central entitlement manager (PREMIUM_USER_FLOW_SPEC §5, §6).
@@ -56,16 +55,18 @@ class EntitlementManager(
         // means the query could not run (billing not ready / Play error) —
         // that is "unknown", not "no entitlement": keep the cached state
         // and let the next validation retry instead of revoking premium.
-        val subs = billingManager.queryPurchases(ProductType.SUBSCRIPTION)
-            ?: run {
-                Log.w(TAG, "SUBS query failed — keeping cached entitlement")
-                return
-            }
-        val oneTime = billingManager.queryPurchases(ProductType.ONE_TIME)
-            ?: run {
-                Log.w(TAG, "INAPP query failed — keeping cached entitlement")
-                return
-            }
+        val subs =
+            billingManager.queryPurchases(ProductType.SUBSCRIPTION)
+                ?: run {
+                    Log.w(TAG, "SUBS query failed — keeping cached entitlement")
+                    return
+                }
+        val oneTime =
+            billingManager.queryPurchases(ProductType.ONE_TIME)
+                ?: run {
+                    Log.w(TAG, "INAPP query failed — keeping cached entitlement")
+                    return
+                }
         val allPurchases = subs + oneTime
 
         // Find the best entitlement: PREMIUM > REMOVE_ADS > NONE
@@ -100,9 +101,10 @@ class EntitlementManager(
             Log.d(TAG, "Entitlement validated: $bestType")
         } else {
             // Check if there are any expired/revoked purchases
-            val hasExpired = allPurchases.any { p ->
-                p.purchaseState == Purchase.PurchaseState.PENDING
-            }
+            val hasExpired =
+                allPurchases.any { p ->
+                    p.purchaseState == Purchase.PurchaseState.PENDING
+                }
             _entitlementType.value = EntitlementType.NONE
             _state.value = if (hasExpired) PremiumState.PENDING else PremiumState.FREE
             repository.clearEntitlement()

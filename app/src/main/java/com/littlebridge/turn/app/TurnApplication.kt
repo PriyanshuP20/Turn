@@ -1,7 +1,6 @@
 package com.littlebridge.turn.app
 
 import android.app.Application
-import com.littlebridge.turn.BuildConfig
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -9,6 +8,7 @@ import android.os.Build
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.littlebridge.turn.BuildConfig
 import com.littlebridge.turn.data.ads.analytics.AdAnalytics
 import com.littlebridge.turn.data.ads.analytics.FirebaseAdEventLogger
 import com.littlebridge.turn.data.ads.cache.AdCache
@@ -123,12 +123,13 @@ class TurnApplication : Application() {
 
         // Provider registry — register all compiled-in providers
         val registry = AdProviderRegistry()
-        val admobProvider = AdMobProvider(
-            context = this,
-            consentManager = consentManager,
-            isDebug = BuildConfig.DEBUG,
-            activityProvider = { currentAdActivity },
-        )
+        val admobProvider =
+            AdMobProvider(
+                context = this,
+                consentManager = consentManager,
+                isDebug = BuildConfig.DEBUG,
+                activityProvider = { currentAdActivity },
+            )
         admobProvider.initialize(this)
         registry.register(admobProvider)
 
@@ -297,11 +298,12 @@ class TurnApplication : Application() {
         // the Firebase UID, so we can correlate crashes with a user).
         applicationScope.launch {
             authRepository.state.collect { state ->
-                val uid = when (state) {
-                    is AuthState.Anonymous -> state.uid
-                    is AuthState.Google -> state.uid
-                    AuthState.SignedOut -> null
-                }
+                val uid =
+                    when (state) {
+                        is AuthState.Anonymous -> state.uid
+                        is AuthState.Google -> state.uid
+                        AuthState.SignedOut -> null
+                    }
                 if (uid != null) {
                     analytics.setCrashlyticsUserId(uid)
                 }
@@ -315,6 +317,7 @@ class TurnApplication : Application() {
                 override fun onStart(owner: LifecycleOwner) {
                     nudgeScheduler.onForeground()
                 }
+
                 override fun onStop(owner: LifecycleOwner) {
                     nudgeScheduler.onBackground()
                     applicationScope.launch { cloudSyncRepository.syncOnBackground() }

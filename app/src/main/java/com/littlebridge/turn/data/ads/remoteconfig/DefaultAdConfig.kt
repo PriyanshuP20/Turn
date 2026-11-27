@@ -50,33 +50,39 @@ object DefaultAdConfig {
     const val PROVIDER_APPLOVIN_PRIORITY = 4
 
     /** Per-placement default configurations (B.6 matrix). */
-    val placementConfigs: Map<AdPlacement, AdConfiguration> = mapOf(
-        AdPlacement.HOME_BOTTOM to bannerConfig(),
-        AdPlacement.LEVEL_SELECT_BOTTOM to bannerConfig(),
-        AdPlacement.SETTINGS_BOTTOM to bannerConfig(),
-        AdPlacement.STATS_BOTTOM to bannerConfig(),
-        AdPlacement.GAME_BOTTOM to bannerConfig(),
-        AdPlacement.LEVEL_COMPLETE to interstitialConfig(cooldown = 120, maxSession = 4, maxDay = 12),
-        AdPlacement.DAILY_COMPLETE to interstitialConfig(cooldown = 180, maxSession = 1, maxDay = 3),
-        AdPlacement.ENDLESS_RUN_END to interstitialConfig(cooldown = 120, maxSession = 3, maxDay = 10),
-        AdPlacement.EXTRA_LIFE to rewardedConfig(cooldown = 60, maxSession = 2, maxDay = 6),
-        AdPlacement.DOUBLE_REWARD to rewardedConfig(cooldown = 0, maxSession = 5, maxDay = 20),
-        AdPlacement.HINT_REFRESH to rewardedConfig(enabled = false, cooldown = 0, maxSession = 0, maxDay = 0),
-        AdPlacement.CHARACTER_UNLOCK to rewardedConfig(cooldown = 0, maxSession = 3, maxDay = 10),
-        AdPlacement.APP_FOREGROUND to appOpenConfig(),
-    )
+    val placementConfigs: Map<AdPlacement, AdConfiguration> =
+        mapOf(
+            AdPlacement.HOME_BOTTOM to bannerConfig(),
+            AdPlacement.LEVEL_SELECT_BOTTOM to bannerConfig(),
+            AdPlacement.SETTINGS_BOTTOM to bannerConfig(),
+            AdPlacement.STATS_BOTTOM to bannerConfig(),
+            AdPlacement.GAME_BOTTOM to bannerConfig(),
+            AdPlacement.LEVEL_COMPLETE to interstitialConfig(cooldown = 120, maxSession = 4, maxDay = 12),
+            AdPlacement.DAILY_COMPLETE to interstitialConfig(cooldown = 180, maxSession = 1, maxDay = 3),
+            AdPlacement.ENDLESS_RUN_END to interstitialConfig(cooldown = 120, maxSession = 3, maxDay = 10),
+            AdPlacement.EXTRA_LIFE to rewardedConfig(cooldown = 60, maxSession = 2, maxDay = 6),
+            AdPlacement.DOUBLE_REWARD to rewardedConfig(cooldown = 0, maxSession = 5, maxDay = 20),
+            AdPlacement.HINT_REFRESH to rewardedConfig(enabled = false, cooldown = 0, maxSession = 0, maxDay = 0),
+            AdPlacement.CHARACTER_UNLOCK to rewardedConfig(cooldown = 0, maxSession = 3, maxDay = 10),
+            AdPlacement.APP_FOREGROUND to appOpenConfig(),
+        )
 
-    private fun bannerConfig() = AdConfiguration(
-        enabled = true,
-        cooldownSeconds = 0,
-        maxPerSession = Int.MAX_VALUE,
-        maxPerDay = Int.MAX_VALUE,
-        requiresUserAction = false,
-        eligibleForFreeUsers = true,
-        eligibleForPremiumUsers = false,
-    )
+    private fun bannerConfig() =
+        AdConfiguration(
+            enabled = true,
+            cooldownSeconds = 0,
+            maxPerSession = Int.MAX_VALUE,
+            maxPerDay = Int.MAX_VALUE,
+            requiresUserAction = false,
+            eligibleForFreeUsers = true,
+            eligibleForPremiumUsers = false,
+        )
 
-    private fun interstitialConfig(cooldown: Long, maxSession: Int, maxDay: Int) = AdConfiguration(
+    private fun interstitialConfig(
+        cooldown: Long,
+        maxSession: Int,
+        maxDay: Int,
+    ) = AdConfiguration(
         enabled = true,
         cooldownSeconds = cooldown,
         maxPerSession = maxSession,
@@ -98,18 +104,20 @@ object DefaultAdConfig {
         maxPerDay = maxDay,
         requiresUserAction = true,
         eligibleForFreeUsers = true,
-        eligibleForPremiumUsers = true, // auto-grant, B.9
+        // auto-grant, B.9
+        eligibleForPremiumUsers = true,
     )
 
-    private fun appOpenConfig() = AdConfiguration(
-        enabled = false,
-        cooldownSeconds = 600,
-        maxPerSession = 1,
-        maxPerDay = 4,
-        requiresUserAction = false,
-        eligibleForFreeUsers = true,
-        eligibleForPremiumUsers = false,
-    )
+    private fun appOpenConfig() =
+        AdConfiguration(
+            enabled = false,
+            cooldownSeconds = 600,
+            maxPerSession = 1,
+            maxPerDay = 4,
+            requiresUserAction = false,
+            eligibleForFreeUsers = true,
+            eligibleForPremiumUsers = false,
+        )
 }
 
 /**
@@ -147,12 +155,13 @@ data class AdConfig(
         placementConfigs[placement] ?: DefaultAdConfig.placementConfigs.getValue(placement)
 
     /** Whether a given ad type is globally enabled. */
-    fun isTypeEnabled(adType: AdType): Boolean = when (adType) {
-        AdType.BANNER -> bannerEnabled
-        AdType.INTERSTITIAL -> interstitialEnabled
-        AdType.REWARDED -> rewardedEnabled
-        AdType.NATIVE -> nativeEnabled
-        AdType.APP_OPEN -> appOpenEnabled
-        AdType.REWARDED_INTERSTITIAL -> rewardedEnabled
-    }
+    fun isTypeEnabled(adType: AdType): Boolean =
+        when (adType) {
+            AdType.BANNER -> bannerEnabled
+            AdType.INTERSTITIAL -> interstitialEnabled
+            AdType.REWARDED -> rewardedEnabled
+            AdType.NATIVE -> nativeEnabled
+            AdType.APP_OPEN -> appOpenEnabled
+            AdType.REWARDED_INTERSTITIAL -> rewardedEnabled
+        }
 }

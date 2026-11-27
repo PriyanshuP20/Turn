@@ -21,7 +21,6 @@ import kotlinx.coroutines.tasks.await
  * the app continues without update enforcement.
  */
 class UpdateConfigRepository(context: Context) {
-
     companion object {
         private const val TAG = "UpdateConfigRepo"
         private const val KEY_FORCE = "force_update_version"
@@ -44,9 +43,10 @@ class UpdateConfigRepository(context: Context) {
     init {
         remoteConfig?.let { rc ->
             // Set minimum fetch interval to 1 hour in production, 0 in debug
-            val settings = FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-                .build()
+            val settings =
+                FirebaseRemoteConfigSettings.Builder()
+                    .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                    .build()
             rc.setConfigSettingsAsync(settings)
             // Set defaults so the first fetch has something to work with
             rc.setDefaultsAsync(

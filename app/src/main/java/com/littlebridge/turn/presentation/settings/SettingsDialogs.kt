@@ -21,13 +21,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,10 +40,9 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 
-/**
+/*
  * Settings dialogs (notification disclosure, language picker, account
  * deletion, reset confirmation) plus the one-shot event toasts — extracted
  * from the screen file so each stays small. Behaviour is unchanged from the

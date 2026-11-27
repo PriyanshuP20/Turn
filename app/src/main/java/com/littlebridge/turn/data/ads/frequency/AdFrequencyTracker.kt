@@ -16,7 +16,10 @@ class AdFrequencyTracker {
     private var currentDay = currentDayMillis()
 
     /** Record that an ad was shown at a placement. */
-    fun recordAdShown(placement: AdPlacement, timestamp: Long = System.currentTimeMillis()) {
+    fun recordAdShown(
+        placement: AdPlacement,
+        timestamp: Long = System.currentTimeMillis(),
+    ) {
         resetDailyIfNeeded()
         lastShownTimestamp[placement] = timestamp
         dailyCountByPlacement[placement] = (dailyCountByPlacement[placement] ?: 0) + 1
@@ -24,13 +27,19 @@ class AdFrequencyTracker {
     }
 
     /** Seconds since the last ad at this placement, or Long.MAX_VALUE if never shown. */
-    fun secondsSinceLastAd(placement: AdPlacement, now: Long = System.currentTimeMillis()): Long {
+    fun secondsSinceLastAd(
+        placement: AdPlacement,
+        now: Long = System.currentTimeMillis(),
+    ): Long {
         val last = lastShownTimestamp[placement] ?: return Long.MAX_VALUE
         return (now - last) / 1000L
     }
 
     /** Whether the cooldown has passed for this placement. */
-    fun isCooldownPassed(placement: AdPlacement, cooldownSeconds: Long): Boolean {
+    fun isCooldownPassed(
+        placement: AdPlacement,
+        cooldownSeconds: Long,
+    ): Boolean {
         if (cooldownSeconds <= 0) return true
         return secondsSinceLastAd(placement) >= cooldownSeconds
     }

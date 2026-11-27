@@ -28,8 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -143,9 +143,17 @@ private fun premiumLayout(
     )
 }
 
-private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
+private fun lerpDp(
+    a: Dp,
+    b: Dp,
+    t: Float,
+): Dp = a + (b - a) * t
 
-private fun lerpSp(a: Int, b: Int, t: Float): TextUnit = (a + (b - a) * t).sp
+private fun lerpSp(
+    a: Int,
+    b: Int,
+    t: Float,
+): TextUnit = (a + (b - a) * t).sp
 
 /**
  * Premium upgrade screen ("Go Premium") — bright, magical, premium-game
@@ -625,39 +633,39 @@ private fun PremiumPlanCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = planTitle(product.productId),
-                        style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
-                        color = PremiumTheme.textPrimary,
-                    )
-                    if (product.isBestValue) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(shape = RoundedCornerShape(6.dp), color = PremiumTheme.gold.copy(alpha = 0.22f)) {
-                            Text(
-                                text = stringResource(R.string.premium_best_value),
-                                style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
-                                color = PremiumTheme.goldDeep,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = planTitle(product.productId),
+                            style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
+                            color = PremiumTheme.textPrimary,
+                        )
+                        if (product.isBestValue) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(shape = RoundedCornerShape(6.dp), color = PremiumTheme.gold.copy(alpha = 0.22f)) {
+                                Text(
+                                    text = stringResource(R.string.premium_best_value),
+                                    style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
+                                    color = PremiumTheme.goldDeep,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = planSubtitle(product.productId),
+                        style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
+                        color = PremiumTheme.textSecondary,
+                    )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = planSubtitle(product.productId),
-                    style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
-                    color = PremiumTheme.textSecondary,
+                    text = product.price,
+                    style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
+                    color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textPrimary,
                 )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = product.price,
-                style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
-                color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textPrimary,
-            )
             }
         }
     }

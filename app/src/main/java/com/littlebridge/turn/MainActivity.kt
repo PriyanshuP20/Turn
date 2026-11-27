@@ -18,7 +18,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.launch
 import com.littlebridge.turn.app.Routes
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
@@ -37,9 +36,11 @@ import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.TurnTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var soundLifecycleObserver: LifecycleEventObserver? = null
+
     // Compose state: a warm-start write must recompose the nav host, and
     // the navigate itself must run after the graph exists (LaunchedEffect).
     private var pendingDailyNav by mutableStateOf(false)
@@ -89,12 +90,13 @@ class MainActivity : ComponentActivity() {
 
         // ── App Update System (PRD: Remote-Controlled App Update System) ──
         val versionProvider = PackageVersionProvider(this)
-        updateManager = UpdateManager(
-            configRepository = UpdateConfigRepository(this),
-            checker = UpdateChecker(versionProvider),
-            versionProvider = versionProvider,
-            context = this,
-        )
+        updateManager =
+            UpdateManager(
+                configRepository = UpdateConfigRepository(this),
+                checker = UpdateChecker(versionProvider),
+                versionProvider = versionProvider,
+                context = this,
+            )
 
         // Initial evaluation from cached config, then fetch fresh remote config
         updateManager.evaluate()

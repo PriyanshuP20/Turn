@@ -1,6 +1,5 @@
 package com.littlebridge.turn.data.ads.eligibility
 
-import com.littlebridge.turn.data.ads.core.AdConfiguration
 import com.littlebridge.turn.data.ads.core.AdEligibilityReason
 import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.ads.frequency.AdFrequencyTracker
@@ -16,19 +15,21 @@ class AdEligibilityCheckerTest {
     private val checker = AdEligibilityChecker(sessionTracker, frequencyTracker)
 
     /** Config with first-session grace disabled (for testing). */
-    private val testConfig = AdConfig(
-        firstSessionGraceMinutes = 0L,
-        minActionsBeforeFirst = 0,
-    )
+    private val testConfig =
+        AdConfig(
+            firstSessionGraceMinutes = 0L,
+            minActionsBeforeFirst = 0,
+        )
 
     @Test
     fun allowedWhenAllConditionsMet() {
-        val result = checker.check(
-            config = testConfig,
-            placement = AdPlacement.LEVEL_COMPLETE,
-            isPremium = false,
-            hasConsent = true,
-        )
+        val result =
+            checker.check(
+                config = testConfig,
+                placement = AdPlacement.LEVEL_COMPLETE,
+                isPremium = false,
+                hasConsent = true,
+            )
         assertEquals(AdEligibilityReason.ALLOWED, result)
     }
 
@@ -51,11 +52,12 @@ class AdEligibilityCheckerTest {
         val configs = DefaultAdConfig.placementConfigs.toMutableMap()
         val original = configs.getValue(AdPlacement.LEVEL_COMPLETE)
         configs[AdPlacement.LEVEL_COMPLETE] = original.copy(enabled = false)
-        val config = AdConfig(
-            firstSessionGraceMinutes = 0L,
-            minActionsBeforeFirst = 0,
-            placementConfigs = configs,
-        )
+        val config =
+            AdConfig(
+                firstSessionGraceMinutes = 0L,
+                minActionsBeforeFirst = 0,
+                placementConfigs = configs,
+            )
         val result = checker.check(config, AdPlacement.LEVEL_COMPLETE, false, true)
         assertEquals(AdEligibilityReason.PLACEMENT_DISABLED, result)
     }

@@ -23,7 +23,6 @@ import kotlinx.coroutines.tasks.await
  * is unavailable (PRD §18).
  */
 class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
-
     companion object {
         private const val TAG = "PlayUpdateHandler"
     }
@@ -156,10 +155,11 @@ class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
                 Log.d(TAG, "Opened Play Store via market:// intent")
                 return true
             }
-            val httpsIntent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://play.google.com/store/apps/details?id=$packageName"),
-            )
+            val httpsIntent =
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=$packageName"),
+                )
             httpsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.startActivity(httpsIntent)
             Log.d(TAG, "Opened Play Store via HTTPS URL")

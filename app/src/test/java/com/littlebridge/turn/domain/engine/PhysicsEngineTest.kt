@@ -139,27 +139,29 @@ class PhysicsEngineTest {
     fun `wind pushes ball one cell before gravity acts`() {
         // Ball rests on a wind-down tile at (1,1). Gravity is DOWN (0°).
         // Wind pushes the ball one cell down to (2,1), then gravity slides to (3,1).
-        val parsed = LevelParser.parse(
-            listOf(
-                "#####",
-                "#v..#",
-                "#...#",
-                "#.R.#",
-                "#####",
-            ),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#v..#",
+                    "#...#",
+                    "#.R.#",
+                    "#####",
+                ),
+            )
         // Move the ball to the wind tile at (1,1).
         val ball = (parsed.balls.first() as Ball).copy(position = Position(1, 1))
-        val state = GameState(
-            levelId = "test",
-            board = parsed.board,
-            objects = listOf(ball),
-            targets = parsed.targets,
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-        )
+        val state =
+            GameState(
+                levelId = "test",
+                board = parsed.board,
+                objects = listOf(ball),
+                targets = parsed.targets,
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+            )
 
         val settled = engine.settle(state)
         val finalBall = settled.objects.single() as Ball
@@ -172,26 +174,28 @@ class PhysicsEngineTest {
     fun `wind right pushes ball sideways before gravity`() {
         // Ball on a wind-right tile at (2,1). Gravity DOWN (0°).
         // Wind pushes right 1 cell to (2,2), then gravity slides down to (3,2).
-        val parsed = LevelParser.parse(
-            listOf(
-                "#####",
-                "#...#",
-                "#>..#",
-                "#.R.#",
-                "#####",
-            ),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#...#",
+                    "#>..#",
+                    "#.R.#",
+                    "#####",
+                ),
+            )
         val ball = (parsed.balls.first() as Ball).copy(position = Position(2, 1))
-        val state = GameState(
-            levelId = "test",
-            board = parsed.board,
-            objects = listOf(ball),
-            targets = parsed.targets,
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-        )
+        val state =
+            GameState(
+                levelId = "test",
+                board = parsed.board,
+                objects = listOf(ball),
+                targets = parsed.targets,
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+            )
 
         val settled = engine.settle(state)
         val finalBall = settled.objects.single() as Ball
@@ -204,25 +208,27 @@ class PhysicsEngineTest {
     fun `wind does not push ball through a wall`() {
         // Ball on wind-right tile at (1,1), wall immediately to the right at (1,2).
         // Wind push is blocked. Gravity DOWN then slides ball to (2,1).
-        val parsed = LevelParser.parse(
-            listOf(
-                "#####",
-                "#>###",
-                "#.R.#",
-                "#####",
-            ),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#>###",
+                    "#.R.#",
+                    "#####",
+                ),
+            )
         val ball = (parsed.balls.first() as Ball).copy(position = Position(1, 1))
-        val state = GameState(
-            levelId = "test",
-            board = parsed.board,
-            objects = listOf(ball),
-            targets = parsed.targets,
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-        )
+        val state =
+            GameState(
+                levelId = "test",
+                board = parsed.board,
+                objects = listOf(ball),
+                targets = parsed.targets,
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+            )
 
         val settled = engine.settle(state)
         val finalBall = settled.objects.single() as Ball
@@ -492,15 +498,16 @@ class PhysicsEngineTest {
     fun `door blocks ball when no switch is pressed`() {
         // Door at (2,1) blocks the ball's path. No switch on the board.
         // Gravity DOWN: ball at (1,1) should be blocked by door at (2,1).
-        val state = gameState(
-            listOf(
-                "#####",
-                "#R.#",
-                "#D.#",
-                "#r.#",
-                "#####",
-            ),
-        )
+        val state =
+            gameState(
+                listOf(
+                    "#####",
+                    "#R.#",
+                    "#D.#",
+                    "#r.#",
+                    "#####",
+                ),
+            )
         val settled = engine.settle(state)
         val ball = settled.objects.single() as Ball
 
@@ -518,27 +525,29 @@ class PhysicsEngineTest {
         // Simpler: place a ball directly on a switch, with a door below it.
         // Ball on switch at (1,1), door at (2,1), target at (3,1).
         // Gravity DOWN: switch activates → door opens → ball slides through.
-        val parsed = LevelParser.parse(
-            listOf(
-                "#####",
-                "#S..#",
-                "#D..#",
-                "#r.R#",
-                "#####",
-            ),
-        )
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#S..#",
+                    "#D..#",
+                    "#r.R#",
+                    "#####",
+                ),
+            )
         // Place the ball ON the switch at (1,1).
         val ball = (parsed.balls.first() as Ball).copy(position = Position(1, 1))
-        val state = GameState(
-            levelId = "test",
-            board = parsed.board,
-            objects = listOf(ball),
-            targets = parsed.targets,
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-        )
+        val state =
+            GameState(
+                levelId = "test",
+                board = parsed.board,
+                objects = listOf(ball),
+                targets = parsed.targets,
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+            )
 
         val settled = engine.settle(state)
         val finalBall = settled.objects.single() as Ball
@@ -551,16 +560,17 @@ class PhysicsEngineTest {
     fun `door blocks on vertical gravity when no switch pressed`() {
         // Verify the fix: doors now block on ALL gravity directions when no
         // switch is pressed (previously doors were open on vertical gravity).
-        val state = gameState(
-            listOf(
-                "#####",
-                "#R.#",
-                "#D.#",
-                "#..#",
-                "#r.#",
-                "#####",
-            ),
-        )
+        val state =
+            gameState(
+                listOf(
+                    "#####",
+                    "#R.#",
+                    "#D.#",
+                    "#..#",
+                    "#r.#",
+                    "#####",
+                ),
+            )
         // Gravity DOWN (0°). Ball at (1,1), door at (2,1) blocks.
         val settled = engine.settle(state)
         val ball = settled.objects.single() as Ball

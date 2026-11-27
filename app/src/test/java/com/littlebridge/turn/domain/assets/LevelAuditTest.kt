@@ -14,7 +14,11 @@ import java.io.File
  * level that's solvable normally but broken under a modifier is visible.
  */
 class LevelAuditTest {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
     private val levelsDir = File("src/main/assets/levels")
 
     @Test
@@ -62,16 +66,17 @@ class LevelAuditTest {
                 }
             if (parFlag != "ok") parMismatch++
 
-            rows += "%-10s par=%-3s base=%s(%s) mirror=%s(%s) fragile=%s %s".format(
-                level.id,
-                par.toString(),
-                if (baseOk) "Y" else "NO!",
-                if (baseOk) base.optimalMoves else "-",
-                if (mirror.solvable) "Y" else "no",
-                if (mirror.solvable) mirror.optimalMoves else "-",
-                if (fragile.solvable) "Y" else "no",
-                parFlag,
-            )
+            rows +=
+                "%-10s par=%-3s base=%s(%s) mirror=%s(%s) fragile=%s %s".format(
+                    level.id,
+                    par.toString(),
+                    if (baseOk) "Y" else "NO!",
+                    if (baseOk) base.optimalMoves else "-",
+                    if (mirror.solvable) "Y" else "no",
+                    if (mirror.solvable) mirror.optimalMoves else "-",
+                    if (fragile.solvable) "Y" else "no",
+                    parFlag,
+                )
         }
 
         println("\n===== LEVEL AUDIT (${rows.size} levels) =====")
@@ -106,15 +111,18 @@ class EndlessAuditTest {
             var fragileNo = 0
             for (seed in 1L..40L) {
                 val level = gen.generate(seed = seed * 7919 + difficulty, difficulty = difficulty)
-                if (level == null) { failed++; continue }
+                if (level == null) {
+                    failed++
+                    continue
+                }
                 generated++
                 val state = level.toGameState()
                 if (solver.solve(state.copy(mirrorMode = true)).solvable) mirrorOk++ else mirrorNo++
                 if (solver.solve(state.copy(fragileMode = true)).solvable) fragileOk++ else fragileNo++
             }
             println(
-                "d$difficulty: generated=$generated/${generated+failed}  " +
-                    "mirrorOk=$mirrorOk/${generated}  fragileOk=$fragileOk/${generated}"
+                "d$difficulty: generated=$generated/${generated + failed}  " +
+                    "mirrorOk=$mirrorOk/$generated  fragileOk=$fragileOk/$generated",
             )
         }
         println("=========================")

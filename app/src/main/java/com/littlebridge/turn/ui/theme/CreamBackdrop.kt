@@ -1,5 +1,6 @@
 package com.littlebridge.turn.ui.theme
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -7,18 +8,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.littlebridge.turn.ui.theme.HomeTheme
 
 /**
  * Shared storybook cream environment (home + settings) ("storybook cream"): a warm paper sky with soft
@@ -278,14 +277,20 @@ private fun DrawScope.drawHomeHills(
                 moveTo(0f, height)
                 lineTo(0f, height * 0.855f)
                 cubicTo(
-                    width * 0.22f, height * 0.80f,
-                    width * 0.44f, height * 0.88f,
-                    width * 0.60f, height * 0.855f,
+                    width * 0.22f,
+                    height * 0.80f,
+                    width * 0.44f,
+                    height * 0.88f,
+                    width * 0.60f,
+                    height * 0.855f,
                 )
                 cubicTo(
-                    width * 0.78f, height * 0.83f,
-                    width * 0.86f, height * 0.855f,
-                    width, height * 0.845f,
+                    width * 0.78f,
+                    height * 0.83f,
+                    width * 0.86f,
+                    height * 0.855f,
+                    width,
+                    height * 0.845f,
                 )
                 lineTo(width, height)
                 close()
@@ -299,9 +304,12 @@ private fun DrawScope.drawHomeHills(
                 moveTo(0f, height)
                 lineTo(0f, height * 0.92f)
                 cubicTo(
-                    width * 0.3f, height * 0.87f,
-                    width * 0.62f, height * 0.92f,
-                    width, height * 0.885f,
+                    width * 0.3f,
+                    height * 0.87f,
+                    width * 0.62f,
+                    height * 0.92f,
+                    width,
+                    height * 0.885f,
                 )
                 lineTo(width, height)
                 close()

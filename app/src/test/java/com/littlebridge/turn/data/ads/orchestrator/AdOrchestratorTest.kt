@@ -30,11 +30,17 @@ private class FakeProvider(
     var shownObject: Any? = null
 
     override fun initialize(context: Context) {}
+
     override fun isInitialized() = true
+
     override fun isAvailable(adType: AdType) = true
+
     override suspend fun loadBanner(request: AdRequest): AdLoadResult = alsoLoad()
+
     override suspend fun loadInterstitial(request: AdRequest): AdLoadResult = alsoLoad()
+
     override suspend fun loadRewarded(request: AdRequest): AdLoadResult = alsoLoad()
+
     override suspend fun loadNative(request: AdRequest): AdLoadResult = alsoLoad()
 
     private fun alsoLoad(): AdLoadResult {
@@ -66,9 +72,15 @@ private fun orchestrator(
     registry: AdProviderRegistry,
     cache: AdCache,
 ): AdOrchestrator {
-    val analytics = AdAnalytics(object : AdEventLogger {
-        override fun log(eventName: String, params: Map<String, Any>) {}
-    })
+    val analytics =
+        AdAnalytics(
+            object : AdEventLogger {
+                override fun log(
+                    eventName: String,
+                    params: Map<String, Any>,
+                ) {}
+            },
+        )
     return AdOrchestrator(registry, cache, AdPreloader(cache), analytics)
 }
 
@@ -76,92 +88,96 @@ private fun orchestrator(
 private val config = AdConfig(providerUnityEnabled = true)
 
 class AdOrchestratorTest {
+    @Test
+    fun `cached ad shows through the provider that loaded it`() =
+        runBlocking {
+            val admob = FakeProvider("admob")
+            val unity = FakeProvider("unity")
+            val registry = AdProviderRegistry()
+            registry.register(admob)
+            registry.register(unity)
+            val cache = AdCache()
+            // The UNITY-preloaded ad must show via unity — admob is higher
+            // priority but can't show a foreign ad object.
+            val unityAd = Any()
+            cache.put(AdPlacement.LEVEL_COMPLETE, unityAd, "unity")
+
+            val result =
+                orchestrator(registry, cache).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
+
+            assertEquals(AdResult.Shown, result)
+            assertEquals(1, unity.showCalls)
+            assertEquals(unityAd, unity.shownObject)
+            assertEquals(0, admob.showCalls)
+        }
 
     @Test
-    fun `cached ad shows through the provider that loaded it`() = runBlocking {
-        val admob = FakeProvider("admob")
-        val unity = FakeProvider("unity")
-        val registry = AdProviderRegistry()
-        registry.register(admob)
-        registry.register(unity)
-        val cache = AdCache()
-        // The UNITY-preloaded ad must show via unity — admob is higher
-        // priority but can't show a foreign ad object.
-        val unityAd = Any()
-        cache.put(AdPlacement.LEVEL_COMPLETE, unityAd, "unity")
+    fun `load failure falls back to the next provider`() =
+        runBlocking {
+            val admob = FakeProvider("admob", loadResult = AdLoadResult.NoFill)
+            val unity = FakeProvider("unity")
+            val registry = AdProviderRegistry()
+            registry.register(admob)
+            registry.register(unity)
 
-        val result =
-            orchestrator(registry, cache).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
+            val result =
+                orchestrator(registry, AdCache()).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
 
-        assertEquals(AdResult.Shown, result)
-        assertEquals(1, unity.showCalls)
-        assertEquals(unityAd, unity.shownObject)
-        assertEquals(0, admob.showCalls)
-    }
+            assertEquals(AdResult.Shown, result)
+            assertEquals(1, admob.loadCalls)
+            assertEquals(0, admob.showCalls)
+            assertEquals(1, unity.showCalls)
+        }
 
     @Test
-    fun `load failure falls back to the next provider`() = runBlocking {
-        val admob = FakeProvider("admob", loadResult = AdLoadResult.NoFill)
-        val unity = FakeProvider("unity")
-        val registry = AdProviderRegistry()
-        registry.register(admob)
-        registry.register(unity)
+    fun `show failure falls back to the next provider`() =
+        runBlocking {
+            val admob = FakeProvider("admob", showFails = true)
+            val unity = FakeProvider("unity")
+            val registry = AdProviderRegistry()
+            registry.register(admob)
+            registry.register(unity)
 
-        val result =
-            orchestrator(registry, AdCache()).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
+            val result =
+                orchestrator(registry, AdCache()).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
 
-        assertEquals(AdResult.Shown, result)
-        assertEquals(1, admob.loadCalls)
-        assertEquals(0, admob.showCalls)
-        assertEquals(1, unity.showCalls)
-    }
-
-    @Test
-    fun `show failure falls back to the next provider`() = runBlocking {
-        val admob = FakeProvider("admob", showFails = true)
-        val unity = FakeProvider("unity")
-        val registry = AdProviderRegistry()
-        registry.register(admob)
-        registry.register(unity)
-
-        val result =
-            orchestrator(registry, AdCache()).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
-
-        assertEquals(AdResult.Shown, result)
-        assertEquals(1, admob.showCalls)
-        assertEquals(1, unity.showCalls)
-    }
+            assertEquals(AdResult.Shown, result)
+            assertEquals(1, admob.showCalls)
+            assertEquals(1, unity.showCalls)
+        }
 
     @Test
-    fun `all providers failing yields NotAvailable without throwing`() = runBlocking {
-        val admob = FakeProvider("admob", loadResult = AdLoadResult.NoFill)
-        val unity = FakeProvider("unity", loadResult = AdLoadResult.NoFill)
-        val registry = AdProviderRegistry()
-        registry.register(admob)
-        registry.register(unity)
+    fun `all providers failing yields NotAvailable without throwing`() =
+        runBlocking {
+            val admob = FakeProvider("admob", loadResult = AdLoadResult.NoFill)
+            val unity = FakeProvider("unity", loadResult = AdLoadResult.NoFill)
+            val registry = AdProviderRegistry()
+            registry.register(admob)
+            registry.register(unity)
 
-        val result =
-            orchestrator(registry, AdCache()).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
+            val result =
+                orchestrator(registry, AdCache()).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
 
-        assertEquals(AdResult.NotAvailable, result)
-    }
+            assertEquals(AdResult.NotAvailable, result)
+        }
 
     @Test
-    fun `stale cached ad falls through to fresh load`() = runBlocking {
-        val admob = FakeProvider("admob")
-        val registry = AdProviderRegistry()
-        registry.register(admob)
-        val cache = AdCache()
-        // Cached ad claims provider "ghost" — not in the registry — so the
-        // show path must fall through to a fresh load+show.
-        cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "ghost")
+    fun `stale cached ad falls through to fresh load`() =
+        runBlocking {
+            val admob = FakeProvider("admob")
+            val registry = AdProviderRegistry()
+            registry.register(admob)
+            val cache = AdCache()
+            // Cached ad claims provider "ghost" — not in the registry — so the
+            // show path must fall through to a fresh load+show.
+            cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "ghost")
 
-        val result =
-            orchestrator(registry, cache).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
+            val result =
+                orchestrator(registry, cache).showWithFallback(config, AdPlacement.LEVEL_COMPLETE)
 
-        assertEquals(AdResult.Shown, result)
-        assertEquals(1, admob.loadCalls)
-        assertEquals(1, admob.showCalls)
-        assertTrue(cache.take(AdPlacement.LEVEL_COMPLETE) == null)
-    }
+            assertEquals(AdResult.Shown, result)
+            assertEquals(1, admob.loadCalls)
+            assertEquals(1, admob.showCalls)
+            assertTrue(cache.take(AdPlacement.LEVEL_COMPLETE) == null)
+        }
 }

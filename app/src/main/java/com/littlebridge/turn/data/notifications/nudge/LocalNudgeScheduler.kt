@@ -64,8 +64,12 @@ class LocalNudgeScheduler(
             schedule(config)
         } else {
             Log.d(TAG, "Config invalid or disabled — not scheduling")
-            state = if (!config.enabled) NotificationSchedulerState.DISABLED
-            else NotificationSchedulerState.ERROR
+            state =
+                if (!config.enabled) {
+                    NotificationSchedulerState.DISABLED
+                } else {
+                    NotificationSchedulerState.ERROR
+                }
             if (!config.enabled) {
                 cancel()
             }
@@ -93,16 +97,18 @@ class LocalNudgeScheduler(
             cancel()
         }
 
-        val request = OneTimeWorkRequestBuilder<LocalNudgeWorker>()
-            .setInitialDelay(config.intervalMinutes, TimeUnit.MINUTES)
-            .build()
+        val request =
+            OneTimeWorkRequestBuilder<LocalNudgeWorker>()
+                .setInitialDelay(config.intervalMinutes, TimeUnit.MINUTES)
+                .build()
 
-        val workManager = workManagerOrNull() ?: run {
-            Log.w(TAG, "WorkManager unavailable — cannot schedule")
-            analytics.logScheduleFailed("workmanager_unavailable")
-            state = NotificationSchedulerState.ERROR
-            return
-        }
+        val workManager =
+            workManagerOrNull() ?: run {
+                Log.w(TAG, "WorkManager unavailable — cannot schedule")
+                analytics.logScheduleFailed("workmanager_unavailable")
+                state = NotificationSchedulerState.ERROR
+                return
+            }
         workManager.enqueueUniqueWork(
             LocalNudgeWorker.WORK_NAME,
             ExistingWorkPolicy.REPLACE,
@@ -128,8 +134,7 @@ class LocalNudgeScheduler(
      * WorkManager can be unavailable (provider disabled, test environments)
      * — never let it crash the app boot chain.
      */
-    private fun workManagerOrNull(): WorkManager? =
-        runCatching { WorkManager.getInstance(appContext) }.getOrNull()
+    private fun workManagerOrNull(): WorkManager? = runCatching { WorkManager.getInstance(appContext) }.getOrNull()
 
     /**
      * Fire a notification immediately (debug only — PRD §32).
@@ -150,26 +155,31 @@ class LocalNudgeScheduler(
             val notificationId = 6999 // Debug notification ID
             LocalNudgeWorker.ensureChannel(appContext)
 
-            val intent = android.content.Intent(appContext, com.littlebridge.turn.MainActivity::class.java).apply {
-                action = "com.littlebridge.turn.NUDGE"
-                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra("notification_id", notificationId)
-                putExtra("message_key", index)
-            }
-            val pendingIntent = android.app.PendingIntent.getActivity(
-                appContext, notificationId, intent,
-                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+            val intent =
+                android.content.Intent(appContext, com.littlebridge.turn.MainActivity::class.java).apply {
+                    action = "com.littlebridge.turn.NUDGE"
+                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra("notification_id", notificationId)
+                    putExtra("message_key", index)
+                }
+            val pendingIntent =
+                android.app.PendingIntent.getActivity(
+                    appContext,
+                    notificationId,
+                    intent,
+                    android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                )
 
-            val notification = androidx.core.app.NotificationCompat.Builder(appContext, LocalNudgeWorker.CHANNEL_ID)
-                .setSmallIcon(com.littlebridge.turn.R.mipmap.ic_launcher)
-                .setContentTitle(appContext.getString(com.littlebridge.turn.R.string.app_name))
-                .setContentText(text)
-                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
-                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent)
-                .build()
+            val notification =
+                androidx.core.app.NotificationCompat.Builder(appContext, LocalNudgeWorker.CHANNEL_ID)
+                    .setSmallIcon(com.littlebridge.turn.R.mipmap.ic_launcher)
+                    .setContentTitle(appContext.getString(com.littlebridge.turn.R.string.app_name))
+                    .setContentText(text)
+                    .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(true)
+                    .setContentIntent(pendingIntent)
+                    .build()
 
             androidx.core.app.NotificationManagerCompat.from(appContext).notify(notificationId, notification)
             persistence.recordNotification(index)

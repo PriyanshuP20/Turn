@@ -48,9 +48,10 @@ class AdConsentManager(context: Context) {
     suspend fun requestConsent(activity: android.app.Activity): Boolean {
         val ci = consentInformation ?: return true // No UMP available → assume consent
 
-        val params = ConsentRequestParameters.Builder()
-            .setTagForUnderAgeOfConsent(false)
-            .build()
+        val params =
+            ConsentRequestParameters.Builder()
+                .setTagForUnderAgeOfConsent(false)
+                .build()
 
         return suspendCancellableCoroutine { cont ->
             ci.requestConsentInfoUpdate(
@@ -102,7 +103,10 @@ class AdConsentManager(context: Context) {
      * Re-show the privacy options form from Settings ("Privacy choices" button).
      * Returns true if the form was shown, false if not available.
      */
-    fun showPrivacyOptionsForm(activity: android.app.Activity, onComplete: (Boolean) -> Unit) {
+    fun showPrivacyOptionsForm(
+        activity: android.app.Activity,
+        onComplete: (Boolean) -> Unit,
+    ) {
         val ci = consentInformation
         if (ci == null || ci.privacyOptionsRequirementStatus != PrivacyOptionsRequirementStatus.REQUIRED) {
             onComplete(false)

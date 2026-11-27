@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
-/**
+/*
  * Deep midnight-indigo backdrop with two almost imperceptible ambient glows
  * drifting over 15-20s (doc §42 "Background"). Every screen composes this.
  * Unlockable world themes recolor the gradient (doc: "Board Collectibles").
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
  * without any Canvas redraw — the background Canvas draws the gradient once
  * and never invalidates again.
  */
+
 /**
  * Per-screen environment backdrop ("Screen color worlds").
  *
@@ -341,14 +342,20 @@ private fun DrawScope.drawHillLayers(
                 moveTo(0f, height)
                 lineTo(0f, farTop + height * 0.02f)
                 cubicTo(
-                    width * 0.18f, farTop - height * 0.05f,
-                    width * 0.30f, farTop + height * 0.03f,
-                    width * 0.5f, farTop,
+                    width * 0.18f,
+                    farTop - height * 0.05f,
+                    width * 0.30f,
+                    farTop + height * 0.03f,
+                    width * 0.5f,
+                    farTop,
                 )
                 cubicTo(
-                    width * 0.68f, farTop - height * 0.04f,
-                    width * 0.82f, farTop + height * 0.02f,
-                    width, farTop + height * 0.01f,
+                    width * 0.68f,
+                    farTop - height * 0.04f,
+                    width * 0.82f,
+                    farTop + height * 0.02f,
+                    width,
+                    farTop + height * 0.01f,
                 )
                 lineTo(width, height)
                 close()
@@ -363,9 +370,12 @@ private fun DrawScope.drawHillLayers(
                 moveTo(0f, height)
                 lineTo(0f, nearTop + height * 0.03f)
                 cubicTo(
-                    width * 0.3f, nearTop - height * 0.045f,
-                    width * 0.62f, nearTop + height * 0.025f,
-                    width, nearTop - height * 0.015f,
+                    width * 0.3f,
+                    nearTop - height * 0.045f,
+                    width * 0.62f,
+                    nearTop + height * 0.025f,
+                    width,
+                    nearTop - height * 0.015f,
                 )
                 lineTo(width, height)
                 close()

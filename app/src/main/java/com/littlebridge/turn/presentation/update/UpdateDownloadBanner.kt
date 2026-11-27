@@ -58,35 +58,37 @@ fun UpdateDownloadBanner(
 ) {
     Box(modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(
-                    horizontal = UpdateSheetTokens.SheetMarginHorizontal,
-                    vertical = 12.dp,
-                )
-                .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 16.dp,
-                    shape = UpdateSheetTokens.CardShape,
-                    ambientColor = PlayGlow.copy(alpha = 0.30f),
-                    spotColor = PlayGlow.copy(alpha = 0.40f),
-                )
-                .clip(UpdateSheetTokens.CardShape)
-                .background(UpdateSheetTokens.CardSurface)
-                .border(1.dp, UpdateSheetTokens.CardBorder, UpdateSheetTokens.CardShape)
-                // Consume taps on the card body so they don't fall through
-                // to the game underneath (same pattern as UpdateSheetOverlay).
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(
+                        horizontal = UpdateSheetTokens.SheetMarginHorizontal,
+                        vertical = 12.dp,
+                    )
+                    .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = UpdateSheetTokens.CardShape,
+                        ambientColor = PlayGlow.copy(alpha = 0.30f),
+                        spotColor = PlayGlow.copy(alpha = 0.40f),
+                    )
+                    .clip(UpdateSheetTokens.CardShape)
+                    .background(UpdateSheetTokens.CardSurface)
+                    .border(1.dp, UpdateSheetTokens.CardBorder, UpdateSheetTokens.CardShape)
+                    // Consume taps on the card body so they don't fall through
+                    // to the game underneath (same pattern as UpdateSheetOverlay).
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom))),
+                modifier =
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom))),
                 contentAlignment = Alignment.Center,
             ) {
                 UpdateDownloadIcon(tint = Snow)
@@ -98,23 +100,26 @@ fun UpdateDownloadBanner(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(R.string.update_downloading_title),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = Snow,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.3.sp,
-                        ),
+                        style =
+                            MaterialTheme.typography.labelLarge.copy(
+                                color = Snow,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.3.sp,
+                            ),
                         modifier = Modifier.weight(1f),
                     )
                     progress?.let {
                         Text(
-                            text = stringResource(
-                                R.string.update_download_percent,
-                                (it * 100).toInt(),
-                            ),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = Mist,
-                                fontWeight = FontWeight.Medium,
-                            ),
+                            text =
+                                stringResource(
+                                    R.string.update_download_percent,
+                                    (it * 100).toInt(),
+                                ),
+                            style =
+                                MaterialTheme.typography.labelMedium.copy(
+                                    color = Mist,
+                                    fontWeight = FontWeight.Medium,
+                                ),
                         )
                     }
                 }
@@ -124,19 +129,21 @@ fun UpdateDownloadBanner(
                 if (progress != null) {
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(UpdateSheetTokens.PillShape),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(UpdateSheetTokens.PillShape),
                         color = PlayTop,
                         trackColor = Snow.copy(alpha = 0.12f),
                     )
                 } else {
                     LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(UpdateSheetTokens.PillShape),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(UpdateSheetTokens.PillShape),
                         color = PlayTop,
                         trackColor = Snow.copy(alpha = 0.12f),
                     )
@@ -159,44 +166,47 @@ fun UpdateReadySnackbar(
 ) {
     Box(modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(
-                    horizontal = UpdateSheetTokens.SheetMarginHorizontal,
-                    vertical = 12.dp,
-                )
-                .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 16.dp,
-                    shape = UpdateSheetTokens.CardShape,
-                    ambientColor = PlayGlow.copy(alpha = 0.30f),
-                    spotColor = PlayGlow.copy(alpha = 0.40f),
-                )
-                .clip(UpdateSheetTokens.CardShape)
-                .background(UpdateSheetTokens.CardSurface)
-                .border(1.dp, UpdateSheetTokens.CardBorder, UpdateSheetTokens.CardShape)
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(
+                        horizontal = UpdateSheetTokens.SheetMarginHorizontal,
+                        vertical = 12.dp,
+                    )
+                    .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = UpdateSheetTokens.CardShape,
+                        ambientColor = PlayGlow.copy(alpha = 0.30f),
+                        spotColor = PlayGlow.copy(alpha = 0.40f),
+                    )
+                    .clip(UpdateSheetTokens.CardShape)
+                    .background(UpdateSheetTokens.CardSurface)
+                    .border(1.dp, UpdateSheetTokens.CardBorder, UpdateSheetTokens.CardShape)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             Text(
                 text = stringResource(R.string.update_downloaded_title),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    color = Snow,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.3.sp,
-                ),
+                style =
+                    MaterialTheme.typography.labelLarge.copy(
+                        color = Snow,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.3.sp,
+                    ),
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = stringResource(R.string.update_downloaded_message),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Mist,
-                    lineHeight = 18.sp,
-                ),
+                style =
+                    MaterialTheme.typography.bodySmall.copy(
+                        color = Mist,
+                        lineHeight = 18.sp,
+                    ),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -204,42 +214,46 @@ fun UpdateReadySnackbar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.update_button_later),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        color = Mist,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.3.sp,
-                    ),
-                    modifier = Modifier
-                        .clip(UpdateSheetTokens.PillShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onLaterClick,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    style =
+                        MaterialTheme.typography.labelLarge.copy(
+                            color = Mist,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.3.sp,
+                        ),
+                    modifier =
+                        Modifier
+                            .clip(UpdateSheetTokens.PillShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onLaterClick,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
 
                 Box(
-                    modifier = Modifier
-                        .clip(UpdateSheetTokens.PillShape)
-                        .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom)))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onRestartClick,
-                        )
-                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                    modifier =
+                        Modifier
+                            .clip(UpdateSheetTokens.PillShape)
+                            .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom)))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onRestartClick,
+                            )
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = stringResource(R.string.update_button_restart),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = Snow,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.4.sp,
-                        ),
+                        style =
+                            MaterialTheme.typography.labelLarge.copy(
+                                color = Snow,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp,
+                            ),
                     )
                 }
             }

@@ -1,6 +1,5 @@
 package com.littlebridge.turn.data.ads.debug
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,14 +49,16 @@ fun AdsDebugPanel() {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = Color(0xFF1A1A2E),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
     ) {
         Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
             Text(
                 text = "Ads Debug Panel",
@@ -83,11 +84,12 @@ fun AdsDebugPanel() {
 
             for (placement in AdPlacement.entries) {
                 val reason = adsManager.eligibilityReason(placement)
-                val color = if (reason == com.littlebridge.turn.data.ads.core.AdEligibilityReason.ALLOWED) {
-                    Color(0xFF4CAF50)
-                } else {
-                    Color(0xFF8888AA)
-                }
+                val color =
+                    if (reason == com.littlebridge.turn.data.ads.core.AdEligibilityReason.ALLOWED) {
+                        Color(0xFF4CAF50)
+                    } else {
+                        Color(0xFF8888AA)
+                    }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -139,7 +141,10 @@ fun AdsDebugPanel() {
 }
 
 @Composable
-private fun DebugRow(label: String, value: String) {
+private fun DebugRow(
+    label: String,
+    value: String,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,5 +167,7 @@ private fun DebugRow(label: String, value: String) {
 }
 
 @Composable
-private fun <T> remember(key: Any? = null, calculation: () -> T): T =
-    androidx.compose.runtime.remember(key) { calculation() }
+private fun <T> remember(
+    key: Any? = null,
+    calculation: () -> T,
+): T = androidx.compose.runtime.remember(key) { calculation() }

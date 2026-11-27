@@ -86,6 +86,7 @@ object AnalyticsEvents {
     const val NUDGE_OPENED = "local_notification_opened"
 
     // ── Screen engagement & navigation tracking ─────────────────────
+
     /** A screen became visible. Params: screen_name, source (where the user came from). */
     const val SCREEN_VIEW = "screen_view"
 
@@ -105,6 +106,7 @@ object AnalyticsEvents {
     const val HOME_BOARD_TAP = "home_board_tap"
 
     // ── Gameplay interaction tracking ───────────────────────────────
+
     /** A rotation was made. Params: direction ("cw" / "ccw"), level, move_number. */
     const val ROTATION = "rotation"
 
@@ -121,6 +123,7 @@ object AnalyticsEvents {
     const val STUCK_ABANDONED = "stuck_abandoned"
 
     // ── Win overlay interaction tracking ────────────────────────────
+
     /** A win overlay link was tapped. Params: action ("experiment", "watch_replay", "show_optimal", "replay", "share"). */
     const val WIN_OVERLAY_TAP = "win_overlay_tap"
 
@@ -131,6 +134,7 @@ object AnalyticsEvents {
     const val DIFFICULTY_RATED = "difficulty_rated"
 
     // ── Level select tracking ───────────────────────────────────────
+
     /** A level was selected from the level select screen. Params: level, world, is_locked. */
     const val LEVEL_SELECTED = "level_selected"
 
@@ -138,6 +142,7 @@ object AnalyticsEvents {
     const val WORLD_SCROLLED = "world_scrolled"
 
     // ── Dialog / info interaction ───────────────────────────────────
+
     /** The element info dialog was opened. Params: level, element_count. */
     const val ELEMENT_INFO_OPENED = "element_info_opened"
 
@@ -148,6 +153,7 @@ object AnalyticsEvents {
     const val NEW_ELEMENT_DIALOG_DISMISSED = "new_element_dialog_dismissed"
 
     // ── Coin collection tracking ────────────────────────────────────
+
     /** A coin was collected. Params: level, total_collected (this run), remaining. */
     const val COIN_COLLECTED = "coin_collected"
 }
@@ -233,7 +239,10 @@ class Analytics(context: Context) {
     }
 
     /** Record a non-fatal exception to Crashlytics. */
-    fun recordException(throwable: Throwable, key: String? = null) {
+    fun recordException(
+        throwable: Throwable,
+        key: String? = null,
+    ) {
         crashlytics?.recordException(throwable)
         if (key != null) {
             crashlytics?.setCustomKey("context", key)
@@ -250,7 +259,10 @@ class Analytics(context: Context) {
      * Set a single custom key on Crashlytics for crash debugging.
      * These persist across the session and appear in every crash report.
      */
-    fun setCrashlyticsKey(key: String, value: Any?) {
+    fun setCrashlyticsKey(
+        key: String,
+        value: Any?,
+    ) {
         val crash = crashlytics ?: return
         when (value) {
             null -> crash.setCustomKey(key, "")

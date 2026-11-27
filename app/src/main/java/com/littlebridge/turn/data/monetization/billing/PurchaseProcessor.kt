@@ -3,8 +3,8 @@ package com.littlebridge.turn.data.monetization.billing
 import android.app.Activity
 import android.util.Log
 import com.android.billingclient.api.ProductDetails
-import com.littlebridge.turn.data.monetization.entitlement.EntitlementManager
 import com.littlebridge.turn.data.monetization.analytics.MonetizationAnalytics
+import com.littlebridge.turn.data.monetization.entitlement.EntitlementManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +21,6 @@ class PurchaseProcessor(
     private val entitlementManager: EntitlementManager,
     private val analytics: MonetizationAnalytics,
 ) {
-
     companion object {
         private const val TAG = "PurchaseProcessor"
     }
@@ -59,16 +58,23 @@ class PurchaseProcessor(
 
         Log.d(TAG, "Querying subs=$subIds, oneTime=$oneTimeIds")
 
-        val subs = if (subIds.isNotEmpty()) {
-            billingManager.queryProductDetails(subIds, ProductType.SUBSCRIPTION)
-        } else emptyList()
-        val oneTime = if (oneTimeIds.isNotEmpty()) {
-            billingManager.queryProductDetails(oneTimeIds, ProductType.ONE_TIME)
-        } else emptyList()
+        val subs =
+            if (subIds.isNotEmpty()) {
+                billingManager.queryProductDetails(subIds, ProductType.SUBSCRIPTION)
+            } else {
+                emptyList()
+            }
+        val oneTime =
+            if (oneTimeIds.isNotEmpty()) {
+                billingManager.queryProductDetails(oneTimeIds, ProductType.ONE_TIME)
+            } else {
+                emptyList()
+            }
 
-        val details = (subs + oneTime).mapNotNull { pd ->
-            mapToBillingProductDetails(pd)
-        }.sortedBy { it.productType.ordinal }
+        val details =
+            (subs + oneTime).mapNotNull { pd ->
+                mapToBillingProductDetails(pd)
+            }.sortedBy { it.productType.ordinal }
 
         _productDetails.value = details
         Log.d(TAG, "Loaded ${details.size} product details")
@@ -78,7 +84,10 @@ class PurchaseProcessor(
     /**
      * Launch the purchase flow for a specific product.
      */
-    fun startPurchase(activity: Activity, productId: String): Boolean {
+    fun startPurchase(
+        activity: Activity,
+        productId: String,
+    ): Boolean {
         val details = _productDetails.value.find { it.productId == productId }
         if (details == null) {
             Log.w(TAG, "No product details cached for $productId — call loadProductDetails first")
@@ -88,11 +97,12 @@ class PurchaseProcessor(
         _purchaseState.value = PurchaseState.IN_PROGRESS
         entitlementManager.setPending()
 
-        val productDetails = findRawProductDetails(productId) ?: run {
-            Log.w(TAG, "Raw ProductDetails not found for $productId")
-            _purchaseState.value = PurchaseState.FAILED
-            return false
-        }
+        val productDetails =
+            findRawProductDetails(productId) ?: run {
+                Log.w(TAG, "Raw ProductDetails not found for $productId")
+                _purchaseState.value = PurchaseState.FAILED
+                return false
+            }
 
         val offerToken = extractOfferToken(productDetails)
         analytics.logPurchaseFlowStarted(productId)
@@ -155,10 +165,11 @@ class PurchaseProcessor(
         // Cache raw details for purchase flow
         rawProductDetails = rawProductDetails + pd
 
-        val productType = when (pd.productType) {
-            com.android.billingclient.api.BillingClient.ProductType.SUBS -> ProductType.SUBSCRIPTION
-            else -> ProductType.ONE_TIME
-        }
+        val productType =
+            when (pd.productType) {
+                com.android.billingclient.api.BillingClient.ProductType.SUBS -> ProductType.SUBSCRIPTION
+                else -> ProductType.ONE_TIME
+            }
 
         val price: String
         val priceAmountMicros: Long

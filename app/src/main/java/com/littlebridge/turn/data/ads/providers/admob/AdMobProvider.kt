@@ -2,12 +2,8 @@ package com.littlebridge.turn.data.ads.providers.admob
 
 import android.app.Activity
 import android.content.Context
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
@@ -22,10 +18,10 @@ import com.littlebridge.turn.data.ads.core.AdFailureReason
 import com.littlebridge.turn.data.ads.core.AdLoadResult
 import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.ads.core.AdProvider
-import com.littlebridge.turn.data.ads.core.AdRequest as TurnAdRequest
 import com.littlebridge.turn.data.ads.core.AdType
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import com.littlebridge.turn.data.ads.core.AdRequest as TurnAdRequest
 
 /**
  * AdMob provider implementation (PRD §5 / B.3).
@@ -46,7 +42,6 @@ class AdMobProvider(
     private val isDebug: Boolean,
     private val activityProvider: () -> android.app.Activity? = { null },
 ) : AdProvider {
-
     override val providerId: String = "admob"
 
     private var initialized = false
@@ -74,9 +69,10 @@ class AdMobProvider(
         // always fill. AdMob logs the device ID on first run — look for:
         // "Use RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList(\"...\"))"
         if (isDebug) {
-            val config = com.google.android.gms.ads.RequestConfiguration.Builder()
-                .setTestDeviceIds(TEST_DEVICE_IDS)
-                .build()
+            val config =
+                com.google.android.gms.ads.RequestConfiguration.Builder()
+                    .setTestDeviceIds(TEST_DEVICE_IDS)
+                    .build()
             MobileAds.setRequestConfiguration(config)
             android.util.Log.d("AdMobProvider", "Registered ${TEST_DEVICE_IDS.size} test device(s)")
         }
@@ -84,11 +80,12 @@ class AdMobProvider(
 
     override fun isInitialized(): Boolean = initialized
 
-    override fun isAvailable(adType: AdType): Boolean = when (adType) {
-        AdType.BANNER, AdType.INTERSTITIAL, AdType.REWARDED, AdType.APP_OPEN -> true
-        AdType.NATIVE -> true // supported but disabled by default in config
-        AdType.REWARDED_INTERSTITIAL -> false
-    }
+    override fun isAvailable(adType: AdType): Boolean =
+        when (adType) {
+            AdType.BANNER, AdType.INTERSTITIAL, AdType.REWARDED, AdType.APP_OPEN -> true
+            AdType.NATIVE -> true // supported but disabled by default in config
+            AdType.REWARDED_INTERSTITIAL -> false
+        }
 
     override suspend fun loadBanner(request: TurnAdRequest): AdLoadResult {
         // Banner ads are loaded and displayed via AdView in the UI layer.
@@ -167,24 +164,26 @@ class AdMobProvider(
         onDismissed: () -> Unit,
         onFailed: (AdFailureReason) -> Unit,
     ) {
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdShowedFullScreenContent() {
-                onShown()
-            }
+        ad.fullScreenContentCallback =
+            object : FullScreenContentCallback() {
+                override fun onAdShowedFullScreenContent() {
+                    onShown()
+                }
 
-            override fun onAdDismissedFullScreenContent() {
-                loadedInterstitial = null
-                onDismissed()
-            }
+                override fun onAdDismissedFullScreenContent() {
+                    loadedInterstitial = null
+                    onDismissed()
+                }
 
-            override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                loadedInterstitial = null
-                onFailed(mapShowError(error))
-            }
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    loadedInterstitial = null
+                    onFailed(mapShowError(error))
+                }
 
-            override fun onAdImpression() {}
-            override fun onAdClicked() {}
-        }
+                override fun onAdImpression() {}
+
+                override fun onAdClicked() {}
+            }
 
         val activity = findActivity(context)
         if (activity != null) {
@@ -201,33 +200,38 @@ class AdMobProvider(
         onReward: () -> Unit,
         onFailed: (AdFailureReason) -> Unit,
     ) {
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdShowedFullScreenContent() {
-                onShown()
-            }
+        ad.fullScreenContentCallback =
+            object : FullScreenContentCallback() {
+                override fun onAdShowedFullScreenContent() {
+                    onShown()
+                }
 
-            override fun onAdDismissedFullScreenContent() {
-                loadedRewarded = null
-                onDismissed()
-            }
+                override fun onAdDismissedFullScreenContent() {
+                    loadedRewarded = null
+                    onDismissed()
+                }
 
-            override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                loadedRewarded = null
-                onFailed(mapShowError(error))
-            }
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    loadedRewarded = null
+                    onFailed(mapShowError(error))
+                }
 
-            override fun onAdImpression() {}
-            override fun onAdClicked() {}
-        }
+                override fun onAdImpression() {}
+
+                override fun onAdClicked() {}
+            }
 
         val activity = findActivity(context)
         if (activity != null) {
-            ad.show(activity, object : OnUserEarnedRewardListener {
-                override fun onUserEarnedReward(rewardItem: RewardItem) {
-                    // Only called on validated reward completion
-                    onReward()
-                }
-            })
+            ad.show(
+                activity,
+                object : OnUserEarnedRewardListener {
+                    override fun onUserEarnedReward(rewardItem: RewardItem) {
+                        // Only called on validated reward completion
+                        onReward()
+                    }
+                },
+            )
         } else {
             onFailed(AdFailureReason.INVALID_STATE)
         }
@@ -266,15 +270,16 @@ class AdMobProvider(
      *  Returns null if the activity is finishing or destroyed (ad.show would fail). */
     private fun findActivity(context: Context): Activity? {
         // Try the activity provider first (set from MainActivity.onResume)
-        val activity = activityProvider() ?: run {
-            // Fallback: traverse ContextWrapper chain
-            var ctx = context
-            while (ctx is android.content.ContextWrapper) {
-                if (ctx is Activity) return ctx
-                ctx = ctx.baseContext
+        val activity =
+            activityProvider() ?: run {
+                // Fallback: traverse ContextWrapper chain
+                var ctx = context
+                while (ctx is android.content.ContextWrapper) {
+                    if (ctx is Activity) return ctx
+                    ctx = ctx.baseContext
+                }
+                return null
             }
-            return null
-        }
         // Don't show ads on a finishing/destroyed activity — SDK would crash or no-op
         if (activity.isFinishing || activity.isDestroyed) return null
         return activity
@@ -303,8 +308,10 @@ class AdMobProvider(
 
         // Test device IDs (from logcat: "Use RequestConfiguration.Builder()...")
         // Add more device IDs here as needed for testing on multiple devices.
-        private val TEST_DEVICE_IDS = listOf(
-            "6F9DA834B144BA7B216E6FFC2A7C549C", // Priyanshu's tablet
-        )
+        private val TEST_DEVICE_IDS =
+            listOf(
+                // Priyanshu's tablet
+                "6F9DA834B144BA7B216E6FFC2A7C549C",
+            )
     }
 }

@@ -24,7 +24,6 @@ private val Context.nudgeStore: DataStore<Preferences> by preferencesDataStore(n
  * - config_hash (for change detection)
  */
 class NotificationPersistence(context: Context) {
-
     private val store = context.applicationContext.nudgeStore
 
     private object Keys {

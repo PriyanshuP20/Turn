@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
  */
 interface VersionProvider {
     fun getVersionCode(): Long
+
     fun getVersionName(): String
 }
 

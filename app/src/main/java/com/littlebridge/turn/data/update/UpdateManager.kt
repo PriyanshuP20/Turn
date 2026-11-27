@@ -48,9 +48,10 @@ class UpdateManager(
     /** Throttles progress notifications — only post when the percent changes. */
     private var lastNotifiedPercent = -1
 
-    private val installStateListener = InstallStateUpdatedListener { state ->
-        onInstallState(state)
-    }
+    private val installStateListener =
+        InstallStateUpdatedListener { state ->
+            onInstallState(state)
+        }
 
     /** Evaluate update status from current config (cached or fresh). */
     fun evaluate() {
@@ -130,15 +131,18 @@ class UpdateManager(
         // states still run so the progress notification is cleaned up.
         val forceBlocking = _state.value is UpdateUiState.ForceUpdate
         when (state.installStatus()) {
-            InstallStatus.PENDING -> if (!forceBlocking) {
-                onInstallProgress(0, state.totalBytesToDownload())
-            }
-            InstallStatus.DOWNLOADING -> if (!forceBlocking) {
-                onInstallProgress(state.bytesDownloaded(), state.totalBytesToDownload())
-            }
-            InstallStatus.DOWNLOADED -> if (!forceBlocking) {
-                onInstallDownloaded()
-            }
+            InstallStatus.PENDING ->
+                if (!forceBlocking) {
+                    onInstallProgress(0, state.totalBytesToDownload())
+                }
+            InstallStatus.DOWNLOADING ->
+                if (!forceBlocking) {
+                    onInstallProgress(state.bytesDownloaded(), state.totalBytesToDownload())
+                }
+            InstallStatus.DOWNLOADED ->
+                if (!forceBlocking) {
+                    onInstallDownloaded()
+                }
             InstallStatus.INSTALLED -> {
                 notifier.cancel()
                 if (!forceBlocking) _state.value = UpdateUiState.UpToDate
@@ -162,7 +166,10 @@ class UpdateManager(
         }
     }
 
-    private fun onInstallProgress(downloaded: Long, total: Long) {
+    private fun onInstallProgress(
+        downloaded: Long,
+        total: Long,
+    ) {
         val downloading = UpdateUiState.Downloading(downloaded, total)
         _state.value = downloading
         val percent = downloading.progress?.let { (it * 100).toInt() }
@@ -204,35 +211,36 @@ class UpdateManager(
         }
         val wasForceUpdate = _state.value is UpdateUiState.ForceUpdate
         val versionName = versionProvider.getVersionName()
-        _state.value = when (decision.requirement) {
-            UpdateRequirement.FORCE -> {
-                val target = decision.targetVersionCode ?: 0
-                analytics.log(
-                    if (wasForceUpdate) AnalyticsEvents.UPDATE_BLOCKER_RESHOWN else AnalyticsEvents.UPDATE_BLOCKER_SHOWN,
-                    mapOf(
-                        "current_version_code" to decision.currentVersionCode,
-                        "target_version_code" to target,
-                        "update_type" to "force",
-                    ),
-                )
-                UpdateUiState.ForceUpdate(target, versionName)
+        _state.value =
+            when (decision.requirement) {
+                UpdateRequirement.FORCE -> {
+                    val target = decision.targetVersionCode ?: 0
+                    analytics.log(
+                        if (wasForceUpdate) AnalyticsEvents.UPDATE_BLOCKER_RESHOWN else AnalyticsEvents.UPDATE_BLOCKER_SHOWN,
+                        mapOf(
+                            "current_version_code" to decision.currentVersionCode,
+                            "target_version_code" to target,
+                            "update_type" to "force",
+                        ),
+                    )
+                    UpdateUiState.ForceUpdate(target, versionName)
+                }
+                UpdateRequirement.SOFT -> {
+                    val target = decision.targetVersionCode ?: 0
+                    analytics.log(
+                        AnalyticsEvents.UPDATE_AVAILABLE_SOFT,
+                        mapOf(
+                            "current_version_code" to decision.currentVersionCode,
+                            "target_version_code" to target,
+                            "update_type" to "soft",
+                        ),
+                    )
+                    UpdateUiState.SoftUpdate(target, versionName)
+                }
+                UpdateRequirement.NONE -> {
+                    UpdateUiState.UpToDate
+                }
             }
-            UpdateRequirement.SOFT -> {
-                val target = decision.targetVersionCode ?: 0
-                analytics.log(
-                    AnalyticsEvents.UPDATE_AVAILABLE_SOFT,
-                    mapOf(
-                        "current_version_code" to decision.currentVersionCode,
-                        "target_version_code" to target,
-                        "update_type" to "soft",
-                    ),
-                )
-                UpdateUiState.SoftUpdate(target, versionName)
-            }
-            UpdateRequirement.NONE -> {
-                UpdateUiState.UpToDate
-            }
-        }
         Log.d(TAG, "Update state: ${_state.value}")
     }
 }
