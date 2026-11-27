@@ -14,7 +14,7 @@ import kotlinx.coroutines.tasks.await
  * Fetches ads config from Firebase Remote Config and merges with [DefaultAdConfig]
  * (PRD §37 / B.8). If fetch fails → local defaults. App never unusable.
  *
- * The 47 Remote Config keys were published to Firebase project `turn-b4f1c`
+ * The 75 Remote Config parameters were published to Firebase project `turn-b4f1c`
  * (version 1). All values are tunable at runtime without an app release.
  */
 class AdRemoteConfig(context: Context) {
@@ -53,80 +53,111 @@ class AdRemoteConfig(context: Context) {
             rc.fetchAndActivate().await()
         }.onSuccess { activated ->
             if (activated) {
-                _config.value = parseRemoteConfig(rc)
+                _config.value = parseAdConfig(FirebaseAdConfigSource(rc))
             }
         }.onFailure {
             // Fetch failed — keep current config (defaults or last successful).
             // App remains fully usable.
         }
     }
+}
 
-    /** Parse all Remote Config keys into an [AdConfig], falling back to defaults. */
-    private fun parseRemoteConfig(rc: FirebaseRemoteConfig): AdConfig {
-        // A key ABSENT from the remote template returns SOURCE_STATIC with the
-        // SDK's zero value (false/0) — not our default.  Treat STATIC as
-        // "not configured" so a missing key can never silently disable ads
-        // (root cause of the per-device ads lottery: devices where the fetch
-        // succeeded got adsEnabled=false, fetch-failure devices kept true).
-        fun isStatic(key: String): Boolean = rc.getValue(key).source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC
+/** Abstract source of Remote Config values so parsing can be unit-tested. */
+internal interface AdConfigSource {
+    fun isConfigured(key: String): Boolean
 
-        fun bool(
-            key: String,
-            default: Boolean,
-        ): Boolean = if (isStatic(key)) default else runCatching { rc.getBoolean(key) }.getOrDefault(default)
+    fun boolean(key: String): Boolean
 
-        fun long(
-            key: String,
-            default: Long,
-        ): Long = if (isStatic(key)) default else runCatching { rc.getLong(key) }.getOrDefault(default)
+    fun long(key: String): Long
+}
 
-        fun int(
-            key: String,
-            default: Int,
-        ): Int = if (isStatic(key)) default else runCatching { rc.getLong(key).toInt() }.getOrDefault(default)
+/** [AdConfigSource] backed by Firebase Remote Config. */
+internal class FirebaseAdConfigSource(private val rc: FirebaseRemoteConfig) : AdConfigSource {
+    override fun isConfigured(key: String): Boolean = rc.getValue(key).source != FirebaseRemoteConfig.VALUE_SOURCE_STATIC
 
-        // Parse per-placement overrides
-        val placements = DefaultAdConfig.placementConfigs.toMutableMap()
-        for (placement in AdPlacement.entries) {
-            val prefix = "placement_${placement.name.lowercase()}_"
-            val default = DefaultAdConfig.placementConfigs.getValue(placement)
-            placements[placement] =
-                AdConfiguration(
-                    enabled = bool("${prefix}enabled", default.enabled),
-                    cooldownSeconds = long("${prefix}cooldown", default.cooldownSeconds),
-                    maxPerSession = int("${prefix}max_session", default.maxPerSession),
-                    maxPerDay = int("${prefix}max_day", default.maxPerDay),
-                    requiresUserAction = default.requiresUserAction,
-                    eligibleForFreeUsers = default.eligibleForFreeUsers,
-                    eligibleForPremiumUsers = default.eligibleForPremiumUsers,
-                )
+    override fun boolean(key: String): Boolean = rc.getBoolean(key)
+
+    override fun long(key: String): Long = rc.getLong(key)
+}
+
+/** Parse all Remote Config keys into an [AdConfig], falling back to defaults. */
+internal fun parseAdConfig(source: AdConfigSource): AdConfig {
+    // A key ABSENT from the remote template returns SOURCE_STATIC with the
+    // SDK's zero value (false/0) — not our default. Treat STATIC as
+    // "not configured" so a missing key can never silently disable ads
+    // (root cause of the per-device ads lottery: devices where the fetch
+    // succeeded got adsEnabled=false, fetch-failure devices kept true).
+    fun bool(
+        key: String,
+        default: Boolean,
+    ): Boolean =
+        if (!source.isConfigured(key)) {
+            default
+        } else {
+            runCatching { source.boolean(key) }.getOrDefault(default)
         }
 
-        return AdConfig(
-            adsEnabled = bool("ads_enabled", DefaultAdConfig.ADS_ENABLED),
-            bannerEnabled = bool("banner_enabled", DefaultAdConfig.BANNER_ENABLED),
-            interstitialEnabled = bool("interstitial_enabled", DefaultAdConfig.INTERSTITIAL_ENABLED),
-            rewardedEnabled = bool("rewarded_enabled", DefaultAdConfig.REWARDED_ENABLED),
-            nativeEnabled = bool("native_enabled", DefaultAdConfig.NATIVE_ENABLED),
-            appOpenEnabled = bool("app_open_enabled", DefaultAdConfig.APP_OPEN_ENABLED),
-            interstitialCooldownSeconds = long("interstitial_cooldown", DefaultAdConfig.INTERSTITIAL_COOLDOWN_SECONDS),
-            interstitialSessionLimit = int("interstitial_session_limit", DefaultAdConfig.INTERSTITIAL_SESSION_LIMIT),
-            interstitialDailyLimit = int("interstitial_daily_limit", DefaultAdConfig.INTERSTITIAL_DAILY_LIMIT),
-            rewardedCooldownSeconds = long("rewarded_cooldown", DefaultAdConfig.REWARDED_COOLDOWN_SECONDS),
-            firstSessionGraceMinutes = long("first_session_grace_minutes", DefaultAdConfig.FIRST_SESSION_GRACE_MINUTES),
-            minActionsBeforeFirst = int("min_actions_before_first", DefaultAdConfig.MIN_ACTIONS_BEFORE_FIRST),
-            premiumRewardAutoGrant = bool("premium_reward_auto_grant", DefaultAdConfig.PREMIUM_REWARD_AUTO_GRANT),
-            tagForChildDirectedTreatment = bool("tag_for_child_directed_treatment", DefaultAdConfig.TAG_FOR_CHILD_DIRECTED_TREATMENT),
-            tagForUnderAgeOfConsent = bool("tag_for_under_age_of_consent", DefaultAdConfig.TAG_FOR_UNDER_AGE_OF_CONSENT),
-            placementConfigs = placements,
-            providerAdmobEnabled = bool("provider_admob_enabled", DefaultAdConfig.PROVIDER_ADMOB_ENABLED),
-            providerAdmobPriority = int("provider_admob_priority", DefaultAdConfig.PROVIDER_ADMOB_PRIORITY),
-            providerUnityEnabled = bool("provider_unity_enabled", DefaultAdConfig.PROVIDER_UNITY_ENABLED),
-            providerUnityPriority = int("provider_unity_priority", DefaultAdConfig.PROVIDER_UNITY_PRIORITY),
-            providerMetaEnabled = bool("provider_meta_enabled", DefaultAdConfig.PROVIDER_META_ENABLED),
-            providerMetaPriority = int("provider_meta_priority", DefaultAdConfig.PROVIDER_META_PRIORITY),
-            providerApplovinEnabled = bool("provider_applovin_enabled", DefaultAdConfig.PROVIDER_APPLOVIN_ENABLED),
-            providerApplovinPriority = int("provider_applovin_priority", DefaultAdConfig.PROVIDER_APPLOVIN_PRIORITY),
-        )
+    fun long(
+        key: String,
+        default: Long,
+    ): Long =
+        if (!source.isConfigured(key)) {
+            default
+        } else {
+            runCatching { source.long(key) }.getOrDefault(default)
+        }
+
+    fun int(
+        key: String,
+        default: Int,
+    ): Int =
+        if (!source.isConfigured(key)) {
+            default
+        } else {
+            runCatching { source.long(key).toInt() }.getOrDefault(default)
+        }
+
+    // Parse per-placement overrides
+    val placements = DefaultAdConfig.placementConfigs.toMutableMap()
+    for (placement in AdPlacement.entries) {
+        val prefix = "placement_${placement.name.lowercase()}_"
+        val default = DefaultAdConfig.placementConfigs.getValue(placement)
+        placements[placement] =
+            AdConfiguration(
+                enabled = bool("${prefix}enabled", default.enabled),
+                cooldownSeconds = long("${prefix}cooldown", default.cooldownSeconds),
+                maxPerSession = int("${prefix}max_session", default.maxPerSession),
+                maxPerDay = int("${prefix}max_day", default.maxPerDay),
+                requiresUserAction = default.requiresUserAction,
+                eligibleForFreeUsers = default.eligibleForFreeUsers,
+                eligibleForPremiumUsers = default.eligibleForPremiumUsers,
+            )
     }
+
+    return AdConfig(
+        adsEnabled = bool("ads_enabled", DefaultAdConfig.ADS_ENABLED),
+        bannerEnabled = bool("banner_enabled", DefaultAdConfig.BANNER_ENABLED),
+        interstitialEnabled = bool("interstitial_enabled", DefaultAdConfig.INTERSTITIAL_ENABLED),
+        rewardedEnabled = bool("rewarded_enabled", DefaultAdConfig.REWARDED_ENABLED),
+        nativeEnabled = bool("native_enabled", DefaultAdConfig.NATIVE_ENABLED),
+        appOpenEnabled = bool("app_open_enabled", DefaultAdConfig.APP_OPEN_ENABLED),
+        interstitialCooldownSeconds = long("interstitial_cooldown", DefaultAdConfig.INTERSTITIAL_COOLDOWN_SECONDS),
+        interstitialSessionLimit = int("interstitial_session_limit", DefaultAdConfig.INTERSTITIAL_SESSION_LIMIT),
+        interstitialDailyLimit = int("interstitial_daily_limit", DefaultAdConfig.INTERSTITIAL_DAILY_LIMIT),
+        rewardedCooldownSeconds = long("rewarded_cooldown", DefaultAdConfig.REWARDED_COOLDOWN_SECONDS),
+        firstSessionGraceMinutes = long("first_session_grace_minutes", DefaultAdConfig.FIRST_SESSION_GRACE_MINUTES),
+        minActionsBeforeFirst = int("min_actions_before_first", DefaultAdConfig.MIN_ACTIONS_BEFORE_FIRST),
+        premiumRewardAutoGrant = bool("premium_reward_auto_grant", DefaultAdConfig.PREMIUM_REWARD_AUTO_GRANT),
+        tagForChildDirectedTreatment = bool("tag_for_child_directed_treatment", DefaultAdConfig.TAG_FOR_CHILD_DIRECTED_TREATMENT),
+        tagForUnderAgeOfConsent = bool("tag_for_under_age_of_consent", DefaultAdConfig.TAG_FOR_UNDER_AGE_OF_CONSENT),
+        placementConfigs = placements,
+        providerAdmobEnabled = bool("provider_admob_enabled", DefaultAdConfig.PROVIDER_ADMOB_ENABLED),
+        providerAdmobPriority = int("provider_admob_priority", DefaultAdConfig.PROVIDER_ADMOB_PRIORITY),
+        providerUnityEnabled = bool("provider_unity_enabled", DefaultAdConfig.PROVIDER_UNITY_ENABLED),
+        providerUnityPriority = int("provider_unity_priority", DefaultAdConfig.PROVIDER_UNITY_PRIORITY),
+        providerMetaEnabled = bool("provider_meta_enabled", DefaultAdConfig.PROVIDER_META_ENABLED),
+        providerMetaPriority = int("provider_meta_priority", DefaultAdConfig.PROVIDER_META_PRIORITY),
+        providerApplovinEnabled = bool("provider_applovin_enabled", DefaultAdConfig.PROVIDER_APPLOVIN_ENABLED),
+        providerApplovinPriority = int("provider_applovin_priority", DefaultAdConfig.PROVIDER_APPLOVIN_PRIORITY),
+    )
 }
