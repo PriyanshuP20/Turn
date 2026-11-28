@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGameSnapshot
+import com.littlebridge.turn.app.PersistedGameState
 import com.littlebridge.turn.domain.model.Level
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -38,6 +39,7 @@ class PendingGameStore(private val context: Context) {
         val seedCode = stringPreferencesKey("seed_code")
         val sandbox = booleanPreferencesKey("sandbox")
         val stackedChallenges = stringPreferencesKey("stacked_challenges")
+        val gameStateJson = stringPreferencesKey("game_state_json")
 
         /** Reset generation the payload belongs to (Task 7 epoch semantics). */
         val resetEpoch = longPreferencesKey("reset_epoch")
@@ -71,6 +73,12 @@ class PendingGameStore(private val context: Context) {
                             Challenge.entries.firstOrNull { it.name == name }
                         }
                         ?: emptyList(),
+                gameState =
+                    prefs[Keys.gameStateJson]?.let { encoded ->
+                        runCatching {
+                            json.decodeFromString(PersistedGameState.serializer(), encoded)
+                        }.getOrNull()
+                    },
             )
         }
 
@@ -104,6 +112,21 @@ class PendingGameStore(private val context: Context) {
                 prefs.remove(Keys.stackedChallenges)
             } else {
                 prefs[Keys.stackedChallenges] = snapshot.stackedChallenges.joinToString(",") { it.name }
+            }
+            // Task 9: keep the in-progress rotation/history/coins so a killed
+            // process resumes the run rather than restarting the puzzle.
+            if (snapshot.gameState == null) {
+                prefs.remove(Keys.gameStateJson)
+            } else {
+                val encoded =
+                    runCatching {
+                        json.encodeToString(PersistedGameState.serializer(), snapshot.gameState)
+                    }.getOrNull()
+                if (encoded == null) {
+                    prefs.remove(Keys.gameStateJson)
+                } else {
+                    prefs[Keys.gameStateJson] = encoded
+                }
             }
         }
     }

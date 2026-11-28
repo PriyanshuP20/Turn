@@ -85,7 +85,7 @@ class HomeViewModel(
                     (1..totalLevels).firstOrNull { it !in completed }
                         ?: totalLevels
                 val currentLevelId = "level_%03d".format(currentLevelNumber)
-                val worldIndex = (currentLevelNumber - 1) / 5
+                val worldIndex = SettingsRepository.worldIndexOf(currentLevelNumber)
                 val world = worldThemes.getOrNull(worldIndex)
 
                 HomeUiState(

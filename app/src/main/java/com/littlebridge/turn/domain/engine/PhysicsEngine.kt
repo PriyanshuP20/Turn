@@ -16,12 +16,21 @@ class PhysicsEngine {
     fun settle(state: GameState): GameState {
         var current = state
         var steps = 0
+        var recordedHitThisSettle = false
         val seen = hashSetOf(stateKey(current))
 
         while (current.status != GameStatus.FAILED && steps < MAX_SETTLE_STEPS) {
+            val hitsBefore = current.wallHits
             val result = step(current)
             current = result.state
-            if (!result.changed) break
+            if (current.wallHits != hitsBefore) recordedHitThisSettle = true
+            if (!result.changed) {
+                // A ball pinned against a wall still absorbed the rotation's
+                // impact — but a moving ball already recorded its own hit in
+                // this settle, so don't count that same contact twice.
+                if (!recordedHitThisSettle) current = applyStationaryWallHits(current)
+                break
+            }
             // Cycle guard: step() is deterministic on (rotation, status,
             // object positions), so a repeat means an endless loop (portal
             // ping-pong, wind/ice oscillation). Stop at the repeated state.
@@ -35,6 +44,43 @@ class PhysicsEngine {
         // the UI can offer a restart hint.  We do NOT auto-fail — the
         // player may still rotate to a different gravity direction.
         return current
+    }
+
+    /**
+     * FRAGILE (audit P1-1): a rotation with no movement can still slam a
+     * ball that is already pinned against a wall. `step()` records hits only
+     * for moving balls, so settle applies this once when it detects the
+     * no-movement case. Counting here (rather than on every later step)
+     * avoids treating sustained contact as repeated impacts.
+     */
+    private fun applyStationaryWallHits(state: GameState): GameState {
+        if (!state.fragileMode) return state
+        val balls = state.objects.filterIsInstance<Ball>()
+        val switchesActive =
+            balls.any { state.board.tileAt(it.position)?.type == TileType.SWITCH }
+        val gravity = state.rotation.toGravity()
+        val bounce = state.physicsMode == PhysicsMode.BOUNCE
+        var shattered = false
+        val hits = state.wallHits.toMutableMap()
+        for (ball in balls) {
+            val path =
+                calculateBouncePath(
+                    ball,
+                    gravity,
+                    state.board,
+                    state.objects,
+                    bounce,
+                    switchesActive,
+                )
+            if (!path.hitWall) continue
+            val count = (hits[ball.id] ?: 0) + 1
+            hits[ball.id] = count
+            if (count >= 2) shattered = true
+        }
+        return state.copy(
+            status = if (shattered) GameStatus.FAILED else state.status,
+            wallHits = hits,
+        )
     }
 
     /**

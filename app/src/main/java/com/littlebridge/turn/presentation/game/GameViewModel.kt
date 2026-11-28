@@ -130,6 +130,9 @@ class GameViewModel(
             )
     }
 
+    /** Current engine state, used to snapshot an in-progress run for process death. */
+    fun currentGameState(): GameState? = currentState
+
     /** Optimal solution from the untouched start state (doc: "Ghost Solution").
      *  BFS over settles — callers must invoke off the main thread. */
     fun optimalSolution(): List<Rotation> {
@@ -498,12 +501,11 @@ class GameViewModel(
         viewModelScope.launch {
             val previousBest = repo.getLevelProgress(levelId).first().bestMoves
             val isNewBest = moves < previousBest
+            // Credit BEFORE marking the level complete: on first use the
+            // ledger seeds previously completed levels as already credited,
+            // so replaying them cannot farm lifetime coins (audit P2-7).
+            repo.creditCoins(levelId, _uiState.value.collectedCoins)
             repo.saveLevelResult(levelId, moves, stars)
-            // Track lifetime coins collected (only the new coins from this run)
-            val coinsThisRun = _uiState.value.collectedCoins.size
-            if (coinsThisRun > 0) {
-                repo.addCoinsCollected(coinsThisRun)
-            }
             if (isNewBest) {
                 _uiState.value = _uiState.value.copy(isNewBest = true)
             }
@@ -526,11 +528,11 @@ class GameViewModel(
                 coinsDoubled = true,
                 coinsDisplay = doubled,
             )
-        // Persist the extra coins — the win already recorded the base count,
-        // so credit the same amount again to actually double the lifetime total.
+        // Persist the extra coins through the same ledger: one bonus credit
+        // per coin position, and only for campaign levels that record wins.
         val repo = progressRepository ?: return
-        if (ui.collectedCoins.isNotEmpty()) {
-            viewModelScope.launch { repo.addCoinsCollected(ui.collectedCoins.size) }
+        if (ui.collectedCoins.isNotEmpty() && ui.levelId.matches(CAMPAIGN_LEVEL_ID)) {
+            viewModelScope.launch { repo.creditCoins(ui.levelId, ui.collectedCoins, bonus = true) }
         }
     }
 

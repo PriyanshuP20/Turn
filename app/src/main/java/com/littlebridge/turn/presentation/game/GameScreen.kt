@@ -84,6 +84,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
+import com.littlebridge.turn.app.PersistedGameState
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.ads.core.AdPlacement
@@ -662,23 +663,31 @@ fun GameScreen(
 
             GameMode.DAILY, GameMode.ENDLESS, GameMode.SANDBOX -> {
                 var level = PendingGame.level
-                if (level == null) {
-                    // Process death (task 1.9): the in-memory payload is gone.
-                    // Rebuild it from the persisted snapshot so the game
-                    // resumes where the player left — not an error screen.
-                    val restored = pendingGameStore.restore().firstOrNull()
-                    if (restored?.level != null) {
-                        PendingGame.restore(restored)
-                        challenge = restored.challenge
-                        level = restored.level
-                    }
+                // Process death (task 1.9): the in-memory payload is gone.
+                // Rebuild it from the persisted snapshot so the game resumes
+                // where the player left — not an error screen.
+                val restored = pendingGameStore.restore().firstOrNull()
+                if (level == null && restored?.level != null) {
+                    PendingGame.restore(restored)
+                    challenge = restored.challenge
+                    level = restored.level
                 }
                 if (level != null) {
-                    viewModel.loadLevel(0, level.toGameState())
+                    // Task 9: a killed process must resume the exact run —
+                    // rotation, history, coins and counters — not just the
+                    // freshly parsed level definition.
+                    val freshState = level.toGameState()
+                    val savedRun =
+                        restored?.gameState
+                            ?.takeIf { it.levelId == level.id }
+                            ?.applyTo(freshState)
+                    viewModel.loadLevel(0, savedRun ?: freshState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to mode.name, "level" to levelId))
                     // Persist so a later process death can restore this screen.
                     // Cleared on normal exit via the DisposableEffect below.
-                    pendingGameStore.save(PendingGame.snapshot())
+                    pendingGameStore.save(
+                        PendingGame.snapshot().copy(gameState = viewModel.currentGameState()?.let(PersistedGameState::from)),
+                    )
                 } else {
                     viewModel.setLoadError(errorPuzzleLoad)
                 }
@@ -702,6 +711,24 @@ fun GameScreen(
         onDispose {
             scope.launch { pendingGameStore.clear() }
         }
+    }
+
+    // Task 9: keep the persisted run current as the player turns the board.
+    // Campaign levels are rebuilt from assets, so only generated modes need
+    // the in-progress snapshot.
+    LaunchedEffect(
+        mode,
+        state.moveCount,
+        state.rotation,
+        state.objects,
+        state.collectedCoins,
+        state.status,
+    ) {
+        if (mode == GameMode.CAMPAIGN) return@LaunchedEffect
+        val gameState = viewModel.currentGameState() ?: return@LaunchedEffect
+        pendingGameStore.save(
+            PendingGame.snapshot().copy(gameState = PersistedGameState.from(gameState)),
+        )
     }
 
     // Challenge: turn limit — the level's declared par when it has one,
@@ -818,7 +845,7 @@ fun GameScreen(
                                     Text(
                                         text =
                                             com.littlebridge.turn.ui.character.MiloStory.beat(
-                                                state.levelNumber / 5,
+                                                SettingsRepository.worldIndexOf(state.levelNumber),
                                                 com.littlebridge.turn.ui.character.MiloStory.Moment.START,
                                             ),
                                         style = MaterialTheme.typography.labelSmall,
@@ -968,7 +995,7 @@ fun GameScreen(
                                         Text(
                                             text =
                                                 com.littlebridge.turn.ui.character.MiloStory.beat(
-                                                    state.levelNumber / 5,
+                                                    SettingsRepository.worldIndexOf(state.levelNumber),
                                                     com.littlebridge.turn.ui.character.MiloStory.Moment.STUCK,
                                                 ),
                                             style = MaterialTheme.typography.labelSmall,
@@ -1933,7 +1960,7 @@ private fun showRotateHint(
         state.moveCount == 0 &&
         state.status == GameStatus.PLAYING
 
-private fun worldOf(levelNumber: Int): Int = (levelNumber - 1) / com.littlebridge.turn.data.progress.SettingsRepository.LEVELS_PER_WORLD + 1
+private fun worldOf(levelNumber: Int): Int = SettingsRepository.worldIndexOf(levelNumber) + 1
 
 /** Recent rotation history (doc: "Undo History"): oldest first, latest emphasized. */
 @Composable

@@ -5,10 +5,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.PendingGameSnapshot
+import com.littlebridge.turn.app.PersistedGameSnapshot
+import com.littlebridge.turn.app.PersistedGameState
+import com.littlebridge.turn.app.PersistedObject
+import com.littlebridge.turn.app.PersistedPosition
+import com.littlebridge.turn.domain.model.BoardRotation
+import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.domain.model.LevelObject
 import com.littlebridge.turn.domain.model.LevelRules
 import com.littlebridge.turn.domain.model.LevelTarget
+import com.littlebridge.turn.domain.model.Position
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -289,6 +296,66 @@ class PendingGameStoreProcessDeathTest {
             // 5. Normal exit — clear the store.
             newStore.clear()
             assertNull(newStore.restore().first())
+        }
+
+    @Test
+    fun `process death restores snapshot`() =
+        runTest {
+            // Valid tile legend ('b' is a blue target) so toGameState() can
+            // rebuild the board that the saved run is overlaid onto.
+            val level = sampleLevel().copy(tiles = listOf("....", ".#..", "..B.", ".b..", "...."))
+            val persisted =
+                PersistedGameState(
+                    levelId = level.id,
+                    objects = listOf(PersistedObject("ball_r_2_2", "BALL", "RED", 3, 2)),
+                    rotation = "DEG_90",
+                    moveCount = 4,
+                    status = "PLAYING",
+                    history =
+                        listOf(
+                            PersistedGameSnapshot(
+                                objects = listOf(PersistedObject("ball_r_2_2", "BALL", "RED", 2, 2)),
+                                rotation = "DEG_0",
+                                moveCount = 3,
+                                collectedCoins = listOf(PersistedPosition(2, 2)),
+                                wallHits = mapOf("ball_r_2_2" to 1),
+                            ),
+                        ),
+                    physicsMode = "BOUNCE",
+                    allowUndo = true,
+                    declaredMaxMoves = 7,
+                    fragileMode = true,
+                    mirrorMode = false,
+                    wallHits = mapOf("ball_r_2_2" to 1),
+                    collectedCoins = listOf(PersistedPosition(2, 2)),
+                )
+            store.save(
+                PendingGameSnapshot(
+                    level = level,
+                    challenge = Challenge.FRAGILE,
+                    endlessDifficulty = 2,
+                    seedCode = "SNAP123",
+                    sandbox = false,
+                    gameState = persisted,
+                ),
+            )
+
+            // New process: a fresh store instance reads the DataStore payload.
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val restored = PendingGameStore(context).restore().first()
+
+            assertNotNull(restored)
+            assertEquals(level, restored!!.level)
+            assertEquals(persisted, restored.gameState)
+
+            val rebuilt = restored.gameState!!.applyTo(level.toGameState())
+            assertEquals(4, rebuilt.moveCount)
+            assertEquals(BoardRotation.DEG_90, rebuilt.rotation)
+            assertEquals(GameStatus.PLAYING, rebuilt.status)
+            assertEquals(1, rebuilt.history.size)
+            assertEquals(setOf(Position(2, 2)), rebuilt.collectedCoins)
+            assertEquals(mapOf("ball_r_2_2" to 1), rebuilt.wallHits)
+            assertEquals(true, rebuilt.fragileMode)
         }
 
     @Test

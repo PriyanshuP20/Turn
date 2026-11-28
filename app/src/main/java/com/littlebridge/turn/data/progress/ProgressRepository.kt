@@ -3,15 +3,18 @@ package com.littlebridge.turn.data.progress
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.data.sync.MergeEngine
 import com.littlebridge.turn.data.sync.SyncEntry
 import com.littlebridge.turn.data.sync.applySyncEntries
 import com.littlebridge.turn.data.sync.toSyncEntry
+import com.littlebridge.turn.domain.model.Position
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -38,6 +41,8 @@ class ProgressRepository(private val context: Context) {
     private val skipTokensKey = intPreferencesKey("skip_tokens")
     private val totalCoinsKey = intPreferencesKey("total_coins_collected")
     private val resetEpochKey = longPreferencesKey(MergeEngine.RESET_EPOCH)
+    private val coinLedgerKey = stringSetPreferencesKey("coin_ledger")
+    private val coinLedgerSeededKey = booleanPreferencesKey("coin_ledger_seeded")
 
     /** Global reset generation — every synced snapshot carries this value. */
     val resetEpoch: Flow<Long> = context.dataStore.data.map { it[resetEpochKey] ?: 0L }
@@ -109,12 +114,74 @@ class ProgressRepository(private val context: Context) {
     /** Total coins collected across all levels (doc #6: collectibles). */
     val totalCoinsCollected: Flow<Int> = context.dataStore.data.map { it[totalCoinsKey] ?: 0 }
 
-    /** Add [count] coins to the user's lifetime total. Called on level win. */
+    /** Add [count] coins to the lifetime total without ledger checks.
+     *  Kept for migration/manual adjustments — gameplay uses [creditCoins]. */
     suspend fun addCoinsCollected(count: Int) {
         if (count <= 0) return
         context.dataStore.edit { prefs ->
             prefs[totalCoinsKey] = (prefs[totalCoinsKey] ?: 0) + count
         }
+    }
+
+    /** Ledger entries: `levelId|row,column`, `levelId|row,column|2x`, or
+     *  `levelId|*` for levels completed before the ledger existed. */
+    val coinLedger: Flow<Set<String>> = context.dataStore.data.map { it[coinLedgerKey] ?: emptySet() }
+
+    private fun coinEntry(
+        levelId: String,
+        position: Position,
+        bonus: Boolean,
+    ): String = "$levelId|${position.row},${position.column}" + if (bonus) "|2x" else ""
+
+    private fun creditedLevelEntry(levelId: String): String = "$levelId|*"
+
+    /**
+     * One-time migration: mark levels already completed when the ledger first
+     * appears as fully credited, so their coins are neither re-credited nor
+     * removed from the lifetime total (audit P2-6 migration rule).
+     */
+    suspend fun seedCoinLedger() {
+        context.dataStore.edit { prefs ->
+            if (prefs[coinLedgerSeededKey] == true) return@edit
+            val completedBeforeLedger =
+                prefs.asMap().entries.mapNotNull { (key, value) ->
+                    if (key.name.endsWith("_completed") && value == "true") {
+                        key.name.removeSuffix("_completed").takeIf { it.startsWith("level_") }
+                    } else {
+                        null
+                    }
+                }
+            prefs[coinLedgerKey] =
+                (prefs[coinLedgerKey] ?: emptySet()) + completedBeforeLedger.map(::creditedLevelEntry)
+            prefs[coinLedgerSeededKey] = true
+        }
+    }
+
+    /**
+     * Credit each `(levelId, coinPosition)` at most once per reward type.
+     * Returns the number of coins actually credited, so replays cannot farm
+     * lifetime coins (audit P2-7). Call before saving a level completion so
+     * migration does not mistake the current win for a legacy completion.
+     */
+    suspend fun creditCoins(
+        levelId: String,
+        positions: Set<Position>,
+        bonus: Boolean = false,
+    ): Int {
+        if (positions.isEmpty()) return 0
+        seedCoinLedger()
+        var credited = 0
+        context.dataStore.edit { prefs ->
+            val ledger = prefs[coinLedgerKey].orEmpty().toMutableSet()
+            if (creditedLevelEntry(levelId) !in ledger) {
+                for (position in positions) {
+                    if (ledger.add(coinEntry(levelId, position, bonus))) credited++
+                }
+            }
+            prefs[coinLedgerKey] = ledger
+            if (credited > 0) prefs[totalCoinsKey] = (prefs[totalCoinsKey] ?: 0) + credited
+        }
+        return credited
     }
 
     fun isLevelUnlocked(levelId: String): Flow<Boolean> {

@@ -44,6 +44,9 @@ object PendingGame {
     /** Stacked challenge modifiers (task 6.4): all active simultaneously. */
     var stackedChallenges: List<Challenge> = emptyList()
 
+    /** In-progress run (Task 9): restored instead of a fresh level after death. */
+    var gameState: PersistedGameState? = null
+
     fun snapshot(): PendingGameSnapshot =
         PendingGameSnapshot(
             level = level,
@@ -52,6 +55,7 @@ object PendingGame {
             seedCode = seedCode,
             sandbox = sandbox,
             stackedChallenges = stackedChallenges,
+            gameState = gameState,
         )
 
     /** Re-apply a persisted payload after process death. */
@@ -62,6 +66,7 @@ object PendingGame {
         seedCode = snapshot.seedCode
         sandbox = snapshot.sandbox
         stackedChallenges = snapshot.stackedChallenges
+        gameState = snapshot.gameState
     }
 
     /**
@@ -76,6 +81,7 @@ object PendingGame {
         seedCode = null
         sandbox = false
         stackedChallenges = emptyList()
+        gameState = null
     }
 }
 
@@ -87,4 +93,6 @@ data class PendingGameSnapshot(
     val seedCode: String?,
     val sandbox: Boolean,
     val stackedChallenges: List<Challenge> = emptyList(),
+    /** In-progress run — rotation, history, coins and counters (Task 9). */
+    val gameState: PersistedGameState? = null,
 )

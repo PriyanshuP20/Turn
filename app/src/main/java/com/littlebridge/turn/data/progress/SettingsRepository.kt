@@ -49,6 +49,9 @@ class SettingsRepository(private val context: Context) : SyncedUidStore {
         /** Levels per world (doc: worlds of 10 levels each). */
         const val LEVELS_PER_WORLD = 10
 
+        /** 0-based world/chapter index for a 1-based campaign level number. */
+        fun worldIndexOf(levelNumber: Int): Int = (levelNumber - 1) / LEVELS_PER_WORLD
+
         /**
          * Device-local bookkeeping (W2): these describe this installation /
          * account session, not the player's roamable preferences. They are
