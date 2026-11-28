@@ -245,45 +245,80 @@ class CloudSyncRepository internal constructor(
             true
         }
 
+    private data class PushOutcome(
+        val pushed: Int,
+        val newerCloudEpoch: Boolean,
+    )
+
+    private enum class PushResult {
+        Unchanged,
+        Pushed,
+        NewerCloudEpoch,
+    }
+
     private suspend fun pushAllStores() {
-        val pushed =
+        val outcome =
             syncMutex.withLock {
                 val uid =
                     session.currentUid()
                         ?: run {
                             offline("push", "no_uid")
-                            return@withLock 0
+                            return@withLock PushOutcome(0, false)
                         }
                 if (!sessionMatches(uid)) {
                     offline("push", "session_mismatch")
-                    return@withLock 0
+                    return@withLock PushOutcome(0, false)
                 }
                 _status.value = SyncStatus.Syncing
                 var count = 0
+                var newerCloudEpoch = false
                 for (store in MergeEngine.SYNCED_STORES) {
                     val snapshot = local.snapshot(store)
                     if (snapshot.isEmpty()) continue
-                    if (pushLocked(uid, store, snapshot)) count++
+                    when (pushLocked(uid, store, snapshot)) {
+                        PushResult.Pushed -> count++
+                        PushResult.NewerCloudEpoch -> newerCloudEpoch = true
+                        PushResult.Unchanged -> Unit
+                    }
                 }
-                _status.value = SyncStatus.Synced(System.currentTimeMillis())
-                count
+                // Never report success when at least one store was protected
+                // from overwriting a newer cloud epoch.
+                if (!newerCloudEpoch) _status.value = SyncStatus.Synced(System.currentTimeMillis())
+                PushOutcome(count, newerCloudEpoch)
             }
-        if (pushed > 0) {
-            log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "success", "stores" to pushed))
+        if (outcome.newerCloudEpoch) {
+            // Another device reset after this device last synced. Adopt its
+            // epoch locally (without re-pushing stale data) before any later
+            // push is allowed, so progress cleared by that reset stays cleared.
+            Log.i(TAG, "pushAllStores: newer cloud epoch detected — restoring before retrying")
+            restoreFromCloud(thenPush = false)
+        } else if (outcome.pushed > 0) {
+            log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "success", "stores" to outcome.pushed))
         }
     }
 
-    /** Push only when the uid-scoped canonical fingerprint actually changed. */
+    /**
+     * Push only when the uid-scoped canonical fingerprint changed AND the
+     * cloud document is not from a newer epoch. A stale device must never
+     * overwrite a reset performed elsewhere with its own lower-epoch snapshot.
+     */
     private suspend fun pushLocked(
         uid: String,
         store: String,
         entries: Map<String, SyncEntry>,
-    ): Boolean {
+    ): PushResult {
         val fingerprint = canonicalFingerprint(entries)
-        if (fingerprints.get(uid, store) == fingerprint) return false
+        if (fingerprints.get(uid, store) == fingerprint) return PushResult.Unchanged
+        val cloudEntries = cloud.fetch(uid, store)
+        if (cloudEntries != null && epochOf(cloudEntries) > epochOf(entries)) {
+            Log.w(TAG, "pushLocked: cloud epoch newer for $uid/$store — refusing overwrite")
+            _status.value = SyncStatus.Offline
+            log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "newer_cloud_epoch", "store" to store))
+            return PushResult.NewerCloudEpoch
+        }
         cloud.push(uid, store, entries)
         fingerprints.set(uid, store, fingerprint)
-        return true
+        return PushResult.Pushed
     }
 
     /**

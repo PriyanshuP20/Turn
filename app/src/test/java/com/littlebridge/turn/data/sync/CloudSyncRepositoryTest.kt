@@ -88,14 +88,20 @@ class CloudSyncRepositoryTest {
 
     private class FakeLocal : SyncLocalStore {
         val data = mutableMapOf<String, MutableMap<String, SyncEntry>>()
+        var onSnapshot: (suspend () -> Unit)? = null
+        var onApply: (suspend () -> Unit)? = null
 
-        override suspend fun snapshot(store: String): Map<String, SyncEntry> = data.getOrPut(store) { mutableMapOf() }.toMap()
+        override suspend fun snapshot(store: String): Map<String, SyncEntry> {
+            onSnapshot?.invoke()
+            return data.getOrPut(store) { mutableMapOf() }.toMap()
+        }
 
         override suspend fun apply(
             store: String,
             entries: Map<String, SyncEntry>,
             replaceAll: Boolean,
         ) {
+            onApply?.invoke()
             val target = data.getOrPut(store) { mutableMapOf() }
             if (replaceAll) target.clear()
             target.putAll(entries)
@@ -223,38 +229,59 @@ class CloudSyncRepositoryTest {
     fun concurrentRestoreAndPushSerialized() =
         runTest {
             val f = Fixture()
-            f.local.put(MergeEngine.STORE_PROGRESS, "level_001_stars" to SyncEntry.ofInt(3))
-            f.cloud.put("google-uid", MergeEngine.STORE_PROGRESS, "level_001_stars" to SyncEntry.ofInt(1))
+            // Same epoch, but a local-only key: the push side must actually
+            // write to the cloud, not be deduped away by the restore.
+            f.local.put(
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(1),
+                "level_001_stars" to SyncEntry.ofInt(3),
+                "local_only_stars" to SyncEntry.ofInt(5),
+            )
+            f.cloud.put(
+                "google-uid",
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(1),
+                "level_001_stars" to SyncEntry.ofInt(1),
+            )
             f.session.signIn("google-uid")
             f.syncedUid.setCloudSyncedUid("google-uid")
             var active = 0
             var maxActive = 0
+            var touched = 0
 
             suspend fun enter() {
                 active++
                 if (active > maxActive) maxActive = active
+                touched++
                 delay(5)
             }
 
             fun exit() {
                 active--
             }
-            f.cloud.onFetch = { _, _ ->
+            // Instrument both sides of the boundary: a mutex that guarded
+            // only cloud calls (or only restore) would fail this assertion.
+            val touch: suspend () -> Unit = {
                 enter()
                 exit()
             }
-            f.cloud.onPush = {
-                enter()
-                exit()
-            }
+            f.cloud.onFetch = { _, _ -> touch() }
+            f.cloud.onPush = { touch() }
+            f.local.onSnapshot = { touch() }
+            f.local.onApply = { touch() }
             val repo = f.repository(backgroundScope)
 
-            val restore = launch { repo.restoreFromCloud(thenPush = true) }
+            // Start the push first so it performs a real cloud.push while the
+            // concurrent restore waits for the same mutex.
             val push = launch { repo.syncOnBackground() }
-            restore.join()
+            val restore = launch { repo.restoreFromCloud(thenPush = true) }
             push.join()
+            restore.join()
 
             assertEquals(1, maxActive)
+            assertTrue(touched >= 4)
+            assertTrue(f.cloud.pushes.isNotEmpty())
+            assertTrue(f.cloud.pushes.any { it.third.containsKey("local_only_stars") })
         }
 
     @Test
@@ -281,6 +308,40 @@ class CloudSyncRepositoryTest {
             assertEquals(2, restored[MergeEngine.RESET_EPOCH]!!.asInt())
             assertEquals(1, restored["level_002_stars"]!!.asInt())
             assertFalse(restored.containsKey("level_001_stars"))
+        }
+
+    @Test
+    fun pushRefusesToOverwriteNewerCloudEpoch() =
+        runTest {
+            val f = Fixture()
+            // Device B still at epoch 1 with a fresh local best; device A has
+            // already reset to epoch 2. A background push must not resurrect
+            // the cleared progress by overwriting the newer cloud doc.
+            f.local.put(
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(1),
+                "level_001_stars" to SyncEntry.ofInt(5),
+            )
+            f.cloud.put(
+                "google-uid",
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(2),
+                "level_001_stars" to SyncEntry.ofInt(1),
+            )
+            f.syncedUid.setCloudSyncedUid("google-uid")
+            f.session.signIn("google-uid")
+            val repo = f.repository(backgroundScope)
+
+            repo.syncOnBackground()
+
+            assertTrue(f.cloud.pushes.isEmpty())
+            assertEquals(
+                1,
+                f.cloud.docs["google-uid|${MergeEngine.STORE_PROGRESS}"]!!["level_001_stars"]!!.asInt(),
+            )
+            // The conflict path restores the newer epoch locally instead of
+            // pushing the stale snapshot.
+            assertEquals(2, f.local.data[MergeEngine.STORE_PROGRESS]!![MergeEngine.RESET_EPOCH]!!.asInt())
         }
 
     @Test
