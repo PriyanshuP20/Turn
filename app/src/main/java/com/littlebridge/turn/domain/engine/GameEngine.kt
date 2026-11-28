@@ -93,7 +93,10 @@ class GameEngine(
             when (movedState.status) {
                 GameStatus.FAILED -> movedState
                 else -> {
-                    if (isSolved(movedState)) {
+                    // settle() leaves SIMULATING; isSolved only accepts a live
+                    // (PLAYING/WON) anchor, so check the board against a live
+                    // copy rather than weakening the status guard.
+                    if (isSolved(movedState.copy(status = GameStatus.PLAYING))) {
                         movedState.copy(status = GameStatus.WON)
                     } else {
                         movedState.copy(status = GameStatus.PLAYING)
@@ -127,6 +130,9 @@ class GameEngine(
     }
 
     fun isSolved(state: GameState): Boolean {
+        // Dead/simulating boards are never a solution, even if a ball happens
+        // to occupy a target cell (FRAGILE shatter, FX-23).
+        if (state.status != GameStatus.PLAYING && state.status != GameStatus.WON) return false
         return state.targets.all { target ->
             state.objects.any { obj ->
                 obj is Ball &&

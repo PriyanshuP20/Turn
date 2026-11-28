@@ -47,6 +47,12 @@ object PendingGame {
     /** In-progress run (Task 9): restored instead of a fresh level after death. */
     var gameState: PersistedGameState? = null
 
+    /** Resolved challenge rules — captured at launch and after every restore. */
+    var mirror: Boolean = false
+    var fragile: Boolean = false
+    var allowUndo: Boolean = true
+    var maxTurns: Int = -1
+
     fun snapshot(): PendingGameSnapshot =
         PendingGameSnapshot(
             level = level,
@@ -56,6 +62,10 @@ object PendingGame {
             sandbox = sandbox,
             stackedChallenges = stackedChallenges,
             gameState = gameState,
+            mirror = mirror,
+            fragile = fragile,
+            allowUndo = allowUndo,
+            maxTurns = maxTurns,
         )
 
     /** Re-apply a persisted payload after process death. */
@@ -67,6 +77,12 @@ object PendingGame {
         sandbox = snapshot.sandbox
         stackedChallenges = snapshot.stackedChallenges
         gameState = snapshot.gameState
+        // A saved run is authoritative: a restored challenge must keep the
+        // exact rules it was started with, even if the launch payload changed.
+        mirror = snapshot.gameState?.mirrorMode ?: snapshot.mirror
+        fragile = snapshot.gameState?.fragileMode ?: snapshot.fragile
+        allowUndo = snapshot.gameState?.allowUndo ?: snapshot.allowUndo
+        maxTurns = snapshot.gameState?.maxTurns?.takeIf { it > 0 } ?: snapshot.maxTurns
     }
 
     /**
@@ -82,6 +98,10 @@ object PendingGame {
         sandbox = false
         stackedChallenges = emptyList()
         gameState = null
+        mirror = false
+        fragile = false
+        allowUndo = true
+        maxTurns = -1
     }
 }
 
@@ -95,4 +115,9 @@ data class PendingGameSnapshot(
     val stackedChallenges: List<Challenge> = emptyList(),
     /** In-progress run — rotation, history, coins and counters (Task 9). */
     val gameState: PersistedGameState? = null,
+    /** Challenge rules carried alongside the payload (FX-23). */
+    val mirror: Boolean = false,
+    val fragile: Boolean = false,
+    val allowUndo: Boolean = true,
+    val maxTurns: Int = -1,
 )

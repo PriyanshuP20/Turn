@@ -94,6 +94,8 @@ data class PersistedGameState(
     val mirrorMode: Boolean,
     val wallHits: Map<String, Int>,
     val collectedCoins: List<PersistedPosition>,
+    /** Armed MAX_TURNS cap for this run (-1 = none); owned by the ViewModel. */
+    val maxTurns: Int = -1,
 ) {
     /**
      * Overlay the saved run onto a freshly parsed level. Board/targets come
@@ -117,7 +119,10 @@ data class PersistedGameState(
         )
 
     companion object {
-        fun from(state: GameState): PersistedGameState =
+        fun from(
+            state: GameState,
+            maxTurns: Int = -1,
+        ): PersistedGameState =
             PersistedGameState(
                 levelId = state.levelId,
                 objects = state.objects.filterIsInstance<Ball>().map { PersistedObject.from(it) },
@@ -132,6 +137,7 @@ data class PersistedGameState(
                 mirrorMode = state.mirrorMode,
                 wallHits = state.wallHits,
                 collectedCoins = state.collectedCoins.map { PersistedPosition.from(it) },
+                maxTurns = maxTurns,
             )
     }
 }

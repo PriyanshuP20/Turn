@@ -3,6 +3,7 @@ package com.littlebridge.turn.domain.solver
 import com.littlebridge.turn.domain.engine.GameEngine
 import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.GameState
+import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Rotation
 import java.util.LinkedList
 
@@ -33,6 +34,10 @@ class LevelSolver(
         while (queue.isNotEmpty()) {
             val node = queue.poll() ?: continue
 
+            // A FRAGILE shatter (or any dead/simulating node) can still match
+            // the targets geometrically — it is not a solution. Reject it
+            // before expanding or reporting it (FX-23).
+            if (node.state.status != GameStatus.PLAYING && node.state.status != GameStatus.WON) continue
             if (gameEngine.isSolved(node.state)) {
                 return SolverResult(
                     solvable = true,

@@ -63,7 +63,12 @@ class GameViewModel(
     private var usedUndo: Boolean = false
     private var maxTurns: Int = -1
     private var sandbox: Boolean = false
-    private var fragile: Boolean = false
+
+    // Null means "not configured yet" — loadLevel inherits the level's rules.
+    // Once a challenge setter runs, its value is authoritative for every load.
+    private var fragile: Boolean? = null
+    private var mirror: Boolean? = null
+    private var allowUndo: Boolean? = null
     private var solvedState: GameState? = null
 
     override fun onCleared() {
@@ -78,13 +83,9 @@ class GameViewModel(
 
     /** Challenge: the world reflects horizontally after every rotation. */
     fun setMirror(enabled: Boolean) {
-        // mirrorMode lives on the GameState so rotate() applies it inside
-        // the engine — solver, preview, isStuck and undo all see the same
-        // physics as the player.  Apply to every stored anchor: setMirror
-        // runs in a LaunchedEffect that may land after loadLevel.
-        initialState = initialState?.copy(mirrorMode = enabled)
-        currentState = currentState?.copy(mirrorMode = enabled)
-        solvedState = solvedState?.copy(mirrorMode = enabled)
+        if (mirror == enabled) return
+        mirror = enabled
+        applyChallengeFlags()
     }
 
     /** Sandbox/LAB: physics toy — no win/fail transitions, no recording. */
@@ -94,10 +95,50 @@ class GameViewModel(
 
     /** FRAGILE challenge: a ball that hits a wall twice shatters the run. */
     fun setFragile(enabled: Boolean) {
+        if (fragile == enabled) return
         fragile = enabled
-        // Apply immediately to both anchors — loadLevel may not have run yet.
-        initialState = initialState?.copy(fragileMode = enabled)
-        currentState = currentState?.copy(fragileMode = enabled)
+        applyChallengeFlags()
+    }
+
+    /** NO_UNDO challenge: the Undo action itself refuses to rewind. */
+    fun setAllowUndo(enabled: Boolean) {
+        if (allowUndo == enabled) return
+        allowUndo = enabled
+        applyChallengeFlags()
+    }
+
+    /**
+     * Challenge flags live on the GameState so the engine, solver, preview,
+     * isStuck and undo all see the same rules as the player. Setters may run
+     * before loadLevel (no anchors yet) or on a later composition, so update
+     * every stored anchor when a flag actually changes. Unchanged setters are
+     * identity-preserving: solver/preview guards rely on anchor identity.
+     */
+    private fun applyChallengeFlags() {
+        initialState?.let { state ->
+            initialState =
+                state.copy(
+                    mirrorMode = mirror ?: state.mirrorMode,
+                    fragileMode = fragile ?: state.fragileMode,
+                    allowUndo = allowUndo ?: state.allowUndo,
+                )
+        }
+        currentState?.let { state ->
+            currentState =
+                state.copy(
+                    mirrorMode = mirror ?: state.mirrorMode,
+                    fragileMode = fragile ?: state.fragileMode,
+                    allowUndo = allowUndo ?: state.allowUndo,
+                )
+        }
+        solvedState?.let { state ->
+            solvedState =
+                state.copy(
+                    mirrorMode = mirror ?: state.mirrorMode,
+                    fragileMode = fragile ?: state.fragileMode,
+                    allowUndo = allowUndo ?: state.allowUndo,
+                )
+        }
     }
 
     /**
@@ -135,6 +176,9 @@ class GameViewModel(
 
     /** Current engine state, used to snapshot an in-progress run for process death. */
     fun currentGameState(): GameState? = currentState
+
+    /** Armed turn cap, persisted with the run and restored on process death. */
+    fun currentMaxTurns(): Int = maxTurns
 
     /** Optimal solution from the untouched start state (doc: "Ghost Solution").
      *  BFS over settles — callers must invoke off the main thread. */
@@ -178,20 +222,40 @@ class GameViewModel(
         levelNumber: Int,
         state: GameState,
     ) {
-        // Challenge flags set before/after load must survive the swap.
-        val applied = if (fragile != state.fragileMode) state.copy(fragileMode = fragile) else state
+        // Challenge flags set before load must survive the swap; a restored
+        // run already carries them, but the VM stays authoritative.
+        val configured =
+            state.copy(
+                mirrorMode = mirror ?: state.mirrorMode,
+                fragileMode = fragile ?: state.fragileMode,
+                allowUndo = allowUndo ?: state.allowUndo,
+            )
+        // A board that starts on its targets is already won. Normalize it at
+        // load with zero moves — without recording campaign progress (a load
+        // is not a win event).
+        val applied =
+            if (configured.status == GameStatus.PLAYING &&
+                configured.targets.isNotEmpty() &&
+                gameEngine.isSolved(configured)
+            ) {
+                configured.copy(status = GameStatus.WON)
+            } else {
+                configured
+            }
         initialState = applied
         currentState = applied
         moveHistory = emptyList()
         usedUndo = false
-        maxTurns = -1
+        // An armed MAX_TURNS cap is challenge state, not level state: a
+        // reload/restore must keep it. GameScreen clears it when the modifier
+        // is not active.
         solvedState = null
         // Show the level immediately — the solver runs off the main thread
         // (BFS over settle steps can take tens of ms on complex boards) and
         // patches optimalMoves in when it lands.
         _uiState.value =
             applied.toUiState(levelId = applied.levelId, levelNumber = levelNumber, physicsEngine = physicsEngine)
-                .copy(optimalMoves = applied.declaredMaxMoves)
+                .copy(optimalMoves = applied.declaredMaxMoves, maxTurns = maxTurns)
         solverScope.launch {
             val optimal = levelSolver.solve(applied).optimalMoves
             // Guard: a newer load may have replaced the state while solving.
@@ -215,6 +279,10 @@ class GameViewModel(
             is GameAction.RotateClockwise -> applyRotation(current, Rotation.CLOCKWISE, ui)
             is GameAction.RotateCounterClockwise -> applyRotation(current, Rotation.COUNTER_CLOCKWISE, ui)
             is GameAction.Undo -> {
+                // NO_UNDO is a rule of the run, not just a disabled button:
+                // an Undo action from keyboard/accessibility/hold-repeat must
+                // leave both state and history untouched.
+                if (!current.allowUndo) return
                 val restored = gameEngine.undo(current)
                 currentState = restored
                 moveHistory = moveHistory.dropLast(1)
@@ -259,6 +327,7 @@ class GameViewModel(
                             hintSolution = emptyList(),
                             highlightedBallId = null,
                             experimental = false,
+                            maxTurns = maxTurns,
                         )
             }
             is GameAction.Resume -> {
@@ -280,6 +349,7 @@ class GameViewModel(
                             hintSolution = emptyList(),
                             highlightedBallId = null,
                             experimental = false,
+                            maxTurns = maxTurns,
                         )
             }
         }
@@ -398,6 +468,7 @@ class GameViewModel(
                         moveHistory = moveHistory,
                         status = GameStatus.PLAYING,
                         experimental = ui.experimental,
+                        maxTurns = maxTurns,
                     )
             return
         }

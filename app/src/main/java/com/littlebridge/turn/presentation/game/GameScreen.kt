@@ -106,6 +106,7 @@ import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.domain.generate.LevelGenerator
 import com.littlebridge.turn.domain.generate.SeedCodec
+import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.presentation.endless.endlessStackedModifiers
@@ -213,6 +214,29 @@ fun GameScreen(
         }
 
     fun hasChallenge(c: Challenge) = c in activeChallenges
+
+    /** Push the resolved challenge rules into the VM before/after a load. */
+    fun applyChallengeRules() {
+        PendingGame.allowUndo = PendingGame.allowUndo && !hasChallenge(Challenge.NO_UNDO)
+        viewModel.setMirror(PendingGame.mirror)
+        viewModel.setFragile(PendingGame.fragile)
+        viewModel.setAllowUndo(PendingGame.allowUndo)
+        viewModel.setMaxTurns(PendingGame.maxTurns)
+    }
+
+    /** Snapshot the live run with its challenge flags and armed cap. */
+    fun snapshotRun(gameState: GameState?): com.littlebridge.turn.app.PendingGameSnapshot {
+        if (gameState != null) {
+            PendingGame.mirror = gameState.mirrorMode
+            PendingGame.fragile = gameState.fragileMode
+            PendingGame.allowUndo = gameState.allowUndo
+        }
+        PendingGame.maxTurns = viewModel.currentMaxTurns()
+        return PendingGame.snapshot().copy(
+            gameState = gameState?.let { PersistedGameState.from(it, maxTurns = PendingGame.maxTurns) },
+        )
+    }
+
     var showModifierInfo by remember { mutableStateOf(false) }
     // Element info dialog (info icon) and new-element tutorial dialog.
     var showElementInfo by remember { mutableStateOf(false) }
@@ -337,8 +361,9 @@ fun GameScreen(
     }
 
     LaunchedEffect(levelId, activeChallenges) {
-        viewModel.setMirror(hasChallenge(Challenge.MIRROR))
-        viewModel.setFragile(hasChallenge(Challenge.FRAGILE))
+        viewModel.setMirror(PendingGame.mirror || hasChallenge(Challenge.MIRROR))
+        viewModel.setFragile(PendingGame.fragile || hasChallenge(Challenge.FRAGILE))
+        viewModel.setAllowUndo(PendingGame.allowUndo && !hasChallenge(Challenge.NO_UNDO))
         viewModel.setSandbox(mode == GameMode.SANDBOX || PendingGame.sandbox)
     }
 
@@ -655,7 +680,13 @@ fun GameScreen(
                 val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
                 val level = levelRepository.getLevelById(levelId)
                 if (level != null) {
-                    viewModel.loadLevel(levelNumber, level.toGameState())
+                    val levelState = level.toGameState()
+                    PendingGame.mirror = hasChallenge(Challenge.MIRROR)
+                    PendingGame.fragile = hasChallenge(Challenge.FRAGILE)
+                    PendingGame.allowUndo = !hasChallenge(Challenge.NO_UNDO) && levelState.allowUndo
+                    PendingGame.maxTurns = -1
+                    applyChallengeRules()
+                    viewModel.loadLevel(levelNumber, levelState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "campaign", "level" to levelId, "number" to levelNumber))
                 } else {
                     viewModel.setLoadError(errorLevelLoad)
@@ -678,20 +709,29 @@ fun GameScreen(
                     // rotation, history, coins and counters — not just the
                     // freshly parsed level definition.
                     val freshState = level.toGameState()
-                    val savedRun =
-                        restored?.gameState
-                            ?.takeIf { it.levelId == level.id }
-                            ?.applyTo(freshState)
+                    val saved = restored?.gameState?.takeIf { it.levelId == level.id }
+                    val savedRun = saved?.applyTo(freshState)
+                    // A persisted run's rules win over the launch payload:
+                    // after process death the player resumes the same game.
+                    if (saved != null) {
+                        PendingGame.mirror = saved.mirrorMode
+                        PendingGame.fragile = saved.fragileMode
+                        PendingGame.allowUndo = saved.allowUndo && freshState.allowUndo
+                        PendingGame.maxTurns = saved.maxTurns
+                    } else {
+                        PendingGame.mirror = hasChallenge(Challenge.MIRROR)
+                        PendingGame.fragile = hasChallenge(Challenge.FRAGILE)
+                        PendingGame.allowUndo = !hasChallenge(Challenge.NO_UNDO) && freshState.allowUndo
+                        PendingGame.maxTurns = -1
+                    }
+                    applyChallengeRules()
                     viewModel.loadLevel(0, savedRun ?: freshState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to mode.name, "level" to levelId))
                     // Clear any previous session's payload before writing
                     // this run (awaited), then tag the new payload with this
                     // screen's session so a late dispose cannot erase it.
                     pendingGameStore.clear()
-                    pendingGameStore.save(
-                        PendingGame.snapshot().copy(gameState = viewModel.currentGameState()?.let(PersistedGameState::from)),
-                        session = pendingSession,
-                    )
+                    pendingGameStore.save(snapshotRun(viewModel.currentGameState()), session = pendingSession)
                 } else {
                     viewModel.setLoadError(errorPuzzleLoad)
                 }
@@ -700,7 +740,13 @@ fun GameScreen(
             GameMode.CUSTOM -> {
                 val level = customLevelRepository.load(levelId)
                 if (level != null) {
-                    viewModel.loadLevel(0, level.toGameState())
+                    val levelState = level.toGameState()
+                    PendingGame.mirror = hasChallenge(Challenge.MIRROR)
+                    PendingGame.fragile = hasChallenge(Challenge.FRAGILE)
+                    PendingGame.allowUndo = !hasChallenge(Challenge.NO_UNDO) && levelState.allowUndo
+                    PendingGame.maxTurns = -1
+                    applyChallengeRules()
+                    viewModel.loadLevel(0, levelState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "custom", "level" to levelId))
                 } else {
                     viewModel.setLoadError(errorCustomLevelNotFound)
@@ -732,21 +778,25 @@ fun GameScreen(
     ) {
         if (mode == GameMode.CAMPAIGN) return@LaunchedEffect
         val gameState = viewModel.currentGameState() ?: return@LaunchedEffect
-        pendingGameStore.save(
-            PendingGame.snapshot().copy(gameState = PersistedGameState.from(gameState)),
-            session = pendingSession,
-        )
+        pendingGameStore.save(snapshotRun(gameState), session = pendingSession)
     }
 
-    // Challenge: turn limit — the level's declared par when it has one,
-    // otherwise solver-optimal + 2.  Neither may exist yet while the async
-    // solver is still running — don't arm a bogus cap of 1 in that window.
-    LaunchedEffect(state.optimalMoves, state.declaredMaxMoves, activeChallenges) {
+    // Challenge: turn limit — solver-optimal + 2. Declared par is independent
+    // level data and does not define this cap. An armed cap from a restored
+    // run wins; don't arm a bogus cap while the solver is still running.
+    LaunchedEffect(state.optimalMoves, activeChallenges) {
         if (hasChallenge(Challenge.MAX_TURNS)) {
             val limit =
-                state.declaredMaxMoves.takeIf { it > 0 }
+                PendingGame.maxTurns.takeIf { it > 0 }
                     ?: state.optimalMoves.takeIf { it > 0 }?.plus(2)
-            if (limit != null) viewModel.setMaxTurns(limit)
+            if (limit != null) {
+                PendingGame.maxTurns = limit
+                viewModel.setMaxTurns(limit)
+            }
+        } else {
+            // A cap without the modifier must not leak into the next level.
+            PendingGame.maxTurns = -1
+            viewModel.setMaxTurns(-1)
         }
     }
 
@@ -1680,6 +1730,11 @@ fun GameScreen(
                                             PendingGame.stackedChallenges = stacked
                                             challenge = stacked.firstOrNull()
                                             PendingGame.seedCode = SeedCodec.encode(usedSeed)
+                                            PendingGame.mirror = Challenge.MIRROR in stacked
+                                            PendingGame.fragile = Challenge.FRAGILE in stacked
+                                            PendingGame.allowUndo = Challenge.NO_UNDO !in stacked
+                                            PendingGame.maxTurns = -1
+                                            applyChallengeRules()
                                             scope.launch { pendingGameStore.save(PendingGame.snapshot(), session = pendingSession) }
                                             awaitingSettle = false
                                             viewModel.loadLevel(0, level.toGameState())
@@ -1886,6 +1941,11 @@ fun GameScreen(
                                         if (level != null) {
                                             PendingGame.level = level.copy(id = "endless")
                                             PendingGame.seedCode = SeedCodec.encode(seed)
+                                            PendingGame.mirror = false
+                                            PendingGame.fragile = false
+                                            PendingGame.allowUndo = true
+                                            PendingGame.maxTurns = -1
+                                            applyChallengeRules()
                                             scope.launch { pendingGameStore.save(PendingGame.snapshot(), session = pendingSession) }
                                             awaitingSettle = false
                                             viewModel.loadLevel(0, level.toGameState())
