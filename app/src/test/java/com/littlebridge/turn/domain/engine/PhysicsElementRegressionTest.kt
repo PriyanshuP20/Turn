@@ -235,6 +235,46 @@ class PhysicsElementRegressionTest {
     }
 
     @Test
+    fun portalNetZeroExitCannotBeClaimedBySecondBall() {
+        // Red is parked on portal EXIT (1,1) and slides down onto entrance
+        // (3,1) under gravity, teleporting back to where it started — a
+        // net-zero return. Blue lands on the third portal (3,3) whose paired
+        // exit is that same (1,1) cell. The exit is claimed by red's resolved
+        // teleport, so blue must be refused and stay on its own entrance.
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "#####",
+                    "#PR.#",
+                    "#..B#",
+                    "#P.P#",
+                    "#####",
+                ),
+            )
+        val red = parsed.balls.filterIsInstance<Ball>().first { it.color == BallColor.RED }
+        val blue = parsed.balls.filterIsInstance<Ball>().first { it.color == BallColor.BLUE }
+        val state =
+            GameState(
+                levelId = "portal-net-zero-overlap",
+                board = parsed.board,
+                objects = listOf(red.copy(position = p(1, 1)), blue),
+                targets = emptyList(),
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+            )
+
+        val settled = physics.settle(state)
+        val redAfter = ballAt(settled, BallColor.RED)
+        val blueAfter = ballAt(settled, BallColor.BLUE)
+
+        assertEquals(p(1, 1), redAfter.position)
+        assertEquals(p(3, 3), blueAfter.position)
+        assertEquals(2, settled.objects.map { it.position }.distinct().size)
+    }
+
+    @Test
     fun compressTrajectoryKeepsPortalHops() {
         // Two adjacent portals aligned with the incoming slide produce the
         // same direction vector as an ordinary step. Corner compression must

@@ -179,8 +179,10 @@ class PhysicsEngine {
         val occupancy = adjustedOccupancy(state, balls, switchesActive)
         val adjustedObjects = effectiveObjects(state.objects, occupancy)
 
-        // Gravity landings with teleport disabled produce the post-step
-        // occupancy that portal exits are checked against.
+        // Gravity landings with teleport disabled are only the first pass.
+        // Resolve each landing's portal exit once, claiming cells in objects
+        // order, so a net-zero return's exit cell is not seen as free by a
+        // second ball and cannot be claimed twice.
         val landingContext =
             pathContext(state, adjustedObjects, adjustedObjects, bounce, switchesActive, false)
         val landings =
@@ -192,7 +194,36 @@ class PhysicsEngine {
                         landingContext,
                     ).finalPosition
             }
-        val postStepObjects = effectiveObjects(state.objects, landings)
+        // cell → whether its claimant is a stationary (net-zero) ball.
+        val claimedExits = mutableMapOf<Position, Boolean>()
+        val resolved = mutableMapOf<String, Position>()
+        val cancelled = mutableSetOf<String>()
+        for (ball in balls) {
+            val adjusted = ball.copy(position = occupancy.getValue(ball.id))
+            val landing = landings.getValue(ball.id)
+            val exit = portalDestination(adjusted, landing, landingContext)
+            when {
+                exit == landing -> resolved[ball.id] = landing
+                exit !in claimedExits -> {
+                    resolved[ball.id] = exit
+                    claimedExits[exit] = exit == adjusted.position
+                }
+                claimedExits.getValue(exit) -> {
+                    // The exit is held by a ball that never leaves it, so
+                    // only the teleport is refused; the slide still lands
+                    // on this ball's own portal entrance.
+                    resolved[ball.id] = landing
+                    claimedExits[landing] = false
+                }
+                else -> {
+                    // Two moving balls race for one exit: the first claim
+                    // wins and the loser's whole movement is cancelled.
+                    resolved[ball.id] = adjusted.position
+                    cancelled += ball.id
+                }
+            }
+        }
+        val postStepObjects = effectiveObjects(state.objects, resolved)
         val pathContext = pathContext(state, adjustedObjects, postStepObjects, bounce, switchesActive, true)
         val paths =
             balls.associate { ball ->
@@ -209,6 +240,7 @@ class PhysicsEngine {
         // though the resting cell is unchanged.
         val candidates =
             balls.mapNotNull { ball ->
+                if (ball.id in cancelled) return@mapNotNull null
                 val path = paths.getValue(ball.id)
                 val destination = path.finalPosition
                 if (destination == ball.position && occupancy.getValue(ball.id) == ball.position) {
@@ -221,7 +253,10 @@ class PhysicsEngine {
         // main source). Keep the first claimant only; a cancelled ball must
         // not collect coins or leave a rendered trail.
         val seenDestinations = mutableSetOf<Position>()
-        val safeMovements = candidates.filter { seenDestinations.add(it.destination) }
+        val claimed = candidates.filter { seenDestinations.add(it.destination) }
+        // Final invariant: no two balls may share a cell, including when one
+        // of them never moved (a net-zero portal return, for instance).
+        val safeMovements = ensureDistinctFinalCells(balls, claimed)
         if (safeMovements.isEmpty()) return StepResult(state = state, changed = false)
 
         var fellIntoHole = false
@@ -735,6 +770,55 @@ private fun resolvePortal(
         }
     if (resolved != landing) slide.cells.add(resolved)
     return resolved
+}
+
+/** Portal exit for a landing, without touching the caller's trail cells. */
+private fun portalDestination(
+    ball: Ball,
+    landing: Position,
+    context: PathContext,
+): Position {
+    val discardedCells = mutableListOf<Position>()
+    val slide = SlideContext(context.board, context.objects, ball.id, context.switchesActive, discardedCells)
+    return resolvePortal(landing, ball.position, context, slide)
+}
+
+/**
+ * Final-cell invariant: no two balls may rest on the same cell. A movement
+ * whose destination is already another ball's final cell — including a ball
+ * that never moved — is rejected. A stationary ball keeps its cell in
+ * preference to a moving one; otherwise the first ball in objects order wins,
+ * matching the destination dedup above.
+ */
+private fun ensureDistinctFinalCells(
+    balls: List<Ball>,
+    movements: List<Movement>,
+): List<Movement> {
+    var accepted = movements
+    var keepGoing = true
+    while (keepGoing) {
+        val byId = accepted.associateBy { it.ball.id }
+        val finalCells =
+            balls.associate { ball -> ball.id to (byId[ball.id]?.destination ?: ball.position) }
+        val losers =
+            finalCells.entries
+                .groupBy { it.value }
+                .values
+                .filter { it.size > 1 }
+                .flatMap { group ->
+                    val claimants = group.map { it.key }
+                    // `claimants` is already in objects order; a stationary
+                    // ball wins over a moving one, otherwise the first wins.
+                    val keeper = claimants.firstOrNull { it !in byId } ?: claimants.first()
+                    claimants.filterNot { it == keeper }
+                }
+                .toSet()
+        val next = if (losers.isEmpty()) accepted else accepted.filterNot { it.ball.id in losers }
+        // No progress means the starting board already had overlapping balls.
+        keepGoing = next.size != accepted.size
+        accepted = next
+    }
+    return accepted
 }
 
 private fun axisDistance(
