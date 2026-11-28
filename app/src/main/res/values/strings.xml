@@ -791,7 +791,6 @@
     <string name="element_new_title_many">New Elements!</string>
     <string name="element_new_count">%1$d new elements appeared</string>
     <string name="element_new_badge">NEW</string>
-    <string name="leaderboard_default_player">Player</string>
 
     <!-- Board element tutorial names and descriptions -->
     <string name="element_name_hole">Hole</string>

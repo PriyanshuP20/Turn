@@ -418,18 +418,16 @@ fun GameScreen(
 
                 // Submit to daily leaderboard (task 5.5) — best-effort.
                 val authState = context.turnApp.authRepository.state.value
-                val anonymousPlayer = context.getString(R.string.leaderboard_default_player)
-                val playerName =
-                    when (authState) {
-                        is AuthState.Google -> authState.displayName ?: anonymousPlayer
-                        else -> anonymousPlayer
-                    }
+                // Store an explicit guest flag with a blank name, never a
+                // localized placeholder — viewers render their own label.
+                val playerName = if (authState is AuthState.Google) authState.displayName.orEmpty() else ""
                 runCatching {
                     context.turnApp.leaderboardRepository.submitScore(
                         epochDay = epochDay,
                         moves = state.moveCount,
                         stars = state.earnedStars,
                         displayName = playerName,
+                        anonymous = authState !is AuthState.Google || playerName.isBlank(),
                     )
                 }
 

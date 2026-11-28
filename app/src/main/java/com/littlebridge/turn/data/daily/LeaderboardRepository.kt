@@ -10,6 +10,23 @@ import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
 import kotlinx.coroutines.tasks.await
 
+/** Legacy guest marker written before scores carried an explicit anonymous flag. */
+private const val LEGACY_ANONYMOUS_NAME = "Player"
+
+/**
+ * Normalizes stored identity to a locale-independent pair: anonymous entries
+ * carry an empty name so the viewer's locale supplies the label. Only the
+ * stable legacy marker is compared — never a translated player-facing name.
+ */
+internal fun leaderboardIdentity(
+    displayName: String?,
+    anonymous: Boolean?,
+): Pair<String, Boolean> {
+    val stored = displayName.orEmpty()
+    val isAnonymous = anonymous == true || stored.isBlank() || stored == LEGACY_ANONYMOUS_NAME
+    return if (isAnonymous) "" to true else stored to false
+}
+
 /**
  * Single daily leaderboard entry stored at `daily_scores/{epochDay}/scores/{uid}`.
  */
@@ -20,6 +37,8 @@ data class LeaderboardEntry(
     val moves: Int,
     val stars: Int,
     val isYou: Boolean,
+    /** Explicit, locale-independent guest marker (legacy rows are normalized on read). */
+    val isAnonymous: Boolean = false,
     /** Epoch ms — deterministic tie-break on equal move counts. */
     val submittedAt: Long = 0L,
 )
@@ -49,9 +68,11 @@ class LeaderboardRepository(
         moves: Int,
         stars: Int,
         displayName: String,
+        anonymous: Boolean = false,
     ) {
         val db = firestore ?: return
         val uid = authRepository.currentUid() ?: return
+        val (storedName, anonymousFlag) = leaderboardIdentity(displayName, anonymous)
         val scoreRef =
             db.collection("daily_scores")
                 .document(epochDay.toString())
@@ -72,7 +93,8 @@ class LeaderboardRepository(
                             scoreRef,
                             mapOf(
                                 "uid" to uid,
-                                "displayName" to displayName,
+                                "displayName" to storedName,
+                                "anonymous" to anonymousFlag,
                                 "moves" to moves,
                                 "stars" to stars,
                                 "epochDay" to epochDay,
@@ -116,13 +138,16 @@ class LeaderboardRepository(
                 .await()
                 .documents
                 .map { doc ->
+                    val (name, anonymous) =
+                        leaderboardIdentity(doc.getString("displayName"), doc.getBoolean("anonymous"))
                     LeaderboardEntry(
                         rank = 0,
                         uid = doc.getString("uid") ?: "",
-                        displayName = doc.getString("displayName") ?: "Player",
+                        displayName = name,
                         moves = (doc.getLong("moves") ?: 0L).toInt(),
                         stars = (doc.getLong("stars") ?: 0L).toInt(),
                         isYou = myUid != null && doc.getString("uid") == myUid,
+                        isAnonymous = anonymous,
                         submittedAt = readSubmittedAt(doc),
                     )
                 }

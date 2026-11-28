@@ -780,7 +780,6 @@
     <string name="element_new_title_many">¡Nuevos elementos!</string>
     <string name="element_new_count">Aparecieron %1$d elementos nuevos</string>
     <string name="element_new_badge">NUEVO</string>
-    <string name="leaderboard_default_player">Jugador</string>
 
     <!-- Board element tutorial names and descriptions -->
     <string name="element_name_hole">Agujero</string>

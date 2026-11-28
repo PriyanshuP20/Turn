@@ -377,14 +377,14 @@ private fun DailyLeaderboardSection(epochDay: Long) {
 }
 
 @Composable
-private fun LeaderboardRow(entry: LeaderboardEntry) {
+internal fun LeaderboardRow(entry: LeaderboardEntry) {
     val bg = if (entry.isYou) Violet.copy(alpha = 0.15f) else NightElevated.copy(alpha = 0.5f)
     val nameColor = if (entry.isYou) Mint else Snow
     val rankLabel = stringResource(R.string.leaderboard_rank_format, entry.rank)
     val displayName =
         if (entry.isYou) {
             stringResource(R.string.leaderboard_you)
-        } else if (entry.displayName.isBlank() || entry.displayName == "Player") {
+        } else if (entry.isAnonymous || entry.displayName.isBlank()) {
             stringResource(R.string.leaderboard_anonymous, entry.rank)
         } else {
             entry.displayName
