@@ -82,7 +82,9 @@ fun HomeBoard(
         }
     var state by remember { mutableStateOf(initialState) }
 
-    LaunchedEffect(reducedMotion) {
+    // The loop closes over [initialState]; keying on it too prevents a stale
+    // reset frame after the showcased level is replaced (audit P1-10).
+    LaunchedEffect(reducedMotion, initialState) {
         if (reducedMotion) return@LaunchedEffect
         var turns = 0
         while (true) {

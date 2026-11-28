@@ -34,6 +34,7 @@ import com.littlebridge.turn.presentation.update.SoftUpdateDialog
 import com.littlebridge.turn.presentation.update.UpdateDownloadBanner
 import com.littlebridge.turn.presentation.update.UpdateOverlayHost
 import com.littlebridge.turn.presentation.update.UpdateReadySnackbar
+import com.littlebridge.turn.ui.perf.FrameTimeQaMonitor
 import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -46,6 +47,8 @@ class MainActivity : ComponentActivity() {
     // Compose state: a warm-start write must recompose the nav host, and
     // the navigate itself must run after the graph exists (LaunchedEffect).
     private var pendingDailyNav by mutableStateOf(false)
+    private var updateFetchScheduled = false
+    private var consentRequested = false
     private lateinit var updateManager: UpdateManager
 
     override fun onDestroy() {
@@ -100,11 +103,9 @@ class MainActivity : ComponentActivity() {
                 context = this,
             )
 
-        // Initial evaluation from cached config, then fetch fresh remote config
+        // Initial evaluation from cached config. The network fetch is deferred
+        // to the first RESUME so it cannot delay cold-start composition (P1-10).
         updateManager.evaluate()
-        lifecycleScope.launch {
-            updateManager.fetchAndEvaluate()
-        }
 
         // Re-evaluate on resume (PRD §12 — especially after returning from Play Store)
         lifecycle.addObserver(
@@ -112,6 +113,19 @@ class MainActivity : ComponentActivity() {
                 when (event) {
                     Lifecycle.Event.ON_RESUME -> {
                         updateManager.recheck()
+                        if (!updateFetchScheduled) {
+                            updateFetchScheduled = true
+                            lifecycleScope.launch { updateManager.fetchAndEvaluate() }
+                        }
+                        if (!consentRequested) {
+                            consentRequested = true
+                            // AdsManager.preload() is itself consent-gated (Task 3).
+                            lifecycleScope.launch {
+                                val granted =
+                                    turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
+                                if (granted) turnApp.adsManager.preload(AdPlacement.LEVEL_COMPLETE)
+                            }
+                        }
                         // Bounded UMP retry after a transient failure; the
                         // consent flow stays false until a decision succeeds.
                         lifecycleScope.launch {
@@ -130,15 +144,6 @@ class MainActivity : ComponentActivity() {
         // states that began before this process existed.
         updateManager.observeFlexibleInstall()
 
-        // Request UMP consent on first launch. AdsManager.preload() is itself
-        // consent-gated, so the warm-up happens only when UMP allowed ads.
-        lifecycleScope.launch {
-            val consentGranted = turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
-            if (consentGranted) {
-                turnApp.adsManager.preload(AdPlacement.LEVEL_COMPLETE)
-            }
-        }
-
         // Reset selected character if its ad-unlock has expired
         lifecycleScope.launch {
             SettingsRepository(this@MainActivity).cleanupExpiredSelection()
@@ -146,6 +151,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TurnTheme {
+                // Debug/QA frame-time telemetry (no-op in release builds).
+                FrameTimeQaMonitor()
                 val settingsRepository = turnApp.settingsRepository
                 val reducedMotionSetting by settingsRepository.reducedMotion.collectAsState(initial = false)
                 val systemAnimationsOff =

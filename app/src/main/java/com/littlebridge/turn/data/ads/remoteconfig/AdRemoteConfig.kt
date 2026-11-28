@@ -5,10 +5,10 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.data.ads.core.AdConfiguration
 import com.littlebridge.turn.data.ads.core.AdPlacement
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Fetches ads config from Firebase Remote Config and merges with [DefaultAdConfig]
@@ -52,7 +52,7 @@ class AdRemoteConfig(context: Context) {
             }
 
         runCatching {
-            rc.fetchAndActivate().await()
+            RemoteConfigOwner.fetchAndActivate()
         }.onSuccess { activated ->
             applyFetchResult(FirebaseAdConfigSource(rc), activated)
         }.onFailure {

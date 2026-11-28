@@ -23,13 +23,14 @@ import androidx.compose.ui.platform.LocalView
  * Usage in tests:
  *   FrameTimeMonitor.install(window) { stats -> ... }
  *
- * Usage in Compose:
- *   val stats by rememberFrameTimeStats()
- *   if (stats.jankRate > 0.1) { /* warn */ }
+ * Usage in Compose (debug/QA entry point):
+ *   FrameTimeQaMonitor()   // logs a sampled summary every ~2 seconds
  *
- * The regression gate runs on-device (via ADB in CI or locally) and
- * fails if the P95 frame time exceeds 30ms (33Hz — below 60fps but
- * above the "perceptible jank" threshold).
+ * Every frame updates the counters; the (comparatively expensive) stats
+ * snapshot is delivered only once per [QA_SAMPLE_FRAMES] frames so the
+ * monitor itself cannot become a source of jank. The gate fails if P95
+ * frame time exceeds 30ms (33Hz — below 60fps but above the
+ * "perceptible jank" threshold).
  */
 class FrameTimeMonitor private constructor() {
     data class Stats(
@@ -81,14 +82,21 @@ class FrameTimeMonitor private constructor() {
     }
 
     companion object {
+        /** Debug/QA sampling cadence (~2s at 60Hz). */
+        const val QA_SAMPLE_FRAMES = 120
+
         /**
          * Install a frame metrics listener on the given window.
          * Returns a function to uninstall and retrieve stats.
+         * [sampleEveryNFrames] bounds how often the stats snapshot is copied
+         * and delivered to [onStats]; counters always track every frame.
          */
         fun install(
             window: Window,
             onStats: (Stats) -> Unit = {},
+            sampleEveryNFrames: Int = 1,
         ): () -> Stats {
+            val sampleEvery = sampleEveryNFrames.coerceAtLeast(1)
             val frameTimes = mutableListOf<Long>()
             var totalFrames = 0
             var jankFrames = 0
@@ -113,16 +121,18 @@ class FrameTimeMonitor private constructor() {
                         frameTimes.removeAt(0)
                     }
 
-                    onStats(
-                        Stats(
-                            totalFrames = totalFrames,
-                            jankFrames = jankFrames,
-                            severeJankFrames = severeJankFrames,
-                            totalDurationMs = totalDurationMs,
-                            maxFrameMs = maxFrameMs,
-                            frameTimesMs = frameTimes.toList(),
-                        ),
-                    )
+                    if (totalFrames % sampleEvery == 0) {
+                        onStats(
+                            Stats(
+                                totalFrames = totalFrames,
+                                jankFrames = jankFrames,
+                                severeJankFrames = severeJankFrames,
+                                totalDurationMs = totalDurationMs,
+                                maxFrameMs = maxFrameMs,
+                                frameTimesMs = frameTimes.toList(),
+                            ),
+                        )
+                    }
                 }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -151,20 +161,27 @@ class FrameTimeMonitor private constructor() {
 
 /**
  * Compose helper: install a frame-time monitor for the current window.
- * Returns a state holding the latest stats. Uninstalls on dispose.
+ * Returns a state holding the latest sampled stats. Uninstalls on dispose.
  */
 @Composable
-fun rememberFrameTimeStats(onStats: (FrameTimeMonitor.Stats) -> Unit = {}): androidx.compose.runtime.State<FrameTimeMonitor.Stats> {
+fun rememberFrameTimeStats(
+    sampleEveryNFrames: Int = FrameTimeMonitor.QA_SAMPLE_FRAMES,
+    onStats: (FrameTimeMonitor.Stats) -> Unit = {},
+): androidx.compose.runtime.State<FrameTimeMonitor.Stats> {
     val view = LocalView.current
     val stats = remember { mutableStateOf(FrameTimeMonitor.Stats()) }
     DisposableEffect(view) {
         val window = view.context.findWindow()
         val uninstall =
             if (window != null) {
-                FrameTimeMonitor.install(window) { newStats ->
-                    stats.value = newStats
-                    onStats(newStats)
-                }
+                FrameTimeMonitor.install(
+                    window = window,
+                    sampleEveryNFrames = sampleEveryNFrames,
+                    onStats = { newStats ->
+                        stats.value = newStats
+                        onStats(newStats)
+                    },
+                )
             } else {
                 { FrameTimeMonitor.Stats() }
             }

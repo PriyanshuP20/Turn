@@ -94,7 +94,8 @@ class LocalNudgeScheduler(
         // Check config hash for change detection (PRD §29)
         val newHash = configRepo.configHash(config)
         val oldHash = persistence.configHash.first()
-        if (newHash != oldHash) {
+        val configUnchanged = newHash == oldHash
+        if (!configUnchanged) {
             Log.d(TAG, "Config changed — rescheduling")
             analytics.logConfigChanged(oldHash, newHash)
             persistence.setConfigHash(newHash)
@@ -113,9 +114,12 @@ class LocalNudgeScheduler(
                 state = NotificationSchedulerState.ERROR
                 return
             }
+        // REPLACE on every cold start resets the countdown (audit P1-12).
+        // If the config is unchanged, KEEP preserves the in-flight timer;
+        // only a real config change replaces it.
         workManager.enqueueUniqueWork(
             LocalNudgeWorker.WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            if (configUnchanged) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
             request,
         )
 

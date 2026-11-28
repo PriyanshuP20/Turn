@@ -11,14 +11,16 @@ import org.junit.runner.RunWith
 /**
  * Baseline Profile generator (task 4.5).
  *
- * Generates a baseline profile that improves app startup and runtime
- * performance by 20-30% by pre-compiling hot code paths.
+ * Generates a baseline profile by pre-compiling measured hot code paths.
+ * The improvement is **unmeasured** until a Macrobenchmark A/B run with and
+ * without the packaged profile has been performed on a target device.
  *
- * Run on a connected device:
- *   ./gradlew :benchmark:connectedReleaseBenchmarkAndroidTest
+ * Generate and package on a connected device (API 33+ or rooted):
+ *   ./gradlew :app:generateBaselineProfile
  *
- * Output: benchmark/build/outputs/baseline-prof.txt
- * Copy to: app/src/main/baseline-prof.txt
+ * The Baseline Profile Gradle plugin writes the result into
+ * `app/src/main/generated/baselineProfiles/baseline-prof.txt`, which AGP
+ * packages into every build automatically.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -28,10 +30,10 @@ class BaselineProfileGenerator {
     @Test
     fun generate() = baselineProfileRule.collect("com.littlebridge.turn") {
         pressHome()
-        startActivityAndWait()
-
-        // Wait for home screen.
-        device.wait(Until.hasObject(By.text("TURN")), 5_000)
+        // Explicit shell start: some devices don't implement the gfxinfo
+        // launch confirmation used by startActivityAndWait().
+        device.executeShellCommand("am start -n com.littlebridge.turn/com.littlebridge.turn.MainActivity")
+        device.wait(Until.hasObject(By.text("TURN")), 10_000)
 
         // Navigate through key screens to capture hot paths.
         // 1. Tap CONTINUE to enter a level.

@@ -5,10 +5,10 @@ import android.util.Log
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.BuildConfig
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Reads local notification configuration from Firebase Remote Config (PRD §1, §13, §14).
@@ -71,9 +71,9 @@ class NotificationConfigRepository(context: Context) {
     suspend fun fetchAndActivate(): LocalNotificationConfig {
         val rc = remoteConfig ?: return _config.value
         return try {
-            // Try to fetch — but since other components may have already fetched,
-            // this just ensures we have the latest. If it fails, we read activated values.
-            runCatching { rc.fetchAndActivate().await() }
+            // One shared fetch owner; a later reader simply reuses the
+            // activated template instead of issuing another network call.
+            runCatching { RemoteConfigOwner.fetchAndActivate() }
             val newConfig = parseRemoteConfig()
             cacheConfig(newConfig)
             _config.value = newConfig

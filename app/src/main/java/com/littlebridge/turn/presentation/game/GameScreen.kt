@@ -772,16 +772,30 @@ fun GameScreen(
         // touch. After a few seconds the world softens; after ~20s the HUD
         // fades away and the board sits there like a tiny world on a desk.
         var lastInteractionAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        var idleSeconds by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(500)
-                idleSeconds = (System.currentTimeMillis() - lastInteractionAt) / 1000f
+        // Derived-state emission: only publish while the HUD fade is actually
+        // changing (audit P1-10). The board reads wall-clock time in its draw
+        // phase instead, so no 500ms ticker recomposes the whole game screen
+        // forever after the fade has completed.
+        val ambientIdleSeconds = remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(lastInteractionAt) {
+            ambientIdleSeconds.value = 0f
+            val ambientStart = lastInteractionAt + (GameMotion.IDLE_AMBIENT_S * 1000L).toLong()
+            val ambientEnd = lastInteractionAt + (GameMotion.IDLE_AMBIENT_FULL_S * 1000L).toLong()
+            var now = System.currentTimeMillis()
+            if (now < ambientStart) {
+                delay(ambientStart - now)
+                now = System.currentTimeMillis()
             }
+            while (now < ambientEnd) {
+                ambientIdleSeconds.value = (now - lastInteractionAt) / 1000f
+                delay(500)
+                now = System.currentTimeMillis()
+            }
+            ambientIdleSeconds.value = GameMotion.IDLE_AMBIENT_FULL_S
         }
         val ambientUi =
             (
-                (idleSeconds - GameMotion.IDLE_AMBIENT_S) /
+                (ambientIdleSeconds.value - GameMotion.IDLE_AMBIENT_S) /
                     (GameMotion.IDLE_AMBIENT_FULL_S - GameMotion.IDLE_AMBIENT_S)
             ).coerceIn(0f, 1f)
         val hudAlpha = 1f - (1f - GameMotion.UI_AMBIENT_ALPHA) * ambientUi
@@ -1095,7 +1109,7 @@ fun GameScreen(
                                     perfect =
                                         state.isWon && !state.experimental &&
                                             state.earnedStars == 3 && !awaitingSettle,
-                                    idleSecondsProvider = { idleSeconds },
+                                    idleSecondsProvider = { (System.currentTimeMillis() - lastInteractionAt) / 1000f },
                                     character = character,
                                     onRotationSettled = {
                                         if (hapticsEnabled) gameHaptics.lock()
@@ -1766,22 +1780,25 @@ fun GameScreen(
                                     challengeLine?.let { appendLine(it) }
                                 }
                             // Daily share image (task 6.5): polished image with
-                            // puzzle number, stars, streak, and CTA.
-                            if (mode == GameMode.DAILY) {
-                                val epochDay = java.time.LocalDate.now().toEpochDay()
-                                val puzzleNum = epochDay - 19723L
-                                shareDailyResult(
-                                    context = context,
-                                    state = state,
-                                    puzzleNumber = puzzleNum,
-                                    stars = state.earnedStars,
-                                    moves = state.moveCount,
-                                    streak = dailyStreak,
-                                    shareText = shareText,
-                                    chooserTitle = shareChooserTitle,
-                                )
-                            } else {
-                                shareResult(context, state, title, shareText, shareChooserTitle)
+                            // puzzle number, stars, streak, and CTA. Rendering
+                            // runs off-main inside the share helpers.
+                            scope.launch {
+                                if (mode == GameMode.DAILY) {
+                                    val epochDay = java.time.LocalDate.now().toEpochDay()
+                                    val puzzleNum = epochDay - 19723L
+                                    shareDailyResult(
+                                        context = context,
+                                        state = state,
+                                        puzzleNumber = puzzleNum,
+                                        stars = state.earnedStars,
+                                        moves = state.moveCount,
+                                        streak = dailyStreak,
+                                        shareText = shareText,
+                                        chooserTitle = shareChooserTitle,
+                                    )
+                                } else {
+                                    shareResult(context, state, title, shareText, shareChooserTitle)
+                                }
                             }
                         },
                         onWatchAdForDoubleReward =
@@ -2411,7 +2428,7 @@ private fun OverlayLink(
 }
 
 /** Share card (doc: "Share Result", "Can You Beat This?"): board image + solution. */
-private fun shareResult(
+private suspend fun shareResult(
     context: android.content.Context,
     state: GameUiState,
     title: String,
@@ -2419,54 +2436,58 @@ private fun shareResult(
     chooserTitle: String,
 ) {
     // Puzzle Photography: attach a rendered board image when possible.
-    val board = state.board
-    if (board != null) {
-        runCatching {
-            val bitmap =
-                com.littlebridge.turn.ui.share.BoardImageRenderer.render(
-                    board = board,
-                    balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
-                    targets = state.targets,
-                    solution = state.moveHistory,
-                    title = title,
-                )
-            val file =
-                com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
-                    context,
-                    bitmap,
-                    "turn_share.png",
-                )
+    // Rendering + PNG compression are off-main (audit P1-9); only the chooser
+    // launch returns to the main thread.
+    val file =
+        state.board?.let { board ->
+            withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val bitmap =
+                        com.littlebridge.turn.ui.share.BoardImageRenderer.render(
+                            board = board,
+                            balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
+                            targets = state.targets,
+                            solution = state.moveHistory,
+                            title = title,
+                        )
+                    com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
+                        context,
+                        bitmap,
+                        "turn_share.png",
+                    )
+                }.getOrNull()
+            }
+        }
+    val intent =
+        if (file != null) {
             val uri =
                 androidx.core.content.FileProvider.getUriForFile(
                     context,
                     "${context.packageName}.fileprovider",
                     file,
                 )
-            val intent =
-                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-            context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
-            return
+            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+            }
         }
+    withContext(kotlinx.coroutines.Dispatchers.Main) {
+        context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
     }
-
-    val intent =
-        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-        }
-    context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
 }
 
 /**
  * Daily share card (task 6.5): polished image with puzzle number, stars,
  * streak, solution arrows, and a "can you beat today's puzzle?" CTA.
  */
-private fun shareDailyResult(
+private suspend fun shareDailyResult(
     context: android.content.Context,
     state: GameUiState,
     puzzleNumber: Long,
@@ -2476,50 +2497,54 @@ private fun shareDailyResult(
     shareText: String,
     chooserTitle: String,
 ) {
-    val board = state.board
-    if (board != null) {
-        runCatching {
-            val bitmap =
-                com.littlebridge.turn.ui.share.BoardImageRenderer.renderDaily(
-                    board = board,
-                    balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
-                    targets = state.targets,
-                    solution = state.moveHistory,
-                    puzzleNumber = puzzleNumber,
-                    stars = stars,
-                    moves = moves,
-                    streak = streak,
-                )
-            val file =
-                com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
-                    context,
-                    bitmap,
-                    "turn_daily_share.png",
-                )
+    // Render + PNG encode off-main; chooser launch back on main.
+    val file =
+        state.board?.let { board ->
+            withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val bitmap =
+                        com.littlebridge.turn.ui.share.BoardImageRenderer.renderDaily(
+                            board = board,
+                            balls = state.objects.filterIsInstance<com.littlebridge.turn.domain.model.Ball>(),
+                            targets = state.targets,
+                            solution = state.moveHistory,
+                            puzzleNumber = puzzleNumber,
+                            stars = stars,
+                            moves = moves,
+                            streak = streak,
+                        )
+                    com.littlebridge.turn.ui.share.BoardImageRenderer.saveToCache(
+                        context,
+                        bitmap,
+                        "turn_daily_share.png",
+                    )
+                }.getOrNull()
+            }
+        }
+    val intent =
+        if (file != null) {
             val uri =
                 androidx.core.content.FileProvider.getUriForFile(
                     context,
                     "${context.packageName}.fileprovider",
                     file,
                 )
-            val intent =
-                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-            context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
-            return
+            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            // Fallback: text-only share.
+            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+            }
         }
+    withContext(kotlinx.coroutines.Dispatchers.Main) {
+        context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
     }
-    // Fallback: text-only share.
-    val intent =
-        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-        }
-    context.startActivity(android.content.Intent.createChooser(intent, chooserTitle))
 }
 
 @Composable

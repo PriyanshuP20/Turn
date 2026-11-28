@@ -5,10 +5,10 @@ import android.util.Log
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.BuildConfig
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Remote Config reader for payment feature flags (PREMIUM_USER_FLOW_SPEC §4).
@@ -74,7 +74,7 @@ class MonetizationConfig(context: Context) {
     suspend fun fetchAndActivate(): MonetizationFlags {
         val rc = remoteConfig ?: return _config.value
         return try {
-            rc.fetchAndActivate().await()
+            RemoteConfigOwner.fetchAndActivate()
             val flags =
                 MonetizationFlags(
                     paymentsEnabled = rc.getBoolean(KEY_PAYMENTS_ENABLED),

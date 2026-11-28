@@ -175,6 +175,15 @@ fun characterPersona(id: CharacterId): CharacterPersona =
     }
 
 /**
+ * Personas are immutable and looked up for every ball on every frame —
+ * cache them once instead of rebuilding the data class per draw (audit P1-8).
+ */
+private val cachedPersonas: Map<CharacterId, CharacterPersona> =
+    CharacterId.entries.associateWith { characterPersona(it) }
+
+private fun personaOf(id: CharacterId): CharacterPersona = cachedPersonas[id] ?: characterPersona(id)
+
+/**
  * One expressive ball on the board. `phase` is the shared ambient clock
  * (0..1); `moving` is true while the ball slides/bounces; `look` is the
  * unit vector toward the matching target (or along motion); `squash` is
@@ -194,7 +203,7 @@ fun DrawScope.drawCharacterCreature(
     phase: Float,
     ballHash: Int,
 ) {
-    val p = characterPersona(id)
+    val p = personaOf(id)
     val cx0 = cellPos.x * cell + cell / 2
     val cy0 = cellPos.y * cell + cell / 2
     val radius = cell * 0.33f * (0.6f + 0.4f * appear)
@@ -656,7 +665,7 @@ fun DrawScope.drawCharacterPortrait(
     drawCharacterCreature(
         id = id,
         cellPos = Offset(cx / cell - 0.5f, cy / cell - 0.5f),
-        base = characterPersona(id).identityColor,
+        base = personaOf(id).identityColor,
         cell = cell,
         appear = 1f,
         highContrast = false,

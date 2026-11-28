@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -29,6 +31,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /*
  * Deep midnight-indigo backdrop with two almost imperceptible ambient glows
@@ -61,6 +65,8 @@ import androidx.compose.ui.unit.dp
  *
  * Perf (tasks 1.2/1.5/1.6): glows and hills are pre-rendered bitmaps;
  * drift is GPU-only via graphicsLayer and suspends off-RESUME.
+ * Perf (audit P1-9): bitmap construction runs on Dispatchers.Default, never
+ * in composition on the main thread.
  */
 @Composable
 fun TurnBackground(
@@ -108,13 +114,21 @@ fun TurnBackground(
     var canvasWidth by remember { mutableIntStateOf(0) }
     var canvasHeight by remember { mutableIntStateOf(0) }
 
-    // Glows rendered at 1/4 resolution — a soft blur upscales losslessly,
-    // and quarter-res bitmaps cost ~16x less memory than full-res.
-    val glowABitmap = remember(canvasWidth, glowA) { buildGlowBitmap(canvasWidth, glowA) }
-    val glowBBitmap = remember(canvasWidth, glowB) { buildGlowBitmap(canvasWidth, glowB) }
+    // Bitmap construction is off the main thread (audit P1-9): a full-screen
+    // star field allocated during composition showed up as cold-start jank.
+    // produceState keeps the last image until the new size is ready, so a
+    // resize never flashes an empty background.
+    val glowABitmap by produceState<ImageBitmap?>(null, canvasWidth, glowA) {
+        value = withContext(Dispatchers.Default) { buildGlowBitmap(canvasWidth, glowA)?.asImageBitmap() }
+    }
+    val glowBBitmap by produceState<ImageBitmap?>(null, canvasWidth, glowB) {
+        value = withContext(Dispatchers.Default) { buildGlowBitmap(canvasWidth, glowB)?.asImageBitmap() }
+    }
     // Static star field — drawn once into a bitmap, composited every frame
     // for free. Gives every screen a night-sky texture instead of flat color.
-    val starsBitmap = remember(canvasWidth, canvasHeight) { buildStarsBitmap(canvasWidth, canvasHeight) }
+    val starsBitmap by produceState<ImageBitmap?>(null, canvasWidth, canvasHeight) {
+        value = withContext(Dispatchers.Default) { buildStarsBitmap(canvasWidth, canvasHeight)?.asImageBitmap() }
+    }
 
     // Pre-compute glow display sizes in dp for the Image composables.
     val glowASizeDp =
@@ -143,9 +157,10 @@ fun TurnBackground(
 
         // Star field — static bitmap, no per-frame cost. Fades out on
         // bright screens (cream) where stars would read as dirt.
-        if (starsBitmap != null && canvasWidth > 0 && canvasHeight > 0 && !hills) {
+        val stars = starsBitmap
+        if (stars != null && canvasWidth > 0 && canvasHeight > 0 && !hills) {
             Image(
-                bitmap = starsBitmap.asImageBitmap(),
+                bitmap = stars,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -163,10 +178,11 @@ fun TurnBackground(
         // The drift read inside graphicsLayer is a draw-phase operation:
         // the compositing layer moves on the GPU without invalidating
         // the background Canvas.
-        if (glowABitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+        val glowAImage = glowABitmap
+        if (glowAImage != null && canvasWidth > 0 && canvasHeight > 0) {
             val glowSizePx = canvasWidth * 1.5f
             Image(
-                bitmap = glowABitmap.asImageBitmap(),
+                bitmap = glowAImage,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -181,10 +197,11 @@ fun TurnBackground(
         }
 
         // Glow B — static bitmap, GPU-translated via graphicsLayer.
-        if (glowBBitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+        val glowBImage = glowBBitmap
+        if (glowBImage != null && canvasWidth > 0 && canvasHeight > 0) {
             val glowSizePx = canvasWidth * 1.3f
             Image(
-                bitmap = glowBBitmap.asImageBitmap(),
+                bitmap = glowBImage,
                 contentDescription = null,
                 modifier =
                     Modifier

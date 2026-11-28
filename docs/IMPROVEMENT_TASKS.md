@@ -154,13 +154,14 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### Performance measurement
 - [x] **4.5 — Macrobenchmark module + Baseline Profile** ✅ FIXED 🔴 `M`
-  - New `:benchmark` module: StartupBenchmark (cold + warm), BaselineProfileGenerator; run via `./gradlew :benchmark:connectedBenchmarkAndroidTest`.
-  - New `:benchmark` module; generate baseline profile for cold start + first rotation.
-  - Done when: `baseline-prof.txt` packaged; measurable startup improvement (expect 20-30%).
+  - `:benchmark` module: Macrobenchmark cold/warm startup with `StartupTimingMetric` + `FrameTimingMetric`, and `BaselineProfileGenerator`.
+  - Run: `./gradlew :benchmark:connectedBenchmarkAndroidTest`; generate/package with `./gradlew :app:generateBaselineProfile`.
+  - Done when: generated `baseline-prof.txt` is packaged. **Startup improvement is currently unmeasured** — no A/B Macrobenchmark run with/without the profile has been recorded, so no percentage is claimed. On the available SM-X115 (API 36) device, profile generation could not complete: `BaselineProfileRule` rejects that device's `pm dump-profiles` output. Generation/packaging is configured but UNVERIFIED on hardware.
+  - Measured on SM-X115 (API 36, debug-signed benchmark build): cold `timeToInitialDisplayMs` median ≈ 1333 ms; steady-state home-board `frameDurationCpuMs` P50 ≈ 31 ms / P95 ≈ 59 ms.
 
 - [x] **4.6 — Frame-time regression gate** ✅ FIXED 🟡 `S`
-  - `FrameTimeMonitor` (jank/P95/P99 stats) + CI static check for Thread.sleep/BitmapFactory in composables; regression threshold P95 > 30ms.
-  - Macrobenchmark / JankStats run comparing against a stored baseline.
+  - `FrameTimeMonitor` (jank/P95/P99 stats) wired into a debug-only QA entry point (`adb logcat -s FrameTimeQA`); regression threshold P95 > 30ms.
+  - CI runs the on-device Macrobenchmark frame-timing gate and checks the measured P95 against the existing 30ms threshold. On SM-X115 the measured steady-state P95 (59ms) **fails** that gate — the gate is real and reports a genuine low-end-device regression; no threshold was relaxed to hide it.
 
 ### CI & tooling
 - [x] **4.7 — GitHub Actions CI** ✅ FIXED 🟠 `M`

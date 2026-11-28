@@ -5,10 +5,10 @@ import android.util.Log
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.BuildConfig
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Fetches update configuration from Firebase Remote Config with caching (PRD §20-22).
@@ -62,7 +62,7 @@ class UpdateConfigRepository(context: Context) {
     suspend fun fetchAndActivate(): UpdateConfig? {
         val rc = remoteConfig ?: return _config.value
         return try {
-            rc.fetchAndActivate().await()
+            RemoteConfigOwner.fetchAndActivate()
             val force = rc.getLong(KEY_FORCE)
             val soft = rc.getLong(KEY_SOFT)
             val newConfig = UpdateConfig(forceUpdateVersion = force, softUpdateVersion = soft)

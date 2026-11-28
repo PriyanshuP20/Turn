@@ -137,12 +137,23 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     val selected = CharacterId.from(selectedRaw)
     val adUnlocked by settingsRepository.adUnlockedCharacters.collectAsState(initial = emptyMap())
 
-    // Tick every second for countdown display
+    // Derived-state emission: emit `now` only while an unlock countdown is
+    // visible, then stop entirely (audit P1-10). The old unconditional 1s
+    // ticker re-composed the whole roster forever, even with no countdowns.
+    val countdownExpiries = remember(adUnlocked) { adUnlocked.values.sorted() }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(countdownExpiries) {
         while (true) {
+            val current = System.currentTimeMillis()
+            val pending = countdownExpiries.filter { it > current }
+            if (pending.isEmpty()) {
+                now = current
+                break
+            }
+            val nextSecondBoundary = ((current / 1000L) + 1L) * 1000L
+            val wakeAt = minOf(nextSecondBoundary, pending.first())
+            kotlinx.coroutines.delay((wakeAt - current).coerceAtLeast(0L))
             now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1000)
         }
     }
 

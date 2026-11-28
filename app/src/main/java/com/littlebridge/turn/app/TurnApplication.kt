@@ -43,6 +43,7 @@ import com.littlebridge.turn.ui.theme.GameMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class TurnApplication : Application() {
@@ -50,10 +51,16 @@ class TurnApplication : Application() {
         /** Factory access to app-scoped services where no Context is available. */
         lateinit var instance: TurnApplication
             private set
+
+        /** One second after foreground — enough for the first frame to land. */
+        const val DEFERRED_INIT_DELAY_MS = 1_000L
     }
 
     /** App-lifetime scope for fire-and-forget work (auth at launch, sync). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Guards the one-time deferred initializer across foreground cycles. */
+    private var deferredInitScheduled = false
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(this) }
 
@@ -224,7 +231,60 @@ class TurnApplication : Application() {
             ),
         )
 
-        // Progress keys — updated as the player advances.
+        // Everything below used to launch from Application.onCreate (~12
+        // coroutines, four independent Remote Config fetches). It is now
+        // deferred until the first foreground is settled — see
+        // [scheduleDeferredInit] (audit P1-10).
+
+        // Cloud save on app background (§7 C.1, tracker #2 spec).
+        // Also track foreground/background for nudge notifications (PRD §20, §21).
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    nudgeScheduler.onForeground()
+                    if (!deferredInitScheduled) {
+                        deferredInitScheduled = true
+                        scheduleDeferredInit()
+                    }
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    nudgeScheduler.onBackground()
+                    applicationScope.launch { cloudSyncRepository.syncOnBackground() }
+                }
+            },
+        )
+
+        // App-open ad lifecycle (disabled by default, PRD §14 / B.10)
+        com.littlebridge.turn.data.ads.core.AppOpenAdObserver(this).register()
+    }
+
+    /**
+     * Non-essential startup work runs once, shortly after the first
+     * foreground, so cold-start composition never competes with it. Remote
+     * Config is fetched by exactly one owner for all four consumers.
+     */
+    private fun scheduleDeferredInit() {
+        applicationScope.launch {
+            delay(DEFERRED_INIT_DELAY_MS)
+            adsManager.refreshConfig()
+            nudgeScheduler.initialize()
+            monetizationManager.initialize()
+            val adEntitlement = adsManager.entitlementRepository
+            applicationScope.launch {
+                monetizationManager.entitlementType.collect { type ->
+                    analytics.setCrashlyticsKey("entitlement", type.name.lowercase())
+                    adEntitlement.setPremium(
+                        type != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE,
+                    )
+                }
+            }
+            startAnalyticsCollectors()
+        }
+    }
+
+    /** Crashlytics context keys. Deferred with [scheduleDeferredInit]. */
+    private fun startAnalyticsCollectors() {
         applicationScope.launch {
             progressRepository.completedLevelNumbers.collect { completed ->
                 val count = completed.size
@@ -242,106 +302,41 @@ class TurnApplication : Application() {
                 analytics.setCrashlyticsKey("total_coins", coins)
             }
         }
-
-        // Settings keys — reflect user preferences that could affect rendering/audio.
         applicationScope.launch {
-            settingsRepository.soundEnabled.collect { v ->
-                analytics.setCrashlyticsKey("sound_enabled", v)
-            }
+            settingsRepository.soundEnabled.collect { v -> analytics.setCrashlyticsKey("sound_enabled", v) }
         }
         applicationScope.launch {
-            settingsRepository.hapticsEnabled.collect { v ->
-                analytics.setCrashlyticsKey("haptics_enabled", v)
-            }
+            settingsRepository.hapticsEnabled.collect { v -> analytics.setCrashlyticsKey("haptics_enabled", v) }
         }
         applicationScope.launch {
-            settingsRepository.reducedMotion.collect { v ->
-                analytics.setCrashlyticsKey("reduced_motion", v)
-            }
+            settingsRepository.reducedMotion.collect { v -> analytics.setCrashlyticsKey("reduced_motion", v) }
         }
         applicationScope.launch {
-            settingsRepository.highContrast.collect { v ->
-                analytics.setCrashlyticsKey("high_contrast", v)
-            }
+            settingsRepository.highContrast.collect { v -> analytics.setCrashlyticsKey("high_contrast", v) }
         }
         applicationScope.launch {
             settingsRepository.selectedCharacter.collect { v ->
                 analytics.setCrashlyticsKey("selected_character", v ?: "classic")
             }
         }
-
-        // Auth state key — distinguishes anonymous, Google, or signed-out users.
         applicationScope.launch {
             authRepository.state.collect { state ->
-                val authLabel =
+                val label =
                     when (state) {
                         is AuthState.Anonymous -> "anonymous"
                         is AuthState.Google -> "google"
                         AuthState.SignedOut -> "signed_out"
                     }
-                analytics.setCrashlyticsKey("auth_state", authLabel)
-            }
-        }
-
-        // Premium entitlement key — helps diagnose monetization-related crashes.
-        applicationScope.launch {
-            monetizationManager.entitlementType.collect { type ->
-                analytics.setCrashlyticsKey(
-                    "entitlement",
-                    type.name.lowercase(),
-                )
-            }
-        }
-
-        // Ads: fetch remote config on startup (best-effort, never blocks)
-        applicationScope.launch { adsManager.refreshConfig() }
-
-        // Monetization: initialize billing + entitlement on startup
-        applicationScope.launch {
-            monetizationManager.initialize()
-            // Sync premium state to the ad system's EntitlementRepository
-            val adEntitlement = adsManager.entitlementRepository
-            monetizationManager.entitlementType.collect { type ->
-                adEntitlement.setPremium(type != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.NONE)
-            }
-        }
-
-        // Local notification nudging: initialize scheduler on startup
-        applicationScope.launch { nudgeScheduler.initialize() }
-
-        // Set Crashlytics user ID when auth state changes (not PII — just
-        // the Firebase UID, so we can correlate crashes with a user).
-        applicationScope.launch {
-            authRepository.state.collect { state ->
+                analytics.setCrashlyticsKey("auth_state", label)
                 val uid =
                     when (state) {
                         is AuthState.Anonymous -> state.uid
                         is AuthState.Google -> state.uid
                         AuthState.SignedOut -> null
                     }
-                if (uid != null) {
-                    analytics.setCrashlyticsUserId(uid)
-                }
+                if (uid != null) analytics.setCrashlyticsUserId(uid)
             }
         }
-
-        // Cloud save on app background (§7 C.1, tracker #2 spec).
-        // Also track foreground/background for nudge notifications (PRD §20, §21).
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) {
-                    nudgeScheduler.onForeground()
-                }
-
-                override fun onStop(owner: LifecycleOwner) {
-                    nudgeScheduler.onBackground()
-                    applicationScope.launch { cloudSyncRepository.syncOnBackground() }
-                }
-            },
-        )
-
-        // App-open ad lifecycle (disabled by default, PRD §14 / B.10)
-        com.littlebridge.turn.data.ads.core.AppOpenAdObserver(this).register()
     }
 }
 

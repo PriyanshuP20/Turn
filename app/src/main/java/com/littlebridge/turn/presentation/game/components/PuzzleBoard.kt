@@ -54,6 +54,7 @@ import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.Direction
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.Target
+import com.littlebridge.turn.domain.model.Tile
 import com.littlebridge.turn.domain.model.TileType
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.character.drawCharacterCreature
@@ -455,7 +456,9 @@ fun PuzzleBoard(
     val fxProgress = remember { Animatable(1f) }
     // Cached native paints for the board shadows — allocation-free drawing
     // (perf task 1.1: Paint + BlurMaskFilter were previously created every frame).
-    val shadowPaints = remember { ShadowPaintCache() }
+    // All cached draw resources live in one remembered object so the hot
+    // drawWorld signature stays stable (audit P1-8).
+    val shadowPaints = remember(board) { ShadowPaintCache(BoardTileIndex(board)) }
 
     LaunchedEffect(objects) {
         val balls = objects.filterIsInstance<Ball>()
@@ -982,16 +985,108 @@ private fun buildDustMotes(count: Int): List<DustMote> {
 }
 
 /**
- * Cached native paints for the board's two soft shadows (ambient + contact).
+ * One pass over the board's tiles per level instead of ~15 passes per frame
+ * (audit P1-8). The board is immutable for its lifetime, so the index is
+ * computed with `remember(board)` in the composable.
+ */
+private class BoardTileIndex(board: Board) {
+    val empty: List<Tile> = board.tiles.filter { it.type == TileType.EMPTY }
+    val hole: List<Tile> = board.tiles.filter { it.type == TileType.HOLE }
+    val wall: List<Tile> = board.tiles.filter { it.type == TileType.WALL }
+    val magnet: List<Tile> = board.tiles.filter { it.type == TileType.MAGNET }
+    val ice: List<Tile> = board.tiles.filter { it.type == TileType.ICE }
+    val switchTiles: List<Tile> = board.tiles.filter { it.type == TileType.SWITCH }
+    val door: List<Tile> = board.tiles.filter { it.type == TileType.DOOR }
+    val coin: List<Tile> = board.tiles.filter { it.type == TileType.COIN }
+    val portal: List<Tile> = board.tiles.filter { it.type == TileType.PORTAL }
+    val wind: List<Tile> = board.tiles.filter { it.type.windDirection() != null }
+    val hasSwitch: Boolean = switchTiles.isNotEmpty()
+}
+
+/**
+ * Static brushes and the slab clip path are rebuilt only when the canvas
+ * geometry changes — never on every animation frame (audit P1-8).
+ */
+private class BoardDrawCache {
+    private data class Key(
+        val cell: Int,
+        val width: Int,
+        val height: Int,
+        val rows: Int,
+    )
+
+    private var key: Key? = null
+    private var slotGradients: List<Brush> = emptyList()
+    lateinit var slabGradient: Brush
+        private set
+    lateinit var bloomBrush: Brush
+        private set
+    lateinit var vignetteBrush: Brush
+        private set
+    lateinit var clipPath: Path
+        private set
+
+    fun update(
+        cell: Float,
+        slabRect: Rect,
+        slabRadius: CornerRadius,
+        rows: Int,
+    ) {
+        val newKey =
+            Key(
+                cell = cell.toBits(),
+                width = slabRect.width.toBits(),
+                height = slabRect.height.toBits(),
+                rows = rows,
+            )
+        if (key == newKey) return
+        key = newKey
+        val center = slabRect.center
+        slabGradient = Brush.verticalGradient(listOf(slabTopColor, slabBottomColor))
+        bloomBrush =
+            Brush.radialGradient(
+                listOf(Color(0xFF8A5CF6).copy(alpha = 0.28f), Color.Transparent),
+                center = center,
+                radius = slabRect.width * 0.7f,
+            )
+        vignetteBrush =
+            Brush.radialGradient(
+                listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                center = center,
+                radius = slabRect.width * 0.75f,
+            )
+        clipPath = Path().apply { addRoundRect(RoundRect(slabRect, slabRadius)) }
+        val inset = cell * 0.14f
+        val slotSize = cell - inset * 2
+        slotGradients =
+            List(rows.coerceAtLeast(0)) { row ->
+                val startY = row * cell + inset
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent),
+                    startY = startY,
+                    endY = startY + slotSize * 0.6f,
+                )
+            }
+    }
+
+    fun slotGradient(row: Int): Brush = slotGradients.getOrElse(row) { slabGradient }
+}
+
+/**
+ * All per-board draw caches, shared with [drawWorld] through one parameter.
  *
  * `Paint` + `BlurMaskFilter` construction is expensive and was previously
  * repeated on every draw frame while the board animated (perf task 1.1).
  * The paints live for the composable's lifetime; per frame only the color
  * is updated in place and the `BlurMaskFilter` is rebuilt solely when the
  * radius moves by more than half a pixel — so steady-state frames
- * allocate nothing.
+ * allocate nothing. The tile index and static brushes/paths were added here
+ * for the same reason (audit P1-8).
  */
-private class ShadowPaintCache {
+private class ShadowPaintCache(
+    val tileIndex: BoardTileIndex,
+) {
+    val drawCache = BoardDrawCache()
     val ambient = android.graphics.Paint().apply { isAntiAlias = true }
     val contact = android.graphics.Paint().apply { isAntiAlias = true }
 
@@ -1093,6 +1188,8 @@ private fun DrawScope.drawWorld(
     shadowPaints: ShadowPaintCache,
     collectedCoins: Set<com.littlebridge.turn.domain.model.Position> = emptySet(),
 ) {
+    val tileIndex = shadowPaints.tileIndex
+    val drawCache = shadowPaints.drawCache
     // Room for the ornamental frame + breathing gap around the play field.
     val frameZone = size.width * 0.038f
     val fieldW = size.width - frameZone * 2
@@ -1113,6 +1210,7 @@ private fun DrawScope.drawWorld(
                 offset = Offset(cell * 0.04f, cell * 0.02f),
                 size = Size(fieldW - cell * 0.08f, fieldH - cell * 0.10f),
             )
+        drawCache.update(cell, slabRect, slabRadius, board.rows)
 
         // Rotation trail: faint ghost slabs lagging behind the turn — the world
         // visibly turns through space (doc: "Rotation Trails").
@@ -1186,44 +1284,28 @@ private fun DrawScope.drawWorld(
 
         // Slab surface — deep indigo with a violet cast so the jewel tiles pop.
         drawRoundRect(
-            brush =
-                Brush.verticalGradient(
-                    colors = listOf(slabTopColor, slabBottomColor),
-                ),
+            brush = drawCache.slabGradient,
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
         )
         // Atmospheric lighting: a violet bloom rising from the center and a
-        // vignette pressing the edges back.
+        // vignette pressing the edges back. Brushes are cached with the
+        // geometry (audit P1-8) — no gradient allocation per frame.
         drawRoundRect(
-            brush =
-                Brush.radialGradient(
-                    listOf(Color(0xFF8A5CF6).copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(slabRect.center.x, slabRect.center.y),
-                    radius = slabRect.width * 0.7f,
-                ),
+            brush = drawCache.bloomBrush,
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
         )
         drawRoundRect(
-            brush =
-                Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                    center = Offset(slabRect.center.x, slabRect.center.y),
-                    radius = slabRect.width * 0.75f,
-                ),
+            brush = drawCache.vignetteBrush,
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
         )
 
-        val clip =
-            Path().apply {
-                addRoundRect(RoundRect(slabRect, slabRadius))
-            }
-        clipPath(clip) {
+        clipPath(drawCache.clipPath) {
             // Directional lighting: the top-light bevel brightens when the
             // light-facing edge turns toward the virtual light (doc: "Make the
             // lighting directional").
@@ -1275,8 +1357,7 @@ private fun DrawScope.drawWorld(
 
             // Soft cell insets for open floor — recessed slots that sit visibly
             // lower than the jewel tiles (inner shadow sells the depth).
-            for (tile in board.tiles) {
-                if (tile.type != TileType.EMPTY) continue
+            for (tile in tileIndex.empty) {
                 val inset = cell * 0.14f
                 val slotTopLeft =
                     Offset(
@@ -1292,12 +1373,7 @@ private fun DrawScope.drawWorld(
                     cornerRadius = slotRadius,
                 )
                 drawRoundRect(
-                    brush =
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent),
-                            startY = slotTopLeft.y,
-                            endY = slotTopLeft.y + slotSize.height * 0.6f,
-                        ),
+                    brush = drawCache.slotGradient(tile.position.row),
                     topLeft = slotTopLeft,
                     size = slotSize,
                     cornerRadius = slotRadius,
@@ -1306,8 +1382,7 @@ private fun DrawScope.drawWorld(
 
             // Holes: deep black/purple void with subtle inner glow.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.HOLE) continue
+                for (tile in tileIndex.hole) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * 0.40f
@@ -1339,8 +1414,7 @@ private fun DrawScope.drawWorld(
                     canvas.saveLayer(Rect(Offset.Zero, size), paint)
                 }
             }
-            for (tile in board.tiles) {
-                if (tile.type != TileType.WALL) continue
+            for (tile in tileIndex.wall) {
                 drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast)
             }
             if (wallAlpha < 1f) {
@@ -1359,8 +1433,7 @@ private fun DrawScope.drawWorld(
                 val haloPulse = 0.5f + 0.5f * pulsePhase
 
                 // Magnet: circular pull-field ring (affects balls in all directions).
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.MAGNET) continue
+                for (tile in tileIndex.magnet) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * (0.48f + 0.03f * haloPulse)
@@ -1382,7 +1455,7 @@ private fun DrawScope.drawWorld(
                 // Wind: directional halo highlighting the target cell in the push
                 // direction.  A gradient glow trails from the wind tile into the
                 // adjacent cell, and a ring marks the cell the ball is pushed to.
-                for (tile in board.tiles) {
+                for (tile in tileIndex.wind) {
                     val windDir = tile.type.windDirection() ?: continue
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
@@ -1425,7 +1498,7 @@ private fun DrawScope.drawWorld(
 
                 // Portal: ring on each portal + dashed connecting beam between
                 // the paired portals, showing the teleport link.
-                val portalTiles = board.tiles.filter { it.type == TileType.PORTAL }
+                val portalTiles = tileIndex.portal
                 if (portalTiles.size >= 2) {
                     val p1 = portalTiles[0].position
                     val p2 = portalTiles[1].position
@@ -1465,8 +1538,7 @@ private fun DrawScope.drawWorld(
                 }
 
                 // Hole: dark danger ring warning the player the ball will be lost.
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.HOLE) continue
+                for (tile in tileIndex.hole) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * (0.46f + 0.03f * haloPulse)
@@ -1480,8 +1552,7 @@ private fun DrawScope.drawWorld(
 
                 // Ice: subtle blue glow extending slightly beyond the tile edges,
                 // hinting at the slippery surface.
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.ICE) continue
+                for (tile in tileIndex.ice) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     drawCircle(
@@ -1494,10 +1565,9 @@ private fun DrawScope.drawWorld(
                 // Switch + Door: the switch gets an amber ring, and every linked
                 // door gets a matching amber halo — visualizing the switch→door
                 // link.  If there is no switch, doors get a standalone barrier halo.
-                val hasSwitch = board.tiles.any { it.type == TileType.SWITCH }
+                val hasSwitch = tileIndex.hasSwitch
                 if (hasSwitch) {
-                    for (tile in board.tiles) {
-                        if (tile.type != TileType.SWITCH) continue
+                    for (tile in tileIndex.switchTiles) {
                         val cx = tile.position.column * cell + cell / 2
                         val cy = tile.position.row * cell + cell / 2
                         val r = cell * (0.46f + 0.03f * haloPulse)
@@ -1508,8 +1578,7 @@ private fun DrawScope.drawWorld(
                             style = Stroke(cell * 0.035f),
                         )
                     }
-                    for (tile in board.tiles) {
-                        if (tile.type != TileType.DOOR) continue
+                    for (tile in tileIndex.door) {
                         val cx = tile.position.column * cell + cell / 2
                         val cy = tile.position.row * cell + cell / 2
                         val r = cell * (0.46f + 0.03f * haloPulse)
@@ -1521,8 +1590,7 @@ private fun DrawScope.drawWorld(
                         )
                     }
                 } else {
-                    for (tile in board.tiles) {
-                        if (tile.type != TileType.DOOR) continue
+                    for (tile in tileIndex.door) {
                         val cx = tile.position.column * cell + cell / 2
                         val cy = tile.position.row * cell + cell / 2
                         val r = cell * (0.46f + 0.03f * haloPulse)
@@ -1536,8 +1604,7 @@ private fun DrawScope.drawWorld(
                 }
 
                 // Coin: golden glow ring showing the collectible.
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.COIN) continue
+                for (tile in tileIndex.coin) {
                     if (tile.position in collectedCoins) continue
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
@@ -1553,8 +1620,7 @@ private fun DrawScope.drawWorld(
 
             // --- Ice: 3D glossy ice crystal with depth, facets, light refraction.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.ICE) continue
+                for (tile in tileIndex.ice) {
                     val x = tile.position.column * cell
                     val y = tile.position.row * cell
                     val cx = x + cell / 2
@@ -1633,8 +1699,7 @@ private fun DrawScope.drawWorld(
 
             // --- Switch: premium raised metallic button with LED glow, beveled chrome ring.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.SWITCH) continue
+                for (tile in tileIndex.switchTiles) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * 0.40f
@@ -1668,8 +1733,7 @@ private fun DrawScope.drawWorld(
 
             // --- Door: ornate magical gate with golden arch, runic frame, glowing center.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.DOOR) continue
+                for (tile in tileIndex.door) {
                     val x = tile.position.column * cell
                     val y = tile.position.row * cell
                     val cx = x + cell / 2
@@ -1744,8 +1808,7 @@ private fun DrawScope.drawWorld(
 
             // --- Coin: thick polished gold coin with raised star emblem, specular highlights, revolving.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.COIN) continue
+                for (tile in tileIndex.coin) {
                     if (tile.position in collectedCoins) continue
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
@@ -1808,8 +1871,7 @@ private fun DrawScope.drawWorld(
 
             // --- Portal: glowing electric-blue oval portal with bright rim and energy particles.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.PORTAL) continue
+                for (tile in tileIndex.portal) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * 0.36f
@@ -1837,8 +1899,7 @@ private fun DrawScope.drawWorld(
 
             // --- Magnet: premium glossy horseshoe — red left, blue right, chrome tips, EM field.
             if (!contentsHidden) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.MAGNET) continue
+                for (tile in tileIndex.magnet) {
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2
                     val r = cell * 0.34f
@@ -1961,7 +2022,7 @@ private fun DrawScope.drawWorld(
             // --- Wind tiles: premium glowing arrows with air streams, particle trails, depth.
             // ^ Up = green, v Down = cyan, < Left = violet, > Right = golden
             if (!contentsHidden) {
-                for (tile in board.tiles) {
+                for (tile in tileIndex.wind) {
                     val windDir = tile.type.windDirection() ?: continue
                     val cx = tile.position.column * cell + cell / 2
                     val cy = tile.position.row * cell + cell / 2

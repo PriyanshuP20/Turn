@@ -9,9 +9,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
+    id("androidx.baselineprofile")
     id("org.jlleitschuh.gradle.ktlint")
     id("io.gitlab.arturbosch.detekt")
 }
+
+// Baseline Profile / Macrobenchmark tasks test every app variant, including
+// release. When the private upload keystore is unavailable (local dev, CI)
+// use the debug key for those invocations only; normal release builds are
+// unchanged and still require the real keystore.
+val isMeasurementInvocation =
+    gradle.startParameter.taskNames.any { name ->
+        name.contains("Benchmark", ignoreCase = true) ||
+            name.contains("BaselineProfile", ignoreCase = true)
+    }
+val hasReleaseKeystore = rootProject.file("keystore.properties").exists()
 
 android {
     namespace = "com.littlebridge.turn"
@@ -66,7 +78,12 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig =
+                if (isMeasurementInvocation && !hasReleaseKeystore) {
+                    signingConfigs.getByName("debug")
+                } else {
+                    signingConfigs.getByName("release")
+                }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -74,6 +91,14 @@ android {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3483434340240364~2118600675"
             // Enable Crashlytics in release builds
             ext.set("firebaseCrashlyticsCollectionEnabled", true)
+        }
+        // Release-like build for Macrobenchmark and baseline-profile generation.
+        // Debug-signed so it works without the private upload keystore.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isProfileable = true
         }
     }
 
@@ -105,6 +130,9 @@ kotlin {
 }
 
 dependencies {
+    // Baseline Profile producer (audit P1-7).
+    baselineProfile(project(":benchmark"))
+
     // Compose BOM (task 4.9: updated from 2024.12.01 → 2025.08.01)
     val composeBom = platform("androidx.compose:compose-bom:2025.08.01")
     implementation(composeBom)
@@ -180,6 +208,13 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// Package the generated Baseline Profile in src/main so all build types
+// get the AOT hot-path hints (audit P1-7).
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
 }
 
 detekt {

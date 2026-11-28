@@ -167,8 +167,17 @@ class CloudSyncRepository internal constructor(
         }
     }
 
-    /** Called from the app-background observer (TurnApplication.onStop). */
+    /**
+     * Called from the app-background observer (TurnApplication.onStop).
+     * A queued post-win push is superseded by this pass: cancel it so the
+     * seven DataStores are not snapshotted twice on backgrounding (audit
+     * P1-10). Fingerprint dedupe in [pushLocked] still skips unchanged
+     * stores, so this removes redundant reads without changing merge or
+     * mutex semantics from Task 7.
+     */
     suspend fun syncOnBackground() {
+        postWinJob?.cancel()
+        postWinJob = null
         pushAllStores()
     }
 
