@@ -111,7 +111,11 @@ class TurnApplication : Application() {
 
     val adsManager: AdsManager by lazy {
         val remoteConfig = AdRemoteConfig(this)
-        val consentManager = AdConsentManager(this)
+        val consentManager =
+            AdConsentManager(
+                context = this,
+                configProvider = { remoteConfig.config.value },
+            )
         val entitlementRepository = EntitlementRepository()
         val sessionTracker = AdSessionTracker()
         val frequencyTracker = AdFrequencyTracker()
@@ -129,6 +133,7 @@ class TurnApplication : Application() {
                 consentManager = consentManager,
                 isDebug = BuildConfig.DEBUG,
                 activityProvider = { currentAdActivity },
+                configProvider = { remoteConfig.config.value },
             )
         admobProvider.initialize(this)
         registry.register(admobProvider)

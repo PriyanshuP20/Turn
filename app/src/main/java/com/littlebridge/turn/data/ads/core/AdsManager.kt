@@ -63,6 +63,12 @@ class AdsManager(
     /** Whether the user is premium. */
     private val isPremium: Boolean get() = entitlementRepository.isPremium.value
 
+    /**
+     * Consent gate for every ad decision (P0-2). The UMP-backed flow starts
+     * false and stays false when UMP is unavailable, so ads fail closed.
+     */
+    private val hasConsent: Boolean get() = consentManager.canRequestPersonalizedAds.value
+
     /** Current Activity reference for showing full-screen ads. */
     private var currentActivity: WeakReference<android.app.Activity> = WeakReference(null)
 
@@ -80,7 +86,6 @@ class AdsManager(
      */
     fun canShow(placement: AdPlacement): Boolean {
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
         return reason == AdEligibilityReason.ALLOWED
     }
@@ -90,7 +95,6 @@ class AdsManager(
      */
     fun eligibilityReason(placement: AdPlacement): AdEligibilityReason {
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         return eligibilityChecker.check(config, placement, isPremium, hasConsent)
     }
 
@@ -112,10 +116,10 @@ class AdsManager(
         onFailed: () -> Unit = {},
     ): AdResult {
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
 
         if (reason != AdEligibilityReason.ALLOWED) {
+            if (reason == AdEligibilityReason.NO_CONSENT) analytics.logConsentBlocked(placement)
             analytics.logFrequencyBlocked(placement, reason)
             diagnostics.recordBlock(placement, reason)
             onFailed()
@@ -161,7 +165,6 @@ class AdsManager(
         onFailed: () -> Unit = {},
     ): AdResult {
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
 
         // Premium auto-grant (B.9)
@@ -171,6 +174,7 @@ class AdsManager(
         }
 
         if (reason != AdEligibilityReason.ALLOWED) {
+            if (reason == AdEligibilityReason.NO_CONSENT) analytics.logConsentBlocked(placement)
             analytics.logFrequencyBlocked(placement, reason)
             diagnostics.recordBlock(placement, reason)
             onFailed()
@@ -215,8 +219,11 @@ class AdsManager(
     /**
      * Preload an ad for a placement (best-effort). Call before the user
      * reaches the point where the ad would show, so it's ready instantly.
+     * Loading is gated on the same consent flow as showing — a preload is
+     * still an ad request (P0-2).
      */
     suspend fun preload(placement: AdPlacement) {
+        if (!hasConsent) return
         val config = config.value
         if (!config.adsEnabled) return
         if (!config.placementConfig(placement).enabled) return

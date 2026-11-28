@@ -15,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.consent.buildAdRequest
 import com.littlebridge.turn.data.ads.core.AdPlacement
 
 /**
@@ -44,9 +44,13 @@ fun AdsBanner(
     val context = LocalContext.current
     val adsManager = context.turnApp.adsManager
     val config by adsManager.config.collectAsState()
+    // Collect as state: UMP resolves after first composition on a cold start.
+    val consentGranted by adsManager.consentManager().canRequestPersonalizedAds.collectAsState(initial = false)
 
-    // Don't render if ads disabled or placement disabled
+    // Don't render if ads disabled, placement disabled, or consent missing —
+    // creating the AdView itself is an ad request (P0-2).
     if (!config.adsEnabled || !config.placementConfig(placement).enabled) return
+    if (!consentGranted) return
 
     // Skip for premium users
     if (adsManager.eligibilityReason(placement) ==
@@ -95,7 +99,7 @@ fun AdsBanner(
                             Log.w("AdsBanner", "Ad failed to load for ${placement.name}: ${error.code} ${error.message}")
                         }
                     }
-                loadAd(AdRequest.Builder().build())
+                loadAd(buildAdRequest(consentGranted))
                 Log.d("AdsBanner", "loadAd called for ${placement.name}")
             }
         },

@@ -645,6 +645,8 @@ fun GameScreen(
     LaunchedEffect(levelId) {
         // Record user action for first-session ad grace period (PRD §22)
         adsManager.recordAction()
+        // Warm the interstitial cache at level start; preload is consent-gated.
+        adsManager.preload(AdPlacement.LEVEL_COMPLETE)
         when (mode) {
             GameMode.CAMPAIGN -> {
                 pendingGameStore.clear()

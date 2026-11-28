@@ -13,10 +13,10 @@ import com.littlebridge.turn.data.ads.session.AdSessionTracker
  * Determines whether an ad can be shown at a placement (PRD §18, §21).
  * Implements the full eligibility decision tree:
  *
- *  1. Global ads enabled?
- *  2. Ad type enabled?
- *  3. Placement enabled?
- *  4. Consent gathered?
+ *  1. Consent gathered? (hard prerequisite — fail closed when unknown)
+ *  2. Global ads enabled?
+ *  3. Ad type enabled?
+ *  4. Placement enabled?
  *  5. Premium user? (banners/interstitials/app-open blocked, rewarded auto-granted)
  *  6. First-session grace period passed?
  *  7. Minimum actions reached?
@@ -47,21 +47,19 @@ class AdEligibilityChecker(
         val adType = placement.adType
         val placementConfig = config.placementConfig(placement)
 
-        // 1. Global switch
+        // 1. Consent is a hard prerequisite for every placement (P0-2).
+        //    AdsManager supplies the UMP-backed flow; when UMP is unavailable
+        //    or consent was rejected it is false, so no ad can be requested.
+        if (!hasConsent) return AdEligibilityReason.NO_CONSENT
+
+        // 2. Global switch
         if (!config.adsEnabled) return AdEligibilityReason.DISABLED
 
-        // 2. Ad type enabled
+        // 3. Ad type enabled
         if (!config.isTypeEnabled(adType)) return AdEligibilityReason.DISABLED
 
-        // 3. Placement enabled
+        // 4. Placement enabled
         if (!placementConfig.enabled) return AdEligibilityReason.PLACEMENT_DISABLED
-
-        // 4. Consent — UMP must allow ad requests before showing any ad.
-        // canRequestAds() returns true when UMP is not required or consent was given.
-        // If it returns false, we must not show ads (GDPR/CCPA compliance).
-        if (!hasConsent) {
-            return AdEligibilityReason.NO_CONSENT
-        }
 
         // 5. Premium
         if (isPremium) {

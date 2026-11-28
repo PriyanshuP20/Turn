@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.littlebridge.turn.app.Routes
 import com.littlebridge.turn.app.TurnNavGraph
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.update.PackageVersionProvider
@@ -121,9 +122,13 @@ class MainActivity : ComponentActivity() {
         // states that began before this process existed.
         updateManager.observeFlexibleInstall()
 
-        // Request UMP consent on first launch
+        // Request UMP consent on first launch. AdsManager.preload() is itself
+        // consent-gated, so the warm-up happens only when UMP allowed ads.
         lifecycleScope.launch {
-            turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
+            val consentGranted = turnApp.adsManager.consentManager().requestConsent(this@MainActivity)
+            if (consentGranted) {
+                turnApp.adsManager.preload(AdPlacement.LEVEL_COMPLETE)
+            }
         }
 
         // Reset selected character if its ad-unlock has expired

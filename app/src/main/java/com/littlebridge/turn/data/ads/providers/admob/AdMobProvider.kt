@@ -3,7 +3,6 @@ package com.littlebridge.turn.data.ads.providers.admob
 import android.app.Activity
 import android.content.Context
 import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
@@ -14,11 +13,14 @@ import com.google.android.gms.ads.rewarded.RewardItem
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.littlebridge.turn.data.ads.consent.AdConsentManager
+import com.littlebridge.turn.data.ads.consent.buildAdRequest
+import com.littlebridge.turn.data.ads.consent.buildRequestConfiguration
 import com.littlebridge.turn.data.ads.core.AdFailureReason
 import com.littlebridge.turn.data.ads.core.AdLoadResult
 import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.ads.core.AdProvider
 import com.littlebridge.turn.data.ads.core.AdType
+import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import com.littlebridge.turn.data.ads.core.AdRequest as TurnAdRequest
@@ -34,13 +36,15 @@ import com.littlebridge.turn.data.ads.core.AdRequest as TurnAdRequest
  *  - Release: Production ad unit IDs (replace placeholders)
  *
  * The provider queries [AdConsentManager] for consent state before making
- * ad requests, and sets TFCD/TFTA flags via RequestConfiguration.
+ * ad requests, and applies the Remote Config TFCD/TFUA flags to the global
+ * request configuration.
  */
 class AdMobProvider(
     private val context: Context,
     private val consentManager: AdConsentManager,
     private val isDebug: Boolean,
     private val activityProvider: () -> android.app.Activity? = { null },
+    private val configProvider: () -> AdConfig = { AdConfig() },
 ) : AdProvider {
     override val providerId: String = "admob"
 
@@ -65,15 +69,10 @@ class AdMobProvider(
         MobileAds.initialize(context) {
             initialized = true
         }
-        // For debug builds, register this device as a test device so test ads
-        // always fill. AdMob logs the device ID on first run — look for:
-        // "Use RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList(\"...\"))"
+        // Applies RC privacy flags and, in debug builds, registers test
+        // devices so test ads always fill (IDs from AdMob logcat).
+        applyRequestConfiguration()
         if (isDebug) {
-            val config =
-                com.google.android.gms.ads.RequestConfiguration.Builder()
-                    .setTestDeviceIds(TEST_DEVICE_IDS)
-                    .build()
-            MobileAds.setRequestConfiguration(config)
             android.util.Log.d("AdMobProvider", "Registered ${TEST_DEVICE_IDS.size} test device(s)")
         }
     }
@@ -96,7 +95,8 @@ class AdMobProvider(
 
     override suspend fun loadInterstitial(request: TurnAdRequest): AdLoadResult {
         return suspendCancellableCoroutine { cont ->
-            val adRequest = buildAdRequest()
+            applyRequestConfiguration()
+            val adRequest = buildAdRequest(consentManager.canRequestPersonalizedAds.value)
             InterstitialAd.load(
                 context,
                 interstitialAdUnitId,
@@ -118,7 +118,8 @@ class AdMobProvider(
 
     override suspend fun loadRewarded(request: TurnAdRequest): AdLoadResult {
         return suspendCancellableCoroutine { cont ->
-            val adRequest = buildAdRequest()
+            applyRequestConfiguration()
+            val adRequest = buildAdRequest(consentManager.canRequestPersonalizedAds.value)
             RewardedAd.load(
                 context,
                 rewardedAdUnitId,
@@ -242,9 +243,14 @@ class AdMobProvider(
         loadedRewarded = null
     }
 
-    /** Build an AdRequest with consent-aware configuration. */
-    private fun buildAdRequest(): AdRequest {
-        return AdRequest.Builder().build()
+    /** Re-apply RC privacy flags before each request (config can change at runtime). */
+    private fun applyRequestConfiguration() {
+        MobileAds.setRequestConfiguration(
+            buildRequestConfiguration(
+                configProvider(),
+                if (isDebug) TEST_DEVICE_IDS else emptyList(),
+            ),
+        )
     }
 
     /** Map AdMob LoadAdError to our AdFailureReason. */
