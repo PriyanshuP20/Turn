@@ -45,6 +45,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">GIRA. PIENSA. RESUELVE.</string>
     <string name="home_board_preview">Vista previa del puzle en vivo. Activa para jugar.</string>
+    <string name="home_learn_chip">APRENDER</string>
+    <string name="home_learn_gravity">Gravedad — cada giro cambia dónde cae la bola.</string>
+    <string name="home_learn_rotation">Rotación — gira el mundo, no la bola.</string>
+    <string name="home_learn_target">Objetivo — guía cada bola hasta su meta del mismo color.</string>
+    <string name="home_solved_caption">RESUELTO — todas las bolas llegaron a su meta.</string>
     <string name="profile_title">PERFIL</string>
     <string name="profile_guest_name">Jugador invitado</string>
     <string name="profile_premium_active">Premium activo</string>

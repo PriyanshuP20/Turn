@@ -45,6 +45,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
     <string name="home_board_preview">Live-Rätselvorschau. Zum Spielen aktivieren.</string>
+    <string name="home_learn_chip">LERNEN</string>
+    <string name="home_learn_gravity">Schwerkraft — jede Drehung ändert, wohin der Ball fällt.</string>
+    <string name="home_learn_rotation">Drehung — drehe die Welt, nicht den Ball.</string>
+    <string name="home_learn_target">Ziel — führe jeden Ball zu seinem passenden Zuhause.</string>
+    <string name="home_solved_caption">GELÖST — alle Bälle haben ihr Zuhause gefunden.</string>
     <string name="profile_title">PROFIL</string>
     <string name="profile_guest_name">Gastspieler</string>
     <string name="profile_premium_active">Premium aktiv</string>

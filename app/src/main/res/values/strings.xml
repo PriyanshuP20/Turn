@@ -45,6 +45,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">ROTATE. THINK. SOLVE.</string>
     <string name="home_board_preview">Live puzzle preview. Activate to play.</string>
+    <string name="home_learn_chip">LEARN</string>
+    <string name="home_learn_gravity">Gravity — each turn changes where the ball falls.</string>
+    <string name="home_learn_rotation">Rotation — turn the world, not the ball.</string>
+    <string name="home_learn_target">Target — guide every ball to its matching home.</string>
+    <string name="home_solved_caption">SOLVED — every ball found its home.</string>
     <string name="profile_title">PROFILE</string>
     <string name="profile_guest_name">Guest player</string>
     <string name="profile_premium_active">Premium active</string>

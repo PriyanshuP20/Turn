@@ -1,18 +1,26 @@
 package com.littlebridge.turn.presentation.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -20,9 +28,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.R
 import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.domain.engine.PhysicsEngine
+import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.LevelParser
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
@@ -30,6 +40,7 @@ import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAppResumed
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 // ═══════════════════════════════════════════════════════════════════
 // HOME BOARD — the real game board as a living showcase
@@ -38,15 +49,28 @@ import kotlinx.coroutines.delay
 // No mock physics, no mock drawing: this is real campaign level 1 state
 // advanced by the real PhysicsEngine and rendered by the real PuzzleBoard
 // renderer — the exact opening board, motion and artwork a new player sees
-// in-game. The idle loop turns the world 90° clockwise and settles with
-// genuine gravity; every full turn resets to the opening frame so the loop
-// is seamless.
+// in-game. The loop turns the world clockwise, settles with genuine gravity,
+// holds a visible SOLVED beat when the ball reaches its target, then resets
+// to the opening frame.
 
 /** Campaign level showcased on home (5x5, one ball, one target, no holes). */
 private const val HOME_LEVEL_NUMBER = 1
 
 /** Pause between idle turns — matches the in-game rotation cadence. */
 private const val HOME_IDLE_TURN_MS = 2800L
+
+/** Visible SOLVED beat before the opening frame returns. */
+private const val SOLVED_HOLD_MS = 1200L
+
+/** Manual drag pause before the auto-loop resumes. */
+private const val MANUAL_PAUSE_MS = 6000L
+
+/** Drag distance (px) that counts as a deliberate rotation, not a tap. */
+private const val DRAG_THRESHOLD_PX = 48f
+
+private const val BOARD_SURFACE_TAG = "home_board_surface"
+private const val LEARN_CAPTION_TAG = "home_learn_caption"
+private const val LEARN_CHIP_TAG = "home_learn_chip"
 
 /** Emergency fallback grid (level 1 layout) if the asset is ever missing. */
 private val DEMO_TILES =
@@ -68,11 +92,6 @@ fun HomeBoard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val reducedMotion = LocalReducedMotion.current
-    val resumed = rememberAppResumed()
-    val physics = remember { PhysicsEngine() }
-    val interaction = rememberPressInteraction()
-    val previewDescription = stringResource(R.string.home_board_preview)
 
     // Single asset read — never the 100-file scan.
     val initialState =
@@ -80,53 +99,173 @@ fun HomeBoard(
             LevelRepository(context).getLevelByNumber(HOME_LEVEL_NUMBER)?.toGameState()
                 ?: LevelParser.parseToGameState("home_demo", DEMO_TILES)
         }
-    var state by remember { mutableStateOf(initialState) }
 
-    // The loop closes over [initialState]; keying on it too prevents a stale
-    // reset frame after the showcased level is replaced (audit P1-10).
-    LaunchedEffect(reducedMotion, initialState) {
-        if (reducedMotion) return@LaunchedEffect
-        var turns = 0
-        while (true) {
-            delay(HOME_IDLE_TURN_MS)
-            // Zero showcase work while backgrounded — wakeups only.
-            if (!resumed) continue
-            turns++
-            state =
-                if (turns % 4 == 0) {
-                    initialState
+    HomeBoardPreview(
+        initialState = initialState,
+        onClick = onClick,
+        reducedMotion = LocalReducedMotion.current,
+        resumed = rememberAppResumed(),
+        size = size,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The board plus its learning beat. Kept separate from [HomeBoard] so the
+ * loop, gesture precedence and Learn state can be driven by injected flags in
+ * unit tests without touching the shipped lifecycle or asset loading.
+ */
+@Composable
+internal fun HomeBoardPreview(
+    initialState: GameState,
+    onClick: () -> Unit,
+    reducedMotion: Boolean,
+    resumed: Boolean,
+    onDemoState: (HomeDemoState) -> Unit = {},
+    size: Dp = 240.dp,
+    modifier: Modifier = Modifier,
+) {
+    val physics = remember { PhysicsEngine() }
+    val interaction = rememberPressInteraction()
+    val previewDescription = stringResource(R.string.home_board_preview)
+    val learnChipLabel = stringResource(R.string.home_learn_chip)
+
+    var demo by
+        remember(initialState, reducedMotion) {
+            mutableStateOf(
+                if (reducedMotion) {
+                    staticSolvedDemo(initialState, physics)
                 } else {
-                    physics.settle(state.copy(rotation = state.rotation.rotateClockwise()))
-                }
+                    HomeDemoState(initialState, HomeDemoPhase.PLAYING, 0)
+                },
+            )
+        }
+    var manualPaused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(demo) { onDemoState(demo) }
+
+    // Keyed on the beat and board, not the tip index: tapping Learn must not
+    // restart the solved hold or the idle turn timer.
+    LaunchedEffect(demo.phase, demo.game, resumed, reducedMotion, manualPaused, initialState) {
+        if (reducedMotion || !resumed || manualPaused) return@LaunchedEffect
+        when (demo.phase) {
+            HomeDemoPhase.PLAYING -> {
+                delay(HOME_IDLE_TURN_MS)
+                if (!resumed || manualPaused) return@LaunchedEffect
+                demo = nextDemoState(demo, physics, initialState)
+            }
+            HomeDemoPhase.SOLVED -> {
+                delay(SOLVED_HOLD_MS)
+                if (!resumed || manualPaused) return@LaunchedEffect
+                demo = nextDemoState(demo, physics, initialState)
+            }
+            HomeDemoPhase.RESET -> demo = nextDemoState(demo, physics, initialState)
         }
     }
 
-    Box(
-        modifier =
-            modifier
-                .size(size)
-                .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                .clearAndSetSemantics {
-                    // The renderer's TalkBack text describes in-game rotate
-                    // buttons that don't exist here — replace with a preview
-                    // label that announces the tap-to-play action instead.
-                    contentDescription = previewDescription
-                    role = Role.Button
-                    onClick {
-                        onClick()
-                        true
-                    }
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        PuzzleBoard(
-            board = state.board,
-            objects = state.objects,
-            targets = state.targets,
-            rotation = state.rotation,
-            bouncePaths = state.bouncePaths,
-            modifier = Modifier.fillMaxSize(),
-        )
+    LaunchedEffect(manualPaused, resumed) {
+        if (!manualPaused || !resumed) return@LaunchedEffect
+        delay(MANUAL_PAUSE_MS)
+        manualPaused = false
+    }
+
+    val onRotate: () -> Unit = {
+        if (!reducedMotion) {
+            manualPaused = true
+            demo =
+                if (demo.phase == HomeDemoPhase.SOLVED) {
+                    // A drag cuts the SOLVED beat short instead of waiting it out.
+                    nextDemoState(demo, physics, initialState)
+                } else {
+                    nextDemoState(
+                        demo.copy(phase = HomeDemoPhase.PLAYING),
+                        physics,
+                        initialState,
+                    )
+                }
+        }
+    }
+    val rotateAfterDrag = rememberUpdatedState(onRotate)
+
+    val caption =
+        if (demo.phase == HomeDemoPhase.SOLVED) {
+            stringResource(R.string.home_solved_caption)
+        } else {
+            stringResource(HOME_LEARN_TIPS[demo.tipIndex])
+        }
+
+    Box(modifier = modifier.size(size)) {
+        // The tag lives outside the cleared surface so tests can target it
+        // without changing the TalkBack label of the button underneath.
+        Box(
+            modifier = Modifier.fillMaxSize().testTag(BOARD_SURFACE_TAG),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .pressScale(interaction)
+                        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                        .pointerInput(reducedMotion) {
+                            if (reducedMotion) return@pointerInput
+                            var travel = 0f
+                            detectDragGestures(
+                                onDragStart = { travel = 0f },
+                                onDragEnd = {
+                                    if (abs(travel) >= DRAG_THRESHOLD_PX) rotateAfterDrag.value()
+                                },
+                                onDragCancel = { travel = 0f },
+                            ) { _, amount -> travel += amount.x + amount.y }
+                        }
+                        .clearAndSetSemantics {
+                            // The renderer's TalkBack text describes in-game
+                            // rotate buttons that don't exist here — replace with
+                            // a preview label announcing tap-to-play instead.
+                            contentDescription = previewDescription
+                            role = Role.Button
+                            onClick {
+                                onClick()
+                                true
+                            }
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                PuzzleBoard(
+                    board = demo.game.board,
+                    objects = demo.game.objects,
+                    targets = demo.game.targets,
+                    rotation = demo.game.rotation,
+                    bouncePaths = demo.game.bouncePaths,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        // Learning content is a sibling of the cleared board surface so its
+        // label and chip stay visible to TalkBack and never scroll away.
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag(LEARN_CAPTION_TAG),
+            )
+            Text(
+                text = learnChipLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier
+                        .padding(top = 4.dp)
+                        .clickable {
+                            demo = demo.copy(tipIndex = (demo.tipIndex + 1) % HOME_LEARN_TIPS.size)
+                        }
+                        .testTag(LEARN_CHIP_TAG),
+            )
+        }
     }
 }
