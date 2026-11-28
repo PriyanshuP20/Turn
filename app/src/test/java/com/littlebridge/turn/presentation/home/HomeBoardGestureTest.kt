@@ -44,7 +44,7 @@ class HomeBoardGestureTest {
                 onClick = onClick,
                 reducedMotion = false,
                 resumed = false,
-                onDemoState = { observed += it },
+                observers = HomePreviewObservers(onDemoState = { observed += it }),
             )
         }
         composeRule.mainClock.advanceTimeBy(16L)

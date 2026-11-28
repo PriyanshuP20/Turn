@@ -60,6 +60,7 @@ class HomeBoardLoopTest {
         reducedMotion: Boolean = false,
         resumedState: MutableState<Boolean> = mutableStateOf(true),
         reducedMotionState: MutableState<Boolean> = mutableStateOf(reducedMotion),
+        onManualPauseChanged: (Boolean) -> Unit = {},
     ) {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
@@ -68,7 +69,11 @@ class HomeBoardLoopTest {
                 onClick = {},
                 reducedMotion = reducedMotionState.value,
                 resumed = resumedState.value,
-                onDemoState = { observed += it },
+                observers =
+                    HomePreviewObservers(
+                        onDemoState = { observed += it },
+                        onManualPauseChanged = onManualPauseChanged,
+                    ),
             )
         }
         advance(16L)
@@ -177,6 +182,33 @@ class HomeBoardLoopTest {
         val reset = observed.lastOrNull { it.phase == HomeDemoPhase.RESET }
         assertNotNull("Expected a RESET after the SOLVED hold", reset)
         assertEquals(initial, reset!!.game)
+    }
+
+    @Test
+    fun dragDuringSettlingDoesNotRevealSolvedCaption() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val learningCaption = context.getString(R.string.home_learn_gravity)
+        val solvedCaption = context.getString(R.string.home_solved_caption)
+        val pauses = mutableListOf<Boolean>()
+        render(onManualPauseChanged = { pauses += it })
+
+        advance(2800L * 2 - 16L)
+        assertEquals(HomeDemoPhase.SETTLING, observed.last().phase)
+        val framesBeforeDrag = observed.size
+
+        // Dragging while the renderer is still animating must be ignored: no
+        // rotation, no phase change, no manual pause and no early caption.
+        composeRule.onNodeWithTag("home_board_surface").performTouchInput { swipeRight() }
+        advance(16L)
+        assertEquals(HomeDemoPhase.SETTLING, observed.last().phase)
+        assertEquals(framesBeforeDrag, observed.size)
+        assertEquals(false, pauses.lastOrNull())
+        composeRule.onNodeWithTag("home_learn_caption").assertTextEquals(learningCaption)
+
+        // The normal reveal still completes after the full travel budget.
+        advance(revealDelay + 64L)
+        assertEquals(HomeDemoPhase.SOLVED, observed.last().phase)
+        composeRule.onNodeWithTag("home_learn_caption").assertTextEquals(solvedCaption)
     }
 
     @Test

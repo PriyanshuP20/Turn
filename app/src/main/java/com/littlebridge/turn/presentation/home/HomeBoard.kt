@@ -132,6 +132,12 @@ fun HomeBoard(
     )
 }
 
+/** Optional observers for tests; production leaves both no-ops. */
+internal data class HomePreviewObservers(
+    val onDemoState: (HomeDemoState) -> Unit = {},
+    val onManualPauseChanged: (Boolean) -> Unit = {},
+)
+
 /**
  * The board plus its learning beat. Kept separate from [HomeBoard] so the
  * loop, gesture precedence and Learn state can be driven by injected flags in
@@ -143,7 +149,7 @@ internal fun HomeBoardPreview(
     onClick: () -> Unit,
     reducedMotion: Boolean,
     resumed: Boolean,
-    onDemoState: (HomeDemoState) -> Unit = {},
+    observers: HomePreviewObservers = HomePreviewObservers(),
     size: Dp = 240.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -163,7 +169,8 @@ internal fun HomeBoardPreview(
         }
     var manualPaused by remember { mutableStateOf(false) }
 
-    LaunchedEffect(demo) { onDemoState(demo) }
+    LaunchedEffect(demo) { observers.onDemoState(demo) }
+    LaunchedEffect(manualPaused) { observers.onManualPauseChanged(manualPaused) }
 
     // Keyed on the beat and board, not the tip index: tapping Learn must not
     // restart the solved hold or the idle turn timer.
@@ -184,7 +191,9 @@ internal fun HomeBoardPreview(
     }
 
     val onRotate: () -> Unit = {
-        if (!reducedMotion) {
+        // SETTLING is a visual reveal in progress: ignore the drag so the
+        // caption cannot lead the ball on this user-initiated path either.
+        if (!reducedMotion && demo.phase != HomeDemoPhase.SETTLING) {
             manualPaused = true
             demo = rotatedByDrag(demo, physics, initialState)
         }
@@ -236,13 +245,13 @@ private fun homeBeatDelayMs(phase: HomeDemoPhase): Long =
         HomeDemoPhase.RESET -> 0L
     }
 
-/** A drag cuts the SETTLING/SOLVED beat short; otherwise a turn is applied. */
+/** A drag cuts the SOLVED beat short; otherwise a real turn is applied. */
 private fun rotatedByDrag(
     current: HomeDemoState,
     physics: PhysicsEngine,
     initial: GameState,
 ): HomeDemoState =
-    if (current.phase == HomeDemoPhase.SETTLING || current.phase == HomeDemoPhase.SOLVED) {
+    if (current.phase == HomeDemoPhase.SOLVED) {
         nextDemoState(current, physics, initial)
     } else {
         nextDemoState(current.copy(phase = HomeDemoPhase.PLAYING), physics, initial)
