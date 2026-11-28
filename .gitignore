@@ -9,6 +9,10 @@
 .cxx
 .kotlin
 
+# Rules-unit test tooling
+/rules-tests/node_modules/
+/firestore-debug.log
+
 # Signing secrets — never commit
 keystore.properties
 *.jks

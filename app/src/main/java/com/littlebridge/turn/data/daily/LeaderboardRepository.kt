@@ -1,5 +1,8 @@
 package com.littlebridge.turn.data.daily
 
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.littlebridge.turn.data.analytics.Analytics
@@ -73,7 +76,10 @@ class LeaderboardRepository(
                                 "moves" to moves,
                                 "stars" to stars,
                                 "epochDay" to epochDay,
-                                "submittedAt" to System.currentTimeMillis(),
+                                // Server clock: rules pin this to request.time,
+                                // so a tampered/rolled-back client clock can't
+                                // win tie-breaks.
+                                "submittedAt" to FieldValue.serverTimestamp(),
                             ),
                         )
                         true
@@ -88,8 +94,9 @@ class LeaderboardRepository(
     }
 
     /**
-     * Fetches the top [limit] scores for the given day, ordered by
-     * moves ascending. Returns a list of [LeaderboardEntry] with ranks
+     * Fetches the top [limit] scores for the given day, ordered by moves
+     * ascending then server-submittedAt ascending (the tie-break is applied
+     * by the query, before the limit). Returns [LeaderboardEntry] with ranks
      * and `isYou` flags.
      */
     suspend fun getTopScores(
@@ -103,6 +110,7 @@ class LeaderboardRepository(
                 .document(epochDay.toString())
                 .collection("scores")
                 .orderBy("moves", Query.Direction.ASCENDING)
+                .orderBy("submittedAt", Query.Direction.ASCENDING)
                 .limit(limit.toLong())
                 .get()
                 .await()
@@ -115,13 +123,21 @@ class LeaderboardRepository(
                         moves = (doc.getLong("moves") ?: 0L).toInt(),
                         stars = (doc.getLong("stars") ?: 0L).toInt(),
                         isYou = myUid != null && doc.getString("uid") == myUid,
-                        submittedAt = doc.getLong("submittedAt") ?: 0L,
+                        submittedAt = readSubmittedAt(doc),
                     )
                 }
-                // Deterministic tie-break: equal move counts rank by earliest
-                // submission (Firestore's single orderBy leaves ties unordered).
-                .sortedWith(compareBy({ it.moves }, { it.submittedAt }))
+                // The composite orderBy applies the tie-break before the
+                // limit, so rank follows the server-authoritative order.
                 .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
         }.getOrDefault(emptyList())
     }
+
+    /** Reads the server timestamp, tolerating legacy client-clock values. */
+    private fun readSubmittedAt(doc: DocumentSnapshot): Long =
+        when (val value = doc.get("submittedAt")) {
+            is Timestamp -> value.seconds * 1_000L + value.nanoseconds / 1_000_000L
+            is java.util.Date -> value.time
+            is Number -> value.toLong()
+            else -> 0L
+        }
 }

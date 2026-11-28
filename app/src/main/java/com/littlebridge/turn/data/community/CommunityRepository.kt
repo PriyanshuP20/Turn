@@ -1,5 +1,6 @@
 package com.littlebridge.turn.data.community
 
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.littlebridge.turn.data.analytics.Analytics
@@ -83,9 +84,13 @@ class CommunityRepository(
                     "authorUid" to uid,
                     "authorName" to (authRepository.currentDisplayName() ?: "Player"),
                     "levelJson" to levelJson,
+                    // Safe defaults required by the rules: clients cannot
+                    // seed a level with fabricated likes or a high rating.
                     "likes" to 0,
                     "difficulty" to 0.0,
-                    "uploadedAt" to System.currentTimeMillis(),
+                    "ratingSum" to 0,
+                    "ratingCount" to 0,
+                    "uploadedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
             analytics.log(AnalyticsEvents.COMMUNITY_UPLOAD, mapOf("level_id" to docRef.id, "name" to name))
@@ -149,19 +154,24 @@ class CommunityRepository(
         val levelRef = db.collection("community_levels").document(levelId)
         val likeRef = levelRef.collection("likes").document(uid)
         return runCatching {
-            val batch = db.batch()
-            val existing = likeRef.get().await()
-            val liked: Boolean
-            if (existing.exists()) {
-                batch.delete(likeRef)
-                batch.update(levelRef, "likes", com.google.firebase.firestore.FieldValue.increment(-1))
-                liked = false
-            } else {
-                batch.set(likeRef, mapOf("uid" to uid, "likedAt" to System.currentTimeMillis()))
-                batch.update(levelRef, "likes", com.google.firebase.firestore.FieldValue.increment(1))
-                liked = true
-            }
-            batch.commit().await()
+            // Like doc and counter move in one transaction: the rules require
+            // the doc's presence/absence to match the increment/decrement.
+            val liked =
+                db.runTransaction { tx ->
+                    val existing = tx.get(likeRef)
+                    if (existing.exists()) {
+                        tx.delete(likeRef)
+                        tx.update(levelRef, "likes", FieldValue.increment(-1))
+                        false
+                    } else {
+                        tx.set(
+                            likeRef,
+                            mapOf("uid" to uid, "likedAt" to FieldValue.serverTimestamp()),
+                        )
+                        tx.update(levelRef, "likes", FieldValue.increment(1))
+                        true
+                    }
+                }.await()
             analytics.log(AnalyticsEvents.COMMUNITY_LIKE, mapOf("level_id" to levelId, "liked" to liked))
             true
         }.getOrDefault(false)
@@ -174,21 +184,33 @@ class CommunityRepository(
     ) {
         val db = firestore ?: return
         val uid = authRepository.currentUid() ?: return
+        val safeRating = rating.coerceIn(1, 5)
         val levelRef = db.collection("community_levels").document(levelId)
+        val ratingRef = levelRef.collection("ratings").document(uid)
         runCatching {
-            levelRef.collection("ratings").document(uid).set(
-                mapOf("uid" to uid, "rating" to rating.coerceIn(1, 5)),
-            ).await()
-            // Aggregate into the level doc so the BEST sort has data — the
-            // rules allow counter-only updates by any signed-in player.
-            val average =
-                levelRef.collection("ratings").get().await()
-                    .documents.mapNotNull { it.getLong("rating") }
-                    .average()
-            if (!average.isNaN()) {
-                levelRef.update("difficulty", average).await()
-            }
-            analytics.log(AnalyticsEvents.COMMUNITY_RATE, mapOf("level_id" to levelId, "rating" to rating.coerceIn(1, 5)))
+            // Sum/count move in the same transaction as the caller's rating
+            // doc. Rules verify the delta and derive difficulty from it, so
+            // a client cannot post an arbitrary average.
+            db.runTransaction { tx ->
+                val level = tx.get(levelRef)
+                val previous = tx.get(ratingRef)
+                val previousRating = if (previous.exists()) previous.getLong("rating")?.toInt() else null
+                val sumBefore = (level.getLong("ratingSum") ?: 0L).toDouble()
+                val countBefore = (level.getLong("ratingCount") ?: 0L).toInt()
+                val delta = safeRating - (previousRating ?: 0)
+                val newSum = sumBefore + delta
+                val newCount = countBefore + if (previousRating == null) 1 else 0
+                tx.set(ratingRef, mapOf("uid" to uid, "rating" to safeRating))
+                tx.update(
+                    levelRef,
+                    mapOf(
+                        "ratingSum" to FieldValue.increment(delta.toLong()),
+                        "ratingCount" to FieldValue.increment(if (previousRating == null) 1L else 0L),
+                        "difficulty" to if (newCount > 0) newSum / newCount else 0.0,
+                    ),
+                )
+            }.await()
+            analytics.log(AnalyticsEvents.COMMUNITY_RATE, mapOf("level_id" to levelId, "rating" to safeRating))
         }
     }
 }
