@@ -3,6 +3,7 @@ package com.littlebridge.turn.data.monetization
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.monetization.analytics.MonetizationAnalytics
 import com.littlebridge.turn.data.monetization.billing.BillingManager
@@ -32,7 +33,8 @@ class MonetizationManager(context: Context) {
         private const val TAG = "MonetizationManager"
     }
 
-    private val analytics = Analytics(context)
+    // Single application-scoped instance — never a second Analytics scope.
+    private val analytics: Analytics = context.turnApp.analytics
     val monetizationAnalytics = MonetizationAnalytics(analytics)
 
     val config = MonetizationConfig(context)

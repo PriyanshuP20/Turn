@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Pre-API 31 counterpart of data_extraction_rules.xml: never back up the
+    entitlement DataStore, so a restored device cannot resurrect a grant that
+    was never re-verified against Google Play.
+-->
+<full-backup-content>
+    <exclude domain="root" path="datastore/entitlement.preferences_pb" />
+</full-backup-content>
