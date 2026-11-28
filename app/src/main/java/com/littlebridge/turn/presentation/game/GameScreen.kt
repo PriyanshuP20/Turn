@@ -147,6 +147,20 @@ private const val SWIPE_THRESHOLD_DP = 64
 /** Where the current level came from; drives win behavior (doc §product map). */
 private enum class GameMode { CAMPAIGN, DAILY, ENDLESS, CUSTOM, SANDBOX }
 
+/**
+ * MAX_TURNS cap resolution (fix round 1). Only a cap restored from a saved run
+ * is authoritative before the solver finishes. A fresh launch has no cap until
+ * the true solver optimum is published — declared par is not a substitute.
+ */
+internal fun resolveMaxTurns(
+    ui: GameUiState,
+    restoredCap: Int,
+): Int {
+    if (restoredCap > 0) return restoredCap
+    if (!ui.solverCompleted) return -1
+    return ui.optimalMoves.takeIf { it > 0 }?.plus(2) ?: -1
+}
+
 @Composable
 fun GameScreen(
     levelId: String,
@@ -221,7 +235,7 @@ fun GameScreen(
         viewModel.setMirror(PendingGame.mirror)
         viewModel.setFragile(PendingGame.fragile)
         viewModel.setAllowUndo(PendingGame.allowUndo)
-        viewModel.setMaxTurns(PendingGame.maxTurns)
+        viewModel.setMaxTurns(PendingGame.restoredMaxTurns)
     }
 
     /** Snapshot the live run with its challenge flags and armed cap. */
@@ -685,6 +699,7 @@ fun GameScreen(
                     PendingGame.fragile = hasChallenge(Challenge.FRAGILE)
                     PendingGame.allowUndo = !hasChallenge(Challenge.NO_UNDO) && levelState.allowUndo
                     PendingGame.maxTurns = -1
+                    PendingGame.restoredMaxTurns = -1
                     applyChallengeRules()
                     viewModel.loadLevel(levelNumber, levelState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "campaign", "level" to levelId, "number" to levelNumber))
@@ -718,11 +733,13 @@ fun GameScreen(
                         PendingGame.fragile = saved.fragileMode
                         PendingGame.allowUndo = saved.allowUndo && freshState.allowUndo
                         PendingGame.maxTurns = saved.maxTurns
+                        PendingGame.restoredMaxTurns = saved.maxTurns
                     } else {
                         PendingGame.mirror = hasChallenge(Challenge.MIRROR)
                         PendingGame.fragile = hasChallenge(Challenge.FRAGILE)
                         PendingGame.allowUndo = !hasChallenge(Challenge.NO_UNDO) && freshState.allowUndo
                         PendingGame.maxTurns = -1
+                        PendingGame.restoredMaxTurns = -1
                     }
                     applyChallengeRules()
                     viewModel.loadLevel(0, savedRun ?: freshState)
@@ -745,6 +762,7 @@ fun GameScreen(
                     PendingGame.fragile = hasChallenge(Challenge.FRAGILE)
                     PendingGame.allowUndo = !hasChallenge(Challenge.NO_UNDO) && levelState.allowUndo
                     PendingGame.maxTurns = -1
+                    PendingGame.restoredMaxTurns = -1
                     applyChallengeRules()
                     viewModel.loadLevel(0, levelState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to "custom", "level" to levelId))
@@ -781,20 +799,17 @@ fun GameScreen(
         pendingGameStore.save(snapshotRun(gameState), session = pendingSession)
     }
 
-    // Challenge: turn limit — solver-optimal + 2. Declared par is independent
-    // level data and does not define this cap. An armed cap from a restored
-    // run wins; don't arm a bogus cap while the solver is still running.
-    LaunchedEffect(state.optimalMoves, activeChallenges) {
+    // Challenge: turn limit — solver-optimal + 2, never declared par + 2.
+    // A restored cap is the only value usable before the solver completes;
+    // caching a computed cap must not freeze a stale par-derived value.
+    LaunchedEffect(state.optimalMoves, state.solverCompleted, activeChallenges) {
         if (hasChallenge(Challenge.MAX_TURNS)) {
-            val limit =
-                PendingGame.maxTurns.takeIf { it > 0 }
-                    ?: state.optimalMoves.takeIf { it > 0 }?.plus(2)
-            if (limit != null) {
-                PendingGame.maxTurns = limit
-                viewModel.setMaxTurns(limit)
-            }
+            val limit = resolveMaxTurns(state, PendingGame.restoredMaxTurns)
+            PendingGame.maxTurns = limit
+            viewModel.setMaxTurns(limit)
         } else {
             // A cap without the modifier must not leak into the next level.
+            PendingGame.restoredMaxTurns = -1
             PendingGame.maxTurns = -1
             viewModel.setMaxTurns(-1)
         }
@@ -1734,6 +1749,7 @@ fun GameScreen(
                                             PendingGame.fragile = Challenge.FRAGILE in stacked
                                             PendingGame.allowUndo = Challenge.NO_UNDO !in stacked
                                             PendingGame.maxTurns = -1
+                                            PendingGame.restoredMaxTurns = -1
                                             applyChallengeRules()
                                             scope.launch { pendingGameStore.save(PendingGame.snapshot(), session = pendingSession) }
                                             awaitingSettle = false
@@ -1945,6 +1961,7 @@ fun GameScreen(
                                             PendingGame.fragile = false
                                             PendingGame.allowUndo = true
                                             PendingGame.maxTurns = -1
+                                            PendingGame.restoredMaxTurns = -1
                                             applyChallengeRules()
                                             scope.launch { pendingGameStore.save(PendingGame.snapshot(), session = pendingSession) }
                                             awaitingSettle = false

@@ -21,6 +21,12 @@ data class GameUiState(
     val levelName: String = "",
     val isUndoAvailable: Boolean = false,
     val optimalMoves: Int = -1,
+    /**
+     * True only after the async solver has patched [optimalMoves]. Until then
+     * [optimalMoves] is the declared par (may be stale) and challenge caps
+     * must not be armed from it (fix round 1).
+     */
+    val solverCompleted: Boolean = false,
     val earnedStars: Int = 0,
     /** Elegance axis: fewer rotation-direction changes = more elegant (doc #7). */
     val eleganceStars: Int = 0,

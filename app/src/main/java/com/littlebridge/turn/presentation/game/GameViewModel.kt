@@ -252,15 +252,21 @@ class GameViewModel(
         solvedState = null
         // Show the level immediately — the solver runs off the main thread
         // (BFS over settle steps can take tens of ms on complex boards) and
-        // patches optimalMoves in when it lands.
+        // patches optimalMoves in when it lands. Until then the visible value
+        // is only the declared par, so challenge caps must wait (fix round 1).
         _uiState.value =
             applied.toUiState(levelId = applied.levelId, levelNumber = levelNumber, physicsEngine = physicsEngine)
-                .copy(optimalMoves = applied.declaredMaxMoves, maxTurns = maxTurns)
+                .copy(
+                    optimalMoves = applied.declaredMaxMoves,
+                    solverCompleted = false,
+                    maxTurns = maxTurns,
+                )
         solverScope.launch {
             val optimal = levelSolver.solve(applied).optimalMoves
             // Guard: a newer load may have replaced the state while solving.
             if (initialState === applied) {
-                _uiState.value = _uiState.value.copy(optimalMoves = optimal)
+                _uiState.value =
+                    _uiState.value.copy(optimalMoves = optimal, solverCompleted = true)
             }
         }
     }

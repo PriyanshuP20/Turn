@@ -13,14 +13,17 @@ import com.littlebridge.turn.domain.model.Position
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -128,6 +131,50 @@ class ChallengeWiringTest {
         reloaded.loadLevel(1, restored.applyTo(state))
 
         assertEquals(7, reloaded.uiState.value.maxTurns)
+    }
+
+    @Test
+    fun maxTurnsUseSolverOptimumNotDeclaredPar() =
+        runTest {
+            // Hold the solver so the par-only first frame is observable: the
+            // cap must stay unarmed until the real optimum lands.
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val vm =
+                GameViewModel(
+                    stringResolver = resolver,
+                    solverDispatcher = dispatcher,
+                )
+            val state =
+                LevelParser.parseToGameState(
+                    "capped",
+                    listOf(
+                        "####",
+                        "#r #",
+                        "# R#",
+                        "####",
+                    ),
+                ).copy(declaredMaxMoves = 9)
+            vm.loadLevel(1, state)
+
+            assertEquals(9, vm.uiState.value.optimalMoves)
+            assertFalse(vm.uiState.value.solverCompleted)
+            assertEquals(-1, resolveMaxTurns(vm.uiState.value, restoredCap = -1))
+
+            runCurrent() // solver lands with the true optimum
+
+            assertEquals(2, vm.uiState.value.optimalMoves)
+            assertTrue(vm.uiState.value.solverCompleted)
+            val cap = resolveMaxTurns(vm.uiState.value, restoredCap = -1)
+            assertEquals(4, cap)
+            assertNotEquals(11, cap)
+            vm.setMaxTurns(cap)
+            assertEquals(4, vm.currentMaxTurns())
+        }
+
+    @Test
+    fun restoredMaxTurnsCapWinsOverSolverOptimum() {
+        val ui = GameUiState(optimalMoves = 2, solverCompleted = true)
+        assertEquals(9, resolveMaxTurns(ui, restoredCap = 9))
     }
 
     @Test

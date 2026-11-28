@@ -51,7 +51,15 @@ object PendingGame {
     var mirror: Boolean = false
     var fragile: Boolean = false
     var allowUndo: Boolean = true
+
+    /** Cached cap computed after a fresh solver result (GameScreen-owned). */
     var maxTurns: Int = -1
+
+    /**
+     * Cap restored from a saved run. Only this value is authoritative before
+     * the solver completes — a cached [maxTurns] from a previous launch is not.
+     */
+    var restoredMaxTurns: Int = -1
 
     fun snapshot(): PendingGameSnapshot =
         PendingGameSnapshot(
@@ -66,6 +74,7 @@ object PendingGame {
             fragile = fragile,
             allowUndo = allowUndo,
             maxTurns = maxTurns,
+            restoredMaxTurns = restoredMaxTurns,
         )
 
     /** Re-apply a persisted payload after process death. */
@@ -83,6 +92,7 @@ object PendingGame {
         fragile = snapshot.gameState?.fragileMode ?: snapshot.fragile
         allowUndo = snapshot.gameState?.allowUndo ?: snapshot.allowUndo
         maxTurns = snapshot.gameState?.maxTurns?.takeIf { it > 0 } ?: snapshot.maxTurns
+        restoredMaxTurns = snapshot.gameState?.maxTurns?.takeIf { it > 0 } ?: snapshot.restoredMaxTurns
     }
 
     /**
@@ -102,6 +112,7 @@ object PendingGame {
         fragile = false
         allowUndo = true
         maxTurns = -1
+        restoredMaxTurns = -1
     }
 }
 
@@ -120,4 +131,5 @@ data class PendingGameSnapshot(
     val fragile: Boolean = false,
     val allowUndo: Boolean = true,
     val maxTurns: Int = -1,
+    val restoredMaxTurns: Int = -1,
 )
