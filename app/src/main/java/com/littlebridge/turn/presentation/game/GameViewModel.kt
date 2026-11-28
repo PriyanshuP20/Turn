@@ -690,16 +690,32 @@ private fun GameState.toUiState(
         physicsMode = physicsMode,
         doomedPositions = doomedPositions,
         trajectoryPaths =
-            trajectoryPaths.mapValues { (_, cells) -> compressTrajectory(cells) },
+            trajectoryPaths.mapValues { (_, cells) -> compressTrajectory(cells, portalCells) },
     )
 
 /**
- * Reduce a per-cell trajectory to its turn-points: the cells where travel
- * direction changes, plus the final cell.  A straight slide compresses to
- * [end]; an ice turn to [corner, end]; a portal hop keeps both portal
- * cells.  These become the renderer's waypoint list.
+ * Portal cells are waypoints even when a hop lines up with the incoming
+ * slide: two adjacent portals produce the same direction vector as an
+ * ordinary step, so corner detection alone would erase the hop.
  */
-internal fun compressTrajectory(cells: List<Position>): List<Position> {
+private val GameState.portalCells: Set<Position>
+    get() =
+        board.tiles
+            .filter { it.type == com.littlebridge.turn.domain.model.TileType.PORTAL }
+            .map { it.position }
+            .toSet()
+
+/**
+ * Reduce a per-cell trajectory to its turn-points: the cells where travel
+ * direction changes, plus the final cell. A straight slide compresses to
+ * [end]; an ice turn to [corner, end]; portal cells are always kept so a
+ * teleport stays visible even when it is aligned with the slide. These
+ * become the renderer's waypoint list.
+ */
+internal fun compressTrajectory(
+    cells: List<Position>,
+    portalCells: Set<Position> = emptySet(),
+): List<Position> {
     if (cells.size <= 1) return cells
     val out = ArrayList<Position>(cells.size / 2 + 1)
     for (i in 1 until cells.size) {
@@ -708,7 +724,8 @@ internal fun compressTrajectory(cells: List<Position>): List<Position> {
         val dy = cells[i].row - cells[i - 1].row
         val ndx = if (isLast) 0 else cells[i + 1].column - cells[i].column
         val ndy = if (isLast) 0 else cells[i + 1].row - cells[i].row
-        if (isLast || ndx != dx || ndy != dy) out += cells[i]
+        val isPortalHop = cells[i] in portalCells || cells[i - 1] in portalCells
+        if (isLast || isPortalHop || ndx != dx || ndy != dy) out += cells[i]
     }
     return out
 }

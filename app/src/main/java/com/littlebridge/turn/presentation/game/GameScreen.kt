@@ -1601,7 +1601,10 @@ fun GameScreen(
                                                 !hasChallenge(Challenge.NO_UNDO),
                                         // Hold to rewind through history (doc: "Time-Rewind").
                                         holdRepeat = {
-                                            if (state.isUndoAvailable && state.status == GameStatus.PLAYING) {
+                                            if (state.isUndoAvailable &&
+                                                state.status == GameStatus.PLAYING &&
+                                                !hasChallenge(Challenge.NO_UNDO)
+                                            ) {
                                                 if (state.usedUndo &&
                                                     isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
                                                 ) {
@@ -1615,6 +1618,12 @@ fun GameScreen(
                                             }
                                         },
                                         onClick = {
+                                            if (!state.isUndoAvailable ||
+                                                state.status != GameStatus.PLAYING ||
+                                                hasChallenge(Challenge.NO_UNDO)
+                                            ) {
+                                                return@ControlButton
+                                            }
                                             if (state.usedUndo &&
                                                 isPremium != com.littlebridge.turn.data.monetization.entitlement.EntitlementType.PREMIUM
                                             ) {
@@ -2836,7 +2845,10 @@ private fun ControlButton(
                     interactionSource = interaction,
                     indication = null,
                     enabled = enabled,
-                    onClick = onClick,
+                    // Availability is also enforced here, not only by the
+                    // modifier: a stale frame must never fire a disabled
+                    // action (doc: ControlButton guard).
+                    onClick = { if (enabled) onClick() },
                 ),
     ) {
         Box(contentAlignment = Alignment.Center) {
