@@ -96,9 +96,9 @@ Known honest limitations to carry into the release decision:
 
 ## 2. Publish the Firebase Remote Config template
 
-The checked-in `remoteconfig.json` contains all 93 parameters (75 ads/update/
-notification/monetization parameters + 13 × 4 placement keys). It is **not**
-live until published.
+The checked-in `remoteconfig.json` contains all 93 parameters: 75 ads parameters
+(23 global + 13 × 4 placement keys) + 18 update/monetization/notification
+parameters. It is **not** live until published.
 
 1. Verify locally: `./gradlew testDebugUnitTest --tests '*RemoteConfigTemplateTest' --no-daemon`
    (asserts all 93 keys, types and defaults).

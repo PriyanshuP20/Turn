@@ -94,7 +94,8 @@ class NotificationMessageProviderTest {
         val messages = listOf("A", "B", "C", "D", "E")
         // Deterministic contract: the previous index is never selectable,
         // regardless of how the random index is drawn. This replaces the
-        // old "all five appear in 100 draws" probabilistic assertion.
+        // old "all five appear in 100 draws" probabilistic assertion;
+        // reachability of every configured message is asserted separately.
         for (lastKey in messages.indices) {
             repeat(50) {
                 val result = provider.getRandomMessage(messages, lastKey)
@@ -103,6 +104,21 @@ class NotificationMessageProviderTest {
                 assertTrue("previous key $lastKey was selected again", result.first != lastKey)
                 assertEquals(messages[result.first], result.second)
             }
+        }
+    }
+
+    @Test
+    fun `every configured message is reachable`() {
+        val configured = listOf("A", "B", "C", "D", "E")
+        // Anti-repeat makes a two-message pool deterministic: excluding the
+        // blocker at index 1 leaves exactly one candidate. This proves each
+        // configured message can actually be returned by the provider without
+        // relying on random draw coverage from the old probabilistic test.
+        for (message in configured) {
+            val result = provider.getRandomMessage(listOf(message, "blocked"), 1)
+            assertNotNull(result)
+            assertEquals(0, result!!.first)
+            assertEquals(message, result.second)
         }
     }
 }

@@ -764,6 +764,7 @@ class GameEngineTest {
         // rule it records its own stationary hit too (Task 13 carry-over).
         assertEquals(1, after.wallHits["ball_r_2_1"])
         assertEquals(1, after.wallHits["ball_b_4_5"])
+        assertEquals(2, after.wallHits.size)
     }
 
     @Test
