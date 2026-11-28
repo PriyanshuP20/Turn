@@ -13,7 +13,11 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
-        testInstrumentationRunner = "androidx.benchmark.junit4.AndroidBenchmarkRunner"
+        // benchmark-junit4 (AndroidBenchmarkRunner) is NOT on the resolved
+        // runtime classpath of benchmark-macro-junit4 1.3.4; its POM/.module
+        // only constrain its version. The standard runner is brought in
+        // transitively and works with MacrobenchmarkRule.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     targetProjectPath = ":app"
@@ -40,9 +44,8 @@ kotlin {
 }
 
 dependencies {
-    // Provides AndroidBenchmarkRunner (the declared instrumentation runner);
-    // benchmark-macro-junit4 does not bring it in transitively.
-    implementation("androidx.benchmark:benchmark-junit4:1.3.4")
+    // benchmark-macro-junit4 brings in benchmark-junit4 (and its
+    // AndroidBenchmarkRunner) transitively.
     implementation("androidx.benchmark:benchmark-macro-junit4:1.3.4")
     implementation("androidx.test.ext:junit:1.2.1")
     implementation("androidx.test.espresso:espresso-core:3.6.1")

@@ -161,7 +161,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 - [x] **4.6 — Frame-time regression gate** ✅ FIXED 🟡 `S`
   - `FrameTimeMonitor` (jank/P95/P99 stats) wired into a debug-only QA entry point (`adb logcat -s FrameTimeQA`); regression threshold P95 > 30ms.
-  - CI runs the on-device Macrobenchmark frame-timing gate and checks the measured P95 against the existing 30ms threshold. On SM-X115 the measured steady-state P95 (59ms) **fails** that gate — the gate is real and reports a genuine low-end-device regression; no threshold was relaxed to hide it.
+  - CI runs the on-device Macrobenchmark frame-timing gate and checks the measured P95 against the existing 30ms threshold. On SM-X115 the measured steady-state P95 (59ms) **fails** that gate. No same-device before/after baseline exists, so this is recorded as known quality debt / a possible device-capability or methodology limit, not proof of a regression; the threshold and gate are unchanged. The CI Pixel 7 x86_64 emulator result is UNVERIFIED locally.
 
 ### CI & tooling
 - [x] **4.7 — GitHub Actions CI** ✅ FIXED 🟠 `M`
