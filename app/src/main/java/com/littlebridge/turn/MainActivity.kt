@@ -32,6 +32,7 @@ import com.littlebridge.turn.data.update.UpdateUiState
 import com.littlebridge.turn.presentation.update.ForceUpdateBottomSheet
 import com.littlebridge.turn.presentation.update.SoftUpdateDialog
 import com.littlebridge.turn.presentation.update.UpdateDownloadBanner
+import com.littlebridge.turn.presentation.update.UpdateOverlayHost
 import com.littlebridge.turn.presentation.update.UpdateReadySnackbar
 import com.littlebridge.turn.ui.theme.LocalBackgroundTheme
 import com.littlebridge.turn.ui.theme.LocalHighContrast
@@ -189,51 +190,57 @@ class MainActivity : ComponentActivity() {
                             navController.navigate(Routes.DAILY)
                         }
                     }
-                    TurnNavGraph(navController = navController)
-
-                    // Force update blocker — renders on top of all navigation (PRD §27, §28)
-                    when (val state = updateState) {
-                        is UpdateUiState.ForceUpdate -> {
-                            ForceUpdateBottomSheet(
-                                currentVersionName = state.currentVersionName,
-                                updateAttempted = updateManager.wasUpdateAttempted(),
-                                onUpdateClick = {
-                                    lifecycleScope.launch {
-                                        val success = updateManager.startUpdate(this@MainActivity)
-                                        // State will re-evaluate on resume; the sheet stays
+                    // Update overlays render above navigation. A mandatory
+                    // update also hides the nav subtree from TalkBack so focus
+                    // cannot escape behind the blocker (PRD §27, §28).
+                    UpdateOverlayHost(
+                        hideContentBehind = updateState is UpdateUiState.ForceUpdate,
+                        content = { TurnNavGraph(navController = navController) },
+                        overlay = {
+                            when (val state = updateState) {
+                                is UpdateUiState.ForceUpdate -> {
+                                    ForceUpdateBottomSheet(
+                                        currentVersionName = state.currentVersionName,
+                                        updateAttempted = updateManager.wasUpdateAttempted(),
+                                        onUpdateClick = {
+                                            lifecycleScope.launch {
+                                                val success = updateManager.startUpdate(this@MainActivity)
+                                                // State will re-evaluate on resume; the sheet stays
+                                            }
+                                        },
+                                    )
+                                }
+                                is UpdateUiState.SoftUpdate -> {
+                                    if (!softUpdateDismissed) {
+                                        SoftUpdateDialog(
+                                            currentVersionName = state.currentVersionName,
+                                            onUpdateClick = {
+                                                softUpdateDismissed = true
+                                                lifecycleScope.launch {
+                                                    updateManager.startUpdate(this@MainActivity)
+                                                }
+                                            },
+                                            onLaterClick = {
+                                                softUpdateDismissed = true
+                                            },
+                                        )
                                     }
-                                },
-                            )
-                        }
-                        is UpdateUiState.SoftUpdate -> {
-                            if (!softUpdateDismissed) {
-                                SoftUpdateDialog(
-                                    currentVersionName = state.currentVersionName,
-                                    onUpdateClick = {
-                                        softUpdateDismissed = true
-                                        lifecycleScope.launch {
-                                            updateManager.startUpdate(this@MainActivity)
-                                        }
-                                    },
-                                    onLaterClick = {
-                                        softUpdateDismissed = true
-                                    },
-                                )
+                                }
+                                is UpdateUiState.Downloading -> {
+                                    UpdateDownloadBanner(progress = state.progress)
+                                }
+                                is UpdateUiState.Downloaded -> {
+                                    if (!installSnackbarDismissed) {
+                                        UpdateReadySnackbar(
+                                            onRestartClick = { updateManager.completeUpdate() },
+                                            onLaterClick = { installSnackbarDismissed = true },
+                                        )
+                                    }
+                                }
+                                else -> Unit
                             }
-                        }
-                        is UpdateUiState.Downloading -> {
-                            UpdateDownloadBanner(progress = state.progress)
-                        }
-                        is UpdateUiState.Downloaded -> {
-                            if (!installSnackbarDismissed) {
-                                UpdateReadySnackbar(
-                                    onRestartClick = { updateManager.completeUpdate() },
-                                    onLaterClick = { installSnackbarDismissed = true },
-                                )
-                            }
-                        }
-                        else -> Unit
-                    }
+                        },
+                    )
                 }
             }
         }

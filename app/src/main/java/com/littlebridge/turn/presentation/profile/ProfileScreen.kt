@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,10 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,6 +75,8 @@ import com.littlebridge.turn.presentation.stats.rememberStatsViewModel
 import com.littlebridge.turn.ui.theme.HomeBackdrop
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.JourneyTheme
+import com.littlebridge.turn.ui.theme.isLargeScreen
+import com.littlebridge.turn.ui.theme.maxContentWidth
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.launch
@@ -80,6 +87,13 @@ private val TitleShadow =
         offset = Offset(0f, 2f),
         blurRadius = 6f,
     )
+
+/** Full bleed on phones, capped and centered on tablets/foldables. */
+private fun Modifier.profileContentWidth(): Modifier =
+    this
+        .fillMaxSize()
+        .maxContentWidth()
+        .wrapContentWidth(Alignment.CenterHorizontally)
 
 /**
  * Player profile: identity (Google sign-in data or guest), the full
@@ -105,7 +119,6 @@ fun ProfileScreen(
     )
     val statsViewModel = rememberStatsViewModel()
     val journey by statsViewModel.state.collectAsStateWithLifecycle()
-
     val homeBgId =
         remember(context) {
             context.resources.getIdentifier("home_bg", "drawable", context.packageName)
@@ -143,9 +156,9 @@ fun ProfileScreen(
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .profileContentWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = HomeTheme.horizontalPadding)
+                    .padding(horizontal = if (isLargeScreen()) 40.dp else HomeTheme.horizontalPadding)
                     .padding(top = 12.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -276,13 +289,14 @@ private fun JourneySections(
 }
 
 @Composable
-private fun ProfileTopBar(onBackClick: () -> Unit) {
+internal fun ProfileTopBar(onBackClick: () -> Unit) {
     val interaction = rememberPressInteraction()
+    val backDescription = stringResource(R.string.cd_back)
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier =
                 Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .background(
                         brush =
                             Brush.verticalGradient(
@@ -291,7 +305,13 @@ private fun ProfileTopBar(onBackClick: () -> Unit) {
                         shape = CircleShape,
                     )
                     .pressScale(interaction)
-                    .clickable(interactionSource = interaction, indication = null, onClick = onBackClick),
+                    .clickable(interactionSource = interaction, indication = null, onClick = onBackClick)
+                    .semantics {
+                        // The chevron is a canvas drawing, so TalkBack needs an
+                        // explicit name on the node that owns the click.
+                        contentDescription = backDescription
+                        role = Role.Button
+                    },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(20.dp)) {

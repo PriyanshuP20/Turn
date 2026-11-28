@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,6 +53,41 @@ import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.PlayGlow
 import com.littlebridge.turn.ui.theme.Snow
+
+/**
+ * Hosts the app content and any update overlay in one semantics tree.
+ *
+ * A force update is a modal blocker: the content behind it must not be
+ * reachable by TalkBack, and the overlay must be the first traversal stop.
+ * [hideContentBehind] is true only for mandatory updates — soft banners and
+ * snackbars leave the app's navigation fully accessible.
+ */
+@Composable
+internal fun UpdateOverlayHost(
+    hideContentBehind: Boolean,
+    content: @Composable () -> Unit,
+    overlay: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics { if (hideContentBehind) hideFromAccessibility() },
+        ) {
+            content()
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = -1f
+                },
+        ) {
+            overlay()
+        }
+    }
+}
 
 /**
  * Full-screen overlay hosting a floating premium update sheet.

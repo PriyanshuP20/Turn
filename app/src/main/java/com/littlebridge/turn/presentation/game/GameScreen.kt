@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,6 +72,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -124,6 +126,8 @@ import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.StatsBottom
 import com.littlebridge.turn.ui.theme.StatsTop
 import com.littlebridge.turn.ui.theme.Violet
+import com.littlebridge.turn.ui.theme.maxBoardWidth
+import com.littlebridge.turn.ui.theme.maxContentWidth
 import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
@@ -628,14 +632,8 @@ fun GameScreen(
         }
     }
 
-    LaunchedEffect(state.status, hapticsEnabled) {
-        if (!hapticsEnabled) return@LaunchedEffect
-        when (state.status) {
-            GameStatus.WON -> gameHaptics.success()
-            GameStatus.FAILED -> gameHaptics.fail()
-            else -> Unit
-        }
-    }
+    // Terminal haptics fire once, from the settle-resolution effect above.
+    // A second LaunchedEffect on state.status used to buzz twice per result.
 
     // Error strings resolved at the composable level — the LaunchedEffect
     // below runs in a coroutine where stringResource cannot be called.
@@ -788,7 +786,13 @@ fun GameScreen(
             ).coerceIn(0f, 1f)
         val hudAlpha = 1f - (1f - GameMotion.UI_AMBIENT_ALPHA) * ambientUi
 
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .maxContentWidth()
+                    .wrapContentWidth(Alignment.CenterHorizontally),
+        ) {
             Box(
                 modifier =
                     Modifier
@@ -802,7 +806,7 @@ fun GameScreen(
                         },
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().maxBoardWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AnimatedVisibility(visible = !cinema, modifier = Modifier.graphicsLayer { alpha = hudAlpha }) {
@@ -818,7 +822,7 @@ fun GameScreen(
                         ) {
                             CircleIconButton(
                                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.cd_back),
+                                description = stringResource(R.string.cd_back),
                                 onClick = {
                                     soundManager.back()
                                     onBackClick()
@@ -861,7 +865,7 @@ fun GameScreen(
                                 if (state.board != null && ElementInfo.elementsInBoard(state.board!!).isNotEmpty()) {
                                     CircleIconButton(
                                         icon = Icons.Filled.Info,
-                                        contentDescription = stringResource(R.string.cd_element_info),
+                                        description = stringResource(R.string.cd_element_info),
                                         onClick = {
                                             soundManager.tap()
                                             showElementInfo = true
@@ -888,7 +892,7 @@ fun GameScreen(
                                 )
                                 CircleIconButton(
                                     icon = Icons.Filled.Settings,
-                                    contentDescription = stringResource(R.string.cd_settings),
+                                    description = stringResource(R.string.cd_settings),
                                     onClick = {
                                         soundManager.tap()
                                         onSettingsClick()
@@ -1986,7 +1990,7 @@ private fun TurnHistoryStrip(
 }
 
 @Composable
-private fun HintButton(
+internal fun HintButton(
     enabled: Boolean,
     hintLevel: Int,
     onClick: () -> Unit,
@@ -2000,10 +2004,6 @@ private fun HintButton(
         modifier =
             Modifier
                 .size(48.dp)
-                .semantics {
-                    contentDescription = hintCd
-                    role = Role.Button
-                }
                 .pressScale(interaction),
     ) {
         Box(
@@ -2015,7 +2015,14 @@ private fun HintButton(
                         indication = null,
                         enabled = enabled,
                         onClick = onClick,
-                    ),
+                    )
+                    // Label and click action must be on the SAME node — a
+                    // labelled parent with a clickable child is unfocusable
+                    // for TalkBack's action menu.
+                    .semantics {
+                        contentDescription = hintCd
+                        role = Role.Button
+                    },
             contentAlignment = Alignment.Center,
         ) {
             // Jewel surface with a gold rim — the hint is the premium tool.
@@ -2333,12 +2340,12 @@ private fun LevelDifficultyRating(levelId: String) {
             for (i in 1..5) {
                 val interaction = rememberPressInteraction()
                 val isSelected = i <= currentRating
-                Text(
-                    text = "●",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = if (isSelected) Violet else Mist.copy(alpha = 0.25f),
+                val dotDescription = stringResource(R.string.cd_rate_difficulty, i)
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier =
                         Modifier
+                            .size(48.dp)
                             .pressScale(interaction)
                             .clickable(interactionSource = interaction, indication = null) {
                                 scope.launch {
@@ -2348,8 +2355,20 @@ private fun LevelDifficultyRating(levelId: String) {
                                         mapOf("level" to levelId, "rating" to i),
                                     )
                                 }
+                            }
+                            .semantics {
+                                contentDescription = dotDescription
+                                role = Role.Button
                             },
-                )
+                ) {
+                    Text(
+                        text = "●",
+                        style = MaterialTheme.typography.titleLarge,
+                        // Unselected dots must still clear 4.5:1 on the HUD.
+                        color = if (isSelected) Violet else Mist.copy(alpha = 0.7f),
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
             }
         }
         if (currentRating > 0) {
@@ -2606,7 +2625,7 @@ private fun FailOverlay(
 @Composable
 private fun CircleIconButton(
     icon: ImageVector,
-    contentDescription: String,
+    description: String,
     onClick: () -> Unit,
 ) {
     val interaction = rememberPressInteraction()
@@ -2617,7 +2636,16 @@ private fun CircleIconButton(
         modifier =
             Modifier
                 .size(48.dp)
-                .pressScale(interaction),
+                .pressScale(interaction)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .semantics {
+                    contentDescription = description
+                    role = Role.Button
+                },
     ) {
         Box(contentAlignment = Alignment.Center) {
             Box(
@@ -2644,16 +2672,10 @@ private fun CircleIconButton(
             )
             Icon(
                 imageVector = icon,
-                contentDescription = contentDescription,
+                // Named on the full 48dp Surface instead of this 22dp glyph.
+                contentDescription = null,
                 tint = Snow,
-                modifier =
-                    Modifier
-                        .size(22.dp)
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = onClick,
-                        ),
+                modifier = Modifier.size(22.dp),
             )
         }
     }

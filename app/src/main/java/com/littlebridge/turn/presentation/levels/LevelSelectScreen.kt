@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -75,6 +74,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +99,8 @@ import com.littlebridge.turn.presentation.stats.journeyWorldArt
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.MapTheme
 import com.littlebridge.turn.ui.theme.Snow
+import com.littlebridge.turn.ui.theme.isLargeScreen
+import com.littlebridge.turn.ui.theme.maxContentWidth
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -201,6 +207,9 @@ fun LevelSelectScreen(
     val hapticsManager = remember { context.turnApp.hapticsManager }
     val adsManager = remember { context.turnApp.adsManager }
     val reducedMotion = LocalReducedMotion.current
+    // Tablet/foldable: cap the journey column and give its cards room to breathe.
+    val largeScreen = isLargeScreen()
+    val cardHorizontalPadding = if (largeScreen) 32.dp else 20.dp
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -298,6 +307,8 @@ fun LevelSelectScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .maxContentWidth()
+                    .align(Alignment.Center)
                     .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             MapTopBar(
@@ -329,7 +340,7 @@ fun LevelSelectScreen(
                         onContinue = { node -> playLevel(node) },
                         modifier =
                             Modifier
-                                .padding(horizontal = 20.dp, vertical = 8.dp)
+                                .padding(horizontal = cardHorizontalPadding, vertical = 8.dp)
                                 .graphicsLayer {
                                     alpha = entry.value
                                     translationY = (1f - entry.value) * 14f
@@ -344,7 +355,7 @@ fun LevelSelectScreen(
                                 section = section,
                                 modifier =
                                     Modifier
-                                        .padding(horizontal = 20.dp, vertical = 7.dp)
+                                        .padding(horizontal = cardHorizontalPadding, vertical = 7.dp)
                                         .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                             )
                         }
@@ -357,7 +368,7 @@ fun LevelSelectScreen(
                                     onClick = { onLockedWorldTap(section) },
                                     modifier =
                                         Modifier
-                                            .padding(horizontal = 20.dp, vertical = 7.dp)
+                                            .padding(horizontal = cardHorizontalPadding, vertical = 7.dp)
                                             .graphicsLayer { alpha = 0.4f + 0.6f * entry.value },
                                 )
                             }
@@ -608,7 +619,6 @@ private fun MapTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = rememberPressInteraction()
     Row(
         modifier =
             modifier
@@ -618,47 +628,7 @@ private fun MapTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Back button — cream circle, warm ink chevron.
-        Surface(
-            shape = CircleShape,
-            color = MapTheme.headerBubble.copy(alpha = 0.92f),
-            shadowElevation = 2.dp,
-            modifier =
-                Modifier
-                    .size(46.dp)
-                    .pressScale(interaction, pressedScale = 0.9f),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .combinedClickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = onBack,
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    drawPath(
-                        path =
-                            Path().apply {
-                                moveTo(w * 0.62f, h * 0.14f)
-                                lineTo(w * 0.26f, h * 0.5f)
-                                lineTo(w * 0.62f, h * 0.86f)
-                            },
-                        color = MapTheme.textPrimary,
-                        style =
-                            Stroke(
-                                width = w * 0.14f,
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round,
-                            ),
-                    )
-                }
-            }
-        }
+        MapBackButton(onBack = onBack)
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -1448,7 +1418,7 @@ private class JourneySegment(
  * identical for all nodes — only the colors differ per [NodeVisualState].
  * Precomputing these eliminates 2–3 gradient allocations per node per frame.
  */
-private class NodeBrushCache(
+internal class NodeBrushCache(
     val radius: Float,
     val center: Offset,
     val glowBrush: Brush,
@@ -1656,7 +1626,93 @@ private fun WorldMapSection(
 // NODE BUTTON
 // ═══════════════════════════════════════════════════════════════════
 
-private enum class NodeVisualState { LOCKED, AVAILABLE, CURRENT, COMPLETED, PERFECT }
+internal enum class NodeVisualState { LOCKED, AVAILABLE, CURRENT, COMPLETED, PERFECT }
+
+/**
+ * TalkBack text for a level node. The node itself is a Canvas, so this is the
+ * only way a screen reader can tell locked / completed / current apart.
+ */
+@Composable
+internal fun mapNodeDescription(
+    levelNumber: Int,
+    nodeState: MapNodeState,
+    isCurrent: Boolean,
+): String =
+    when {
+        !nodeState.isUnlocked -> stringResource(R.string.cd_level_locked, levelNumber)
+        nodeState.isCompleted ->
+            pluralStringResource(
+                R.plurals.cd_level_completed,
+                nodeState.stars,
+                levelNumber,
+                nodeState.stars,
+            )
+        isCurrent -> stringResource(R.string.cd_level_current, levelNumber)
+        else -> stringResource(R.string.cd_level_available, levelNumber)
+    }
+
+/**
+ * The clickable node face. Its label, role and click/long-click actions are
+ * all on this one semantics node so TalkBack can operate it.
+ */
+@Composable
+internal fun MapNodeTouchTarget(
+    description: String,
+    levelNumber: Int,
+    visualState: NodeVisualState,
+    nodeBrushes: NodeBrushCache,
+    breath: Float,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    val challengesLabel = stringResource(R.string.cd_level_challenges)
+    Box(
+        modifier =
+            Modifier
+                .size(NODE_TOUCH)
+                .pressScale(interaction, pressedScale = 0.88f)
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClickLabel = description,
+                    onLongClickLabel = challengesLabel,
+                    onClick = onTap,
+                    onLongClick = onLongPress,
+                )
+                .semantics {
+                    contentDescription = description
+                    role = Role.Button
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawMapNode(
+                radius = nodeBrushes.radius,
+                center = nodeBrushes.center,
+                state = visualState,
+                breath = breath,
+                glowBrush = nodeBrushes.glowBrush,
+                faceBrushUnlocked = nodeBrushes.faceBrushUnlocked,
+                faceBrushLocked = nodeBrushes.faceBrushLocked,
+                crownPath = nodeBrushes.crownPath,
+            )
+        }
+        // Locked nodes show the lock alone — a ghosted number behind it
+        // reads as a rendering glitch.
+        if (visualState != NodeVisualState.LOCKED) {
+            Text(
+                text = "%02d".format(levelNumber),
+                fontSize = MapTheme.levelNumberSize,
+                fontWeight = MapTheme.levelNumberWeight,
+                color = Color.White,
+                // Decorative: the node's description already says which
+                // level this is, so don't append "01" to TalkBack output.
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+    }
+}
 
 @Composable
 private fun MapNodeButton(
@@ -1671,7 +1727,7 @@ private fun MapNodeButton(
     onLongPress: (MapNode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = rememberPressInteraction()
+    val nodeDescription = mapNodeDescription(node.levelNumber, nodeState, isCurrent)
     val visualState =
         when {
             !nodeState.isUnlocked -> NodeVisualState.LOCKED
@@ -1727,49 +1783,22 @@ private fun MapNodeButton(
                 },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(NODE_TOUCH)
-                    .pressScale(interaction, pressedScale = 0.88f)
-                    .combinedClickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = {
-                            if (nodeState.isUnlocked) {
-                                onUnlockedTap(node)
-                            } else {
-                                shakeTrigger++
-                                onLockedTap(node)
-                            }
-                        },
-                        onLongClick = { onLongPress(node) },
-                    ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawMapNode(
-                    radius = nodeBrushes.radius,
-                    center = nodeBrushes.center,
-                    state = visualState,
-                    breath = breath?.value ?: 0f,
-                    glowBrush = nodeBrushes.glowBrush,
-                    faceBrushUnlocked = nodeBrushes.faceBrushUnlocked,
-                    faceBrushLocked = nodeBrushes.faceBrushLocked,
-                    crownPath = nodeBrushes.crownPath,
-                )
-            }
-            // Locked nodes show the lock alone — a ghosted number behind it
-            // reads as a rendering glitch.
-            if (visualState != NodeVisualState.LOCKED) {
-                Text(
-                    text = "%02d".format(node.levelNumber),
-                    fontSize = MapTheme.levelNumberSize,
-                    fontWeight = MapTheme.levelNumberWeight,
-                    color = Color.White,
-                )
-            }
-        }
+        MapNodeTouchTarget(
+            description = nodeDescription,
+            levelNumber = node.levelNumber,
+            visualState = visualState,
+            nodeBrushes = nodeBrushes,
+            breath = breath?.value ?: 0f,
+            onTap = {
+                if (nodeState.isUnlocked) {
+                    onUnlockedTap(node)
+                } else {
+                    shakeTrigger++
+                    onLockedTap(node)
+                }
+            },
+            onLongPress = { onLongPress(node) },
+        )
 
         // Footer: PLAY pill under the current node, stars under solved ones.
         // The footer must stay within the inter-node gap (56dp node +
@@ -1807,7 +1836,10 @@ private fun MapNodeButton(
                                     interactionSource = pillInteraction,
                                     indication = null,
                                     onClick = { onUnlockedTap(node) },
-                                ),
+                                )
+                                // The pill duplicates the node's action — one
+                                // TalkBack target (the node) is enough.
+                                .clearAndSetSemantics {},
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

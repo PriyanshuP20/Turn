@@ -20,9 +20,11 @@ val Gold = Color(0xFFFFD166)
 val Cyan = Color(0xFF4DD9FF)
 val Snow = Color(0xFFF5F7FF)
 
-// Muted warm-gray for secondary text.
-val Mist = Color(0xFFB3A8CC)
-val OutlineSoft = Color(0xFF463A5E)
+// Muted warm-gray for secondary text. Lightened in task 11 so small text and
+// unselected icon states clear WCAG AA 4.5:1 against the dark HUD surfaces
+// (#1A1226 … #3D2E52) instead of only reading well at full opacity.
+val Mist = Color(0xFFC4B9DC)
+val OutlineSoft = Color(0xFFA697C4)
 
 // ── Playful Cosmos palette ──────────────────────────────────────────
 // Every interactive element owns a hue. Gradients come in (top, bottom)

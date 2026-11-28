@@ -15,6 +15,17 @@
     <string name="cd_rotate_counter_clockwise">Die Welt gegen den Uhrzeigersinn drehen</string>
     <string name="cd_hint">Einen Tipp anzeigen</string>
 
+    <!-- Level-map node TalkBack labels (task 11: canvas-only state made audible) -->
+    <string name="cd_level_locked">Level %1$d, gesperrt</string>
+    <plurals name="cd_level_completed">
+        <item quantity="one">Level %1$d, abgeschlossen, %2$d Stern</item>
+        <item quantity="other">Level %1$d, abgeschlossen, %2$d Sterne</item>
+    </plurals>
+    <string name="cd_level_current">Level %1$d, aktuell, spielen</string>
+    <string name="cd_level_available">Level %1$d, spielen</string>
+    <string name="cd_level_challenges">Level-Herausforderungen öffnen</string>
+    <string name="cd_rate_difficulty">Schwierigkeit %1$d von 5 bewerten</string>
+
     <!-- Common glyphs/symbols -->
     <string name="glyph_cw">↻</string>
     <string name="glyph_ccw">↺</string>

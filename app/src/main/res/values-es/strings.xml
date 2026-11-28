@@ -15,6 +15,17 @@
     <string name="cd_rotate_counter_clockwise">Girar el mundo en sentido antihorario</string>
     <string name="cd_hint">Mostrar una pista</string>
 
+    <!-- Level-map node TalkBack labels (task 11: canvas-only state made audible) -->
+    <string name="cd_level_locked">Nivel %1$d, bloqueado</string>
+    <plurals name="cd_level_completed">
+        <item quantity="one">Nivel %1$d, completado, %2$d estrella</item>
+        <item quantity="other">Nivel %1$d, completado, %2$d estrellas</item>
+    </plurals>
+    <string name="cd_level_current">Nivel %1$d, actual, jugar</string>
+    <string name="cd_level_available">Nivel %1$d, jugar</string>
+    <string name="cd_level_challenges">Abr los desafíos del nivel</string>
+    <string name="cd_rate_difficulty">Valorar dificultad %1$d de 5</string>
+
     <!-- Common glyphs/symbols -->
     <string name="glyph_cw">↻</string>
     <string name="glyph_ccw">↺</string>
