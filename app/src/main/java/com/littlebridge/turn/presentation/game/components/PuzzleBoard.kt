@@ -42,8 +42,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.littlebridge.turn.R
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
@@ -802,19 +805,19 @@ fun PuzzleBoard(
             label = "grabScale",
         ).value
 
+    // Board state for TalkBack (task 3.4): the drag/rotate gesture is visual,
+    // so the alternative is rotate buttons plus this always-current description.
+    // Resolved outside `semantics` because its receiver is not composable.
+    val ballsLeft = objects.count { it is Ball }
+    val boardDescription =
+        pluralStringResource(R.plurals.balls_remaining, ballsLeft, ballsLeft) + " " +
+            stringResource(R.string.puzzle_board_cd_rotate)
+
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .semantics {
-                    // Board state for TalkBack (task 3.4): the drag/rotate gesture
-                    // is visual, so the alternative is rotate buttons plus this
-                    // always-current description of what remains to solve.
-                    val ballsLeft = objects.count { it is Ball }
-                    contentDescription =
-                        "Puzzle board. $ballsLeft ball${if (ballsLeft == 1) "" else "s"} to guide home. " +
-                        "Use the rotate buttons below the board to turn the world."
-                },
+                .semantics { contentDescription = boardDescription },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(

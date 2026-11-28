@@ -1,5 +1,7 @@
 package com.littlebridge.turn.presentation.game
 
+import com.littlebridge.turn.R
+import com.littlebridge.turn.app.StringResolver
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
@@ -11,6 +13,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Test-only resolver: production resolves these ids through Android resources. */
+private val testStringResolver = StringResolver { id, _ -> "string($id)" }
+
 /**
  * GameViewModel tests (task 4.1): star/elegance calc, maxTurns fail,
  * undo gating, mirror mode, sandbox, path preview, restart.
@@ -20,7 +25,12 @@ import org.junit.Test
  */
 class GameViewModelTest {
     // Unconfined: solver coroutines run inline so assertions stay synchronous.
-    private fun viewModel(): GameViewModel = GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
+    private fun viewModel(): GameViewModel =
+        GameViewModel(
+            progressRepository = null,
+            stringResolver = testStringResolver,
+            solverDispatcher = Dispatchers.Unconfined,
+        )
 
     private fun loadLevel(
         vm: GameViewModel,
@@ -527,6 +537,38 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `hint text is resolved through the injected string resolver`() {
+        val resolved = mutableListOf<Int>()
+        val resolver =
+            StringResolver { id, _ ->
+                resolved += id
+                "localized($id)"
+            }
+        val vm =
+            GameViewModel(
+                progressRepository = null,
+                stringResolver = resolver,
+                solverDispatcher = Dispatchers.Unconfined,
+            )
+        val rows =
+            listOf(
+                "#######",
+                "#R    #",
+                "#     #",
+                "#     #",
+                "#     #",
+                "#    r#",
+                "#######",
+            )
+        loadLevel(vm, rows)
+
+        vm.onHint()
+
+        assertEquals(R.string.hint_gravity, resolved.firstOrNull())
+        assertEquals("localized(${R.string.hint_gravity})", vm.uiState.value.hintText)
+    }
+
+    @Test
     fun `hint is ignored when not playing`() {
         val vm = viewModel()
         val rows =
@@ -556,7 +598,12 @@ class GameViewModelTest {
 // ── Regression tests: turn-limit failure, experiment mode, trajectories ──
 
 class GameViewModelFixTest {
-    private fun viewModel(): GameViewModel = GameViewModel(progressRepository = null, solverDispatcher = Dispatchers.Unconfined)
+    private fun viewModel(): GameViewModel =
+        GameViewModel(
+            progressRepository = null,
+            stringResolver = testStringResolver,
+            solverDispatcher = Dispatchers.Unconfined,
+        )
 
     /** Ball (3,1) target (1,3): RIGHT then UP solves in 2 moves. */
     private val twoMoveLevel =

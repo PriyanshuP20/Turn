@@ -224,7 +224,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                                     isPremium == EntitlementType.PREMIUM
                             }
                         Text(
-                            text = "$unlockedCount / ${CharacterId.entries.size}",
+                            text = stringResource(R.string.count_format, unlockedCount, CharacterId.entries.size),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Snow,
@@ -274,7 +274,11 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                                         onReward = {
                                             scope.launch {
                                                 settingsRepository.unlockCharacterAd(character.name, 3)
-                                                toastMessage = "${character.displayName} unlocked for 3 hours!"
+                                                toastMessage =
+                                                    context.getString(
+                                                        R.string.characters_unlock_toast,
+                                                        context.getString(character.nameRes),
+                                                    )
                                             }
                                         },
                                         onDismissed = { adInProgress = false },
@@ -313,7 +317,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                         .padding(16.dp),
                 action = {
                     TextButton(onClick = { toastMessage = null }) {
-                        Text("OK", color = Mint)
+                        Text(stringResource(R.string.ok), color = Mint)
                     }
                 },
             ) {
@@ -488,7 +492,7 @@ private fun HeroPodium(
 
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = selected.displayName.uppercase(),
+            text = stringResource(selected.nameRes).uppercase(),
             fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 2.sp,
@@ -553,9 +557,9 @@ private fun AdUnlockCountdown(
     val seconds = ((timeLeft - now) % 60_000) / 1000
     val timerText =
         if (hours > 0) {
-            String.format("%dh %02dm %02ds left", hours, minutes, seconds)
+            stringResource(R.string.characters_time_left_hms, hours, minutes, seconds)
         } else {
-            String.format("%dm %02ds left", minutes, seconds)
+            stringResource(R.string.characters_time_left_ms, minutes, seconds)
         }
     Spacer(modifier = Modifier.height(4.dp))
     Text(
@@ -688,7 +692,7 @@ private fun CollectionCard(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (owned) character.displayName else stringResource(R.string.characters_locked_name),
+                    text = if (owned) stringResource(character.nameRes) else stringResource(R.string.characters_locked_name),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (owned) Snow else Color(0xFFB3A8CC),
@@ -741,7 +745,12 @@ private fun CollectionCard(
                     val hours = adTimeLeftMs / 3_600_000
                     val minutes = (adTimeLeftMs % 3_600_000) / 60_000
                     Text(
-                        text = if (hours > 0) "${hours}h ${minutes}m left" else "${minutes}m left",
+                        text =
+                            if (hours > 0) {
+                                stringResource(R.string.characters_time_left_hm, hours, minutes)
+                            } else {
+                                stringResource(R.string.characters_time_left_m, minutes)
+                            },
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Mint.copy(alpha = 0.8f),

@@ -1,6 +1,8 @@
 package com.littlebridge.turn.presentation.game
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import com.littlebridge.turn.R
 import com.littlebridge.turn.domain.model.Board
 import com.littlebridge.turn.domain.model.TileType
 
@@ -16,64 +18,64 @@ import com.littlebridge.turn.domain.model.TileType
  */
 enum class ElementInfo(
     val symbol: String,
-    val displayName: String,
-    val shortDescription: String,
+    @StringRes val nameRes: Int,
+    @StringRes val descriptionRes: Int,
     val accentColor: Color,
     val tileTypes: Set<TileType>,
 ) {
     HOLE(
         symbol = "O",
-        displayName = "Hole",
-        shortDescription = "A dark void. Balls that roll into a hole fall off the board and are lost.",
+        nameRes = R.string.element_name_hole,
+        descriptionRes = R.string.element_desc_hole,
         accentColor = Color(0xFF1A0A2A),
         tileTypes = setOf(TileType.HOLE),
     ),
     ICE(
         symbol = "I",
-        displayName = "Ice",
-        shortDescription = "A slippery surface. Balls slide across ice without stopping until they hit a wall or solid tile.",
+        nameRes = R.string.element_name_ice,
+        descriptionRes = R.string.element_desc_ice,
         accentColor = Color(0xFF80C0F0),
         tileTypes = setOf(TileType.ICE),
     ),
     SWITCH(
         symbol = "S",
-        displayName = "Switch",
-        shortDescription = "A pressure plate. When a ball rolls over it, linked doors open.",
+        nameRes = R.string.element_name_switch,
+        descriptionRes = R.string.element_desc_switch,
         accentColor = Color(0xFFE8A030),
         tileTypes = setOf(TileType.SWITCH),
     ),
     DOOR(
         symbol = "D",
-        displayName = "Door",
-        shortDescription = "A barred gate that blocks movement. Opens when its linked switch is pressed.",
+        nameRes = R.string.element_name_door,
+        descriptionRes = R.string.element_desc_door,
         accentColor = Color(0xFFD4A830),
         tileTypes = setOf(TileType.DOOR),
     ),
     COIN(
         symbol = "C",
-        displayName = "Coin",
-        shortDescription = "A shiny collectible. Balls pass through — collect all coins for a perfect run.",
+        nameRes = R.string.element_name_coin,
+        descriptionRes = R.string.element_desc_coin,
         accentColor = Color(0xFFFFD040),
         tileTypes = setOf(TileType.COIN),
     ),
     PORTAL(
         symbol = "P",
-        displayName = "Portal",
-        shortDescription = "A swirling gateway. A ball entering one portal teleports to the matching portal exit.",
+        nameRes = R.string.element_name_portal,
+        descriptionRes = R.string.element_desc_portal,
         accentColor = Color(0xFF00D0FF),
         tileTypes = setOf(TileType.PORTAL),
     ),
     MAGNET(
         symbol = "M",
-        displayName = "Magnet",
-        shortDescription = "Pulls the nearest ball one cell toward it before gravity acts each turn.",
+        nameRes = R.string.element_name_magnet,
+        descriptionRes = R.string.element_desc_magnet,
         accentColor = Color(0xFFE02020),
         tileTypes = setOf(TileType.MAGNET),
     ),
     WIND(
         symbol = "^v<>",
-        displayName = "Wind",
-        shortDescription = "A directional current that pushes balls one cell in its direction before gravity acts.",
+        nameRes = R.string.element_name_wind,
+        descriptionRes = R.string.element_desc_wind,
         accentColor = Color(0xFF00E060),
         tileTypes = setOf(TileType.WIND_UP, TileType.WIND_DOWN, TileType.WIND_LEFT, TileType.WIND_RIGHT),
     ),

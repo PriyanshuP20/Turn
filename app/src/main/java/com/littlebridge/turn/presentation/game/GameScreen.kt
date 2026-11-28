@@ -85,6 +85,7 @@ import com.littlebridge.turn.R
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGame
 import com.littlebridge.turn.app.PersistedGameState
+import com.littlebridge.turn.app.TurnApplication
 import com.littlebridge.turn.app.turnApp
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.ads.core.AdPlacement
@@ -417,10 +418,11 @@ fun GameScreen(
 
                 // Submit to daily leaderboard (task 5.5) — best-effort.
                 val authState = context.turnApp.authRepository.state.value
+                val anonymousPlayer = context.getString(R.string.leaderboard_default_player)
                 val playerName =
                     when (authState) {
-                        is AuthState.Google -> authState.displayName ?: "Player"
-                        else -> "Player"
+                        is AuthState.Google -> authState.displayName ?: anonymousPlayer
+                        else -> anonymousPlayer
                     }
                 runCatching {
                     context.turnApp.leaderboardRepository.submitScore(
@@ -861,7 +863,7 @@ fun GameScreen(
                                 if (state.board != null && ElementInfo.elementsInBoard(state.board!!).isNotEmpty()) {
                                     CircleIconButton(
                                         icon = Icons.Filled.Info,
-                                        contentDescription = "Element info",
+                                        contentDescription = stringResource(R.string.cd_element_info),
                                         onClick = {
                                             soundManager.tap()
                                             showElementInfo = true
@@ -2821,7 +2823,7 @@ private class GameViewModelFactory(
 ) : androidx.lifecycle.ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-        return GameViewModel(progressRepository, analytics) as T
+        return GameViewModel(progressRepository, analytics, TurnApplication.instance.stringResolver) as T
     }
 }
 
@@ -2948,13 +2950,13 @@ private fun ElementInfoDialog(
         title = {
             Column {
                 Text(
-                    text = "Level Elements",
+                    text = stringResource(R.string.element_dialog_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = Mist,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "What's in this level",
+                    text = stringResource(R.string.element_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = Gold,
                 )
@@ -2972,12 +2974,12 @@ private fun ElementInfoDialog(
                         )
                         Column {
                             Text(
-                                text = element.displayName,
+                                text = stringResource(element.nameRes),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Snow,
                             )
                             Text(
-                                text = element.shortDescription,
+                                text = stringResource(element.descriptionRes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Mist,
                             )
@@ -2988,7 +2990,7 @@ private fun ElementInfoDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got it", color = Mint)
+                Text(stringResource(R.string.got_it), color = Mint)
             }
         },
     )
@@ -3005,7 +3007,10 @@ private fun NewElementDialog(
     newElements: Set<ElementInfo>,
     onDismiss: () -> Unit,
 ) {
-    val title = if (newElements.size == 1) "New Element!" else "New Elements!"
+    val title =
+        stringResource(
+            if (newElements.size == 1) R.string.element_new_title_one else R.string.element_new_title_many,
+        )
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = NightElevated,
@@ -3020,9 +3025,9 @@ private fun NewElementDialog(
                 Text(
                     text =
                         if (newElements.size == 1) {
-                            newElements.first().displayName
+                            stringResource(newElements.first().nameRes)
                         } else {
-                            "${newElements.size} new elements appeared"
+                            stringResource(R.string.element_new_count, newElements.size)
                         },
                     style = MaterialTheme.typography.headlineSmall,
                     color = Gold,
@@ -3043,14 +3048,14 @@ private fun NewElementDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = element.displayName,
+                                    text = stringResource(element.nameRes),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = if (isNew) Snow else Mist,
                                 )
                                 if (isNew) {
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "NEW",
+                                        text = stringResource(R.string.element_new_badge),
                                         style =
                                             MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 9.sp,
@@ -3061,7 +3066,7 @@ private fun NewElementDialog(
                                 }
                             }
                             Text(
-                                text = element.shortDescription,
+                                text = stringResource(element.descriptionRes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Mist,
                             )
@@ -3072,7 +3077,7 @@ private fun NewElementDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got it", color = Mint)
+                Text(stringResource(R.string.got_it), color = Mint)
             }
         },
     )

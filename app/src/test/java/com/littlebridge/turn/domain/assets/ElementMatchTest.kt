@@ -28,7 +28,7 @@ class ElementMatchTest {
         println("\n=== ELEMENTS DETECTED BY ElementInfo.elementsInBoard ===")
         val elements = ElementInfo.elementsInBoard(parsed.board)
         for (e in elements.sortedBy { it.ordinal }) {
-            println("  ${e.name}: ${e.displayName} — matches tiles: ${e.tileTypes}")
+            println("  ${e.name}: nameRes=${e.nameRes} — matches tiles: ${e.tileTypes}")
         }
 
         println("\n=== SPECIAL TILE TYPES IN BOARD ===")

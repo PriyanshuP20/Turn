@@ -764,4 +764,60 @@
     <string name="complete_endless">ENDLOS SPIELEN</string>
     <string name="complete_map">REISEKARTE</string>
     <string name="endless_generate_failed">Level konnte nicht erzeugt werden — erneut versuchen</string>
+
+    <!-- ═══ Localized game hints, tutorials and dialogs (P1-13) ═══ -->
+    <string name="hint_gravity">Denk darüber nach, wohin die Schwerkraft nach der nächsten Drehung zieht.</string>
+    <string name="hint_ball_target">Dieser Ball erreicht zuerst sein Ziel.</string>
+    <string name="hint_full_solution">Vollständige Lösung:</string>
+    <string name="hint_first_clockwise">Beginne damit, das Brett im Uhrzeigersinn zu drehen (↻).</string>
+    <string name="hint_first_counter_clockwise">Beginne damit, das Brett gegen den Uhrzeigersinn zu drehen (↺).</string>
+    <string name="hint_no_moves">Keine Züge nötig.</string>
+    <string name="cd_element_info">Informationen zum Element</string>
+    <string name="element_dialog_label">Elemente des Levels</string>
+    <string name="element_dialog_title">Das ist in diesem Level</string>
+    <string name="got_it">Verstanden</string>
+    <string name="element_new_title_one">Neues Element!</string>
+    <string name="element_new_title_many">Neue Elemente!</string>
+    <string name="element_new_count">%1$d neue Elemente sind erschienen</string>
+    <string name="element_new_badge">NEU</string>
+    <string name="leaderboard_default_player">Spieler</string>
+
+    <!-- Board element tutorial names and descriptions -->
+    <string name="element_name_hole">Loch</string>
+    <string name="element_desc_hole">Eine dunkle Leere. Bälle, die in ein Loch rollen, fallen vom Brett und sind verloren.</string>
+    <string name="element_name_ice">Eis</string>
+    <string name="element_desc_ice">Eine glatte Oberfläche. Bälle rutschen über Eis, bis sie auf eine Wand oder einen festen Stein treffen.</string>
+    <string name="element_name_switch">Schalter</string>
+    <string name="element_desc_switch">Eine Druckplatte. Wenn ein Ball darüber rollt, öffnen sich verbundene Türen.</string>
+    <string name="element_name_door">Tür</string>
+    <string name="element_desc_door">Ein vergittertes Tor, das die Bewegung blockiert. Es öffnet sich, wenn der verbundene Schalter betätigt wird.</string>
+    <string name="element_name_coin">Münze</string>
+    <string name="element_desc_coin">Ein glänzender Sammelgegenstand. Bälle rollen hindurch — sammle alle Münzen für eine perfekte Runde.</string>
+    <string name="element_name_portal">Portal</string>
+    <string name="element_desc_portal">Ein wirbelndes Tor. Ein Ball, der ein Portal betritt, teleportiert zum zugehörigen Ausgang.</string>
+    <string name="element_name_magnet">Magnet</string>
+    <string name="element_desc_magnet">Zieht den nächsten Ball vor der Schwerkraft jeder Runde um ein Feld zu sich heran.</string>
+    <string name="element_name_wind">Wind</string>
+    <string name="element_desc_wind">Eine gerichtete Strömung, die Bälle vor der Schwerkraft eine Zelle in ihre Richtung schiebt.</string>
+
+    <!-- ═══ Localized community / characters / achievements (P1-13) ═══ -->
+    <string name="community_sort_trending">Im Trend</string>
+    <string name="community_sort_newest">Neueste</string>
+    <string name="community_sort_best">Beste</string>
+    <string name="community_loading">Community-Levels werden geladen...</string>
+    <string name="community_empty_title">Noch keine Community-Levels</string>
+    <string name="community_empty_body">Erstelle ein eigenes Level und teile es!</string>
+    <string name="community_author">von %1$s</string>
+    <string name="community_difficulty">Schwierigkeit: %1$s</string>
+    <string name="ok">OK</string>
+    <string name="count_format">%1$d / %2$d</string>
+    <string name="characters_unlock_toast">%1$s für 3 Stunden freigeschaltet!</string>
+    <string name="characters_time_left_hms">Noch %1$dh %2$02dm %3$02ds</string>
+    <string name="characters_time_left_ms">Noch %1$dm %2$02ds</string>
+    <string name="characters_time_left_hm">Noch %1$dh %2$dm</string>
+    <string name="characters_time_left_m">Noch %1$dm</string>
+    <string name="achievements_unlocked_label">freigeschaltet</string>
+    <string name="achievement_secret_label">GEHEIM</string>
+    <string name="cd_unlocked">Freigeschaltet</string>
+    <string name="cd_locked">Gesperrt</string>
 </resources>

@@ -57,6 +57,32 @@ class StringResourceParityTest {
         )
     }
 
+    /**
+     * User-visible text must come from the locale tables, never from a Kotlin
+     * string literal. Catches `Text("...")` and `contentDescription = "..."`
+     * in every production source file so a new hardcoded label cannot ship.
+     */
+    @Test
+    fun noHardcodedUiLiterals() {
+        val root = sourceDir()
+        val violations =
+            root.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .flatMap { file ->
+                    val text = file.readText()
+                    HARDCODED_UI_LITERAL.findAll(text).map { match ->
+                        val line = text.substring(0, match.range.first).count { it == '\n' } + 1
+                        "${file.relativeTo(root)}:$line has a hardcoded UI literal"
+                    }
+                }
+                .toList()
+
+        assertTrue(
+            "Hardcoded UI literals found:\n" + violations.joinToString(separator = "\n") { "  - $it" },
+            violations.isEmpty(),
+        )
+    }
+
     /** Returns each `<string>`/`<plurals>` key mapped to its ordered format-argument indexes. */
     private fun parse(file: File): Map<String, List<Int>> {
         val factory =
@@ -82,6 +108,19 @@ class StringResourceParityTest {
 
     private fun resourceFile(relativePath: String): File = File(resourceDir(), relativePath)
 
+    private fun sourceDir(): File {
+        var directory: File? = File(System.getProperty("user.dir")).absoluteFile
+        repeat(MAX_SEARCH_DEPTH) {
+            val current = directory ?: return@repeat
+            listOf("app/src/main/java", "src/main/java").forEach { relativePath ->
+                val candidate = File(current, relativePath)
+                if (candidate.isDirectory) return candidate
+            }
+            directory = current.parentFile
+        }
+        throw AssertionError("Could not locate app/src/main/java from ${System.getProperty("user.dir")}")
+    }
+
     /**
      * Locates `res/` from the `app/` module dir or from the repository root, which covers
      * Gradle, IDE and command-line test invocations.
@@ -104,5 +143,9 @@ class StringResourceParityTest {
     private companion object {
         const val MAX_SEARCH_DEPTH = 6
         val ARGUMENT_PATTERN = Regex("""%(\d+)\$""")
+
+        // \b avoids matching `drawText("...")`; the optional newline covers
+        // `contentDescription =\n    "..."`, which is how the board declares its TalkBack text.
+        val HARDCODED_UI_LITERAL = Regex("""(\bText\s*\(\s*"|\bcontentDescription\s*=\s*(?:\R\s*)?")""")
     }
 }

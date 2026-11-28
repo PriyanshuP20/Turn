@@ -451,7 +451,7 @@ private fun PersonalizeSection(
             description =
                 stringResource(
                     R.string.settings_desc_equipped,
-                    CharacterId.from(state.selectedCharacter).displayName,
+                    stringResource(CharacterId.from(state.selectedCharacter).nameRes),
                 ),
             actionLabel = stringResource(R.string.settings_action_change),
             onClick = onCharactersClick,

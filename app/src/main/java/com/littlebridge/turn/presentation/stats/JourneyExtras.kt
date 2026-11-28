@@ -138,9 +138,9 @@ fun TrophyCaseCard(
                         unlocked = isUnlocked,
                         label =
                             when {
-                                isUnlocked -> Achievements.reveal(achievement.id)!!.title
+                                isUnlocked -> stringResource(Achievements.reveal(achievement.id)!!.titleRes)
                                 isSecret -> stringResource(R.string.achievement_secret_placeholder)
-                                else -> achievement.title
+                                else -> stringResource(achievement.titleRes)
                             },
                         modifier = Modifier.weight(1f),
                     )

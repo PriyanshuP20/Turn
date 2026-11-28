@@ -49,7 +49,7 @@ class CharacterCatalogTest {
     @Test
     fun `every character resolves to a persona with a real name`() {
         CharacterId.entries.forEach { id ->
-            assertTrue(id.displayName.isNotBlank())
+            assertTrue(id.nameRes != 0)
             assertTrue(characterPersona(id).identityColor.alpha > 0f)
         }
     }

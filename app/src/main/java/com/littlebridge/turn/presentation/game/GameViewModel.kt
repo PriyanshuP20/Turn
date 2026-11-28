@@ -2,6 +2,8 @@ package com.littlebridge.turn.presentation.game
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.littlebridge.turn.R
+import com.littlebridge.turn.app.StringResolver
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.progress.ProgressRepository
@@ -40,6 +42,7 @@ sealed interface GameAction {
 class GameViewModel(
     private val progressRepository: ProgressRepository? = null,
     private val analytics: Analytics? = null,
+    private val stringResolver: StringResolver,
     private val levelSolver: LevelSolver = LevelSolver(),
     /** Dispatcher for solver work — BFS never runs on the main thread.
      *  Tests inject Unconfined so solves complete inline and assertions
@@ -307,13 +310,13 @@ class GameViewModel(
 
             when (nextLevel) {
                 1 -> {
-                    text = "Think about where gravity pulls after the next rotation."
+                    text = stringResolver.get(R.string.hint_gravity)
                     highlight = null
                     solution = emptyList()
                 }
                 2 -> {
                     highlight = firstMovedBall(current, result.solution)
-                    text = "This ball reaches its target first."
+                    text = stringResolver.get(R.string.hint_ball_target)
                     solution = emptyList()
                 }
                 3 -> {
@@ -321,7 +324,7 @@ class GameViewModel(
                     solution = emptyList()
                 }
                 else -> {
-                    text = "Full solution:"
+                    text = stringResolver.get(R.string.hint_full_solution)
                     solution = result.solution
                     highlight = null
                 }
@@ -353,9 +356,9 @@ class GameViewModel(
 
     private fun firstMoveLabel(rotation: Rotation?): String =
         when (rotation) {
-            Rotation.CLOCKWISE -> "Start by rotating the board clockwise (↻)."
-            Rotation.COUNTER_CLOCKWISE -> "Start by rotating the board counter-clockwise (↺)."
-            null -> "No moves needed."
+            Rotation.CLOCKWISE -> stringResolver.get(R.string.hint_first_clockwise)
+            Rotation.COUNTER_CLOCKWISE -> stringResolver.get(R.string.hint_first_counter_clockwise)
+            null -> stringResolver.get(R.string.hint_no_moves)
         }
 
     private fun applyRotation(

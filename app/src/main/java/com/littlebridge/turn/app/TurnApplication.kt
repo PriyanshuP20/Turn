@@ -46,6 +46,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class TurnApplication : Application() {
+    companion object {
+        /** Factory access to app-scoped services where no Context is available. */
+        lateinit var instance: TurnApplication
+            private set
+    }
+
     /** App-lifetime scope for fire-and-forget work (auth at launch, sync). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -58,6 +64,9 @@ class TurnApplication : Application() {
 
     /** Firebase Analytics + Crashlytics sink. */
     val analytics: Analytics by lazy { Analytics(this) }
+
+    /** Locale-aware text access for non-UI layers (Task 10). */
+    val stringResolver: StringResolver by lazy { stringResolver(this) }
 
     /** Cloud save / restore of the local DataStores (BACKEND_TRACKER §7 Phase C). */
     val cloudSyncRepository: CloudSyncRepository by lazy {
@@ -158,6 +167,7 @@ class TurnApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
 
         // Per-device animation calibration (task 2.8): scale animation
         // durations based on display refresh rate and device capability.

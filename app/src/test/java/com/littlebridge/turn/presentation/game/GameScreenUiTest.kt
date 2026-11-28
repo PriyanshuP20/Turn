@@ -32,7 +32,12 @@ class GameScreenUiTest {
 
     @Before
     fun setup() {
-        viewModel = GameViewModel(progressRepository = null, solverDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        viewModel =
+            GameViewModel(
+                progressRepository = null,
+                stringResolver = com.littlebridge.turn.app.StringResolver { id, _ -> "string($id)" },
+                solverDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+            )
     }
 
     private fun loadLevel(rows: List<String>) {

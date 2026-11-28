@@ -100,6 +100,7 @@ private fun AchievementsHeader(
     soundManager: com.littlebridge.turn.ui.audio.SoundManager,
 ) {
     val backInteraction = rememberPressInteraction()
+    val backDescription = stringResource(R.string.cd_back)
     Box(modifier = Modifier.fillMaxWidth()) {
         // Premium circular back button — left.
         Box(
@@ -114,7 +115,7 @@ private fun AchievementsHeader(
                         soundManager.back()
                         onBackClick()
                     }
-                    .semantics { contentDescription = "Back" },
+                    .semantics { contentDescription = backDescription },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -220,7 +221,7 @@ private fun AchievementProgressHero(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "$unlockedCount / $total",
+                        text = stringResource(R.string.count_format, unlockedCount, total),
                         style =
                             AchievementTheme.bigNumber.copy(
                                 brush =
@@ -230,7 +231,7 @@ private fun AchievementProgressHero(
                             ),
                     )
                     Text(
-                        text = "unlocked",
+                        text = stringResource(R.string.achievements_unlocked_label),
                         style =
                             TextStyle(
                                 fontFamily = StoryBody,
@@ -399,7 +400,7 @@ private fun AchievementCardContent(
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = achievement.title,
+                text = stringResource(achievement.titleRes),
                 style = AchievementTheme.cardTitle,
                 color =
                     if (isUnlocked) {
@@ -410,7 +411,7 @@ private fun AchievementCardContent(
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = achievement.description,
+                text = stringResource(achievement.descriptionRes),
                 style = AchievementTheme.cardBody,
                 color =
                     if (isUnlocked) {
@@ -422,7 +423,7 @@ private fun AchievementCardContent(
             if (isSecret && !isUnlocked) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "SECRET",
+                    text = stringResource(R.string.achievement_secret_label),
                     style =
                         TextStyle(
                             fontFamily = StoryBody,
@@ -499,7 +500,7 @@ private fun CompletionIndicator(
         }
         Icon(
             painter = painterResource(R.drawable.ic_ach_check),
-            contentDescription = "Unlocked",
+            contentDescription = stringResource(R.string.cd_unlocked),
             tint = Color.White,
             modifier = Modifier.size(16.dp),
         )
@@ -516,7 +517,7 @@ private fun LockedIndicator(modifier: Modifier = Modifier) {
         }
         Icon(
             painter = painterResource(R.drawable.ic_ach_lock),
-            contentDescription = "Locked",
+            contentDescription = stringResource(R.string.cd_locked),
             tint = AchievementTheme.textSecondary,
             modifier = Modifier.size(14.dp),
         )

@@ -775,4 +775,60 @@
     <string name="complete_endless">ENTER ENDLESS</string>
     <string name="complete_map">JOURNEY MAP</string>
     <string name="endless_generate_failed">Couldn\'t generate a board — try again</string>
+
+    <!-- ═══ Localized game hints, tutorials and dialogs (P1-13) ═══ -->
+    <string name="hint_gravity">Think about where gravity pulls after the next rotation.</string>
+    <string name="hint_ball_target">This ball reaches its target first.</string>
+    <string name="hint_full_solution">Full solution:</string>
+    <string name="hint_first_clockwise">Start by rotating the board clockwise (↻).</string>
+    <string name="hint_first_counter_clockwise">Start by rotating the board counter-clockwise (↺).</string>
+    <string name="hint_no_moves">No moves needed.</string>
+    <string name="cd_element_info">Element info</string>
+    <string name="element_dialog_label">Level Elements</string>
+    <string name="element_dialog_title">What\'s in this level</string>
+    <string name="got_it">Got it</string>
+    <string name="element_new_title_one">New Element!</string>
+    <string name="element_new_title_many">New Elements!</string>
+    <string name="element_new_count">%1$d new elements appeared</string>
+    <string name="element_new_badge">NEW</string>
+    <string name="leaderboard_default_player">Player</string>
+
+    <!-- Board element tutorial names and descriptions -->
+    <string name="element_name_hole">Hole</string>
+    <string name="element_desc_hole">A dark void. Balls that roll into a hole fall off the board and are lost.</string>
+    <string name="element_name_ice">Ice</string>
+    <string name="element_desc_ice">A slippery surface. Balls slide across ice without stopping until they hit a wall or solid tile.</string>
+    <string name="element_name_switch">Switch</string>
+    <string name="element_desc_switch">A pressure plate. When a ball rolls over it, linked doors open.</string>
+    <string name="element_name_door">Door</string>
+    <string name="element_desc_door">A barred gate that blocks movement. Opens when its linked switch is pressed.</string>
+    <string name="element_name_coin">Coin</string>
+    <string name="element_desc_coin">A shiny collectible. Balls pass through — collect all coins for a perfect run.</string>
+    <string name="element_name_portal">Portal</string>
+    <string name="element_desc_portal">A swirling gateway. A ball entering one portal teleports to the matching portal exit.</string>
+    <string name="element_name_magnet">Magnet</string>
+    <string name="element_desc_magnet">Pulls the nearest ball one cell toward it before gravity acts each turn.</string>
+    <string name="element_name_wind">Wind</string>
+    <string name="element_desc_wind">A directional current that pushes balls one cell in its direction before gravity acts.</string>
+
+    <!-- ═══ Localized community / characters / achievements (P1-13) ═══ -->
+    <string name="community_sort_trending">Trending</string>
+    <string name="community_sort_newest">Newest</string>
+    <string name="community_sort_best">Best</string>
+    <string name="community_loading">Loading community levels...</string>
+    <string name="community_empty_title">No community levels yet</string>
+    <string name="community_empty_body">Create a custom level and share it!</string>
+    <string name="community_author">by %1$s</string>
+    <string name="community_difficulty">Difficulty: %1$s</string>
+    <string name="ok">OK</string>
+    <string name="count_format">%1$d / %2$d</string>
+    <string name="characters_unlock_toast">%1$s unlocked for 3 hours!</string>
+    <string name="characters_time_left_hms">%1$dh %2$02dm %3$02ds left</string>
+    <string name="characters_time_left_ms">%1$dm %2$02ds left</string>
+    <string name="characters_time_left_hm">%1$dh %2$dm left</string>
+    <string name="characters_time_left_m">%1$dm left</string>
+    <string name="achievements_unlocked_label">unlocked</string>
+    <string name="achievement_secret_label">SECRET</string>
+    <string name="cd_unlocked">Unlocked</string>
+    <string name="cd_locked">Locked</string>
 </resources>

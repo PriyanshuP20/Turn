@@ -1,12 +1,14 @@
 package com.littlebridge.turn.data.achievement
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.R
 import com.littlebridge.turn.data.sync.SyncEntry
 import com.littlebridge.turn.data.sync.applySyncEntries
 import com.littlebridge.turn.data.sync.toSyncEntry
@@ -18,29 +20,29 @@ private val Context.achievementStore: DataStore<Preferences> by preferencesDataS
 
 data class Achievement(
     val id: String,
-    val title: String,
-    val description: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
 )
 
 object Achievements {
     val ALL =
         listOf(
-            Achievement("first_turn", "First Turn", "Complete your first puzzle."),
-            Achievement("untouchable", "Untouchable", "Complete 10 levels without using Undo."),
-            Achievement("perfect_10", "Perfect", "Get 10 perfect (3-star) solutions."),
-            Achievement("think_ahead", "Think Ahead", "Solve a level in exactly the optimal turns."),
-            Achievement("no_panic", "No Panic", "Complete a level after using Undo."),
-            Achievement("world_master", "World Master", "Complete an entire world with 3 stars."),
-            Achievement("daily_devotee", "Devotee", "Complete your first daily puzzle."),
-            Achievement("streak_7", "On Fire", "Reach a 7-day daily streak."),
-            Achievement("endless_5", "Marathon", "Solve 5 endless puzzles in one run."),
-            Achievement("creator", "Architect", "Create and save your own level."),
+            Achievement("first_turn", R.string.achievement_first_turn_title, R.string.achievement_first_turn_description),
+            Achievement("untouchable", R.string.achievement_untouchable_title, R.string.achievement_untouchable_description),
+            Achievement("perfect_10", R.string.achievement_perfect_title, R.string.achievement_perfect_description),
+            Achievement("think_ahead", R.string.achievement_think_ahead_title, R.string.achievement_think_ahead_description),
+            Achievement("no_panic", R.string.achievement_no_panic_title, R.string.achievement_no_panic_description),
+            Achievement("world_master", R.string.achievement_world_master_title, R.string.achievement_world_master_description),
+            Achievement("daily_devotee", R.string.achievement_daily_devotee_title, R.string.achievement_daily_devotee_description),
+            Achievement("streak_7", R.string.achievement_streak_7_title, R.string.achievement_streak_7_description),
+            Achievement("endless_5", R.string.achievement_endless_5_title, R.string.achievement_endless_5_description),
+            Achievement("creator", R.string.achievement_creator_title, R.string.achievement_creator_description),
             // Secret achievements — hidden until earned (doc #10).
-            Achievement("one_direction", "???", "???"),
-            Achievement("coin_collector", "???", "???"),
-            Achievement("all_colors", "???", "???"),
-            Achievement("bounce_master", "???", "???"),
-            Achievement("ice_walker", "???", "???"),
+            Achievement("one_direction", R.string.achievement_hidden_title, R.string.achievement_hidden_description),
+            Achievement("coin_collector", R.string.achievement_hidden_title, R.string.achievement_hidden_description),
+            Achievement("all_colors", R.string.achievement_hidden_title, R.string.achievement_hidden_description),
+            Achievement("bounce_master", R.string.achievement_hidden_title, R.string.achievement_hidden_description),
+            Achievement("ice_walker", R.string.achievement_hidden_title, R.string.achievement_hidden_description),
         )
 
     /** IDs that are hidden until unlocked. */
@@ -49,11 +51,36 @@ object Achievements {
     /** Real names/descriptions, shown only after unlock. */
     fun reveal(id: String): Achievement? =
         when (id) {
-            "one_direction" -> Achievement("one_direction", "One Way", "Solve a level rotating in only one direction.")
-            "coin_collector" -> Achievement("coin_collector", "Collector", "Collect every coin in 10 levels.")
-            "all_colors" -> Achievement("all_colors", "Spectrum", "Solve a level with all 4 colors.")
-            "bounce_master" -> Achievement("bounce_master", "Spring", "Solve a bounce level perfectly.")
-            "ice_walker" -> Achievement("ice_walker", "Frostborn", "Solve an ice level perfectly.")
+            "one_direction" ->
+                Achievement(
+                    "one_direction",
+                    R.string.achievement_one_direction_revealed_title,
+                    R.string.achievement_one_direction_revealed_description,
+                )
+            "coin_collector" ->
+                Achievement(
+                    "coin_collector",
+                    R.string.achievement_coin_collector_revealed_title,
+                    R.string.achievement_coin_collector_revealed_description,
+                )
+            "all_colors" ->
+                Achievement(
+                    "all_colors",
+                    R.string.achievement_all_colors_revealed_title,
+                    R.string.achievement_all_colors_revealed_description,
+                )
+            "bounce_master" ->
+                Achievement(
+                    "bounce_master",
+                    R.string.achievement_bounce_master_revealed_title,
+                    R.string.achievement_bounce_master_revealed_description,
+                )
+            "ice_walker" ->
+                Achievement(
+                    "ice_walker",
+                    R.string.achievement_ice_walker_revealed_title,
+                    R.string.achievement_ice_walker_revealed_description,
+                )
             else -> ALL.find { it.id == id }
         }
 }
