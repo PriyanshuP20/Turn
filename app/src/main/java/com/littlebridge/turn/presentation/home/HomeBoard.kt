@@ -1,5 +1,6 @@
 package com.littlebridge.turn.presentation.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -300,6 +302,9 @@ private fun LearnStrip(
     onNextTip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The strip sits over the pedestal's lower rim; a dark scrim keeps the
+    // learning copy legible without adding a row to the fixed-height stage.
+    val scrim = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -309,7 +314,11 @@ private fun LearnStrip(
             text = caption,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag(LEARN_CAPTION_TAG),
+            modifier =
+                Modifier
+                    .background(scrim, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp)
+                    .testTag(LEARN_CAPTION_TAG),
         )
         Text(
             text = chipLabel,
@@ -318,6 +327,8 @@ private fun LearnStrip(
             modifier =
                 Modifier
                     .padding(top = 4.dp)
+                    .background(scrim, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp)
                     .clickable(onClick = onNextTip)
                     .semantics { role = Role.Button }
                     .testTag(LEARN_CHIP_TAG),
