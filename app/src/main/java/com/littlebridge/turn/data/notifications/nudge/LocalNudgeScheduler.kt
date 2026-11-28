@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.littlebridge.turn.data.notifications.TurnWorkManager
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -142,7 +143,7 @@ class LocalNudgeScheduler(
      * WorkManager can be unavailable (provider disabled, test environments)
      * — never let it crash the app boot chain.
      */
-    private fun workManagerOrNull(): WorkManager? = runCatching { WorkManager.getInstance(appContext) }.getOrNull()
+    private fun workManagerOrNull(): WorkManager? = runCatching { TurnWorkManager.get(appContext) }.getOrNull()
 
     /**
      * Fire a notification immediately (debug only — PRD §32).

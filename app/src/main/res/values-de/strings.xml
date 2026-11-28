@@ -197,6 +197,7 @@
     <string name="notification_disclosure_allow">Benachrichtigungen zulassen</string>
     <string name="notification_disclosure_deny">Nicht jetzt</string>
     <string name="notification_blocked">Benachrichtigungen sind in den Android-Einstellungen deaktiviert. Aktiviere sie, um tägliche Erinnerungen zu erhalten.</string>
+    <string name="notification_schedule_failed">Tägliche Erinnerungen konnten nicht geplant werden. Bitte versuche es erneut.</string>
 
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">HEUTIGE BESTENLISTE</string>

@@ -197,6 +197,7 @@
     <string name="notification_disclosure_allow">Permitir notificaciones</string>
     <string name="notification_disclosure_deny">Ahora no</string>
     <string name="notification_blocked">Las notificaciones están desactivadas en los Ajustes de Android. Actívalas para recibir recordatorios diarios.</string>
+    <string name="notification_schedule_failed">No se pudieron programar los recordatorios diarios. Inténtalo de nuevo.</string>
 
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">CLASIFICACIÓN DE HOY</string>

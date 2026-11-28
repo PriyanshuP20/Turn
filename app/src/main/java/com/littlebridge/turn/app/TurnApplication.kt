@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.littlebridge.turn.BuildConfig
 import com.littlebridge.turn.data.ads.analytics.AdAnalytics
 import com.littlebridge.turn.data.ads.analytics.FirebaseAdEventLogger
@@ -46,7 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class TurnApplication : Application() {
+class TurnApplication : Application(), Configuration.Provider {
     companion object {
         /** Factory access to app-scoped services where no Context is available. */
         lateinit var instance: TurnApplication
@@ -54,6 +57,13 @@ class TurnApplication : Application() {
 
         /** One second after foreground — enough for the first frame to land. */
         const val DEFERRED_INIT_DELAY_MS = 1_000L
+    }
+
+    /** Single source of WorkManager configuration for this process. */
+    override val workManagerConfiguration: Configuration by lazy {
+        Configuration.Builder()
+            .setMinimumLoggingLevel(Log.INFO)
+            .build()
     }
 
     /** App-lifetime scope for fire-and-forget work (auth at launch, sync). */
@@ -175,6 +185,16 @@ class TurnApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+
+        // The only WorkManager initialization path. The library's default
+        // Startup initializer is removed from the manifest, so this must run
+        // before any screen, receiver or worker calls getInstance(). The log
+        // marker keeps WorkManager's own init tag observable in logcat now
+        // that the library's default Startup initializer is removed.
+        if (!WorkManager.isInitialized()) {
+            Log.i("WM-WrkMgrInitializer", "Initializing WorkManager with app configuration.")
+            WorkManager.initialize(this, workManagerConfiguration)
+        }
 
         // Per-device animation calibration (task 2.8): scale animation
         // durations based on display refresh rate and device capability.

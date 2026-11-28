@@ -197,6 +197,7 @@
     <string name="notification_disclosure_allow">Allow notifications</string>
     <string name="notification_disclosure_deny">Not now</string>
     <string name="notification_blocked">Notifications are turned off in Android Settings. Enable them to receive daily reminders.</string>
+    <string name="notification_schedule_failed">Could not schedule daily reminders. Please try again.</string>
 
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">TODAY\'S LEADERBOARD</string>

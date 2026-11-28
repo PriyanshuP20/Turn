@@ -75,8 +75,6 @@ import com.littlebridge.turn.data.auth.GoogleSignInResult
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
 import com.littlebridge.turn.data.monetization.entitlement.EntitlementType
-import com.littlebridge.turn.data.notifications.DailyReminderScheduler
-import com.littlebridge.turn.data.notifications.WeeklyRecapScheduler
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
@@ -154,9 +152,7 @@ fun SettingsScreen(
             contract = ActivityResultContracts.RequestPermission(),
         ) { granted ->
             if (granted) {
-                DailyReminderScheduler.enable(context)
-                WeeklyRecapScheduler.enable(context)
-                viewModel.setDailyReminders(true)
+                dailyReminderToggleWriter(context, viewModel).enable()
             } else {
                 viewModel.setDailyReminders(false)
                 Toast.makeText(
@@ -335,9 +331,7 @@ private fun FeedbackSection(
             contract = ActivityResultContracts.RequestPermission(),
         ) { granted ->
             if (granted) {
-                DailyReminderScheduler.enable(context)
-                WeeklyRecapScheduler.enable(context)
-                viewModel.setDailyReminders(true)
+                dailyReminderToggleWriter(context, viewModel).enable()
             } else {
                 viewModel.setDailyReminders(false)
                 Toast.makeText(
@@ -405,6 +399,22 @@ private fun FeedbackSection(
     }
 }
 
+/** Shared write-through used by the toggle and both permission launchers. */
+private fun dailyReminderToggleWriter(
+    context: android.content.Context,
+    viewModel: SettingsViewModel,
+) = DailyReminderToggleWriter(
+    context = context,
+    onPersist = { enabled -> viewModel.setDailyReminders(enabled) },
+    onScheduleFailed = {
+        Toast.makeText(
+            context,
+            context.getString(R.string.notification_schedule_failed),
+            Toast.LENGTH_SHORT,
+        ).show()
+    },
+)
+
 /**
  * Daily-reminders toggle write-through: on enable, Android 13+ first shows
  * the in-app disclosure then the runtime permission prompt (Play policy);
@@ -416,6 +426,7 @@ private fun onDailyRemindersChange(
     checked: Boolean,
     onNeedsPermission: () -> Unit,
 ) {
+    val writer = dailyReminderToggleWriter(context, viewModel)
     if (checked) {
         val needsPermission =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -426,14 +437,10 @@ private fun onDailyRemindersChange(
         if (needsPermission) {
             onNeedsPermission()
         } else {
-            viewModel.setDailyReminders(true)
-            DailyReminderScheduler.enable(context)
-            WeeklyRecapScheduler.enable(context)
+            writer.enable()
         }
     } else {
-        viewModel.setDailyReminders(false)
-        DailyReminderScheduler.disable(context)
-        WeeklyRecapScheduler.disable(context)
+        writer.disable()
     }
 }
 

@@ -15,12 +15,12 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.littlebridge.turn.MainActivity
 import com.littlebridge.turn.R
 import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.notifications.TurnWorkManager
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -202,7 +202,7 @@ class LocalNudgeWorker(
                 .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
                 .build()
 
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        TurnWorkManager.get(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,
