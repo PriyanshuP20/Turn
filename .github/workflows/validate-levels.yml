@@ -6,15 +6,21 @@ on:
     - cron: '0 * * * *'
   workflow_dispatch: # Allow manual triggering
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - name: Call validation API
+        env:
+          TURN_API_URL: ${{ secrets.TURN_API_URL }}
+          VALIDATION_API_KEY: ${{ secrets.VALIDATION_API_KEY }}
         run: |
           RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
-            "${{ secrets.TURN_API_URL }}/api/cron/validate-community-levels" \
-            -H "X-API-Key: ${{ secrets.VALIDATION_API_KEY }}" \
+            "$TURN_API_URL/api/cron/validate-community-levels" \
+            -H "X-API-Key: $VALIDATION_API_KEY" \
             -H "Content-Type: application/json")
           HTTP_CODE=$(echo "$RESPONSE" | tail -1)
           BODY=$(echo "$RESPONSE" | head -n -1)

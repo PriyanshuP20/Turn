@@ -80,14 +80,14 @@ class LocalNudgeWorkerPermissionTest {
                         context: Context,
                         id: UUID,
                         data: Data,
-                    ): ListenableFuture<Void> = SettableFuture.create<Void>().apply { set(null) }
+                    ): ListenableFuture<Void?> = SettableFuture.create<Void?>().apply { set(null) }
                 },
                 object : androidx.work.ForegroundUpdater {
                     override fun setForegroundAsync(
                         context: Context,
                         id: UUID,
                         foregroundInfo: ForegroundInfo,
-                    ): ListenableFuture<Void> = SettableFuture.create<Void>().apply { set(null) }
+                    ): ListenableFuture<Void?> = SettableFuture.create<Void?>().apply { set(null) }
                 },
             )
         return LocalNudgeWorker(context, params)
