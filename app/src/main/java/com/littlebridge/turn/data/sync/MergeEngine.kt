@@ -104,7 +104,7 @@ object MergeEngine {
                         }
                     }.getOrNull() ?: localEntry
                 ) ?: cloudEntry
-            if (merged != null) result[key] = merged
+            result[key] = merged
         }
         val epoch = maxOf(local[RESET_EPOCH]?.asLongOrNull() ?: 0L, cloud[RESET_EPOCH]?.asLongOrNull() ?: 0L)
         if (epoch > 0L) result[RESET_EPOCH] = SyncEntry.ofLong(epoch)
@@ -128,6 +128,12 @@ object MergeEngine {
             key.endsWith("_completed") || key.endsWith("_skipped") -> trueStringWins(local, cloud)
             key.endsWith("_best_moves") -> minInt(local, cloud)
             key in CONSUMABLE_KEYS -> maxInt(local, cloud)
+            // Coin rewards are credited once per (level, position). A stale
+            // device restoring an older ledger must not replace the cloud's
+            // entries — union keeps every credit and prevents re-crediting
+            // coins after a cloud merge (audit carry-over from Task 9).
+            key == "coin_ledger" -> unionSets(local, cloud)
+            key == "coin_ledger_seeded" -> trueWins(local, cloud)
             key.endsWith("_stars") -> maxInt(local, cloud)
             key.endsWith("_replay") -> local ?: cloud
             else -> local

@@ -27,12 +27,17 @@ earlier build or reuse a number.
 Before starting a rollout:
 
 1. **All release checks pass** on the release branch (run these locally while
-   the CI workflow is disabled):
+   the CI workflow is disabled locally; see `docs/EXTERNAL_ACTION_RUNBOOK.md`
+   for exact enablement):
    - `./gradlew :app:ktlintCheck`
    - `./gradlew :app:detekt`
    - `./gradlew assembleDebug`
    - `./gradlew testDebugUnitTest`
    - `./gradlew :app:lintRelease`
+   - Record the Macrobenchmark frame-gate result; the gate is currently FAIL
+     on SM-X115 (~55 ms P95 vs the unchanged 30 ms threshold), with no
+     same-device before/after baseline. Do not claim a green performance gate
+     until a compatible device/emulator run passes.
 
 2. **Release build succeeds**:
    ```bash
@@ -42,7 +47,8 @@ Before starting a rollout:
 
 3. **Device smoke test** passed on at least:
    - Phone (portrait)
-   - Tablet or landscape mode
+   - Tablet (portrait). Landscape is explicitly unsupported (orientation is
+     locked) — do not list it as a smoke target.
    - Fresh install + upgrade from previous version
 
 4. **Release notes** written in `docs/RELEASE_NOTES.md`
@@ -102,10 +108,11 @@ If any stage fails the crash-free gate:
 
 The CI workflow (`.github/workflows/ci.yml`) is configured to run these checks
 on pushes and pull requests targeting `main`, `development/**` and `release/**`.
-The workflow is currently **disabled at the GitHub level**, so it does not run
-until it is explicitly enabled; until then, run the checks locally before a
-release. A future GitHub Actions workflow can automate the AAB build and upload
-via the Play Console API.
+As of this document the workflow is **disabled at the GitHub level** (external
+state, not verifiable from the checkout). It does not run until explicitly
+enabled — exact steps are in `docs/EXTERNAL_ACTION_RUNBOOK.md`. Until then, run
+the checks locally before a release. A future workflow can automate the AAB
+build and upload via the Play Console API.
 
 ### Manual AAB build for release
 

@@ -200,6 +200,39 @@ class MergeEngineFixTest {
     }
 
     @Test
+    fun `coin ledger unions across devices so stale credits never re-credit`() {
+        // The local device lagged behind the cloud: it knows about reward A
+        // but not B. A replace-style merge would drop B and let the next
+        // replay credit it a second time. Both entries must survive.
+        val local =
+            mapOf(
+                "coin_ledger" to SyncEntry.ofStringSet(setOf("level_001|1,2", "level_002|3,4")),
+                "coin_ledger_seeded" to SyncEntry.ofBoolean(true),
+            )
+        val cloud =
+            mapOf(
+                "coin_ledger" to SyncEntry.ofStringSet(setOf("level_002|3,4", "level_003|2,2|2x")),
+                "coin_ledger_seeded" to SyncEntry.ofBoolean(false),
+            )
+
+        val merged = MergeEngine.merge(MergeEngine.STORE_PROGRESS, local, cloud)
+
+        assertEquals(
+            setOf("level_001|1,2", "level_002|3,4", "level_003|2,2|2x"),
+            merged["coin_ledger"]!!.asStringSet(),
+        )
+        assertTrue(merged["coin_ledger_seeded"]!!.asBoolean())
+
+        // Symmetry: the other device restoring this snapshot keeps all credits.
+        val reverse = MergeEngine.merge(MergeEngine.STORE_PROGRESS, cloud, local)
+        assertEquals(
+            setOf("level_001|1,2", "level_002|3,4", "level_003|2,2|2x"),
+            reverse["coin_ledger"]!!.asStringSet(),
+        )
+        assertTrue(reverse["coin_ledger_seeded"]!!.asBoolean())
+    }
+
+    @Test
     fun `total_coins_collected merges by maximum`() {
         val local = mapOf("total_coins_collected" to SyncEntry.ofInt(40))
         val cloud = mapOf("total_coins_collected" to SyncEntry.ofInt(15))

@@ -90,16 +90,19 @@ class NotificationMessageProviderTest {
     }
 
     @Test
-    fun `random selection covers all messages over many iterations`() {
+    fun `anti-repeat excludes the previous message on every selection`() {
         val messages = listOf("A", "B", "C", "D", "E")
-        val seen = mutableSetOf<Int>()
-
-        for (i in 0 until 100) {
-            val result = provider.getRandomMessage(messages, null)
-            if (result != null) seen.add(result.first)
+        // Deterministic contract: the previous index is never selectable,
+        // regardless of how the random index is drawn. This replaces the
+        // old "all five appear in 100 draws" probabilistic assertion.
+        for (lastKey in messages.indices) {
+            repeat(50) {
+                val result = provider.getRandomMessage(messages, lastKey)
+                assertNotNull(result)
+                assertTrue(result!!.first in messages.indices)
+                assertTrue("previous key $lastKey was selected again", result.first != lastKey)
+                assertEquals(messages[result.first], result.second)
+            }
         }
-
-        // Over 100 iterations with 5 messages, all should appear
-        assertEquals(5, seen.size)
     }
 }

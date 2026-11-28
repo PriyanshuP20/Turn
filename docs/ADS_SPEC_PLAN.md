@@ -3,6 +3,8 @@
 Source PRD: `Ads PRD` (Google Doc `1Pv9iykAH9k-SHaTX0S6hD79C29m6ekDmt9A6zhug6z0`).
 This document is the **Phase 1 (Audit) + Phase 2 (Design)** deliverable mandated by §59 of the PRD. It maps the PRD onto the **actual** `Turn` codebase — no code is modified until the audit + design are approved.
 
+> **Current status (1.0.7, November 2026):** PART A is a historical audit snapshot and PART B is the design that was subsequently implemented. The rows below that say `targetSdk 35`, `versionCode 2 / 1.0.1`, "only Remote Config is missing", "no ad SDK / no Billing", "no version catalog", or "entitlement stub" describe the **pre-implementation** tree, not the shipped app. As of 1.0.7: compile/target SDK 36, versionCode 8 / versionName 1.0.7, Firebase Remote Config + AdMob/UMP + Play Billing 8 wired, all 93 parameters in `remoteconfig.json` covered by `RemoteConfigTemplateTest`, and the ads entitlement flag is fed from `EntitlementManager` (not a stub). Server-side purchase verification is still an external action — see `docs/EXTERNAL_ACTION_RUNBOOK.md`.
+
 ---
 
 ## PART A — AUDIT OF THE EXISTING APPLICATION (PRD §2)
@@ -15,20 +17,20 @@ This document is the **Phase 1 (Audit) + Phase 2 (Design)** deliverable mandated
 | Architecture | MVVM + unidirectional state (`StateFlow`/`UiState`) + Repository pattern |
 | DI | **Manual** — lazy singletons on `TurnApplication` (`turnApp` accessor). No Hilt/Koin. |
 | minSdk | 26 |
-| targetSdk / compileSdk | 35 |
+| targetSdk / compileSdk | 35 (audit-time; now 36) |
 | Build variants | `debug`, `release` (release: minify + shrink resources, signed via `keystore.properties`) |
-| Versioning | `versionCode` 2, `versionName` 1.0.1 |
+| Versioning | `versionCode` 2, `versionName` 1.0.1 (audit-time; now 8 / 1.0.7) |
 | Quality gates | ktlint + detekt (config in `config/detekt/detekt.yml`) |
 | Tests | JUnit4 + Robolectric + Compose UI test (`createComposeRule`); unit tests include Android resources |
 
 ### A.2 Key dependencies (relevant to ads work)
 - Compose BOM `2025.08.01`, Material3, activity-compose, lifecycle-runtime-compose/viewmodel-compose `2.9.2`, navigation-compose `2.9.2`.
 - DataStore Preferences `1.1.1` (all local persistence).
-- Firebase BOM `33.7.0`: **Auth + Firestore + Analytics + Crashlytics** (all wired as of commit `3645d82`). **Only Firebase Remote Config is missing** — it must be added for ads (B.8).
+- Firebase BOM `33.7.0`: **Auth + Firestore + Analytics + Crashlytics** (all wired as of commit `3645d82`). **Only Firebase Remote Config was missing at audit time** — it is now wired and the 93-key template is asserted by `RemoteConfigTemplateTest` (B.8).
 - WorkManager `2.10.0` (daily reminder notifications).
 - kotlinx-serialization-json `1.7.3`, kotlinx-coroutines-play-services `1.9.0`.
-- **No ad SDK, no Google Play Billing, no mediation SDK present.**
-- **No version catalog** (`libs.versions.toml`) — all dependencies are declared directly in `app/build.gradle.kts`. New ad dependencies follow the same pattern.
+- **No ad SDK, no Google Play Billing, no mediation SDK present at audit time** — AdMob/UMP and Play Billing 8 are shipped in 1.0.7; mediation still absent.
+- **No version catalog** (`libs.versions.toml`) — all dependencies are declared directly in `app/build.gradle.kts` (still true in 1.0.7). New ad dependencies follow the same pattern.
 
 ### A.3 Application entry & lifecycle
 - `TurnApplication` (`app/TurnApplication.kt`): owns `applicationScope` (SupervisorJob + IO), lazy singletons: `settingsRepository`, `authRepository`, `analytics`, `cloudSyncRepository`, `leaderboardRepository`, `communityRepository` (dead code — see A.4), `SoundManager`, `HapticsManager`. `onCreate` does: device motion calibration → notification channel → anonymous sign-in (best-effort) → registers `ProcessLifecycleOwner` observer for cloud sync on background. Exposes `Context.turnApp`. **`AdsManager` will be added here as `val adsManager: AdsManager by lazy { ... }` — same pattern.**
@@ -75,7 +77,7 @@ Feature-scoped repositories, each backed by DataStore or Firebase:
 1. **Greenfield** — no existing ads/billing to preserve or migrate.
 2. **No DI framework** — ads layer must follow the existing `turnApp` lazy-singleton convention; do **not** introduce Hilt just for ads.
 3. **No remote config** — must be added (Firebase Remote Config is the natural fit given Firebase is already wired; PRD §37). Local defaults are mandatory.
-4. **No entitlement system** — PRD §19 (premium/ad-free) has nothing to hook into yet. Spec must define an `EntitlementRepository` stub that returns "free" today, ready to back a future billing integration. Rewarded-ad gameplay benefits for premium users must be defined.
+4. **No entitlement system (at audit time)** — since then `EntitlementManager` + Play Billing 8 are implemented; the ads-side `EntitlementRepository` is a live in-memory mirror, not a stub. Server-side verification remains external.
 5. **Compose-only** — banner/native containers must be `AndroidView` + `DisposableEffect` lifecycle-safe (PRD §31). No XML layouts.
 6. **Single Activity, configChanges** — simplifies rotation handling; ad orchestration keyed off `ProcessLifecycleOwner` + `Lifecycle.Event.ON_RESUME`/`ON_STOP`.
 7. **Analytics is already wired to Firebase** — ad events route through the same `Analytics.log()` (and a new dedicated `AdAnalytics` that delegates to it), which already mirrors to Firebase Analytics + Crashlytics. No analytics infrastructure to add.
@@ -136,7 +138,7 @@ app/src/main/java/com/littlebridge/turn/data/ads/
   revenue/AdRevenueTracker.kt
   diagnostics/AdDiagnostics.kt
   reward/RewardTransactionManager.kt
-  entitlement/EntitlementRepository.kt   (stub: isPremiumFlow = false)
+  entitlement/EntitlementRepository.kt   (in-memory mirror of EntitlementManager; free until copied)
   providers/
     admob/AdMobProvider.kt                (initial provider)
     <future>/...
@@ -402,7 +404,7 @@ No ANRs, no startup delay (async init), no main-thread network, no memory leaks 
 
 ### B.24 AdMob SDK integration requirements (PRD §56, build-specific)
 
-#### B.24.1 Gradle dependencies (in `app/build.gradle.kts` — no version catalog exists)
+#### B.24.1 Gradle dependencies (in `app/build.gradle.kts` — no version catalog exists; these are now present)
 ```kotlin
 // Google Mobile Ads SDK
 implementation("com.google.android.gms:play-services-ads:23.3.0")
@@ -569,7 +571,7 @@ If the app is determined to target children, AdMob must use the child-directed t
 #### Task 7 — Reward transaction manager + entitlement stub
 **Files:** `data/ads/reward/RewardTransactionManager.kt`, `data/ads/entitlement/EntitlementRepository.kt`
 - `RewardTransactionManager`: idempotent rewards. Each reward has rewardId (placement + sessionId + nonce). Grant exactly once. Prevents duplicate callbacks, lifecycle duplication, replay. Reward only on validated completed-reward callback.
-- `EntitlementRepository`: `val isPremium: Flow<Boolean>` — returns `false` today. Stub for future Play Billing.
+- `EntitlementRepository`: `val isPremium: Flow<Boolean>` — starts `false`; production now copies the authoritative entitlement state into it from `TurnApplication`. The original design stub was replaced.
 - **Unblocks:** Task 12 (AdsManager), Task 15 (rewarded placements)
 - **Parallelizable with:** Tasks 3, 4, 5, 6 (depends on Task 2)
 
@@ -776,7 +778,7 @@ Task 22 (final audit + docs) ◄────────────────
 - Start conservative (defaults in B.6), measure ARPDAU × retention × session quality, then tune via Remote Config A/B (PRD §39). Do not optimize for impressions alone.
 - Prioritize rewarded (highest UX priority, PRD §40) — EXTRA_LIFE in Endless and DOUBLE_REWARD on wins are the strongest value-exchanges.
 - Enable APP_FOREGROUND only after confirming no retention damage (PRD §14).
-- Add a premium/ad-free SKU via Play Billing later — `EntitlementRepository` is already stubbed (B.9).
+- Premium/ad-free SKUs are live via Play Billing 8 (`BillingProducts`) and mirrored into the ads `EntitlementRepository` (B.9). Server-side verification is pending external Cloud Functions work.
 - Track fill rate per placement/provider; if AdMob fill is weak in a region, add a second provider via the registry (no app rewrite).
 
 ### D.3 Open product decisions to confirm before Phase 3

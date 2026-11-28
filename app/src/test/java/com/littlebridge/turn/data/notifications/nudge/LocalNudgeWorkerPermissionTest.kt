@@ -1,6 +1,7 @@
 package com.littlebridge.turn.data.notifications.nudge
 
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +12,7 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import com.littlebridge.turn.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -112,6 +114,12 @@ class LocalNudgeWorkerPermissionTest {
         val result = worker.fireNotification(context, "Hello", 0, 6001)
 
         assertTrue(result)
-        assertEquals(1, shadowNotificationManager.allNotifications.size)
+        val posted = shadowNotificationManager.allNotifications.single()
+        assertEquals(
+            context.getString(R.string.app_name),
+            posted.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+        )
+        assertEquals("Hello", posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals("Hello", posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString())
     }
 }

@@ -155,7 +155,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 ### Performance measurement
 - [x] **4.5 — Macrobenchmark module + Baseline Profile** ✅ FIXED 🔴 `M`
   - `:benchmark` module: Macrobenchmark cold/warm startup with `StartupTimingMetric` + `FrameTimingMetric`, and `BaselineProfileGenerator`.
-  - Run: `./gradlew :benchmark:connectedBenchmarkAndroidTest`; generate/package with `./gradlew :app:generateBaselineProfile`.
+  - Run: `./gradlew :benchmark:connectedBenchmarkBenchmarkAndroidTest`; generate/package with `./gradlew :app:generateBaselineProfile` (the latter is UNVERIFIED on SM-X115 — its `pm dump-profiles` output is rejected by `BaselineProfileRule`).
   - Done when: generated `baseline-prof.txt` is packaged. **Startup improvement is currently unmeasured** — no A/B Macrobenchmark run with/without the profile has been recorded, so no percentage is claimed. On the available SM-X115 (API 36) device, profile generation could not complete: `BaselineProfileRule` rejects that device's `pm dump-profiles` output. Generation/packaging is configured but UNVERIFIED on hardware.
   - Measured on SM-X115 (API 36, debug-signed benchmark build): cold `timeToInitialDisplayMs` median ≈ 1333 ms; steady-state home-board `frameDurationCpuMs` P50 ≈ 31 ms / P95 ≈ 59 ms.
 
@@ -165,8 +165,8 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### CI & tooling
 - [x] **4.7 — GitHub Actions CI** ✅ FIXED 🟠 `M`
-  - `.github/workflows/ci.yml`: the workflow triggers on pushes to `main`, `development/**` and `release/**`, and on pull requests targeting those branches. Jobs run `:app:ktlintCheck`, `:app:detekt`, `assembleDebug`, `testDebugUnitTest`, `:app:lintRelease` and the static jank gate.
-  - ⚠️ The workflow is **currently disabled at the GitHub level**. The YAML filters are correct, but no run is triggered until the workflow is enabled, which needs explicit approval. Until then, local Gradle runs are the source of truth for gate status.
+  - `.github/workflows/ci.yml`: the workflow triggers on pushes to `main`, `development/**` and `release/**`, and on pull requests targeting those branches. The `build` job runs `:app:ktlintCheck`, `:app:detekt`, `assembleDebug`, `testDebugUnitTest` and `:app:lintRelease`; the `performance` job runs the Macrobenchmark frame gate on a Pixel 7 emulator and `scripts/check_frame_time.py` (30 ms threshold).
+  - ⚠️ As of this document the workflow is **disabled at the GitHub level** (an external setting that cannot be verified from the checkout). YAML filters are correct; exact enablement steps are in `docs/EXTERNAL_ACTION_RUNBOOK.md`. Until enabled, local Gradle runs are the source of truth.
 
 - [x] **4.8 — ktlint/detekt + lint config** ✅ FIXED 🟡 `S`
   - ktlint + detekt integrated into Gradle (`config/detekt/detekt.yml`); ktlint style is pinned to `ktlint_official` in `.editorconfig`.
@@ -258,17 +258,19 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 ---
 
 ## Quick-Win Batch (one sitting, ~half a day)
-- [ ] 1.13 splash screen + dark theme (kills white flash)
-- [ ] 1.1–1.4 paint caching (biggest jank win)
-- [ ] 1.7–1.8 ViewModel engine singleton
-- [ ] 2.2 monochrome icon layer
-- [ ] 1.11 BackHandler
+- [x] 1.13 splash screen + dark theme (kills white flash)
+- [x] 1.1–1.4 paint caching (biggest jank win)
+- [x] 1.7–1.8 ViewModel engine singleton
+- [x] 2.2 monochrome icon layer
+- [x] 1.11 BackHandler
+- (Historical "quick-win" checklist; all listed items landed in earlier passes.)
 
 ---
 
 ## Verification Checklist (run after each phase)
-- [ ] `./gradlew test` green
-- [ ] `./gradlew :app:lintRelease` green
+- [x] `./gradlew :app:ktlintCheck :app:detekt :app:lintRelease assembleDebug testDebugUnitTest --no-daemon` green
+- [x] `:app:lintRelease` green
+- [ ] Performance gate on a compatible device/emulator (currently FAIL on SM-X115; see 4.6)
 - [ ] Perfetto trace: 0 allocations in draw path during a full rotation + settle
 - [ ] 60fps rotate on a low-end device (or cold-start emulator profile)
 - [ ] Cold start: no white flash; splash → home transition smooth

@@ -44,6 +44,10 @@ android {
         // Play staged rollout: 10% → 50% → 100%, crash-free gate at each stage.
         versionCode = 8
         versionName = "1.0.7"
+
+        // On-device androidTest smoke tests (audit P1-15) need the AndroidX
+        // JUnit4 runner; the platform default is the legacy runner.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     androidResources {
@@ -208,6 +212,12 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    // On-device notification smoke (audit P1-15). Test-only; no runtime deps.
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 // Package the generated Baseline Profile in src/main so all build types

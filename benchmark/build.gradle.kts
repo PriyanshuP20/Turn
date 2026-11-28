@@ -44,8 +44,11 @@ kotlin {
 }
 
 dependencies {
-    // benchmark-macro-junit4 brings in benchmark-junit4 (and its
-    // AndroidBenchmarkRunner) transitively.
+    // benchmark-macro-junit4 only *constrains* benchmark-junit4 to 1.3.4 in
+    // its Gradle metadata; it does not put benchmark-junit4 (or its
+    // AndroidBenchmarkRunner) on this module's runtime classpath. The runner
+    // configured above is AndroidJUnitRunner from the transitively available
+    // androidx.test:runner, which works with MacrobenchmarkRule.
     implementation("androidx.benchmark:benchmark-macro-junit4:1.3.4")
     implementation("androidx.test.ext:junit:1.2.1")
     implementation("androidx.test.espresso:espresso-core:3.6.1")

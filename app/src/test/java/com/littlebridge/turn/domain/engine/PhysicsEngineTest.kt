@@ -759,7 +759,38 @@ class GameEngineTest {
 
         val after = engine.rotate(initial, Rotation.CLOCKWISE).state
         assertEquals(GameStatus.PLAYING, after.status)
-        assertEquals(1, after.wallHits.values.single())
+        // A's phase-1 wall hit is kept despite the soft stop on B. B is
+        // itself pinned against the right wall, so under the per-ball FRAGILE
+        // rule it records its own stationary hit too (Task 13 carry-over).
+        assertEquals(1, after.wallHits["ball_r_2_1"])
+        assertEquals(1, after.wallHits["ball_b_4_5"])
+    }
+
+    @Test
+    fun `stationary fragile hit survives another ball moving in the same settle`() {
+        // Ball B (blue) drops two cells and hits the bottom wall; ball A
+        // (red) is already pinned against that wall. The old settle-wide
+        // "a hit was recorded" flag suppressed A's FRAGILE contact because
+        // B moved first. Hits must be tracked per ball.
+        val initial =
+            LevelParser.parseToGameState(
+                "fragile-mixed",
+                listOf(
+                    "#####",
+                    "#...#",
+                    "#..B#",
+                    "#...#",
+                    "#R..#",
+                    "#####",
+                ),
+            ).copy(fragileMode = true)
+
+        val settled = PhysicsEngine().settle(initial)
+
+        assertEquals(Position(4, 3), settled.objects.first { it.id == "ball_b_2_3" }.position)
+        assertEquals(1, settled.wallHits["ball_b_2_3"])
+        assertEquals(1, settled.wallHits["ball_r_4_1"])
+        assertEquals(GameStatus.PLAYING, settled.status)
     }
 
     @Test

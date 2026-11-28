@@ -9,6 +9,15 @@ Bugs marked **[verified]** were reproduced with throwaway unit tests against
 the real engine (test file removed after verification). Everything else is
 confirmed by code reading.
 
+> **Current status (1.0.7, November 2026):** this is the September audit
+> snapshot; entries marked FIXED describe the original bug and its fix, not
+> open defects. The 280-test count in the device-validation note is historical
+> — the 1.0.7 suite runs 413 JVM tests plus JVM rules/regression coverage and
+> an on-device notification smoke. Issue #33 (nudge chain dying on skip) now
+> has explicit `LocalNudgeWorkerSchedulingTest` coverage for every early-out.
+> Remaining unremediated items are tracked in `docs/IMPROVEMENT_TASKS.md` and
+> the external actions in `docs/EXTERNAL_ACTION_RUNBOOK.md`.
+
 ---
 
 ## Severity: High

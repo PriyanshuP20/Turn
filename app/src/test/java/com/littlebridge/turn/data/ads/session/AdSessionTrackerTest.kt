@@ -3,7 +3,6 @@ package com.littlebridge.turn.data.ads.session
 import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.ads.core.AdType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdSessionTrackerTest {
@@ -48,11 +47,13 @@ class AdSessionTrackerTest {
     }
 
     @Test
-    fun minutesSinceStartIncreasesOverTime() {
-        val tracker = AdSessionTracker()
-        val initial = tracker.minutesSinceStart
-        Thread.sleep(100)
-        val later = tracker.minutesSinceStart
-        assertTrue(later >= initial)
+    fun minutesSinceStartUsesTheClock() {
+        var now = 1_000L
+        val tracker = AdSessionTracker(clock = { now })
+        assertEquals(0L, tracker.minutesSinceStart)
+        now += 60_000L
+        assertEquals(1L, tracker.minutesSinceStart)
+        now += 120_000L
+        assertEquals(3L, tracker.minutesSinceStart)
     }
 }

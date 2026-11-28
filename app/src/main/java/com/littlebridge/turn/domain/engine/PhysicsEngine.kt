@@ -16,19 +16,23 @@ class PhysicsEngine {
     fun settle(state: GameState): GameState {
         var current = state
         var steps = 0
-        var recordedHitThisSettle = false
+        // Track hits per ball: one ball sliding into a wall must not suppress
+        // a *different* stationary ball's FRAGILE contact in the same settle.
+        val recordedHits = mutableSetOf<String>()
         val seen = hashSetOf(stateKey(current))
 
         while (current.status != GameStatus.FAILED && steps < MAX_SETTLE_STEPS) {
             val hitsBefore = current.wallHits
             val result = step(current)
             current = result.state
-            if (current.wallHits != hitsBefore) recordedHitThisSettle = true
+            for ((id, count) in current.wallHits) {
+                if (hitsBefore[id] != count) recordedHits += id
+            }
             if (!result.changed) {
                 // A ball pinned against a wall still absorbed the rotation's
-                // impact — but a moving ball already recorded its own hit in
-                // this settle, so don't count that same contact twice.
-                if (!recordedHitThisSettle) current = applyStationaryWallHits(current)
+                // impact. Each ball is counted once per settle: skip only the
+                // ones that already recorded their own hit while moving.
+                current = applyStationaryWallHits(current, recordedHits)
                 break
             }
             // Cycle guard: step() is deterministic on (rotation, status,
@@ -53,11 +57,17 @@ class PhysicsEngine {
      * no-movement case. Counting here (rather than on every later step)
      * avoids treating sustained contact as repeated impacts.
      */
-    private fun applyStationaryWallHits(state: GameState): GameState {
+    private fun applyStationaryWallHits(
+        state: GameState,
+        alreadyRecorded: Set<String> = emptySet(),
+    ): GameState {
         if (!state.fragileMode) return state
-        val balls = state.objects.filterIsInstance<Ball>()
+        val allBalls = state.objects.filterIsInstance<Ball>()
+        // Switch state is a property of the whole board, including balls
+        // that already recorded a hit this settle.
         val switchesActive =
-            balls.any { state.board.tileAt(it.position)?.type == TileType.SWITCH }
+            allBalls.any { state.board.tileAt(it.position)?.type == TileType.SWITCH }
+        val balls = allBalls.filterNot { it.id in alreadyRecorded }
         val gravity = state.rotation.toGravity()
         val bounce = state.physicsMode == PhysicsMode.BOUNCE
         var shattered = false

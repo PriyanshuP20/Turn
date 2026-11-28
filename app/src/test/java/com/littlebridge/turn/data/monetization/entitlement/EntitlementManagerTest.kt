@@ -130,6 +130,48 @@ class EntitlementManagerTest {
         }
 
     @Test
+    fun futureTimestampNeverExtendsOfflineGrace() =
+        runTest {
+            repository = newRepository(this)
+            // A rolled-back device clock makes the last verification look
+            // like it happened in the future: delta is negative, so the
+            // cached grant must not be trusted at launch or after a failed
+            // Play query.
+            seedCache(verifiedAt = now + 60_000L)
+            val manager = newManager(this)
+            manager.loadCachedEntitlement()
+            assertEquals(PremiumState.FREE, manager.state.value)
+            assertEquals(EntitlementType.NONE, repository.cachedEntitlementType.first())
+
+            seedCache(verifiedAt = now + 60_000L)
+            billing.subPurchases = null
+            billing.oneTimePurchases = null
+            manager.validateEntitlement()
+            assertEquals(PremiumState.FREE, manager.state.value)
+            assertEquals(EntitlementType.NONE, repository.cachedEntitlementType.first())
+        }
+
+    @Test
+    fun untimestampedPremiumCacheResolvesToFree() =
+        runTest {
+            repository = newRepository(this)
+            seedCache(verifiedAt = 0L)
+            val manager = newManager(this)
+
+            manager.loadCachedEntitlement()
+            assertEquals(PremiumState.FREE, manager.state.value)
+            assertEquals(EntitlementType.NONE, manager.entitlementType.value)
+            assertEquals(EntitlementType.NONE, repository.cachedEntitlementType.first())
+
+            seedCache(verifiedAt = 0L)
+            billing.subPurchases = null
+            billing.oneTimePurchases = null
+            manager.validateEntitlement()
+            assertEquals(PremiumState.FREE, manager.state.value)
+            assertEquals(EntitlementType.NONE, repository.cachedEntitlementType.first())
+        }
+
+    @Test
     fun invalidPurchaseRevokesImmediately() =
         runTest {
             repository = newRepository(this)

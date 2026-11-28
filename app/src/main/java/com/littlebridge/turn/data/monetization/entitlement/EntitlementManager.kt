@@ -85,8 +85,17 @@ class EntitlementManager internal constructor(
     /** Feature access gates — use throughout the app. */
     fun features(): FeatureAccess = featureAccess
 
-    /** True only while a cached grant is inside the 24h offline grace window. */
-    private fun withinGrace(verifiedAt: Long): Boolean = verifiedAt > 0L && clock() - verifiedAt <= OFFLINE_GRACE_MS
+    /**
+     * True only while a cached grant is inside the 24h offline grace window.
+     * A rolled-back clock (future verification timestamp) or an untimestamped
+     * cache yields a negative/zero delta and must resolve to FREE, never to
+     * an unbounded provisional grant.
+     */
+    private fun withinGrace(verifiedAt: Long): Boolean {
+        if (verifiedAt <= 0L) return false
+        val delta = clock() - verifiedAt
+        return delta in 0L..OFFLINE_GRACE_MS
+    }
 
     /**
      * Validate entitlement by querying Google Play purchases.

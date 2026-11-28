@@ -176,6 +176,9 @@ fun GameScreen(
     val achievementRepository = remember(context) { AchievementRepository(context) }
     val customLevelRepository = remember(context) { CustomLevelRepository(context) }
     val pendingGameStore = remember(context) { PendingGameStore(context) }
+    // One token per composition: a dispose from the previous screen can only
+    // clear its own payload, never the payload a newly opened screen saved.
+    val pendingSession = remember { PendingGameStore.newSession() }
     val analytics = remember(context) { Analytics(context) }
     val adsManager = remember(context) { context.turnApp.adsManager }
     val monetizationManager = remember(context) { context.turnApp.monetizationManager }
@@ -681,10 +684,13 @@ fun GameScreen(
                             ?.applyTo(freshState)
                     viewModel.loadLevel(0, savedRun ?: freshState)
                     analytics.log(AnalyticsEvents.LEVEL_START, mapOf("mode" to mode.name, "level" to levelId))
-                    // Persist so a later process death can restore this screen.
-                    // Cleared on normal exit via the DisposableEffect below.
+                    // Clear any previous session's payload before writing
+                    // this run (awaited), then tag the new payload with this
+                    // screen's session so a late dispose cannot erase it.
+                    pendingGameStore.clear()
                     pendingGameStore.save(
                         PendingGame.snapshot().copy(gameState = viewModel.currentGameState()?.let(PersistedGameState::from)),
+                        session = pendingSession,
                     )
                 } else {
                     viewModel.setLoadError(errorPuzzleLoad)
@@ -707,7 +713,9 @@ fun GameScreen(
     // death never disposes, so the snapshot survives exactly when needed.
     DisposableEffect(Unit) {
         onDispose {
-            scope.launch { pendingGameStore.clear() }
+            // The composition scope may already be cancelling here — use the
+            // application scope and guard the write with this session's token.
+            context.turnApp.applicationScope.launch { pendingGameStore.clear(pendingSession) }
         }
     }
 
@@ -726,6 +734,7 @@ fun GameScreen(
         val gameState = viewModel.currentGameState() ?: return@LaunchedEffect
         pendingGameStore.save(
             PendingGame.snapshot().copy(gameState = PersistedGameState.from(gameState)),
+            session = pendingSession,
         )
     }
 
@@ -1671,7 +1680,7 @@ fun GameScreen(
                                             PendingGame.stackedChallenges = stacked
                                             challenge = stacked.firstOrNull()
                                             PendingGame.seedCode = SeedCodec.encode(usedSeed)
-                                            scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
+                                            scope.launch { pendingGameStore.save(PendingGame.snapshot(), session = pendingSession) }
                                             awaitingSettle = false
                                             viewModel.loadLevel(0, level.toGameState())
                                         }
@@ -1877,7 +1886,7 @@ fun GameScreen(
                                         if (level != null) {
                                             PendingGame.level = level.copy(id = "endless")
                                             PendingGame.seedCode = SeedCodec.encode(seed)
-                                            scope.launch { pendingGameStore.save(PendingGame.snapshot()) }
+                                            scope.launch { pendingGameStore.save(PendingGame.snapshot(), session = pendingSession) }
                                             awaitingSettle = false
                                             viewModel.loadLevel(0, level.toGameState())
                                         } else {

@@ -43,6 +43,19 @@ class PendingGameStore(private val context: Context) {
 
         /** Reset generation the payload belongs to (Task 7 epoch semantics). */
         val resetEpoch = longPreferencesKey("reset_epoch")
+
+        /** Screen session that last wrote the payload (clear-race guard). */
+        val sessionToken = stringPreferencesKey("session_token")
+    }
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** Writes made before the session-token guard was introduced. */
+        const val LEGACY_SESSION = "legacy"
+
+        /** Each game-screen composition gets its own token. */
+        fun newSession(): String = java.util.UUID.randomUUID().toString()
     }
 
     private val progressRepo by lazy { ProgressRepository(context) }
@@ -82,10 +95,18 @@ class PendingGameStore(private val context: Context) {
             )
         }
 
-    suspend fun save(snapshot: PendingGameSnapshot) {
+    /**
+     * @param session token of the writing screen. A late clear from a
+     *   previous session cannot erase a payload written by a new one.
+     */
+    suspend fun save(
+        snapshot: PendingGameSnapshot,
+        session: String = LEGACY_SESSION,
+    ) {
         val epoch = progressRepo.resetEpoch.first()
         context.pendingStore.edit { prefs ->
             prefs[Keys.resetEpoch] = epoch
+            prefs[Keys.sessionToken] = session
             if (snapshot.level == null) {
                 prefs.remove(Keys.levelJson)
             } else {
@@ -131,12 +152,18 @@ class PendingGameStore(private val context: Context) {
         }
     }
 
-    /** Called on normal exit (game screen disposed) — keeps the payload for process death only. */
-    suspend fun clear() {
-        context.pendingStore.edit { it.clear() }
-    }
-
-    companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+    /**
+     * Called on normal exit (game screen disposed) — keeps the payload for
+     * process death only. With a [session] token, the clear is skipped if a
+     * newer screen has already written its own payload (the dispose race).
+     * Without a token it clears unconditionally, preserving the legacy API
+     * used by tests and campaign-level launches.
+     */
+    suspend fun clear(session: String? = null) {
+        context.pendingStore.edit { prefs ->
+            if (session == null || prefs[Keys.sessionToken] == session) {
+                prefs.clear()
+            }
+        }
     }
 }

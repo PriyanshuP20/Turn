@@ -4,6 +4,7 @@ import com.littlebridge.turn.data.auth.AuthState
 import com.littlebridge.turn.data.auth.SyncSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import org.junit.Test
  * operations, uid-aware dedupe, and "restore finished" before the synced-uid
  * flag is written. All I/O is faked so the ordering is deterministic.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CloudSyncRepositoryTest {
     private class FakeSession : SyncSession {
         private val _state = MutableStateFlow<AuthState>(AuthState.Anonymous("guest-uid"))
@@ -308,6 +310,34 @@ class CloudSyncRepositoryTest {
             assertEquals(2, restored[MergeEngine.RESET_EPOCH]!!.asInt())
             assertEquals(1, restored["level_002_stars"]!!.asInt())
             assertFalse(restored.containsKey("level_001_stars"))
+        }
+
+    @Test
+    fun restoreUnionsCoinLedgerSoCloudCreditsSurvive() =
+        runTest {
+            val f = Fixture()
+            f.local.put(
+                MergeEngine.STORE_PROGRESS,
+                "coin_ledger" to SyncEntry.ofStringSet(setOf("level_001|1,2")),
+                "coin_ledger_seeded" to SyncEntry.ofBoolean(true),
+            )
+            f.cloud.put(
+                "google-uid",
+                MergeEngine.STORE_PROGRESS,
+                "coin_ledger" to SyncEntry.ofStringSet(setOf("level_001|1,2", "level_002|3,4")),
+                "coin_ledger_seeded" to SyncEntry.ofBoolean(true),
+            )
+            f.session.signIn("google-uid")
+            val repo = f.repository(backgroundScope)
+
+            assertTrue(repo.restoreFromCloud())
+
+            val restored = f.local.data[MergeEngine.STORE_PROGRESS]!!
+            assertEquals(
+                setOf("level_001|1,2", "level_002|3,4"),
+                restored["coin_ledger"]!!.asStringSet(),
+            )
+            assertTrue(restored["coin_ledger_seeded"]!!.asBoolean())
         }
 
     @Test

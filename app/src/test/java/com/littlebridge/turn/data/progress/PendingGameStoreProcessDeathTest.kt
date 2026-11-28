@@ -359,6 +359,41 @@ class PendingGameStoreProcessDeathTest {
         }
 
     @Test
+    fun `late dispose clear cannot erase a newer session payload`() =
+        runTest {
+            // The old game screen's onDispose launches clear() on the app
+            // scope. If the next screen saves before that coroutine runs,
+            // the stale clear must be a no-op: the token identifies the
+            // session whose payload may be removed.
+            val oldSession = PendingGameStore.newSession()
+            val newSession = PendingGameStore.newSession()
+            val level = sampleLevel(id = "daily_dispose_race")
+            store.save(
+                PendingGameSnapshot(level, Challenge.MIRROR, 1, "OLD", false),
+                session = oldSession,
+            )
+
+            // Simulate the racing order: new screen restores and saves, then
+            // the previous screen's delayed dispose finally executes.
+            assertNotNull(store.restore().first())
+            store.save(
+                PendingGameSnapshot(level, Challenge.FOG, 2, "NEW", false),
+                session = newSession,
+            )
+            store.clear(oldSession)
+
+            val restored = store.restore().first()
+            assertNotNull(restored)
+            assertEquals(level, restored!!.level)
+            assertEquals(Challenge.FOG, restored.challenge)
+            assertEquals("NEW", restored.seedCode)
+
+            // The owning session's own dispose still clears its payload.
+            store.clear(newSession)
+            assertNull(store.restore().first())
+        }
+
+    @Test
     fun `all challenge types survive round trip`() =
         runTest {
             val level = sampleLevel()

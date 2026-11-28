@@ -25,7 +25,12 @@ internal class RemoteConfigTemplateTest {
             buildList {
                 addAll(GLOBAL_EXPECTATIONS)
                 addAll(PLACEMENT_EXPECTATIONS)
+                addAll(NON_ADS_EXPECTATIONS)
             }
+        // Every published key must be asserted explicitly — not merely
+        // present while an unchecked sibling drifts.
+        assertEquals(93, expected.size)
+        assertEquals(expected.map { it.key }.toSet().size, expected.size)
 
         for ((key, expectedValue, expectedType) in expected) {
             assertTrue("Missing parameter: $key", key in parameters)
@@ -76,6 +81,29 @@ internal class RemoteConfigTemplateTest {
                 ExpectedParam("provider_unity_priority", "2", "NUMBER"),
                 ExpectedParam("provider_meta_priority", "3", "NUMBER"),
                 ExpectedParam("provider_applovin_priority", "4", "NUMBER"),
+            )
+
+        /** Update, monetization and nudge keys also published in the template. */
+        private val NON_ADS_EXPECTATIONS =
+            listOf(
+                ExpectedParam("force_update_version", "1", "NUMBER"),
+                ExpectedParam("soft_update_version", "2", "NUMBER"),
+                ExpectedParam("payments_enabled", "true", "BOOLEAN"),
+                ExpectedParam("premium_enabled", "true", "BOOLEAN"),
+                ExpectedParam("subscriptions_enabled", "true", "BOOLEAN"),
+                ExpectedParam("premium_monthly_product_id", "premium_monthly", "STRING"),
+                ExpectedParam("premium_yearly_product_id", "premium_yearly", "STRING"),
+                ExpectedParam("lifetime_enabled", "true", "BOOLEAN"),
+                ExpectedParam("lifetime_product_id", "premium_lifetime", "STRING"),
+                ExpectedParam("remove_ads_enabled", "true", "BOOLEAN"),
+                ExpectedParam("remove_ads_product_id", "remove_ads", "STRING"),
+                ExpectedParam("local_notification_enabled", "true", "BOOLEAN"),
+                ExpectedParam("local_notification_interval_minutes", "120", "NUMBER"),
+                ExpectedParam("noti_1_text", "Come back and see what's new.", "STRING"),
+                ExpectedParam("noti_2_text", "Ready to continue where you left off?", "STRING"),
+                ExpectedParam("noti_3_text", "There's more waiting for you.", "STRING"),
+                ExpectedParam("noti_4_text", "Take a moment to check out what's new.", "STRING"),
+                ExpectedParam("noti_5_text", "Your next puzzle is waiting.", "STRING"),
             )
 
         private val PLACEMENT_EXPECTATIONS: List<ExpectedParam> =

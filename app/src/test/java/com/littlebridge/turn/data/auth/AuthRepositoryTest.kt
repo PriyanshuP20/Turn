@@ -171,4 +171,53 @@ class AuthRepositoryTest {
             assertEquals(AuthState.Anonymous("guest-uid"), repo.state.value)
             assertEquals(listOf("guest-uid" to "google-uid"), migration.calls)
         }
+
+    @Test
+    fun directSignInFallsBackToIdentityProfileFields() =
+        runTest {
+            val signedIn =
+                account("direct-uid").copy(
+                    displayName = "   ",
+                    email = null,
+                    providerDisplayNames = emptyList(),
+                    photoUrl = null,
+                )
+            val gateway =
+                FakeGateway().apply {
+                    current = null
+                    this.signedIn = signedIn
+                }
+            val repo = repository(gateway, FakeMigration())
+
+            val result = repo.signInWithGoogleIdentity(identity)
+
+            assertTrue(result is GoogleSignInResult.Success)
+            assertEquals("Fresh Google Name", (result as GoogleSignInResult.Success).displayName)
+            assertEquals(listOf("signIn", "updateProfile"), gateway.events)
+            val state = repo.state.value as AuthState.Google
+            assertEquals("direct-uid", state.uid)
+            assertEquals("Fresh Google Name", state.displayName)
+            assertEquals(identity.id, state.email)
+            assertEquals(identity.profilePictureUri, state.photoUrl)
+        }
+
+    @Test
+    fun genericSignInErrorKeepsGuestAndSurfacesOriginalMessage() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest()
+                    linkError = FirebaseAuthException("ERROR_NETWORK_REQUEST_FAILED", "network down")
+                }
+            val migration = FakeMigration()
+            val repo = repository(gateway, migration)
+
+            val result = repo.signInWithGoogleIdentity(identity)
+
+            assertTrue(result is GoogleSignInResult.Error)
+            assertEquals("network down", (result as GoogleSignInResult.Error).message)
+            assertEquals(AuthState.Anonymous("guest-uid"), repo.state.value)
+            assertTrue(migration.calls.isEmpty())
+            assertEquals(listOf("link"), gateway.events)
+        }
 }

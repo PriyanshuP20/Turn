@@ -1,9 +1,18 @@
 # TURN — Backend Feature Tracker
 
-Features from the PRD that need a backend. Everything below is **not yet
-built**; the app currently works fully offline with local equivalents.
-Each section lists what exists today, what to build, a recommended stack,
-and the exact integration points in this codebase.
+Features from the PRD that need a backend. This document is the original
+planning snapshot: the "Exists today" / "To build" text below describes the
+pre-integration state and some status rows are stale.
+
+> **Current status (1.0.7, November 2026):** Anonymous + Google Auth,
+> Firestore cloud sync, leaderboard and community repositories, and the
+> Firestore rules/indexes are implemented in the app (see §7 and the checked-in
+> `firestore.rules` / `firestore.indexes.json`). The app remains fully usable
+> offline. Portals, magnets, wind and ice are already implemented physics
+> tiles. What is **not** done is external: publishing the rules/indexes and
+> Remote Config template, App Check, Cloud Functions for server-side purchase
+> verification, and Play Console listing/Data safety. See
+> `docs/EXTERNAL_ACTION_RUNBOOK.md` for the exact steps.
 
 Recommended stack for all of it: **Firebase** (Auth + Firestore + Cloud
 Functions + FCM) — fastest path for a solo Android dev. Alternatives noted
@@ -16,7 +25,7 @@ where relevant.
 | | |
 |---|---|
 | PRD ref | §16 Leaderboards, §2 Daily Puzzle |
-| Status | ❌ Not built (local-only today) |
+| Status | 🟡 Code complete (leaderboard repository + rules) — rules/index deployment external |
 | Effort | ~2–3 days with Firebase |
 
 **Exists today:** `DailyRepository` stores per-day results locally
@@ -44,7 +53,7 @@ player, no server needed to generate it.
 | | |
 |---|---|
 | PRD ref | §27 Cloud Save — Later |
-| Status | 🟡 Code complete (§7 C–D) — go-live pending Phase A console setup |
+| Status | 🟡 Code complete (§7 C–D) — external rule/index publish + network verification pending |
 | Effort | ~3–4 days |
 
 **Exists today:** All progress in local DataStores:
@@ -72,7 +81,7 @@ player, no server needed to generate it.
 | | |
 |---|---|
 | PRD ref | §15 Community Levels, §14 Level Creator |
-| Status | ⚠️ Partial — local-only today |
+| Status | 🟡 Code complete (CommunityRepository + rules) — external publish + moderation pending |
 | Effort | ~1 week |
 
 **Exists today:** Full level creator (`EditorScreen`), local storage
@@ -105,11 +114,10 @@ works end-to-end.
 | | |
 |---|---|
 | PRD ref | §30 Roadmap Phase 4 |
-| Status | ❌ Not built |
+| Status | 🟡 Code complete (ratings flow + rules) — external publish pending |
 | Effort | ~2 days (after #3) |
 
-**To build:**
-- `community_levels/{id}/ratings/{userId}: { stars: 1–5 }`
+**Implemented:** `community_levels/{id}/ratings/{userId}: { stars: 1–5 }` with server-side aggregate rules.
 - Cloud Function maintains `avgRating`, `ratingCount` on the level doc
 - Featured: `featured_levels` collection managed manually via Firebase
   console (curate weekly — PRD's "featured levels")
@@ -122,7 +130,7 @@ works end-to-end.
 | | |
 |---|---|
 | PRD ref | §28 Notifications — Be Careful |
-| Status | ❌ Not built (deliberately) |
+| Status | ✅ Local WorkManager nudges implemented; FCM push deliberately not built |
 | Effort | ~1 day |
 
 **PRD constraint: ONE respectful notification only.** No streak-guilt,
@@ -149,7 +157,7 @@ no "come back" spam.
 | | |
 |---|---|
 | PRD ref | §27 |
-| Status | 🟡 Code complete (§7 B) — go-live pending Phase A console setup |
+| Status | 🟡 Code complete (§7 B) — external App Check / sign-in verification pending |
 | Effort | ~1–2 days |
 
 Prerequisite for #1, #2, #3 identity. Recommended: Play Games Services v2
@@ -322,12 +330,12 @@ each to do well:
 | Reverse Mode | #11 | Needs inverse-physics solver |
 | Frozen Objects | #13 | New object type in engine + solver key |
 | Magnetic Balls | #14 | Pairwise forces break the uniform-gravity model |
-| Portals | #15 | Teleport rules + orientation semantics |
-| Magnets | #16 | Same as magnetic balls |
-| Wind | #17 | Per-cell directional force |
+| ~~Portals~~ | #15 | ✅ Implemented (paired teleport inside `PhysicsEngine`, validator enforces pairs) |
+| ~~Magnets~~ | #16 | ✅ Implemented as pre-gravity tile pull (`M`) |
+| ~~Wind~~ | #17 | ✅ Implemented as directional tiles (`^ v < >`) |
 | Liquid | #18 | Cellular-automation fluid — biggest overhaul |
 | Fire | #19 | Spread simulation + time pressure |
-| Ice / Friction | #20–21 | Requires friction model (balls currently roll to walls) |
+| ~~Ice~~ | #20 | ✅ Ice tiles (`I`) turn the slide 90°; full friction model still deferred |
 | Time-Dependent Gravity | #22 | Ticks conflict with the deterministic engine |
 | Gravity Zones | #23 | Per-region gravity vectors |
 | Gravity Well / Orbitals | #24–25 | Point attractors + orbital integration |
