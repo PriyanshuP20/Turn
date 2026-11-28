@@ -1,14 +1,19 @@
 package com.littlebridge.turn.presentation.home
 
+import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.test.core.app.ApplicationProvider
+import com.littlebridge.turn.R
 import com.littlebridge.turn.domain.engine.GameEngine
 import com.littlebridge.turn.domain.model.LevelParser
+import com.littlebridge.turn.ui.theme.GameMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -44,6 +49,13 @@ class HomeBoardLoopTest {
     private val engine = GameEngine()
     private val observed = mutableListOf<HomeDemoState>()
 
+    /** Renderer rotation + travel + impact, plus a three-frame margin at 60Hz. */
+    private val revealDelay =
+        GameMotion.BOARD_ROTATION_MS.toLong() +
+            GameMotion.MAX_BALL_TRAVEL_MS +
+            GameMotion.IMPACT_MS +
+            60L
+
     private fun render(
         reducedMotion: Boolean = false,
         resumedState: MutableState<Boolean> = mutableStateOf(true),
@@ -72,8 +84,10 @@ class HomeBoardLoopTest {
     fun selfSolvingLoopReachesSolvedAndResets() {
         render()
 
-        // Level 1 solves after two real clockwise rotations (gravity UP).
-        advance(2800L * 2 + 100L)
+        // Level 1 solves after two real clockwise rotations (gravity UP),
+        // then waits for the renderer to finish its visual travel.
+        advance(2800L * 2 + revealDelay)
+        assertTrue("Expected a SETTLING beat", observed.any { it.phase == HomeDemoPhase.SETTLING })
         val solved = observed.firstOrNull { it.phase == HomeDemoPhase.SOLVED }
         assertNotNull("Expected a visible SOLVED beat", solved)
         assertTrue("SOLVED must be a real target match", engine.isSolved(solved!!.game))
@@ -90,7 +104,7 @@ class HomeBoardLoopTest {
         val reducedMotion = mutableStateOf(false)
         render(resumedState = resumed, reducedMotionState = reducedMotion)
 
-        advance(2800L * 2 + 100L)
+        advance(2800L * 2 + revealDelay + 100L)
         assertTrue(observed.any { it.phase == HomeDemoPhase.SOLVED })
         observed.clear()
 
@@ -123,6 +137,46 @@ class HomeBoardLoopTest {
         advance(2800L * 4 + 6000L)
         assertEquals(staticPhase, observed.last().phase)
         assertEquals(1, observed.size)
+    }
+
+    @Test
+    fun settlingPhaseDelaysSolvedCaptionUntilVisualTravelCompletes() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val learningCaption = context.getString(R.string.home_learn_gravity)
+        val solvedCaption = context.getString(R.string.home_solved_caption)
+        // Hand-derived from the renderer's rotation + travel + impact budget
+        // plus a three-frame margin at 60Hz. The caption must not lead it.
+        val revealDelay =
+            GameMotion.BOARD_ROTATION_MS.toLong() +
+                GameMotion.MAX_BALL_TRAVEL_MS +
+                GameMotion.IMPACT_MS +
+                60L
+
+        render()
+
+        // Two real turns solve the board logically, but the renderer is still
+        // rotating the board and animating the ball along its path.
+        advance(2800L * 2 - 16L)
+        assertEquals(HomeDemoPhase.SETTLING, observed.last().phase)
+        assertTrue("SETTLING still holds real solved game state", engine.isSolved(observed.last().game))
+        composeRule.onNodeWithTag("home_learn_caption").assertTextEquals(learningCaption)
+
+        // Still inside the visual travel budget: no premature announcement.
+        advance(revealDelay - 64L)
+        assertEquals(HomeDemoPhase.SETTLING, observed.last().phase)
+        composeRule.onNodeWithTag("home_learn_caption").assertTextEquals(learningCaption)
+
+        // Only after the full reveal delay may the caption announce the solve.
+        advance(64L)
+        assertEquals(HomeDemoPhase.SOLVED, observed.last().phase)
+        composeRule.onNodeWithTag("home_learn_caption").assertTextEquals(solvedCaption)
+
+        // The visible SOLVED beat is still a full 1.2s, then RESET (which
+        // immediately rolls into the next PLAYING frame).
+        advance(1200L + 100L)
+        val reset = observed.lastOrNull { it.phase == HomeDemoPhase.RESET }
+        assertNotNull("Expected a RESET after the SOLVED hold", reset)
+        assertEquals(initial, reset!!.game)
     }
 
     @Test

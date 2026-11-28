@@ -6,7 +6,7 @@ import com.littlebridge.turn.domain.engine.PhysicsEngine
 import com.littlebridge.turn.domain.model.GameState
 
 /** Explicit beats of the self-solving home preview. */
-internal enum class HomeDemoPhase { PLAYING, SOLVED, RESET }
+internal enum class HomeDemoPhase { PLAYING, SETTLING, SOLVED, RESET }
 
 /** One frame of the preview: the real game state, the current beat and Learn tip. */
 internal data class HomeDemoState(
@@ -25,8 +25,9 @@ internal val HOME_LEARN_TIPS: List<Int> =
 
 /**
  * Advances the showcase by one beat. PLAYING applies a real clockwise turn and
- * settles it with the real engine; a real target match enters SOLVED, which
- * holds for [SOLVED_HOLD_MS] before RESET restores the opening frame.
+ * settles it with the real engine; a real target match enters SETTLING so the
+ * renderer can finish rotating and animating the ball. Only then does SOLVED
+ * appear, holding for [SOLVED_HOLD_MS] before RESET restores the opening frame.
  */
 internal fun nextDemoState(
     current: HomeDemoState,
@@ -43,12 +44,15 @@ internal fun nextDemoState(
                 game = settled,
                 phase =
                     if (GameEngine(physics).isSolved(settled)) {
-                        HomeDemoPhase.SOLVED
+                        HomeDemoPhase.SETTLING
                     } else {
                         HomeDemoPhase.PLAYING
                     },
             )
         }
+        // The caller waits out the visual reveal delay before advancing this
+        // beat — the caption must never lead the ball on screen.
+        HomeDemoPhase.SETTLING -> current.copy(phase = HomeDemoPhase.SOLVED)
         HomeDemoPhase.SOLVED -> current.copy(game = initial, phase = HomeDemoPhase.RESET)
         HomeDemoPhase.RESET -> current.copy(game = initial, phase = HomeDemoPhase.PLAYING)
     }

@@ -41,6 +41,7 @@ import com.littlebridge.turn.domain.engine.PhysicsEngine
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.LevelParser
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
+import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAppResumed
@@ -70,6 +71,21 @@ private const val SOLVED_HOLD_MS = 1200L
 
 /** Manual drag pause before the auto-loop resumes. */
 private const val MANUAL_PAUSE_MS = 6000L
+
+/** Three extra frames at 60Hz after the renderer's animation budget. */
+private const val HOME_REVEAL_MARGIN_MS = 60L
+
+/**
+ * Time for the board rotation, ball travel and impact to finish before the
+ * SOLVED caption may appear. Derived from the renderer's own motion budget so
+ * a device-specific speed factor cannot make the caption lead the ball again.
+ */
+private val HOME_REVEAL_DELAY_MS: Long
+    get() =
+        GameMotion.BOARD_ROTATION_MS.toLong() +
+            GameMotion.MAX_BALL_TRAVEL_MS +
+            GameMotion.IMPACT_MS +
+            HOME_REVEAL_MARGIN_MS
 
 /** Drag distance (px) that counts as a deliberate rotation, not a tap. */
 private const val DRAG_THRESHOLD_PX = 48f
@@ -153,19 +169,12 @@ internal fun HomeBoardPreview(
     // restart the solved hold or the idle turn timer.
     LaunchedEffect(demo.phase, demo.game, resumed, reducedMotion, manualPaused, initialState) {
         if (reducedMotion || !resumed || manualPaused) return@LaunchedEffect
-        when (demo.phase) {
-            HomeDemoPhase.PLAYING -> {
-                delay(HOME_IDLE_TURN_MS)
-                if (!resumed || manualPaused) return@LaunchedEffect
-                demo = nextDemoState(demo, physics, initialState)
-            }
-            HomeDemoPhase.SOLVED -> {
-                delay(SOLVED_HOLD_MS)
-                if (!resumed || manualPaused) return@LaunchedEffect
-                demo = nextDemoState(demo, physics, initialState)
-            }
-            HomeDemoPhase.RESET -> demo = nextDemoState(demo, physics, initialState)
+        val wait = homeBeatDelayMs(demo.phase)
+        if (wait > 0L) {
+            delay(wait)
+            if (!resumed || manualPaused) return@LaunchedEffect
         }
+        demo = nextDemoState(demo, physics, initialState)
     }
 
     LaunchedEffect(manualPaused, resumed) {
@@ -218,13 +227,22 @@ internal fun HomeBoardPreview(
     )
 }
 
-/** A drag cuts the SOLVED beat short; otherwise a plain PLAYING turn is applied. */
+/** Delay before each beat advances; RESET rolls straight into PLAYING. */
+private fun homeBeatDelayMs(phase: HomeDemoPhase): Long =
+    when (phase) {
+        HomeDemoPhase.PLAYING -> HOME_IDLE_TURN_MS
+        HomeDemoPhase.SETTLING -> HOME_REVEAL_DELAY_MS
+        HomeDemoPhase.SOLVED -> SOLVED_HOLD_MS
+        HomeDemoPhase.RESET -> 0L
+    }
+
+/** A drag cuts the SETTLING/SOLVED beat short; otherwise a turn is applied. */
 private fun rotatedByDrag(
     current: HomeDemoState,
     physics: PhysicsEngine,
     initial: GameState,
 ): HomeDemoState =
-    if (current.phase == HomeDemoPhase.SOLVED) {
+    if (current.phase == HomeDemoPhase.SETTLING || current.phase == HomeDemoPhase.SOLVED) {
         nextDemoState(current, physics, initial)
     } else {
         nextDemoState(current.copy(phase = HomeDemoPhase.PLAYING), physics, initial)
