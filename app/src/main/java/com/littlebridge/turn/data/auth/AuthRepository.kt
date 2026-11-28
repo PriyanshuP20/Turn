@@ -11,7 +11,10 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.UserProfileChangeRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +49,99 @@ sealed interface GoogleSignInResult {
     data class Error(val message: String) : GoogleSignInResult
 }
 
+/** Firebase Auth's code for a credential already bound to another account. */
+private const val CREDENTIAL_ALREADY_IN_USE = "ERROR_CREDENTIAL_ALREADY_IN_USE"
+
+/** The Google credential fields needed for Firebase sign-in and profile display. */
+internal data class GoogleIdentity(
+    val idToken: String,
+    val id: String,
+    val displayName: String?,
+    val givenName: String?,
+    val profilePictureUri: String?,
+)
+
+/** Snapshot of the Firebase user fields used to build [AuthState]. */
+internal data class AuthUserSnapshot(
+    val uid: String,
+    val isAnonymous: Boolean,
+    val displayName: String?,
+    val email: String?,
+    val photoUrl: String?,
+    val providerDisplayNames: List<String>,
+)
+
+/** Firebase Auth operations used by Google sign-in — injectable for unit tests. */
+internal interface GoogleAuthGateway {
+    fun currentUser(): AuthUserSnapshot?
+
+    suspend fun linkGoogleCredential(idToken: String): AuthUserSnapshot
+
+    suspend fun signInWithGoogleCredential(idToken: String): AuthUserSnapshot
+
+    suspend fun updateProfile(
+        displayName: String,
+        photoUrl: String?,
+    )
+}
+
+/** Guest-progress migration, implemented by the cloud-sync repository. */
+internal interface GuestMigration {
+    suspend fun migrateGuestToAccount(
+        oldUid: String,
+        newUid: String,
+    ): Boolean
+}
+
+private fun FirebaseUser.snapshot(): AuthUserSnapshot =
+    AuthUserSnapshot(
+        uid = uid,
+        isAnonymous = isAnonymous,
+        displayName = displayName,
+        email = email,
+        photoUrl = photoUrl?.toString(),
+        providerDisplayNames = providerData.mapNotNull { it.displayName },
+    )
+
+/** Production [GoogleAuthGateway]: every call goes to the live FirebaseAuth session. */
+internal class FirebaseGoogleAuthGateway : GoogleAuthGateway {
+    override fun currentUser(): AuthUserSnapshot? = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()?.snapshot()
+
+    override suspend fun linkGoogleCredential(idToken: String): AuthUserSnapshot {
+        val user =
+            FirebaseAuth.getInstance().currentUser
+                ?: throw FirebaseAuthException("ERROR_NO_CURRENT_USER", "No guest session to link")
+        val linked =
+            user.linkWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await().user
+                ?: error("No user after linking")
+        return linked.snapshot()
+    }
+
+    override suspend fun signInWithGoogleCredential(idToken: String): AuthUserSnapshot {
+        val signedIn =
+            FirebaseAuth
+                .getInstance()
+                .signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+                .await()
+                .user ?: error("No user after sign-in")
+        return signedIn.snapshot()
+    }
+
+    override suspend fun updateProfile(
+        displayName: String,
+        photoUrl: String?,
+    ) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        val request =
+            UserProfileChangeRequest
+                .Builder()
+                .setDisplayName(displayName)
+                .apply { photoUrl?.let { setPhotoUri(android.net.Uri.parse(it)) } }
+                .build()
+        user.updateProfile(request).await()
+    }
+}
+
 /**
  * Anonymous-first identity (BACKEND_TRACKER §7 Phase B, tracker #6):
  *  - the game plays fully offline with no account;
@@ -59,9 +155,23 @@ sealed interface GoogleSignInResult {
  * `google-services.json` the repository reports [backendReady] == false and
  * all flows degrade to clean no-ops instead of crashing.
  */
-class AuthRepository(private val context: Context) {
+class AuthRepository internal constructor(
+    private val context: Context,
+    private val authGateway: GoogleAuthGateway = FirebaseGoogleAuthGateway(),
+    private val migrationProvider: () -> GuestMigration?,
+) {
     private val _state = MutableStateFlow<AuthState>(initialState())
     val state: StateFlow<AuthState> = _state.asStateFlow()
+
+    /** Test seam: inject a known session and gateways without booting Firebase. */
+    internal constructor(
+        context: Context,
+        initialState: AuthState,
+        authGateway: GoogleAuthGateway,
+        migrationProvider: () -> GuestMigration?,
+    ) : this(context, authGateway, migrationProvider) {
+        _state.value = initialState
+    }
 
     private val credentialManager by lazy { CredentialManager.create(context) }
 
@@ -91,17 +201,6 @@ class AuthRepository(private val context: Context) {
             )
         }
     }
-
-    /** Best available display name: Firebase profile → provider data → the
-     * Google credential's name/given name. */
-    private fun resolveDisplayName(
-        user: com.google.firebase.auth.FirebaseUser,
-        googleCredential: GoogleIdTokenCredential,
-    ): String? =
-        user.displayName.nonBlank()
-            ?: user.providerData.mapNotNull { it.displayName.nonBlank() }.firstOrNull()
-            ?: googleCredential.displayName.nonBlank()
-            ?: googleCredential.givenName.nonBlank()
 
     /** Empty/whitespace profile fields are as useless as null — normalize once here. */
     private fun String?.nonBlank(): String? = this?.takeIf { it.isNotBlank() }
@@ -162,75 +261,89 @@ class AuthRepository(private val context: Context) {
                     }
                 else -> return GoogleSignInResult.Error("Unexpected credential type")
             }
-        val idToken = googleCredential.idToken
-        val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
+        runCatching { FirebaseAuth.getInstance() }.getOrNull()
+            ?: return GoogleSignInResult.BackendNotConfigured
+        return signInWithGoogleIdentity(
+            GoogleIdentity(
+                idToken = googleCredential.idToken,
+                id = googleCredential.id,
+                displayName = googleCredential.displayName,
+                givenName = googleCredential.givenName,
+                profilePictureUri = googleCredential.profilePictureUri?.toString(),
+            ),
+        )
+    }
 
-        val auth =
-            runCatching { FirebaseAuth.getInstance() }.getOrNull()
-                ?: return GoogleSignInResult.BackendNotConfigured
-
-        return runCatching {
-            val currentUser = auth.currentUser
-            val user =
-                if (currentUser != null && currentUser.isAnonymous) {
-                    // Upgrade the guest — keep-best cloud merge then carries the
-                    // pre-sign-in progress into the permanent account (§7 C.3).
-                    currentUser.linkWithCredential(firebaseCredential).await().user
-                } else {
-                    auth.signInWithCredential(firebaseCredential).await().user
-                }
-            val resolved = user ?: return GoogleSignInResult.Error("No user after sign-in")
-            // linkWithCredential often leaves the top-level profile blank —
-            // the name/photo only exist in provider data or the Google
-            // credential itself.  Resolve once, then persist onto the
-            // Firebase profile so every later read (initialState, UI) sees it.
-            val displayName = resolveDisplayName(resolved, googleCredential)
-            val photoUrl =
-                resolved.photoUrl?.toString()
-                    ?: googleCredential.profilePictureUri?.toString()
-            if (resolved.displayName.nonBlank() == null && displayName != null) {
-                runCatching {
-                    resolved
-                        .updateProfile(
-                            com.google.firebase.auth.UserProfileChangeRequest
-                                .Builder()
-                                .setDisplayName(displayName)
-                                .apply {
-                                    photoUrl?.let { setPhotoUri(android.net.Uri.parse(it)) }
-                                }
-                                .build(),
-                        )
-                        .await()
-                }
-            }
-            _state.value =
-                AuthState.Google(
-                    uid = resolved.uid,
-                    displayName = displayName,
-                    email = resolved.email ?: googleCredential.id,
-                    photoUrl = photoUrl,
-                )
-            GoogleSignInResult.Success(displayName)
-        }.getOrElse {
-            // Link can fail with credential-already-in-use when this Google
-            // account has cloud data from another device — fall back to a
-            // plain sign-in so the player still gets in.
+    /**
+     * Links the current guest or signs in directly, then exposes the resulting
+     * session. Only a credential-already-in-use collision may trigger the
+     * fallback: every other failure keeps the guest uid intact.
+     */
+    internal suspend fun signInWithGoogleIdentity(identity: GoogleIdentity): GoogleSignInResult {
+        val currentUser = runCatching { authGateway.currentUser() }.getOrNull()
+        val attempt =
             runCatching {
-                val user =
-                    auth.signInWithCredential(firebaseCredential).await().user
-                        ?: return GoogleSignInResult.Error(it.message ?: "Sign-in failed")
-                _state.value =
-                    AuthState.Google(
-                        uid = user.uid,
-                        displayName = resolveDisplayName(user, googleCredential),
-                        email = user.email ?: googleCredential.id,
-                        photoUrl = user.photoUrl?.toString() ?: googleCredential.profilePictureUri?.toString(),
-                    )
-                GoogleSignInResult.Success(resolveDisplayName(user, googleCredential))
-            }.getOrElse {
-                GoogleSignInResult.Error(it.message ?: "Sign-in failed")
+                if (currentUser != null && currentUser.isAnonymous) {
+                    authGateway.linkGoogleCredential(identity.idToken)
+                } else {
+                    authGateway.signInWithGoogleCredential(identity.idToken)
+                }
             }
+        val resolved =
+            attempt.getOrNull()
+                ?: return recoverFromLinkFailure(attempt.exceptionOrNull(), currentUser, identity)
+        return applySignedInUser(resolved, identity)
+    }
+
+    /**
+     * A failed link is recoverable only when the credential is already tied to
+     * an existing account. Sign in to learn that account's uid, migrate the
+     * guest's local progress there, and *only then* switch the exposed state.
+     */
+    private suspend fun recoverFromLinkFailure(
+        failure: Throwable?,
+        currentUser: AuthUserSnapshot?,
+        identity: GoogleIdentity,
+    ): GoogleSignInResult {
+        if (failure !is FirebaseAuthException || failure.errorCode != CREDENTIAL_ALREADY_IN_USE) {
+            return GoogleSignInResult.Error(failure?.message ?: "Sign-in failed")
         }
+        val signedIn =
+            runCatching { authGateway.signInWithGoogleCredential(identity.idToken) }.getOrNull()
+                ?: return GoogleSignInResult.Error("Sign-in failed after account collision")
+        val oldUid = currentUser?.takeIf { it.isAnonymous }?.uid
+        if (oldUid != null && oldUid != signedIn.uid) {
+            val migrated =
+                runCatching {
+                    migrationProvider()?.migrateGuestToAccount(oldUid, signedIn.uid) ?: false
+                }.getOrDefault(false)
+            if (!migrated) return GoogleSignInResult.Error("Guest progress migration failed")
+        }
+        return applySignedInUser(signedIn, identity)
+    }
+
+    /** Resolve the best profile fields once and publish the permanent session. */
+    private suspend fun applySignedInUser(
+        user: AuthUserSnapshot,
+        identity: GoogleIdentity,
+    ): GoogleSignInResult {
+        val displayName =
+            user.displayName.nonBlank()
+                ?: user.providerDisplayNames.mapNotNull { it.nonBlank() }.firstOrNull()
+                ?: identity.displayName.nonBlank()
+                ?: identity.givenName.nonBlank()
+        val photoUrl = user.photoUrl ?: identity.profilePictureUri
+        if (user.displayName.nonBlank() == null && displayName != null) {
+            runCatching { authGateway.updateProfile(displayName, photoUrl) }
+        }
+        _state.value =
+            AuthState.Google(
+                uid = user.uid,
+                displayName = displayName,
+                email = user.email ?: identity.id,
+                photoUrl = photoUrl,
+            )
+        return GoogleSignInResult.Success(displayName)
     }
 
     /** Clears the Firebase session and the Credential Manager state. */

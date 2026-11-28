@@ -54,7 +54,7 @@ class TurnApplication : Application() {
     val progressRepository: ProgressRepository by lazy { ProgressRepository(this) }
 
     /** Guest/Google identity (BACKEND_TRACKER §7 Phase B). */
-    val authRepository: AuthRepository by lazy { AuthRepository(this) }
+    val authRepository: AuthRepository by lazy { AuthRepository(this) { cloudSyncRepository } }
 
     /** Firebase Analytics + Crashlytics sink. */
     val analytics: Analytics by lazy { Analytics(this) }

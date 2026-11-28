@@ -1,0 +1,174 @@
+package com.littlebridge.turn.data.auth
+
+import android.app.Application
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.auth.FirebaseAuthException
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Google-link hardening (P0-5): a transient link failure must leave the guest
+ * uid alone; only ERROR_CREDENTIAL_ALREADY_IN_USE may migrate the guest's
+ * local progress and then switch to the existing account.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class AuthRepositoryTest {
+    private class FakeGateway : GoogleAuthGateway {
+        var current: AuthUserSnapshot? = null
+        var linkError: Throwable? = null
+        var signedIn: AuthUserSnapshot = account()
+        val events = mutableListOf<String>()
+
+        override fun currentUser(): AuthUserSnapshot? = current
+
+        override suspend fun linkGoogleCredential(idToken: String): AuthUserSnapshot {
+            events += "link"
+            linkError?.let { throw it }
+            return signedIn
+        }
+
+        override suspend fun signInWithGoogleCredential(idToken: String): AuthUserSnapshot {
+            events += "signIn"
+            return signedIn
+        }
+
+        override suspend fun updateProfile(
+            displayName: String,
+            photoUrl: String?,
+        ) {
+            events += "updateProfile"
+        }
+    }
+
+    private class FakeMigration : GuestMigration {
+        var result = true
+        var onMigrate: (() -> Unit)? = null
+        val calls = mutableListOf<Pair<String, String>>()
+
+        override suspend fun migrateGuestToAccount(
+            oldUid: String,
+            newUid: String,
+        ): Boolean {
+            calls += oldUid to newUid
+            onMigrate?.invoke()
+            return result
+        }
+    }
+
+    companion object {
+        private fun guest(uid: String = "guest-uid") =
+            AuthUserSnapshot(
+                uid = uid,
+                isAnonymous = true,
+                displayName = null,
+                email = null,
+                photoUrl = null,
+                providerDisplayNames = emptyList(),
+            )
+
+        private fun account(uid: String = "google-uid") =
+            AuthUserSnapshot(
+                uid = uid,
+                isAnonymous = false,
+                displayName = "Existing Player",
+                email = "player@gmail.com",
+                photoUrl = null,
+                providerDisplayNames = listOf("Existing Player"),
+            )
+    }
+
+    private val identity =
+        GoogleIdentity(
+            idToken = "fake-id-token",
+            id = "google-id",
+            displayName = "Fresh Google Name",
+            givenName = "Fresh",
+            profilePictureUri = "https://example.com/avatar.png",
+        )
+
+    private fun repository(
+        gateway: GoogleAuthGateway,
+        migration: GuestMigration,
+    ): AuthRepository {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        return AuthRepository(
+            context = context,
+            initialState = AuthState.Anonymous("guest-uid"),
+            authGateway = gateway,
+            migrationProvider = { migration },
+        )
+    }
+
+    @Test
+    fun transientLinkErrorPreservesGuestUid() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest()
+                    linkError = FirebaseAuthException("ERROR_NETWORK_REQUEST_FAILED", "network down")
+                }
+            val migration = FakeMigration()
+            val repo = repository(gateway, migration)
+
+            val result = repo.signInWithGoogleIdentity(identity)
+
+            assertTrue(result is GoogleSignInResult.Error)
+            assertEquals(AuthState.Anonymous("guest-uid"), repo.state.value)
+            assertTrue(migration.calls.isEmpty())
+            assertEquals(listOf("link"), gateway.events)
+        }
+
+    @Test
+    fun credentialAlreadyInUseMigratesGuestBeforeSwitch() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest()
+                    linkError = FirebaseAuthException("ERROR_CREDENTIAL_ALREADY_IN_USE", "collision")
+                }
+            val migration = FakeMigration()
+            lateinit var repo: AuthRepository
+            migration.onMigrate = {
+                // The guest session must still be the exposed state while the
+                // migration runs — no orphaned progress, no premature restore.
+                assertEquals(AuthState.Anonymous("guest-uid"), repo.state.value)
+                gateway.events += "migrate"
+            }
+            repo = repository(gateway, migration)
+
+            val result = repo.signInWithGoogleIdentity(identity)
+
+            assertTrue(result is GoogleSignInResult.Success)
+            assertEquals(listOf("link", "signIn", "migrate"), gateway.events)
+            assertEquals(listOf("guest-uid" to "google-uid"), migration.calls)
+            assertEquals("google-uid", (repo.state.value as AuthState.Google).uid)
+        }
+
+    @Test
+    fun migrationFailureReturnsErrorWithoutSwitchingUid() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest()
+                    linkError = FirebaseAuthException("ERROR_CREDENTIAL_ALREADY_IN_USE", "collision")
+                }
+            val migration =
+                FakeMigration().apply {
+                    result = false
+                }
+            val repo = repository(gateway, migration)
+
+            val result = repo.signInWithGoogleIdentity(identity)
+
+            assertTrue(result is GoogleSignInResult.Error)
+            assertEquals(AuthState.Anonymous("guest-uid"), repo.state.value)
+            assertEquals(listOf("guest-uid" to "google-uid"), migration.calls)
+        }
+}

@@ -8,6 +8,7 @@ import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
 import com.littlebridge.turn.data.auth.AuthState
+import com.littlebridge.turn.data.auth.GuestMigration
 import com.littlebridge.turn.data.daily.DailyRepository
 import com.littlebridge.turn.data.endless.EndlessRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
@@ -56,7 +57,7 @@ class CloudSyncRepository(
     private val authRepository: AuthRepository,
     private val analytics: Analytics,
     private val scope: CoroutineScope,
-) {
+) : GuestMigration {
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
@@ -88,6 +89,45 @@ class CloudSyncRepository(
                     settingsRepo.setCloudSyncedUid(state.uid)
                 }
             }
+        }
+    }
+
+    /**
+     * Carry the guest's local progress into an existing Google account before
+     * the app switches uid (P0-5). Local snapshots are the authoritative guest
+     * data; each store is best-merged with whatever the account already has in
+     * the cloud so a second device's progress is never overwritten.
+     *
+     * Returns false (and leaves state untouched) if any store cannot be read
+     * or written, so the caller can refuse the uid switch rather than orphan
+     * the guest's progress.
+     */
+    override suspend fun migrateGuestToAccount(
+        oldUid: String,
+        newUid: String,
+    ): Boolean {
+        if (oldUid == newUid) return true
+        val db =
+            firestore ?: run {
+                Log.w(TAG, "migrateGuestToAccount: firestore is null")
+                return false
+            }
+        return runCatching {
+            for (store in MergeEngine.SYNCED_STORES) {
+                val guestSnapshot = snapshotOf(store)
+                if (guestSnapshot.isEmpty()) continue
+                val existing = fetchStore(db, newUid, store)
+                val merged = MergeEngine.merge(store, guestSnapshot, existing)
+                pushStore(db, newUid, store, merged)
+                lastUploaded[store] = merged.hashCode()
+            }
+            analytics.log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "migration_success"))
+            true
+        }.getOrElse {
+            Log.e(TAG, "migrateGuestToAccount: FAILED", it)
+            analytics.recordException(it, "migrateGuestToAccount")
+            analytics.log(AnalyticsEvents.CLOUD_SYNC_RESTORE, mapOf("result" to "migration_error"))
+            false
         }
     }
 
