@@ -133,7 +133,7 @@ class TurnApplication : Application() {
                 consentManager = consentManager,
                 isDebug = BuildConfig.DEBUG,
                 activityProvider = { currentAdActivity },
-                configProvider = { remoteConfig.config.value },
+                configFlow = remoteConfig.config,
             )
         admobProvider.initialize(this)
         registry.register(admobProvider)

@@ -45,12 +45,14 @@ fun AdsBanner(
     val adsManager = context.turnApp.adsManager
     val config by adsManager.config.collectAsState()
     // Collect as state: UMP resolves after first composition on a cold start.
-    val consentGranted by adsManager.consentManager().canRequestPersonalizedAds.collectAsState(initial = false)
+    // The ad-request gate and the personalization flag are separate signals.
+    val adsAllowed by adsManager.consentManager().canRequestAdsFlow.collectAsState(initial = false)
+    val personalizedAllowed by adsManager.consentManager().personalizedAllowed.collectAsState(initial = false)
 
     // Don't render if ads disabled, placement disabled, or consent missing —
     // creating the AdView itself is an ad request (P0-2).
     if (!config.adsEnabled || !config.placementConfig(placement).enabled) return
-    if (!consentGranted) return
+    if (!adsAllowed) return
 
     // Skip for premium users
     if (adsManager.eligibilityReason(placement) ==
@@ -99,7 +101,7 @@ fun AdsBanner(
                             Log.w("AdsBanner", "Ad failed to load for ${placement.name}: ${error.code} ${error.message}")
                         }
                     }
-                loadAd(buildAdRequest(consentGranted))
+                loadAd(buildAdRequest(personalizedAllowed))
                 Log.d("AdsBanner", "loadAd called for ${placement.name}")
             }
         },

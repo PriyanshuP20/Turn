@@ -109,7 +109,14 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_RESUME -> updateManager.recheck()
+                    Lifecycle.Event.ON_RESUME -> {
+                        updateManager.recheck()
+                        // Bounded UMP retry after a transient failure; the
+                        // consent flow stays false until a decision succeeds.
+                        lifecycleScope.launch {
+                            turnApp.adsManager.consentManager().retryConsentIfNeeded(this@MainActivity)
+                        }
+                    }
                     else -> Unit
                 }
             },

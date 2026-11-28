@@ -21,6 +21,12 @@ import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.ads.core.AdProvider
 import com.littlebridge.turn.data.ads.core.AdType
 import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import com.littlebridge.turn.data.ads.core.AdRequest as TurnAdRequest
@@ -37,18 +43,20 @@ import com.littlebridge.turn.data.ads.core.AdRequest as TurnAdRequest
  *
  * The provider queries [AdConsentManager] for consent state before making
  * ad requests, and applies the Remote Config TFCD/TFUA flags to the global
- * request configuration.
+ * request configuration. The config flow is observed so banner-only sessions
+ * get published flags too (P0-2 fix round).
  */
 class AdMobProvider(
     private val context: Context,
     private val consentManager: AdConsentManager,
     private val isDebug: Boolean,
     private val activityProvider: () -> android.app.Activity? = { null },
-    private val configProvider: () -> AdConfig = { AdConfig() },
+    private val configFlow: StateFlow<AdConfig>? = null,
 ) : AdProvider {
     override val providerId: String = "admob"
 
     private var initialized = false
+    private val configScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // Ad unit IDs — test IDs for debug, production IDs for release
     private val bannerAdUnitId: String
@@ -72,6 +80,13 @@ class AdMobProvider(
         // Applies RC privacy flags and, in debug builds, registers test
         // devices so test ads always fill (IDs from AdMob logcat).
         applyRequestConfiguration()
+        // Published Remote Config values may arrive after init; re-apply them
+        // on every change, including for banner-only sessions.
+        if (configFlow != null) {
+            configScope.launch {
+                configFlow.collect { config -> applyRequestConfiguration(config) }
+            }
+        }
         if (isDebug) {
             android.util.Log.d("AdMobProvider", "Registered ${TEST_DEVICE_IDS.size} test device(s)")
         }
@@ -96,7 +111,7 @@ class AdMobProvider(
     override suspend fun loadInterstitial(request: TurnAdRequest): AdLoadResult {
         return suspendCancellableCoroutine { cont ->
             applyRequestConfiguration()
-            val adRequest = buildAdRequest(consentManager.canRequestPersonalizedAds.value)
+            val adRequest = buildAdRequest(consentManager.personalizedAllowed.value)
             InterstitialAd.load(
                 context,
                 interstitialAdUnitId,
@@ -119,7 +134,7 @@ class AdMobProvider(
     override suspend fun loadRewarded(request: TurnAdRequest): AdLoadResult {
         return suspendCancellableCoroutine { cont ->
             applyRequestConfiguration()
-            val adRequest = buildAdRequest(consentManager.canRequestPersonalizedAds.value)
+            val adRequest = buildAdRequest(consentManager.personalizedAllowed.value)
             RewardedAd.load(
                 context,
                 rewardedAdUnitId,
@@ -239,15 +254,16 @@ class AdMobProvider(
     }
 
     override fun destroy() {
+        configScope.cancel()
         loadedInterstitial = null
         loadedRewarded = null
     }
 
-    /** Re-apply RC privacy flags before each request (config can change at runtime). */
-    private fun applyRequestConfiguration() {
+    /** Apply the latest RC privacy flags (also re-applied on config changes). */
+    private fun applyRequestConfiguration(config: AdConfig = configFlow?.value ?: AdConfig()) {
         MobileAds.setRequestConfiguration(
             buildRequestConfiguration(
-                configProvider(),
+                config,
                 if (isDebug) TEST_DEVICE_IDS else emptyList(),
             ),
         )

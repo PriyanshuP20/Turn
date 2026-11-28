@@ -139,6 +139,7 @@ class AdsManagerConsentTest {
 
             assertFalse(consentManager.requestConsent(activity))
             assertFalse(consentManager.canRequestAds())
+            assertFalse(consentManager.canRequestAdsFlow.value)
 
             val provider = CountingProvider()
             val manager = adsManager(context, consentManager, provider)
@@ -170,6 +171,11 @@ class AdsManagerConsentTest {
 
             assertTrue(consentManager.requestConsent(activity))
             assertTrue(consentManager.canRequestAds())
+            assertTrue(consentManager.canRequestAdsFlow.value)
+            // Personalization requires an explicit app-side opt-in.
+            assertFalse(consentManager.personalizedAllowed.value)
+            consentManager.setPersonalizationAccepted(true)
+            assertTrue(consentManager.personalizedAllowed.value)
 
             val provider = CountingProvider()
             val manager = adsManager(context, consentManager, provider)
@@ -177,5 +183,56 @@ class AdsManagerConsentTest {
             assertEquals(AdResult.Shown, manager.showRewarded(AdPlacement.EXTRA_LIFE))
             assertEquals(1, provider.loadCalls)
             assertEquals(1, provider.showCalls)
+        }
+
+    @Test
+    fun umpRetryRecoversAfterTransientFailure() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            var umpAvailable = false
+            val consentManager =
+                AdConsentManager(
+                    context,
+                    consentInformationProvider = { if (umpAvailable) ConsentingInformation() else null },
+                )
+            val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+
+            assertFalse(consentManager.requestConsent(activity))
+            assertFalse(consentManager.canRequestAdsFlow.value)
+
+            // UMP becomes available later in the same process — no restart.
+            umpAvailable = true
+            assertTrue(consentManager.retryConsentIfNeeded(activity))
+            assertTrue(consentManager.canRequestAdsFlow.value)
+
+            val provider = CountingProvider()
+            val manager = adsManager(context, consentManager, provider)
+            assertEquals(AdResult.Shown, manager.showRewarded(AdPlacement.EXTRA_LIFE))
+            assertEquals(1, provider.loadCalls)
+        }
+
+    @Test
+    fun umpRetryIsBoundedToThreeAttempts() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            var resolutionCalls = 0
+            val consentManager =
+                AdConsentManager(
+                    context,
+                    consentInformationProvider = {
+                        resolutionCalls++
+                        null
+                    },
+                )
+            val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+
+            assertFalse(consentManager.requestConsent(activity))
+            assertFalse(consentManager.retryConsentIfNeeded(activity))
+            assertFalse(consentManager.retryConsentIfNeeded(activity))
+            // Fourth foreground retry must not contact UMP again.
+            assertFalse(consentManager.retryConsentIfNeeded(activity))
+            assertFalse(consentManager.canRequestAdsFlow.value)
+
+            assertEquals(3, resolutionCalls)
         }
 }

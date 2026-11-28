@@ -180,11 +180,9 @@ fun HomeScreen(
     val adsConfig by adsManager.config.collectAsStateWithLifecycle()
     val isPremiumAd by adsManager.entitlementRepository.isPremium.collectAsStateWithLifecycle(initialValue = false)
     val consentGathered by adsManager.consentManager().consentGathered.collectAsStateWithLifecycle(initialValue = false)
-    val canRequestPersonalized by adsManager.consentManager().canRequestPersonalizedAds.collectAsStateWithLifecycle(
-        initialValue = false,
-    )
+    val adsAllowed by adsManager.consentManager().canRequestAdsFlow.collectAsStateWithLifecycle(initialValue = false)
     val canShowHomeAd =
-        remember(adsConfig, isPremiumAd, consentGathered, canRequestPersonalized) {
+        remember(adsConfig, isPremiumAd, consentGathered, adsAllowed) {
             adsManager.canShow(AdPlacement.HOME_BOTTOM)
         }
 

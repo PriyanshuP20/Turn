@@ -1,5 +1,6 @@
 package com.littlebridge.turn.data.ads.consent
 
+import android.app.Activity
 import android.content.Context
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus
@@ -7,10 +8,13 @@ import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.FormError
 import com.google.android.ump.UserMessagingPlatform
 import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 
 /**
@@ -20,14 +24,17 @@ import kotlin.coroutines.resume
  *  1. On app start, request consent info.
  *  2. If required, load and show the consent form.
  *  3. Persist consent state — can be re-shown from Settings ("Privacy choices").
- *  4. AdsManager gates every load/show on [canRequestPersonalizedAds];
- *     providers attach `npa=1` when it is false.
+ *  4. [canRequestAdsFlow] gates every ad request; [personalizedAllowed]
+ *     controls whether that request carries `npa=1`.
  *
- * Fail closed (P0-2): if UMP cannot initialize, the flow stays false and no
- * ad is requested. There is no region heuristic or non-personalized fallback.
+ * The two signals are deliberately separate: UMP's `canRequestAds()` only
+ * says a choice was made (it is true after "Reject all" too). Personalization
+ * additionally needs an affirmative UMP status AND an explicit app-side
+ * acceptance flag, which defaults to false (P0-2 fix round).
  *
- * For child-directed or under-age-of-consent apps, UMP handles the flow
- * automatically based on TFCD/TFTA flags set in AdMob settings.
+ * Fail closed: UMP-unavailable / UMP-error keeps [canRequestAdsFlow] false.
+ * A null UMP result is re-resolved on the next foreground attempt (bounded to
+ * [MAX_ATTEMPTS] per process) so a transient failure can recover in-process.
  */
 class AdConsentManager(
     context: Context,
@@ -36,10 +43,18 @@ class AdConsentManager(
     },
     private val configProvider: () -> AdConfig = { AdConfig() },
 ) {
-    private val consentInformation: ConsentInformation? by lazy { consentInformationProvider() }
+    @Volatile
+    private var resolvedConsentInformation: ConsentInformation? = null
 
-    private val _canRequestPersonalizedAds = MutableStateFlow(false)
-    val canRequestPersonalizedAds: StateFlow<Boolean> = _canRequestPersonalizedAds.asStateFlow()
+    /** Ad-request gate. False until UMP makes a successful decision. */
+    private val _canRequestAds = MutableStateFlow(false)
+    val canRequestAdsFlow: StateFlow<Boolean> = _canRequestAds.asStateFlow()
+
+    /** Whether AdMob may personalize. False by default; drives `npa=1`. */
+    private val _personalizedAllowed = MutableStateFlow(false)
+    val personalizedAllowed: StateFlow<Boolean> = _personalizedAllowed.asStateFlow()
+
+    private val _userAcceptedPersonalization = MutableStateFlow(false)
 
     private val _isConsentRequired = MutableStateFlow(false)
     val isConsentRequired: StateFlow<Boolean> = _isConsentRequired.asStateFlow()
@@ -47,20 +62,56 @@ class AdConsentManager(
     private val _consentGathered = MutableStateFlow(false)
     val consentGathered: StateFlow<Boolean> = _consentGathered.asStateFlow()
 
+    private val consentMutex = Mutex()
+    private var consentDecided = false
+    private var failedAttempts = 0
+
     /**
-     * Request and gather consent if required. Call on app start (TurnApplication).
-     * If consent is not required (e.g. outside EEA), this is a no-op.
-     * Never blocks the UI thread — UMP handles its own UI.
+     * Explicit app-side opt-in to personalized ads. UMP's own form does not
+     * expose accept vs reject to the app, so this stays false unless the app
+     * records an affirmative choice. Rechecked whenever consent changes.
      */
-    suspend fun requestConsent(activity: android.app.Activity): Boolean {
-        // Fail closed: without UMP there is no reliable region signal, so no
-        // ad request is allowed — not even a non-personalized one (P0-2).
-        val ci =
-            consentInformation ?: run {
-                _canRequestPersonalizedAds.value = false
-                _consentGathered.value = true
-                return false
+    fun setPersonalizationAccepted(accepted: Boolean) {
+        _userAcceptedPersonalization.value = accepted
+        refreshPersonalization()
+    }
+
+    /**
+     * Request and gather consent. Idempotent once a decision exists; call on
+     * app start. Never blocks the UI thread — UMP handles its own UI.
+     */
+    suspend fun requestConsent(activity: Activity): Boolean =
+        consentMutex.withLock {
+            if (consentDecided) canRequestAds() else performConsentRequest(activity)
+        }
+
+    /**
+     * Foreground retry after a transient UMP failure. At most [MAX_ATTEMPTS]
+     * attempts happen in this process; the gate stays false while unresolved.
+     */
+    suspend fun retryConsentIfNeeded(activity: Activity): Boolean =
+        consentMutex.withLock {
+            if (consentDecided || failedAttempts >= MAX_ATTEMPTS) {
+                canRequestAds()
+            } else {
+                performConsentRequest(activity)
             }
+        }
+
+    private fun currentConsentInformation(): ConsentInformation? {
+        resolvedConsentInformation?.let { return it }
+        // Null is deliberately not cached — UMP can become available later in
+        // the same process (e.g. once Google Play services connects).
+        return consentInformationProvider().also { resolvedConsentInformation = it }
+    }
+
+    private suspend fun performConsentRequest(activity: Activity): Boolean {
+        val ci =
+            currentConsentInformation()
+                ?: run {
+                    recordFailure()
+                    return false
+                }
 
         val params =
             ConsentRequestParameters.Builder()
@@ -79,18 +130,12 @@ class AdConsentManager(
                     if (ci.isConsentFormAvailable) {
                         loadAndShowForm(activity, ci, cont)
                     } else {
-                        // UMP says ads are allowed (e.g. no consent required):
-                        // respect its decision via canRequestAds(), never
-                        // silently grant permission ourselves.
-                        val allowed = ci.canRequestAds()
-                        _canRequestPersonalizedAds.value = allowed
-                        _consentGathered.value = true
-                        if (cont.isActive) cont.resume(allowed)
+                        applyDecision(ci)
+                        if (cont.isActive) cont.resume(canRequestAds())
                     }
                 },
                 { _: FormError ->
-                    _canRequestPersonalizedAds.value = false
-                    _consentGathered.value = true
+                    recordFailure()
                     if (cont.isActive) cont.resume(false)
                 },
             )
@@ -98,26 +143,44 @@ class AdConsentManager(
     }
 
     private fun loadAndShowForm(
-        activity: android.app.Activity,
+        activity: Activity,
         ci: ConsentInformation,
-        cont: kotlinx.coroutines.CancellableContinuation<Boolean>,
+        cont: CancellableContinuation<Boolean>,
     ) {
         UserMessagingPlatform.loadConsentForm(
             activity,
             { form ->
                 form.show(activity) {
-                    val allowed = ci.canRequestAds()
-                    _consentGathered.value = true
-                    _canRequestPersonalizedAds.value = allowed
-                    if (cont.isActive) cont.resume(allowed)
+                    applyDecision(ci)
+                    if (cont.isActive) cont.resume(canRequestAds())
                 }
             },
             { _ ->
-                _canRequestPersonalizedAds.value = false
-                _consentGathered.value = true
+                recordFailure()
                 if (cont.isActive) cont.resume(false)
             },
         )
+    }
+
+    private fun applyDecision(ci: ConsentInformation) {
+        consentDecided = true
+        failedAttempts = 0
+        _canRequestAds.value = ci.canRequestAds()
+        _consentGathered.value = true
+        refreshPersonalization(ci)
+    }
+
+    private fun recordFailure() {
+        failedAttempts++
+        consentDecided = false
+        _canRequestAds.value = false
+        _personalizedAllowed.value = false
+        _consentGathered.value = true
+    }
+
+    private fun refreshPersonalization(ci: ConsentInformation? = resolvedConsentInformation) {
+        val affirmative = ci?.consentStatus == ConsentInformation.ConsentStatus.OBTAINED
+        _personalizedAllowed.value = affirmative && _userAcceptedPersonalization.value && _canRequestAds.value
     }
 
     /**
@@ -125,12 +188,16 @@ class AdConsentManager(
      * Returns true if the form was shown, false if not available.
      */
     fun showPrivacyOptionsForm(
-        activity: android.app.Activity,
+        activity: Activity,
         onComplete: (Boolean) -> Unit,
     ) {
-        val ci = consentInformation
+        val ci = currentConsentInformation()
         if (ci == null || ci.privacyOptionsRequirementStatus != PrivacyOptionsRequirementStatus.REQUIRED) {
-            if (ci == null) _canRequestPersonalizedAds.value = false
+            if (ci == null) {
+                _canRequestAds.value = false
+                _personalizedAllowed.value = false
+                consentDecided = false
+            }
             onComplete(false)
             return
         }
@@ -138,16 +205,16 @@ class AdConsentManager(
         UserMessagingPlatform.showPrivacyOptionsForm(
             activity,
             { _ ->
-                _canRequestPersonalizedAds.value = ci.canRequestAds()
-                onComplete(ci.canRequestAds())
+                applyDecision(ci)
+                onComplete(canRequestAds())
             },
         )
     }
 
-    /**
-     * Whether ads can be requested right now. Single fail-closed source of
-     * truth: the flow is false until UMP produces a decision, and stays false
-     * if UMP is unavailable or errors out.
-     */
-    fun canRequestAds(): Boolean = canRequestPersonalizedAds.value
+    /** Whether ads can be requested right now — the fail-closed ad-request gate. */
+    fun canRequestAds(): Boolean = _canRequestAds.value
+
+    private companion object {
+        const val MAX_ATTEMPTS = 3
+    }
 }

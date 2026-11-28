@@ -64,10 +64,11 @@ class AdsManager(
     private val isPremium: Boolean get() = entitlementRepository.isPremium.value
 
     /**
-     * Consent gate for every ad decision (P0-2). The UMP-backed flow starts
-     * false and stays false when UMP is unavailable, so ads fail closed.
+     * Consent gate for every ad decision (P0-2). The UMP-backed ad-request
+     * flow starts false and stays false when UMP is unavailable, so ads fail
+     * closed. Personalization is a separate concern handled by the provider.
      */
-    private val hasConsent: Boolean get() = consentManager.canRequestPersonalizedAds.value
+    private val hasConsent: Boolean get() = consentManager.canRequestAdsFlow.value
 
     /** Current Activity reference for showing full-screen ads. */
     private var currentActivity: WeakReference<android.app.Activity> = WeakReference(null)
