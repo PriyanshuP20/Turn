@@ -221,5 +221,8 @@ class AchievementRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.achievementStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(
+        entries: Map<String, SyncEntry>,
+        replaceAll: Boolean = false,
+    ) = context.achievementStore.applySyncEntries(entries, replaceAll)
 }

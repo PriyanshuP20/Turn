@@ -85,6 +85,20 @@ internal interface GoogleAuthGateway {
     )
 }
 
+/** Session view used by cloud sync (state plus the SDK's actual uid). */
+internal interface SyncSession {
+    val state: StateFlow<AuthState>
+
+    fun currentUid(): String?
+
+    /**
+     * The uid Firebase Auth is really signed into. After a failed guest
+     * migration the SDK is on the Google account while [state] still reports
+     * the guest — sync must not issue writes keyed to the guest in that window.
+     */
+    fun currentFirebaseUid(): String?
+}
+
 /** Guest-progress migration, implemented by the cloud-sync repository. */
 internal interface GuestMigration {
     suspend fun migrateGuestToAccount(
@@ -159,9 +173,9 @@ class AuthRepository internal constructor(
     private val context: Context,
     private val authGateway: GoogleAuthGateway = FirebaseGoogleAuthGateway(),
     private val migrationProvider: () -> GuestMigration?,
-) {
+) : SyncSession {
     private val _state = MutableStateFlow<AuthState>(initialState())
-    val state: StateFlow<AuthState> = _state.asStateFlow()
+    override val state: StateFlow<AuthState> = _state.asStateFlow()
 
     /** Test seam: inject a known session and gateways without booting Firebase. */
     internal constructor(
@@ -357,8 +371,11 @@ class AuthRepository internal constructor(
         signInAnonymously()
     }
 
+    /** The uid Firebase Auth itself is signed into (may differ after a failed link). */
+    override fun currentFirebaseUid(): String? = runCatching { authGateway.currentUser()?.uid }.getOrNull()
+
     /** Current uid when a session (guest or Google) exists, else null. */
-    fun currentUid(): String? =
+    override fun currentUid(): String? =
         when (val s = _state.value) {
             is AuthState.Anonymous -> s.uid
             is AuthState.Google -> s.uid

@@ -9,7 +9,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.data.sync.SyncEntry
-import com.littlebridge.turn.data.sync.applySyncEntries
+import com.littlebridge.turn.data.sync.SyncedUidStore
+import com.littlebridge.turn.data.sync.setEntry
 import com.littlebridge.turn.data.sync.toSyncEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_settings")
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(private val context: Context) : SyncedUidStore {
     private object Keys {
         val soundEnabled = booleanPreferencesKey("sound_enabled")
         val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
@@ -47,6 +48,14 @@ class SettingsRepository(private val context: Context) {
     companion object {
         /** Levels per world (doc: worlds of 10 levels each). */
         const val LEVELS_PER_WORLD = 10
+
+        /**
+         * Device-local bookkeeping (W2): these describe this installation /
+         * account session, not the player's roamable preferences. They are
+         * neither uploaded nor accepted from a cloud snapshot.
+         */
+        val DEVICE_LOCAL_SETTINGS_KEYS =
+            setOf("cloud_synced_uid", "sign_in_prompt_shown", "rotate_hint_seen")
 
         /** Worlds completed given a set of completed level numbers. Shared by
          *  MainActivity (theme unlock) and Settings (theme chips + summary). */
@@ -151,10 +160,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     /** Last Google uid this device fully synced with (§7 C.3 — restore-once). */
-    val cloudSyncedUid: Flow<String> =
+    override val cloudSyncedUid: Flow<String> =
         context.settingsStore.data.map { it[Keys.cloudSyncedUid] ?: "" }
 
-    suspend fun setCloudSyncedUid(uid: String) {
+    override suspend fun setCloudSyncedUid(uid: String) {
         context.settingsStore.edit { it[Keys.cloudSyncedUid] = uid }
     }
 
@@ -208,12 +217,33 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */
+    /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1), device-local keys excluded. */
     suspend fun syncSnapshot(): Map<String, SyncEntry> =
-        context.settingsStore.data.first().asMap().entries.associate { (key, value) ->
-            key.name to value.toSyncEntry()
-        }
+        context.settingsStore.data.first().asMap().entries
+            .filter { (key, _) -> key.name !in DEVICE_LOCAL_SETTINGS_KEYS }
+            .associate { (key, value) -> key.name to value.toSyncEntry() }
 
-    /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.settingsStore.applySyncEntries(entries)
+    /**
+     * Applies a merged snapshot back into the store (§7 C.3), ignoring cloud
+     * values for device-local keys. A tombstone replace keeps those local
+     * values rather than clearing them with the rest of the store.
+     */
+    suspend fun applySyncEntries(
+        entries: Map<String, SyncEntry>,
+        replaceAll: Boolean = false,
+    ) = context.settingsStore.edit { prefs ->
+        val preserved =
+            if (replaceAll) {
+                buildMap {
+                    prefs[Keys.cloudSyncedUid]?.let { put("cloud_synced_uid", SyncEntry.ofString(it)) }
+                    prefs[Keys.signInPromptShown]?.let { put("sign_in_prompt_shown", SyncEntry.ofBoolean(it)) }
+                    prefs[Keys.rotateHintSeen]?.let { put("rotate_hint_seen", SyncEntry.ofBoolean(it)) }
+                }
+            } else {
+                emptyMap()
+            }
+        if (replaceAll) prefs.clear()
+        preserved.forEach { (name, entry) -> prefs.setEntry(name, entry) }
+        entries.filterKeys { it !in DEVICE_LOCAL_SETTINGS_KEYS }.forEach { (name, entry) -> prefs.setEntry(name, entry) }
+    }
 }

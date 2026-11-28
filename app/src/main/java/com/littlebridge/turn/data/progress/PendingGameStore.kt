@@ -6,13 +6,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGameSnapshot
 import com.littlebridge.turn.domain.model.Level
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 
 private val Context.pendingStore: DataStore<Preferences> by preferencesDataStore(name = "turn_pending")
@@ -36,15 +38,24 @@ class PendingGameStore(private val context: Context) {
         val seedCode = stringPreferencesKey("seed_code")
         val sandbox = booleanPreferencesKey("sandbox")
         val stackedChallenges = stringPreferencesKey("stacked_challenges")
+
+        /** Reset generation the payload belongs to (Task 7 epoch semantics). */
+        val resetEpoch = longPreferencesKey("reset_epoch")
     }
 
-    /** The restored payload, or null if nothing was pending/saved. */
+    private val progressRepo by lazy { ProgressRepository(context) }
+
+    /**
+     * The restored payload, or null if nothing was pending, corrupt, or from
+     * before a progress reset — a stale run must not resurrect a cleared game.
+     */
     fun restore(): Flow<PendingGameSnapshot?> =
-        context.pendingStore.data.map { prefs ->
-            val levelJson = prefs[Keys.levelJson] ?: return@map null
+        combine(context.pendingStore.data, progressRepo.resetEpoch) { prefs, epoch ->
+            if ((prefs[Keys.resetEpoch] ?: 0L) != epoch) return@combine null
+            val levelJson = prefs[Keys.levelJson] ?: return@combine null
             val level =
                 runCatching { json.decodeFromString(Level.serializer(), levelJson) }.getOrNull()
-                    ?: return@map null
+                    ?: return@combine null
             PendingGameSnapshot(
                 level = level,
                 challenge =
@@ -64,7 +75,9 @@ class PendingGameStore(private val context: Context) {
         }
 
     suspend fun save(snapshot: PendingGameSnapshot) {
+        val epoch = progressRepo.resetEpoch.first()
         context.pendingStore.edit { prefs ->
+            prefs[Keys.resetEpoch] = epoch
             if (snapshot.level == null) {
                 prefs.remove(Keys.levelJson)
             } else {

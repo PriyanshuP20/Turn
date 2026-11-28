@@ -33,6 +33,11 @@ data class SyncEntry(val type: String, val value: Any) {
     }
 }
 
+/** Reads numeric entries defensively; an unusable tag/value is treated as absent. */
+private fun SyncEntry?.asLongOrNull(): Long? = this?.let { runCatching { (it.value as? Number)?.toLong() }.getOrNull() }
+
+private fun SyncEntry?.asIntOrNull(): Int? = this?.let { runCatching { it.asInt() }.getOrNull() }
+
 /**
  * Pure per-store merge rules for cloud save (BACKEND_TRACKER §7 Phase C).
  *
@@ -44,16 +49,47 @@ data class SyncEntry(val type: String, val value: Any) {
  * actively using it.
  */
 object MergeEngine {
+    /**
+     * One global reset generation per user (W2). Every synced snapshot carries
+     * it, so a device that missed a reset cannot resurrect old progress: the
+     * higher epoch wins wholesale, and the loser's keys are tombstones.
+     */
+    const val RESET_EPOCH = "reset_epoch"
+
+    private val CONSUMABLE_KEYS = setOf("skip_tokens", "total_coins_collected")
+
     fun merge(
+        store: String,
+        local: Map<String, SyncEntry>,
+        cloud: Map<String, SyncEntry>,
+    ): Map<String, SyncEntry> {
+        // Validate (t,v) pairs before anything is merged or applied: a single
+        // malformed cloud entry must never abort or poison a whole restore.
+        val safeLocal = local.filterValues { it.isValidSyncEntry() }
+        val safeCloud = cloud.filterValues { it.isValidSyncEntry() }
+        val localEpoch = safeLocal[RESET_EPOCH]?.asLongOrNull() ?: 0L
+        val cloudEpoch = safeCloud[RESET_EPOCH]?.asLongOrNull() ?: 0L
+        return when {
+            // Newer cloud epoch: cloud is authoritative, including deletions.
+            cloudEpoch > localEpoch -> safeCloud
+            // Stale cloud epoch: discard it entirely, including consumables —
+            // those take the value from the higher epoch (local, in this case).
+            cloudEpoch < localEpoch -> safeLocal
+            else -> mergeSameEpoch(store, safeLocal, safeCloud)
+        }
+    }
+
+    private fun mergeSameEpoch(
         store: String,
         local: Map<String, SyncEntry>,
         cloud: Map<String, SyncEntry>,
     ): Map<String, SyncEntry> {
         val result = local.toMutableMap()
         for ((key, cloudEntry) in cloud) {
+            if (key == RESET_EPOCH) continue
             val localEntry = local[key]
-            // Per-key merge is total: a malformed entry (wrong type) must not
-            // abort the whole store restore — fall back to local ?? cloud.
+            // Per-key merge is total: an unusable entry must not abort the
+            // whole store restore — fall back to local ?? cloud.
             val merged =
                 (
                     runCatching {
@@ -70,6 +106,8 @@ object MergeEngine {
                 ) ?: cloudEntry
             if (merged != null) result[key] = merged
         }
+        val epoch = maxOf(local[RESET_EPOCH]?.asLongOrNull() ?: 0L, cloud[RESET_EPOCH]?.asLongOrNull() ?: 0L)
+        if (epoch > 0L) result[RESET_EPOCH] = SyncEntry.ofLong(epoch)
         return result
     }
 
@@ -89,8 +127,7 @@ object MergeEngine {
         when {
             key.endsWith("_completed") || key.endsWith("_skipped") -> trueStringWins(local, cloud)
             key.endsWith("_best_moves") -> minInt(local, cloud)
-            key == "skip_tokens" -> maxInt(local, cloud)
-            key == "total_coins_collected" -> maxInt(local, cloud)
+            key in CONSUMABLE_KEYS -> maxInt(local, cloud)
             key.endsWith("_stars") -> maxInt(local, cloud)
             key.endsWith("_replay") -> local ?: cloud
             else -> local
@@ -119,8 +156,6 @@ object MergeEngine {
             key == "unlocked" -> unionSets(local, cloud)
             else -> maxInt(local, cloud)
         }
-
-    private fun SyncEntry?.asIntOrNull(): Int? = this?.let { runCatching { it.asInt() }.getOrNull() }
 
     private fun maxInt(
         local: SyncEntry?,

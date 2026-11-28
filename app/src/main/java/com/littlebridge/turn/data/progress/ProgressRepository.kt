@@ -5,8 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.littlebridge.turn.data.sync.MergeEngine
 import com.littlebridge.turn.data.sync.SyncEntry
 import com.littlebridge.turn.data.sync.applySyncEntries
 import com.littlebridge.turn.data.sync.toSyncEntry
@@ -35,6 +37,10 @@ class ProgressRepository(private val context: Context) {
 
     private val skipTokensKey = intPreferencesKey("skip_tokens")
     private val totalCoinsKey = intPreferencesKey("total_coins_collected")
+    private val resetEpochKey = longPreferencesKey(MergeEngine.RESET_EPOCH)
+
+    /** Global reset generation — every synced snapshot carries this value. */
+    val resetEpoch: Flow<Long> = context.dataStore.data.map { it[resetEpochKey] ?: 0L }
 
     /** Last winning rotation sequence, "C"/"W" per turn (doc: "Replay"). */
     fun getReplay(levelId: String): Flow<String?> =
@@ -184,8 +190,17 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Erase progress and advance the global reset epoch. The epoch is the
+     * tombstone: cloud snapshots from before this reset carry a lower epoch
+     * and are discarded on restore instead of resurrecting cleared levels.
+     */
     suspend fun resetProgress() {
-        context.dataStore.edit { it.clear() }
+        context.dataStore.edit { prefs ->
+            val nextEpoch = (prefs[resetEpochKey] ?: 0L) + 1
+            prefs.clear()
+            prefs[resetEpochKey] = nextEpoch
+        }
     }
 
     /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1). */
@@ -195,5 +210,8 @@ class ProgressRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.dataStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(
+        entries: Map<String, SyncEntry>,
+        replaceAll: Boolean = false,
+    ) = context.dataStore.applySyncEntries(entries, replaceAll)
 }

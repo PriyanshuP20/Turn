@@ -53,5 +53,8 @@ class StatsRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.statsStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(
+        entries: Map<String, SyncEntry>,
+        replaceAll: Boolean = false,
+    ) = context.statsStore.applySyncEntries(entries, replaceAll)
 }
