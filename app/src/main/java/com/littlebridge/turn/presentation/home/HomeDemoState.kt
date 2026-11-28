@@ -63,8 +63,10 @@ internal fun staticSolvedDemo(
 ): HomeDemoState {
     val engine = GameEngine(physics)
     var game = initial
-    for (turn in 0 until 4) {
+    var remainingTurns = 4
+    while (remainingTurns > 0) {
         if (engine.isSolved(game)) break
+        remainingTurns--
         game = physics.settle(game.copy(rotation = game.rotation.rotateClockwise()))
     }
     return HomeDemoState(

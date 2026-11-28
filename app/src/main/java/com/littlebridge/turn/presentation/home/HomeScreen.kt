@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,10 +79,14 @@ import com.littlebridge.turn.data.level.LevelRepository
 import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
+import com.littlebridge.turn.ui.theme.Gold
 import com.littlebridge.turn.ui.theme.HomeBackdrop
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.MiloMascot
+import com.littlebridge.turn.ui.theme.Mist
+import com.littlebridge.turn.ui.theme.PlayGlow
+import com.littlebridge.turn.ui.theme.PlayTop
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
@@ -209,17 +215,17 @@ fun HomeScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val layout = homeLayout(availableHeight = maxHeight)
             Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = HomeTheme.horizontalPadding)
-                        .padding(top = layout.topPadding, bottom = layout.bottomPadding),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Top row: profile entry on the left, premium owns the right.
                 // The row nudges everything below it down a little.
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = HomeTheme.horizontalPadding)
+                            .padding(top = layout.topPadding),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -238,218 +244,71 @@ fun HomeScreen(
                         })
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                GameLogo(
-                    layout = layout,
-                    onPhoto = onPhotoBg,
-                    reducedMotion = reducedMotion,
-                    onSecretLongPress = {
-                        scope.launch {
-                            val newly = secretRepository.unlockSecret()
-                            secretToast =
-                                if (newly) {
-                                    soundManager.win()
-                                    secretUnlockedToast
-                                } else {
-                                    secretAlreadyKnownToast
-                                }
-                        }
-                    },
-                    modifier =
-                        Modifier.graphicsLayer {
-                            alpha = logoAnim.value
-                            translationY = (1f - logoAnim.value) * -12f
-                        },
-                )
-
-                Spacer(modifier = Modifier.height(layout.heroGap))
-
-                // Primary compression target: the only weighted slot, so it
-                // absorbs every leftover/squeezed pixel. Square by
-                // construction; capped by the slot so it can never overflow.
-                BoxWithConstraints(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val desired =
-                        (maxWidth * HomeTheme.heroBoardWidthFraction)
-                            .coerceIn(layout.boardMin, layout.boardMax)
-                    HomeBoard(
-                        size = minOf(desired, maxHeight),
-                        onClick = {
-                            soundManager.tap()
-                            onPlayClick()
-                        },
-                        modifier =
-                            Modifier.graphicsLayer {
-                                alpha = boardAnim.value
-                                scaleX = 0.94f + 0.06f * boardAnim.value
-                                scaleY = 0.94f + 0.06f * boardAnim.value
-                            },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(layout.ctaGap))
-
-                PrimaryAction(
+                HomeSections(
                     state = state,
                     layout = layout,
-                    onPhoto = onPhotoBg,
-                    onClick = {
-                        soundManager.tap()
-                        onPlayClick()
-                    },
-                    modifier =
-                        Modifier.graphicsLayer {
-                            alpha = ctaAnim.value
-                            translationY = (1f - ctaAnim.value) * 12f
-                        },
-                )
-
-                Spacer(modifier = Modifier.height(layout.modesGap))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(HomeTheme.cardSpacing),
-                ) {
-                    GameModeCard(
-                        icon = HomeIconKind.LEVELS,
-                        layout = layout,
-                        title = stringResource(R.string.home_levels_title),
-                        subtitle = stringResource(R.string.home_levels_subtitle, state.completedLevels, state.totalLevels),
-                        style =
-                            ModeCardStyle(
-                                skyTop = HomeTheme.levelsSkyTop,
-                                skyBottom = HomeTheme.levelsSkyBottom,
-                                iconTint = HomeTheme.levelsIconTint,
-                                scenery = ModeScenery.HILLS,
-                            ),
-                        onClick = {
-                            soundManager.tap()
-                            onLevelsClick()
-                        },
-                        modifier =
-                            Modifier.weight(1f).graphicsLayer {
-                                alpha = modesAnim.value
-                                translationY = (1f - modesAnim.value) * 14f
-                            },
-                    )
-                    GameModeCard(
-                        icon = HomeIconKind.DAILY,
-                        layout = layout,
-                        title = stringResource(R.string.home_daily_title),
-                        subtitle =
-                            when {
-                                state.dailyStreak > 0 -> stringResource(R.string.home_daily_streak_subtitle, state.dailyStreak)
-                                state.dailyCompletedToday -> stringResource(R.string.home_daily_done_today)
-                                else -> stringResource(R.string.home_daily_todays_puzzle)
-                            },
-                        style =
-                            ModeCardStyle(
-                                skyTop = HomeTheme.dailySkyTop,
-                                skyBottom = HomeTheme.dailySkyBottom,
-                                iconTint = if (state.dailyAvailable) HomeTheme.dailyIconTint else HomeTheme.meterFill,
-                                scenery = ModeScenery.DESERT,
-                            ),
-                        onClick = {
-                            soundManager.tap()
-                            onDailyClick()
-                        },
-                        modifier =
-                            Modifier.weight(1f).graphicsLayer {
-                                alpha = modesAnim.value
-                                translationY = (1f - modesAnim.value) * 14f
-                            },
-                    )
-                    GameModeCard(
-                        icon = HomeIconKind.ENDLESS,
-                        layout = layout,
-                        title = stringResource(R.string.home_endless_title),
-                        subtitle = stringResource(R.string.home_endless_subtitle),
-                        style =
-                            ModeCardStyle(
-                                skyTop = HomeTheme.endlessSkyTop,
-                                skyBottom = HomeTheme.endlessSkyBottom,
-                                iconTint = HomeTheme.endlessIconTint,
-                                scenery = ModeScenery.SPACE,
-                            ),
-                        onClick = {
-                            soundManager.tap()
-                            onEndlessClick()
-                        },
-                        modifier =
-                            Modifier.weight(1f).graphicsLayer {
-                                alpha = modesAnim.value
-                                translationY = (1f - modesAnim.value) * 14f
-                            },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(layout.secondaryGap))
-
-                // Banner sits above the navigation bar. Slides in with fade
-                // + expand once eligibility settles — the weighted hero board
-                // above absorbs the growth smoothly, no layout pop.
-                AnimatedVisibility(
-                    visible = canShowHomeAd,
-                    enter = fadeIn(tween(400)) + expandVertically(tween(400)),
-                    exit = fadeOut(tween(250)) + shrinkVertically(tween(250)),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        AdsBanner(placement = AdPlacement.HOME_BOTTOM)
-                        Spacer(modifier = Modifier.height(layout.footerGap))
-                    }
-                }
-
-                SecondaryBar(
-                    layout = layout,
-                    items =
-                        listOf(
-                            SecondaryItemSpec(
-                                icon = HomeIconKind.CHARACTER,
-                                label = stringResource(R.string.home_characters_label),
-                                tint = HomeTheme.charactersTint,
-                                onClick = {
-                                    soundManager.tap()
-                                    onCharactersClick()
-                                },
-                            ),
-                            SecondaryItemSpec(
-                                icon = HomeIconKind.CREATE,
-                                label = stringResource(R.string.home_create_label),
-                                tint = HomeTheme.createTint,
-                                onClick = {
-                                    soundManager.tap()
-                                    onCreateClick()
-                                },
-                            ),
-                            SecondaryItemSpec(
-                                icon = HomeIconKind.STATS,
-                                label = stringResource(R.string.home_stats_label),
-                                tint = HomeTheme.statsTint,
-                                onClick = {
-                                    soundManager.tap()
-                                    onStatsClick()
-                                },
-                            ),
-                            SecondaryItemSpec(
-                                icon = HomeIconKind.SETTINGS,
-                                label = stringResource(R.string.home_settings_label),
-                                tint = HomeTheme.settingsTint,
-                                onClick = {
-                                    soundManager.tap()
-                                    onSettingsClick()
-                                },
-                            ),
+                    flags =
+                        HomeStageFlags(
+                            onPhoto = onPhotoBg,
+                            reducedMotion = reducedMotion,
+                            canShowAd = canShowHomeAd,
                         ),
-                    modifier =
-                        Modifier.graphicsLayer {
-                            alpha = secondaryAnim.value
-                            translationY = (1f - secondaryAnim.value) * 10f
-                        },
+                    actions =
+                        HomeActions(
+                            play = {
+                                soundManager.tap()
+                                onPlayClick()
+                            },
+                            levels = {
+                                soundManager.tap()
+                                onLevelsClick()
+                            },
+                            daily = {
+                                soundManager.tap()
+                                onDailyClick()
+                            },
+                            endless = {
+                                soundManager.tap()
+                                onEndlessClick()
+                            },
+                            characters = {
+                                soundManager.tap()
+                                onCharactersClick()
+                            },
+                            create = {
+                                soundManager.tap()
+                                onCreateClick()
+                            },
+                            stats = {
+                                soundManager.tap()
+                                onStatsClick()
+                            },
+                            settings = {
+                                soundManager.tap()
+                                onSettingsClick()
+                            },
+                            secret = {
+                                scope.launch {
+                                    val newly = secretRepository.unlockSecret()
+                                    secretToast =
+                                        if (newly) {
+                                            soundManager.win()
+                                            secretUnlockedToast
+                                        } else {
+                                            secretAlreadyKnownToast
+                                        }
+                                }
+                            },
+                        ),
+                    alpha =
+                        HomeEntryAlpha(
+                            logo = logoAnim.value,
+                            board = boardAnim.value,
+                            cta = ctaAnim.value,
+                            modes = modesAnim.value,
+                            secondary = secondaryAnim.value,
+                        ),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
         }
@@ -464,6 +323,272 @@ fun HomeScreen(
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// HOME STAGE — one fixed-height column, composed without a ViewModel
+// ═══════════════════════════════════════════════════════════════════
+
+/** Every Home navigation entry, bundled so the stage stays testable. */
+internal data class HomeActions(
+    val play: () -> Unit = {},
+    val levels: () -> Unit = {},
+    val daily: () -> Unit = {},
+    val endless: () -> Unit = {},
+    val characters: () -> Unit = {},
+    val create: () -> Unit = {},
+    val stats: () -> Unit = {},
+    val settings: () -> Unit = {},
+    val secret: () -> Unit = {},
+)
+
+/** Entry-animation alphas; tests and reduced motion use the settled frame. */
+internal data class HomeEntryAlpha(
+    val logo: Float = 1f,
+    val board: Float = 1f,
+    val cta: Float = 1f,
+    val modes: Float = 1f,
+    val secondary: Float = 1f,
+)
+
+/** Boolean stage flags, bundled so the stage keeps a short parameter list. */
+internal data class HomeStageFlags(
+    val onPhoto: Boolean = false,
+    val reducedMotion: Boolean = false,
+    val canShowAd: Boolean = false,
+)
+
+/**
+ * The whole Home stage below the profile/premium row. No scroll container:
+ * every slot is sized from the available height by [homeLayout], so the
+ * learning caption, the primary action and the navigation bar always fit.
+ */
+@Composable
+internal fun HomeSections(
+    state: HomeUiState,
+    layout: HomeLayout,
+    flags: HomeStageFlags = HomeStageFlags(),
+    actions: HomeActions = HomeActions(),
+    alpha: HomeEntryAlpha = HomeEntryAlpha(),
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .padding(horizontal = HomeTheme.horizontalPadding)
+                .padding(bottom = layout.bottomPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(modifier = Modifier.height(8.dp))
+        GameLogo(
+            layout = layout,
+            onPhoto = flags.onPhoto,
+            reducedMotion = flags.reducedMotion,
+            onSecretLongPress = actions.secret,
+            modifier =
+                Modifier.graphicsLayer {
+                    this.alpha = alpha.logo
+                    translationY = (1f - alpha.logo) * -12f
+                },
+        )
+        Spacer(modifier = Modifier.height(layout.heroGap))
+        HomeBoardSlot(
+            layout = layout,
+            actions = actions,
+            alpha = alpha,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.height(layout.ctaGap))
+        PrimaryAction(
+            state = state,
+            layout = layout,
+            onPhoto = flags.onPhoto,
+            onClick = actions.play,
+            modifier =
+                Modifier.graphicsLayer {
+                    this.alpha = alpha.cta
+                    translationY = (1f - alpha.cta) * 12f
+                },
+        )
+        Spacer(modifier = Modifier.height(layout.modesGap))
+        HomeModeCards(state = state, layout = layout, actions = actions, alpha = alpha)
+        Spacer(modifier = Modifier.height(layout.secondaryGap))
+        HomeBanner(layout = layout, canShowAd = flags.canShowAd)
+        HomeSecondaryNav(layout = layout, actions = actions, alpha = alpha)
+    }
+}
+
+/** The only weighted slot: absorbs leftover pixels, capped by the stage budget. */
+@Composable
+private fun HomeBoardSlot(
+    layout: HomeLayout,
+    actions: HomeActions,
+    alpha: HomeEntryAlpha,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        val desired =
+            (maxWidth * HomeTheme.heroBoardWidthFraction)
+                .coerceIn(layout.boardMin, layout.boardMax)
+                .coerceAtMost(layout.boardSize)
+        HomeBoard(
+            size = minOf(desired, maxHeight),
+            onClick = actions.play,
+            modifier =
+                Modifier.graphicsLayer {
+                    this.alpha = alpha.board
+                    scaleX = 0.94f + 0.06f * alpha.board
+                    scaleY = 0.94f + 0.06f * alpha.board
+                },
+        )
+    }
+}
+
+/** Three illustrated mode entries, all sharing the same card treatment. */
+@Composable
+private fun HomeModeCards(
+    state: HomeUiState,
+    layout: HomeLayout,
+    actions: HomeActions,
+    alpha: HomeEntryAlpha,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(HomeTheme.cardSpacing),
+    ) {
+        GameModeCard(
+            icon = HomeIconKind.LEVELS,
+            layout = layout,
+            title = stringResource(R.string.home_levels_title),
+            subtitle =
+                stringResource(
+                    R.string.home_levels_subtitle,
+                    state.completedLevels,
+                    state.totalLevels,
+                ),
+            style =
+                ModeCardStyle(
+                    skyTop = HomeTheme.levelsSkyTop,
+                    skyBottom = HomeTheme.levelsSkyBottom,
+                    iconTint = HomeTheme.levelsIconTint,
+                    scenery = ModeScenery.HILLS,
+                ),
+            onClick = actions.levels,
+            modifier =
+                Modifier.weight(1f).graphicsLayer {
+                    this.alpha = alpha.modes
+                    translationY = (1f - alpha.modes) * 14f
+                },
+        )
+        GameModeCard(
+            icon = HomeIconKind.DAILY,
+            layout = layout,
+            title = stringResource(R.string.home_daily_title),
+            subtitle =
+                when {
+                    state.dailyStreak > 0 ->
+                        stringResource(R.string.home_daily_streak_subtitle, state.dailyStreak)
+                    state.dailyCompletedToday -> stringResource(R.string.home_daily_done_today)
+                    else -> stringResource(R.string.home_daily_todays_puzzle)
+                },
+            style =
+                ModeCardStyle(
+                    skyTop = HomeTheme.dailySkyTop,
+                    skyBottom = HomeTheme.dailySkyBottom,
+                    iconTint = if (state.dailyAvailable) HomeTheme.dailyIconTint else HomeTheme.meterFill,
+                    scenery = ModeScenery.DESERT,
+                ),
+            onClick = actions.daily,
+            modifier =
+                Modifier.weight(1f).graphicsLayer {
+                    this.alpha = alpha.modes
+                    translationY = (1f - alpha.modes) * 14f
+                },
+        )
+        GameModeCard(
+            icon = HomeIconKind.ENDLESS,
+            layout = layout,
+            title = stringResource(R.string.home_endless_title),
+            subtitle = stringResource(R.string.home_endless_subtitle),
+            style =
+                ModeCardStyle(
+                    skyTop = HomeTheme.endlessSkyTop,
+                    skyBottom = HomeTheme.endlessSkyBottom,
+                    iconTint = HomeTheme.endlessIconTint,
+                    scenery = ModeScenery.SPACE,
+                ),
+            onClick = actions.endless,
+            modifier =
+                Modifier.weight(1f).graphicsLayer {
+                    this.alpha = alpha.modes
+                    translationY = (1f - alpha.modes) * 14f
+                },
+        )
+    }
+}
+
+/** Banner sits above the navigation bar and never takes space when hidden. */
+@Composable
+private fun HomeBanner(
+    layout: HomeLayout,
+    canShowAd: Boolean,
+) {
+    AnimatedVisibility(
+        visible = canShowAd,
+        enter = fadeIn(tween(400)) + expandVertically(tween(400)),
+        exit = fadeOut(tween(250)) + shrinkVertically(tween(250)),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            AdsBanner(placement = AdPlacement.HOME_BOTTOM)
+            Spacer(modifier = Modifier.height(layout.footerGap))
+        }
+    }
+}
+
+/** Translucent neon bar; each entry keeps a 48.dp touch target. */
+@Composable
+private fun HomeSecondaryNav(
+    layout: HomeLayout,
+    actions: HomeActions,
+    alpha: HomeEntryAlpha,
+) {
+    SecondaryBar(
+        layout = layout,
+        items =
+            listOf(
+                SecondaryItemSpec(
+                    icon = HomeIconKind.CHARACTER,
+                    label = stringResource(R.string.home_characters_label),
+                    tint = HomeTheme.charactersTint,
+                    onClick = actions.characters,
+                ),
+                SecondaryItemSpec(
+                    icon = HomeIconKind.CREATE,
+                    label = stringResource(R.string.home_create_label),
+                    tint = HomeTheme.createTint,
+                    onClick = actions.create,
+                ),
+                SecondaryItemSpec(
+                    icon = HomeIconKind.STATS,
+                    label = stringResource(R.string.home_stats_label),
+                    tint = HomeTheme.statsTint,
+                    onClick = actions.stats,
+                ),
+                SecondaryItemSpec(
+                    icon = HomeIconKind.SETTINGS,
+                    label = stringResource(R.string.home_settings_label),
+                    tint = HomeTheme.settingsTint,
+                    onClick = actions.settings,
+                ),
+            ),
+        modifier =
+            Modifier.graphicsLayer {
+                this.alpha = alpha.secondary
+                translationY = (1f - alpha.secondary) * 10f
+            },
+    )
+}
+
 // GAME LOGO
 // ═══════════════════════════════════════════════════════════════════
 
@@ -490,29 +615,38 @@ private fun GameLogo(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            // The wordmark painted in the reference's rainbow — orange
-            // blooming through pink and violet into open sky.
-            Text(
-                text = stringResource(R.string.app_name_logo),
-                style =
-                    HomeTheme.logo.copy(
-                        brush = Brush.horizontalGradient(HomeTheme.logoColors),
-                        fontSize = layout.logoFontSize,
-                        lineHeight = layout.logoLineHeight,
-                        letterSpacing = layout.logoLetterSpacing,
-                    ),
+        Box(contentAlignment = Alignment.Center) {
+            OrbitRing(
+                visible = layout.ornamentVisible,
                 modifier =
-                    Modifier.combinedClickable(
-                        onLongClick = onSecretLongPress,
-                        onClick = {},
-                    ),
+                    Modifier
+                        .matchParentSize()
+                        .testTag("home_orbit"),
             )
-            Spacer(modifier = Modifier.width(layout.logoMascotGap))
-            MiloMascot(
-                breathPhase = mascotBreath,
-                modifier = Modifier.size(width = layout.mascotWidth, height = layout.mascotHeight),
-            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                // The wordmark painted in the reference's rainbow — orange
+                // blooming through pink and violet into open sky.
+                Text(
+                    text = stringResource(R.string.app_name_logo),
+                    style =
+                        HomeTheme.logo.copy(
+                            brush = Brush.horizontalGradient(HomeTheme.logoColors),
+                            fontSize = layout.logoFontSize,
+                            lineHeight = layout.logoLineHeight,
+                            letterSpacing = layout.logoLetterSpacing,
+                        ),
+                    modifier =
+                        Modifier.combinedClickable(
+                            onLongClick = onSecretLongPress,
+                            onClick = {},
+                        ),
+                )
+                Spacer(modifier = Modifier.width(layout.logoMascotGap))
+                MiloMascot(
+                    breathPhase = mascotBreath,
+                    modifier = Modifier.size(width = layout.mascotWidth, height = layout.mascotHeight),
+                )
+            }
         }
         Spacer(modifier = Modifier.height(layout.taglineTop))
         Text(
@@ -520,6 +654,66 @@ private fun GameLogo(
             style = if (onPhoto) HomeTheme.tagline.copy(shadow = PhotoTextShadow) else HomeTheme.tagline,
             color = if (onPhoto) Color.White else HomeTheme.textMuted,
             textAlign = TextAlign.Center,
+        )
+        DiamondDivider(visible = layout.ornamentVisible)
+    }
+}
+
+/** Static orbit arc around the wordmark, drawn from one cached gradient. */
+@Composable
+private fun OrbitRing(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!visible) return
+    val orbitBrush =
+        remember {
+            Brush.linearGradient(listOf(PlayTop, PlayGlow, PlayTop))
+        }
+    Canvas(modifier = modifier) {
+        drawArc(
+            brush = orbitBrush,
+            startAngle = 200f,
+            sweepAngle = 140f,
+            useCenter = false,
+            topLeft = Offset(-size.width * 0.04f, -size.height * 0.12f),
+            size = androidx.compose.ui.geometry.Size(size.width * 1.08f, size.height * 1.24f),
+            style = Stroke(width = 2.dp.toPx()),
+        )
+    }
+}
+
+/** Gold diamond between two hairlines, echoing the mockup's divider. */
+@Composable
+private fun DiamondDivider(visible: Boolean) {
+    if (!visible) return
+    Spacer(modifier = Modifier.height(2.dp))
+    Row(
+        modifier = Modifier.testTag("home_divider"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .width(36.dp)
+                    .height(1.dp)
+                    .background(Mist.copy(alpha = 0.65f)),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .padding(horizontal = 8.dp)
+                    .size(7.dp)
+                    .graphicsLayer { rotationZ = 45f }
+                    .background(Gold, RoundedCornerShape(1.dp)),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .width(36.dp)
+                    .height(1.dp)
+                    .background(Mist.copy(alpha = 0.65f)),
         )
     }
 }
@@ -536,82 +730,121 @@ private fun PrimaryAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = rememberPressInteraction()
-    val ctaHeight = layout.ctaHeight
-
+    val label =
+        stringResource(
+            if (state.hasProgress) R.string.home_cta_continue else R.string.home_cta_start,
+        )
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        CtaButton(label = label, layout = layout, onClick = onClick)
+        Spacer(modifier = Modifier.height(layout.progressGap))
+        ProgressSummary(state = state, onPhoto = onPhoto)
+    }
+}
+
+/** The gradient action itself: gloss, play disc, label and a gold chevron. */
+@Composable
+private fun CtaButton(
+    label: String,
+    layout: HomeLayout,
+    onClick: () -> Unit,
+) {
+    val interaction = rememberPressInteraction()
+    val ctaHeight = layout.ctaHeight
+    Box(
+        modifier =
+            Modifier
+                .widthIn(min = HomeTheme.ctaWidthMin, max = HomeTheme.ctaWidthMax)
+                .height(ctaHeight)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = RoundedCornerShape(ctaHeight / 2),
+                    ambientColor = PlayGlow.copy(alpha = 0.35f),
+                )
+                .pressScale(interaction)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .testTag("home_cta"),
+        contentAlignment = Alignment.Center,
+    ) {
+        CtaFace(label = label, height = ctaHeight)
+    }
+}
+
+@Composable
+private fun CtaFace(
+    label: String,
+    height: Dp,
+) {
+    Surface(
+        shape = RoundedCornerShape(height / 2),
+        color = HomeTheme.ctaBottom,
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Box(
             modifier =
                 Modifier
-                    .widthIn(min = HomeTheme.ctaWidthMin, max = HomeTheme.ctaWidthMax)
-                    .height(ctaHeight)
-                    .pressScale(interaction)
-                    .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                    .fillMaxWidth()
+                    .background(
+                        brush =
+                            Brush.horizontalGradient(
+                                colors =
+                                    listOf(
+                                        HomeTheme.ctaTop,
+                                        HomeTheme.ctaMid,
+                                        HomeTheme.ctaBottom,
+                                    ),
+                            ),
+                    ),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
-                shape = RoundedCornerShape(ctaHeight / 2),
-                color = HomeTheme.ctaBottom,
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth(),
+            // Glass sheen across the top of the amber face.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .height(height * 0.42f)
+                        .background(
+                            brush =
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                                ),
+                        ),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(horizontal = 24.dp),
             ) {
+                // Play glyph in a white disc — instantly readable.
                 Box(
                     modifier =
                         Modifier
-                            .fillMaxWidth()
-                            .background(
-                                brush =
-                                    Brush.horizontalGradient(
-                                        colors =
-                                            listOf(
-                                                HomeTheme.ctaTop,
-                                                HomeTheme.ctaMid,
-                                                HomeTheme.ctaBottom,
-                                            ),
-                                    ),
-                            ),
+                            .size(30.dp)
+                            .background(Color.White, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    ) {
-                        // Play glyph in a white disc — instantly readable.
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(30.dp)
-                                    .background(Color.White, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            HomeIcon(
-                                kind = HomeIconKind.PLAY,
-                                tint = HomeTheme.ctaMid,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                        Text(
-                            text =
-                                if (state.hasProgress) {
-                                    stringResource(R.string.home_cta_continue)
-                                } else {
-                                    stringResource(R.string.home_cta_start)
-                                },
-                            style = HomeTheme.ctaLabel,
-                            color = Color.White,
-                            maxLines = 1,
-                        )
-                    }
+                    HomeIcon(
+                        kind = HomeIconKind.PLAY,
+                        tint = HomeTheme.ctaMid,
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
+                Text(
+                    text = label,
+                    style = HomeTheme.ctaLabel,
+                    color = Color.White,
+                    maxLines = 1,
+                )
+                Chevron(
+                    tint = Gold,
+                    modifier = Modifier.size(width = 12.dp, height = 16.dp),
+                )
             }
         }
-
-        Spacer(modifier = Modifier.height(layout.progressGap))
-        ProgressSummary(state = state, onPhoto = onPhoto)
     }
 }
 
@@ -649,30 +882,52 @@ private fun CampaignMeter(
     onPhoto: Boolean,
 ) {
     val progress = state.campaignProgress
+    val segments = 10
+    val filled = (progress * segments).toInt().coerceIn(0, segments)
+    val track = if (onPhoto) Color.White.copy(alpha = 0.35f) else Mist
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .width(120.dp)
-                    .height(5.dp)
-                    .background(HomeTheme.meterTrack, RoundedCornerShape(3.dp)),
+        Row(
+            modifier = Modifier.width(120.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth(progress)
-                        .height(5.dp)
-                        .background(HomeTheme.meterFill, RoundedCornerShape(3.dp)),
-            )
+            repeat(segments) { index ->
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .background(
+                                if (index < filled) HomeTheme.meterFill else track,
+                                RoundedCornerShape(2.dp),
+                            ),
+                )
+            }
         }
         Text(
             text = "${state.completedLevels}/${state.totalLevels}",
             style = if (onPhoto) HomeTheme.progressSecondary.copy(shadow = PhotoTextShadow) else HomeTheme.progressSecondary,
             color = if (onPhoto) Color.White else HomeTheme.meterText,
         )
+    }
+}
+
+/** A tiny filled chevron. The path instance is reused, never rebuilt per frame. */
+@Composable
+private fun Chevron(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    val path = remember { Path() }
+    Canvas(modifier = modifier) {
+        path.reset()
+        path.moveTo(0f, 0f)
+        path.lineTo(size.width, size.height * 0.5f)
+        path.lineTo(0f, size.height)
+        path.close()
+        drawPath(path = path, color = tint)
     }
 }
 
@@ -712,74 +967,100 @@ private fun GameModeCard(
             modifier
                 .height(layout.cardHeight)
                 .pressScale(interaction, pressedScale = 0.98f)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .testTag("home_mode_card"),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Flat storybook scenery — sky gradient plus a small landscape.
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawModeScenery(style.scenery, style.skyTop, style.skyBottom)
-            }
-            // Glass sheen — soft top light washing over the artwork.
+        GameModeCardArt(
+            icon = icon,
+            layout = layout,
+            title = title,
+            subtitle = subtitle,
+            style = style,
+        )
+    }
+}
+
+/** The illustrated sky, glass sheen, badge, labels and chevron of one card. */
+@Composable
+private fun GameModeCardArt(
+    icon: HomeIconKind,
+    layout: HomeLayout,
+    title: String,
+    subtitle: String,
+    style: ModeCardStyle,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Flat storybook scenery — sky gradient plus a small landscape.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawModeScenery(style.scenery, style.skyTop, style.skyBottom)
+        }
+        // Glass sheen — soft top light washing over the artwork.
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush =
+                            Brush.verticalGradient(
+                                colors =
+                                    listOf(
+                                        Color.White.copy(alpha = 0.22f),
+                                        Color.White.copy(alpha = 0.05f),
+                                        Color.Transparent,
+                                    ),
+                            ),
+                    ),
+        )
+        Column(
+            modifier =
+                Modifier
+                    .padding(layout.cardInner)
+                    .fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // White badge — every mode owns a hue.
             Box(
                 modifier =
                     Modifier
-                        .fillMaxSize()
-                        .background(
-                            brush =
-                                Brush.verticalGradient(
-                                    colors =
-                                        listOf(
-                                            Color.White.copy(alpha = 0.22f),
-                                            Color.White.copy(alpha = 0.05f),
-                                            Color.Transparent,
-                                        ),
-                                ),
+                        .size(layout.cardBadge)
+                        .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                HomeIcon(
+                    kind = icon,
+                    tint = style.iconTint,
+                    modifier = Modifier.size(layout.cardIcon),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style =
+                        HomeTheme.cardTitle.copy(
+                            fontSize = layout.cardTitleSize,
+                            lineHeight = layout.cardTitleLine,
                         ),
-            )
-            Column(
+                    color = Color.White,
+                    maxLines = 1,
+                )
+                Text(
+                    text = subtitle,
+                    style =
+                        HomeTheme.cardSubtitle.copy(
+                            fontSize = layout.cardSubSize,
+                            lineHeight = layout.cardSubLine,
+                        ),
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 2,
+                )
+            }
+            Chevron(
+                tint = Color.White.copy(alpha = 0.9f),
                 modifier =
                     Modifier
-                        .padding(layout.cardInner)
-                        .fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                // White badge — every mode owns a hue.
-                Box(
-                    modifier =
-                        Modifier
-                            .size(layout.cardBadge)
-                            .background(Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    HomeIcon(
-                        kind = icon,
-                        tint = style.iconTint,
-                        modifier = Modifier.size(layout.cardIcon),
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = title,
-                        style =
-                            HomeTheme.cardTitle.copy(
-                                fontSize = layout.cardTitleSize,
-                                lineHeight = layout.cardTitleLine,
-                            ),
-                        color = Color.White,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = subtitle,
-                        style =
-                            HomeTheme.cardSubtitle.copy(
-                                fontSize = layout.cardSubSize,
-                                lineHeight = layout.cardSubLine,
-                            ),
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 2,
-                    )
-                }
-            }
+                        .align(Alignment.End)
+                        .size(width = 10.dp, height = 12.dp),
+            )
         }
     }
 }
@@ -931,7 +1212,11 @@ private fun SecondaryBar(
                 .background(
                     brush =
                         Brush.verticalGradient(
-                            colors = listOf(HomeTheme.barDeepTop, HomeTheme.barDeepBottom),
+                            colors =
+                                listOf(
+                                    HomeTheme.barDeepTop.copy(alpha = 0.82f),
+                                    HomeTheme.barDeepBottom.copy(alpha = 0.78f),
+                                ),
                         ),
                     shape = RoundedCornerShape(28.dp),
                 )
@@ -986,6 +1271,7 @@ private fun SecondaryAction(
     Column(
         modifier =
             modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .pressScale(interaction)
                 .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
                 .padding(vertical = layout.itemVPadding),
@@ -1130,7 +1416,9 @@ private val HomeCompactHeight = 600.dp
  * CTA height (≥48.dp), banner height, label readability and all tap targets
  * are never compromised.
  */
-private data class HomeLayout(
+internal data class HomeLayout(
+    val ornamentVisible: Boolean,
+    val boardSize: Dp,
     val topPadding: Dp,
     val bottomPadding: Dp,
     val heroGap: Dp,
@@ -1164,10 +1452,16 @@ private data class HomeLayout(
     val premiumCompact: Boolean,
 )
 
-private fun homeLayout(availableHeight: Dp): HomeLayout {
+internal fun homeLayout(availableHeight: Dp): HomeLayout {
     // Continuous 0 (compact) → 1 (full); no stepped breakpoints.
     val t = ((availableHeight - HomeCompactHeight) / (HomeFullHeight - HomeCompactHeight)).coerceIn(0f, 1f)
+    // Cards hold their full height across every supported size; they only
+    // start to compress if the window goes below the compact minimum.
+    val cardT = ((availableHeight - 540.dp) / 60.dp).coerceIn(0f, 1f)
     return HomeLayout(
+        // Compression order: ornaments first, then the board, then cards.
+        ornamentVisible = availableHeight >= 720.dp,
+        boardSize = lerpDp(180.dp, 320.dp, t),
         topPadding = lerpDp(6.dp, 20.dp, t),
         bottomPadding = lerpDp(8.dp, 32.dp, t),
         heroGap = lerpDp(10.dp, 32.dp, t),
@@ -1186,7 +1480,7 @@ private fun homeLayout(availableHeight: Dp): HomeLayout {
         taglineTop = lerpDp(4.dp, 8.dp, t),
         ctaHeight = lerpDp(48.dp, 56.dp, t),
         progressGap = lerpDp(6.dp, 12.dp, t),
-        cardHeight = lerpDp(84.dp, 112.dp, t),
+        cardHeight = lerpDp(96.dp, 112.dp, cardT),
         cardBadge = lerpDp(26.dp, 32.dp, t),
         cardIcon = lerpDp(15.dp, 18.dp, t),
         cardInner = lerpDp(8.dp, 12.dp, t),

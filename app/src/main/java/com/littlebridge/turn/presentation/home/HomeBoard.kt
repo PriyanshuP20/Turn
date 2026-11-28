@@ -2,9 +2,12 @@ package com.littlebridge.turn.presentation.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +30,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.R
@@ -128,7 +132,6 @@ internal fun HomeBoardPreview(
     val physics = remember { PhysicsEngine() }
     val interaction = rememberPressInteraction()
     val previewDescription = stringResource(R.string.home_board_preview)
-    val learnChipLabel = stringResource(R.string.home_learn_chip)
 
     var demo by
         remember(initialState, reducedMotion) {
@@ -172,21 +175,77 @@ internal fun HomeBoardPreview(
     val onRotate: () -> Unit = {
         if (!reducedMotion) {
             manualPaused = true
-            demo =
-                if (demo.phase == HomeDemoPhase.SOLVED) {
-                    // A drag cuts the SOLVED beat short instead of waiting it out.
-                    nextDemoState(demo, physics, initialState)
-                } else {
-                    nextDemoState(
-                        demo.copy(phase = HomeDemoPhase.PLAYING),
-                        physics,
-                        initialState,
-                    )
-                }
+            demo = rotatedByDrag(demo, physics, initialState)
         }
     }
     val rotateAfterDrag = rememberUpdatedState(onRotate)
 
+    val surfaceModifier =
+        Modifier
+            .fillMaxSize()
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .pointerInput(reducedMotion) {
+                if (reducedMotion) return@pointerInput
+                var travel = 0f
+                detectDragGestures(
+                    onDragStart = { travel = 0f },
+                    onDragEnd = {
+                        if (abs(travel) >= DRAG_THRESHOLD_PX) rotateAfterDrag.value()
+                    },
+                    onDragCancel = { travel = 0f },
+                ) { _, amount -> travel += amount.x + amount.y }
+            }
+            .clearAndSetSemantics {
+                contentDescription = previewDescription
+                role = Role.Button
+                onClick {
+                    onClick()
+                    true
+                }
+            }
+    BoardStage(
+        size = size,
+        reducedMotion = reducedMotion,
+        demo = demo,
+        onNextTip = {
+            demo = demo.copy(tipIndex = (demo.tipIndex + 1) % HOME_LEARN_TIPS.size)
+        },
+        surfaceModifier = surfaceModifier,
+        modifier = modifier,
+    )
+}
+
+/** A drag cuts the SOLVED beat short; otherwise a plain PLAYING turn is applied. */
+private fun rotatedByDrag(
+    current: HomeDemoState,
+    physics: PhysicsEngine,
+    initial: GameState,
+): HomeDemoState =
+    if (current.phase == HomeDemoPhase.SOLVED) {
+        nextDemoState(current, physics, initial)
+    } else {
+        nextDemoState(current.copy(phase = HomeDemoPhase.PLAYING), physics, initial)
+    }
+
+/**
+ * Presentation only: the cached stone stage, the real rendered puzzle surface
+ * and the reserved learning strip. Gesture modifiers are supplied by the
+ * caller so tap / drag precedence stays in one place.
+ */
+@Composable
+private fun BoardStage(
+    size: Dp,
+    reducedMotion: Boolean,
+    demo: HomeDemoState,
+    onNextTip: () -> Unit,
+    surfaceModifier: Modifier,
+    modifier: Modifier = Modifier,
+) {
+    // The learning strip is reserved space below the square board: caption
+    // and chip can never cover the puzzle's bottom row of cells.
+    val learnReserve = 44.dp
+    val boardSide = size - learnReserve
     val caption =
         if (demo.phase == HomeDemoPhase.SOLVED) {
             stringResource(R.string.home_solved_caption)
@@ -195,42 +254,22 @@ internal fun HomeBoardPreview(
         }
 
     Box(modifier = modifier.size(size)) {
-        // The tag lives outside the cleared surface so tests can target it
-        // without changing the TalkBack label of the button underneath.
+        HomePedestal(
+            size = size,
+            reducedMotion = reducedMotion,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Tag sits outside the cleared surface so tests can target the board
+        // without changing its TalkBack button label.
         Box(
-            modifier = Modifier.fillMaxSize().testTag(BOARD_SURFACE_TAG),
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .size(boardSide)
+                    .testTag(BOARD_SURFACE_TAG),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .pressScale(interaction)
-                        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                        .pointerInput(reducedMotion) {
-                            if (reducedMotion) return@pointerInput
-                            var travel = 0f
-                            detectDragGestures(
-                                onDragStart = { travel = 0f },
-                                onDragEnd = {
-                                    if (abs(travel) >= DRAG_THRESHOLD_PX) rotateAfterDrag.value()
-                                },
-                                onDragCancel = { travel = 0f },
-                            ) { _, amount -> travel += amount.x + amount.y }
-                        }
-                        .clearAndSetSemantics {
-                            // The renderer's TalkBack text describes in-game
-                            // rotate buttons that don't exist here — replace with
-                            // a preview label announcing tap-to-play instead.
-                            contentDescription = previewDescription
-                            role = Role.Button
-                            onClick {
-                                onClick()
-                                true
-                            }
-                        },
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(modifier = surfaceModifier, contentAlignment = Alignment.Center) {
                 PuzzleBoard(
                     board = demo.game.board,
                     objects = demo.game.objects,
@@ -241,31 +280,47 @@ internal fun HomeBoardPreview(
                 )
             }
         }
+        LearnStrip(
+            caption = caption,
+            chipLabel = stringResource(R.string.home_learn_chip),
+            onNextTip = onNextTip,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .height(learnReserve),
+        )
+    }
+}
 
-        // Learning content is a sibling of the cleared board surface so its
-        // label and chip stay visible to TalkBack and never scroll away.
-        Column(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag(LEARN_CAPTION_TAG),
-            )
-            Text(
-                text = learnChipLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier
-                        .padding(top = 4.dp)
-                        .clickable {
-                            demo = demo.copy(tipIndex = (demo.tipIndex + 1) % HOME_LEARN_TIPS.size)
-                        }
-                        .testTag(LEARN_CHIP_TAG),
-            )
-        }
+/** Caption + Learn chip in their own reserved strip, never over the cells. */
+@Composable
+private fun LearnStrip(
+    caption: String,
+    chipLabel: String,
+    onNextTip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag(LEARN_CAPTION_TAG),
+        )
+        Text(
+            text = chipLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier
+                    .padding(top = 4.dp)
+                    .clickable(onClick = onNextTip)
+                    .semantics { role = Role.Button }
+                    .testTag(LEARN_CHIP_TAG),
+        )
     }
 }
