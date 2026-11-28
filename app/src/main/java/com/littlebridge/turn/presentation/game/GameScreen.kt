@@ -156,6 +156,10 @@ internal fun resolveMaxTurns(
     ui: GameUiState,
     restoredCap: Int,
 ): Int {
+    // An already-armed cap is legitimate: it was armed from a restored run or
+    // from a completed solve. Effect/action re-runs must not clear it (fix
+    // round 2). Only then fall back to restored and solver-derived values.
+    if (ui.maxTurns > 0) return ui.maxTurns
     if (restoredCap > 0) return restoredCap
     if (!ui.solverCompleted) return -1
     return ui.optimalMoves.takeIf { it > 0 }?.plus(2) ?: -1

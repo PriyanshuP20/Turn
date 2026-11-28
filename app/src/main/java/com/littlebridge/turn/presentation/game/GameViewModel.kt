@@ -79,6 +79,9 @@ class GameViewModel(
     /** Challenge: fail the level once more than [max] turns are used. */
     fun setMaxTurns(max: Int) {
         maxTurns = max
+        // Publish immediately so cap-resolution effects see the armed value
+        // even before the next action rebuilds the UI state (fix round 2).
+        _uiState.value = _uiState.value.copy(maxTurns = max)
     }
 
     /** Challenge: the world reflects horizontally after every rotation. */
@@ -301,7 +304,7 @@ class GameViewModel(
                     ),
                 )
                 _uiState.value =
-                    restored.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+                    restored.toUiStateForAction(ui)
                         .copy(
                             levelName = ui.levelName,
                             optimalMoves = ui.optimalMoves,
@@ -323,7 +326,7 @@ class GameViewModel(
                 // anchor must not linger into the fresh run.
                 solvedState = null
                 _uiState.value =
-                    init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+                    init.toUiStateForAction(ui)
                         .copy(
                             levelName = ui.levelName,
                             optimalMoves = ui.optimalMoves,
@@ -345,7 +348,7 @@ class GameViewModel(
                 usedUndo = false
                 solvedState = null
                 _uiState.value =
-                    init.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+                    init.toUiStateForAction(ui)
                         .copy(
                             levelName = ui.levelName,
                             optimalMoves = ui.optimalMoves,
@@ -468,7 +471,7 @@ class GameViewModel(
             currentState = anchor
             moveHistory = if (sandbox) emptyList() else moveHistory
             _uiState.value =
-                anchor.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+                anchor.toUiStateForAction(ui)
                     .copy(
                         optimalMoves = ui.optimalMoves,
                         moveHistory = moveHistory,
@@ -501,7 +504,7 @@ class GameViewModel(
         }
 
         val newUi =
-            state.toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+            state.toUiStateForAction(ui)
                 .copy(
                     levelName = ui.levelName,
                     optimalMoves = ui.optimalMoves,
@@ -644,6 +647,17 @@ class GameViewModel(
             else -> 1
         }
     }
+
+    /**
+     * Action rebuilds (rotate/undo/restart/resume/sandbox) must not reset the
+     * solver-derived metadata: the cap effect is keyed on [GameUiState.solverCompleted].
+     */
+    private fun GameState.toUiStateForAction(ui: GameUiState): GameUiState =
+        toUiState(ui.levelId, ui.levelNumber, physicsEngine)
+            .copy(
+                solverCompleted = ui.solverCompleted,
+                maxTurns = ui.maxTurns,
+            )
 
     private companion object {
         val CAMPAIGN_LEVEL_ID = Regex("level_\\d+")

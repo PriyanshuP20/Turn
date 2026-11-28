@@ -172,6 +172,84 @@ class ChallengeWiringTest {
         }
 
     @Test
+    fun maxTurnsRemainArmedAfterFirstRotation() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val vm =
+                GameViewModel(
+                    stringResolver = resolver,
+                    solverDispatcher = dispatcher,
+                )
+            val state =
+                LevelParser.parseToGameState(
+                    "capped",
+                    listOf(
+                        "####",
+                        "#r #",
+                        "# R#",
+                        "####",
+                    ),
+                ).copy(declaredMaxMoves = 9)
+            vm.loadLevel(1, state)
+
+            // Effect before the solver lands: par-only frame arms no cap.
+            vm.setMaxTurns(resolveMaxTurns(vm.uiState.value, restoredCap = -1))
+            assertEquals(-1, vm.currentMaxTurns())
+
+            runCurrent()
+
+            val armed = resolveMaxTurns(vm.uiState.value, restoredCap = -1)
+            assertEquals(4, armed)
+            vm.setMaxTurns(armed)
+            assertEquals(4, vm.uiState.value.maxTurns)
+
+            vm.onAction(GameAction.RotateClockwise)
+
+            assertTrue(vm.uiState.value.solverCompleted)
+            assertEquals(4, vm.uiState.value.maxTurns)
+            assertEquals(4, vm.currentMaxTurns())
+
+            // The effect re-runs after the action rebuild — arming must be
+            // idempotent, not disarm the live cap.
+            vm.setMaxTurns(resolveMaxTurns(vm.uiState.value, restoredCap = -1))
+            assertEquals(4, vm.currentMaxTurns())
+            assertNotEquals(-1, vm.currentMaxTurns())
+        }
+
+    @Test
+    fun solverCompletedSurvivesUndoAndRestart() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val vm =
+                GameViewModel(
+                    stringResolver = resolver,
+                    solverDispatcher = dispatcher,
+                )
+            vm.loadLevel(
+                1,
+                LevelParser.parseToGameState(
+                    "capped",
+                    listOf(
+                        "####",
+                        "#r #",
+                        "# R#",
+                        "####",
+                    ),
+                ).copy(declaredMaxMoves = 9),
+            )
+            runCurrent()
+            assertTrue(vm.uiState.value.solverCompleted)
+
+            vm.onAction(GameAction.RotateClockwise)
+            assertTrue(vm.uiState.value.solverCompleted)
+            vm.onAction(GameAction.Undo)
+            assertTrue(vm.uiState.value.solverCompleted)
+            vm.onAction(GameAction.Restart)
+            assertTrue(vm.uiState.value.solverCompleted)
+            assertEquals(2, vm.uiState.value.optimalMoves)
+        }
+
+    @Test
     fun restoredMaxTurnsCapWinsOverSolverOptimum() {
         val ui = GameUiState(optimalMoves = 2, solverCompleted = true)
         assertEquals(9, resolveMaxTurns(ui, restoredCap = 9))
