@@ -8,6 +8,7 @@
 // Positive counterparts are included so a denial cannot pass by accident.
 
 import test, { after, before, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   Timestamp,
+  deleteDoc,
   doc,
   getDoc,
   increment,
@@ -166,9 +168,17 @@ test('rating outside 0-5 denied', async () => {
   await assertFails(
     setDoc(doc(bob, 'community_levels/L1/ratings/bob'), { uid: 'bob', rating: 6 }),
   );
-  // Positive counterpart: a valid rating is accepted.
+  // Positive counterpart: a valid rating is accepted through the honest
+  // transaction that also updates the parent aggregate.
   await assertSucceeds(
-    setDoc(doc(bob, 'community_levels/L1/ratings/bob'), { uid: 'bob', rating: 5 }),
+    runTransaction(bob, async (tx) => {
+      tx.set(doc(bob, 'community_levels/L1/ratings/bob'), { uid: 'bob', rating: 5 });
+      tx.update(doc(bob, 'community_levels/L1'), {
+        ratingSum: increment(5),
+        ratingCount: increment(1),
+        difficulty: 5,
+      });
+    }),
   );
 });
 
@@ -271,6 +281,62 @@ test('community create requires safe defaults and server timestamp', async () =>
       uploadedAt: serverTimestamp(),
     }),
   );
+});
+
+// Exploit: a direct rating-doc write followed by a legitimate change would
+// inflate ratingSum while leaving ratingCount untouched.
+test('direct rating doc write cannot inflate ratingSum', async () => {
+  await seed('community_levels/L1', seededLevel('alice'));
+  const bob = firestoreAs('bob');
+  const levelRef = doc(bob, 'community_levels/L1');
+  const ratingRef = doc(bob, 'community_levels/L1/ratings/bob');
+
+  await assertFails(setDoc(ratingRef, { uid: 'bob', rating: 0 }));
+
+  // The honest transaction path still works from the untouched before-state.
+  await assertSucceeds(
+    runTransaction(bob, async (tx) => {
+      tx.set(ratingRef, { uid: 'bob', rating: 5 });
+      tx.update(levelRef, {
+        ratingSum: increment(5),
+        ratingCount: increment(1),
+        difficulty: 5,
+      });
+    }),
+  );
+  await assertFails(setDoc(ratingRef, { uid: 'bob', rating: 1 }));
+
+  let after;
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    after = await getDoc(ctx.firestore().doc('community_levels/L1'));
+  });
+  assert.equal(after.get('ratingSum'), 5);
+  assert.equal(after.get('ratingCount'), 1);
+});
+
+// Exploit: a direct like-doc create then an "unlike" would drive likes below
+// zero. Only the atomic toggle may create/delete the like doc.
+test('direct like doc create cannot drive likes below zero', async () => {
+  await seed('community_levels/L1', seededLevel('alice'));
+  const bob = firestoreAs('bob');
+  const levelRef = doc(bob, 'community_levels/L1');
+  const likeRef = doc(bob, 'community_levels/L1/likes/bob');
+
+  await assertFails(setDoc(likeRef, { uid: 'bob', likedAt: serverTimestamp() }));
+
+  await assertSucceeds(
+    runTransaction(bob, async (tx) => {
+      tx.set(likeRef, { uid: 'bob', likedAt: serverTimestamp() });
+      tx.update(levelRef, { likes: increment(1) });
+    }),
+  );
+  await assertFails(deleteDoc(likeRef));
+
+  let after;
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    after = await getDoc(ctx.firestore().doc('community_levels/L1'));
+  });
+  assert.equal(after.get('likes'), 1);
 });
 
 // Positive path: only improvements are accepted for a leaderboard score.

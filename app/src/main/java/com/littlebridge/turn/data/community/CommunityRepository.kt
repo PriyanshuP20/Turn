@@ -1,14 +1,18 @@
 package com.littlebridge.turn.data.community
 
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.littlebridge.turn.data.analytics.Analytics
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.data.auth.AuthRepository
 import com.littlebridge.turn.domain.model.Level
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.json.Json
+import java.util.Date
 
 /**
  * Community levels (task 5.7): upload, browse, and like user-created
@@ -47,13 +51,24 @@ data class CommunityLevel(
         }.getOrNull()
 }
 
-class CommunityRepository(
+class CommunityRepository internal constructor(
     private val authRepository: AuthRepository,
     private val analytics: Analytics,
+    private val firestoreProvider: () -> FirebaseFirestore?,
+    private val browseSource: suspend (FirebaseFirestore?, SortOrder, Int) -> QuerySnapshot?,
 ) {
-    private val firestore by lazy {
-        runCatching { FirebaseFirestore.getInstance() }.getOrNull()
-    }
+    /** Production wiring; the injected constructor above is the test seam. */
+    constructor(
+        authRepository: AuthRepository,
+        analytics: Analytics,
+    ) : this(
+        authRepository,
+        analytics,
+        { runCatching { FirebaseFirestore.getInstance() }.getOrNull() },
+        { db, sort, limit -> queryCommunityLevels(db, sort, limit) },
+    )
+
+    private val firestore by lazy { firestoreProvider() }
 
     /** Upload a custom level to the community. */
     suspend fun uploadLevel(
@@ -103,25 +118,9 @@ class CommunityRepository(
         sort: SortOrder = SortOrder.TRENDING,
         limit: Int = 50,
     ): List<CommunityLevel> {
-        val db = firestore ?: return emptyList()
         val myUid = authRepository.currentUid()
         return runCatching {
-            val query =
-                when (sort) {
-                    SortOrder.TRENDING ->
-                        db.collection("community_levels")
-                            .orderBy("likes", Query.Direction.DESCENDING)
-                            .limit(limit.toLong())
-                    SortOrder.NEWEST ->
-                        db.collection("community_levels")
-                            .orderBy("uploadedAt", Query.Direction.DESCENDING)
-                            .limit(limit.toLong())
-                    SortOrder.BEST ->
-                        db.collection("community_levels")
-                            .orderBy("difficulty", Query.Direction.ASCENDING)
-                            .limit(limit.toLong())
-                }
-            val snapshot = query.get().await()
+            val snapshot = browseSource(firestore, sort, limit) ?: return@runCatching emptyList()
             snapshot.documents.mapNotNull { doc ->
                 val levelId = doc.id
                 val likedByYou =
@@ -140,7 +139,7 @@ class CommunityRepository(
                     likes = (doc.getLong("likes") ?: 0L).toInt(),
                     difficulty = (doc.getDouble("difficulty") ?: 0.0),
                     levelJson = doc.getString("levelJson") ?: "",
-                    uploadedAt = (doc.getLong("uploadedAt") ?: 0L),
+                    uploadedAt = readUploadedAt(doc),
                     likedByYou = likedByYou,
                 )
             }
@@ -211,6 +210,44 @@ class CommunityRepository(
                 )
             }.await()
             analytics.log(AnalyticsEvents.COMMUNITY_RATE, mapOf("level_id" to levelId, "rating" to safeRating))
+        }
+    }
+
+    /**
+     * Reads the server timestamp written by [uploadLevel], tolerating legacy
+     * client-clock values and Date-backed snapshots.
+     */
+    private fun readUploadedAt(doc: DocumentSnapshot): Long =
+        when (val value = doc.get("uploadedAt")) {
+            is Timestamp -> value.toDate().time
+            is Date -> value.time
+            is Number -> value.toLong()
+            else -> 0L
+        }
+
+    companion object {
+        private suspend fun queryCommunityLevels(
+            db: FirebaseFirestore?,
+            sort: SortOrder,
+            limit: Int,
+        ): QuerySnapshot? {
+            db ?: return null
+            val query =
+                when (sort) {
+                    SortOrder.TRENDING ->
+                        db.collection("community_levels")
+                            .orderBy("likes", Query.Direction.DESCENDING)
+                            .limit(limit.toLong())
+                    SortOrder.NEWEST ->
+                        db.collection("community_levels")
+                            .orderBy("uploadedAt", Query.Direction.DESCENDING)
+                            .limit(limit.toLong())
+                    SortOrder.BEST ->
+                        db.collection("community_levels")
+                            .orderBy("difficulty", Query.Direction.ASCENDING)
+                            .limit(limit.toLong())
+                }
+            return query.get().await()
         }
     }
 }
