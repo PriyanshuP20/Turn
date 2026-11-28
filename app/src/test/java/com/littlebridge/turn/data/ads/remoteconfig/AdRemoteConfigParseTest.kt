@@ -1,10 +1,15 @@
 package com.littlebridge.turn.data.ads.remoteconfig
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.littlebridge.turn.data.ads.core.AdConfiguration
 import com.littlebridge.turn.data.ads.core.AdPlacement
 import com.littlebridge.turn.data.ads.core.requiresUserAction
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Unit tests for [parseAdConfig] fallback logic.
@@ -170,5 +175,39 @@ internal class AdRemoteConfigParseTest {
                 )
             assertEquals(expected, config.placementConfigs[placement])
         }
+    }
+}
+
+/**
+ * Verifies that a successful fetch applies the active Remote Config values even
+ * when the template was already activated by an earlier fetch (P0-1).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+internal class AdRemoteConfigFetchTest {
+    private class FakeAdConfigSource(
+        private val configured: (String) -> Boolean = { true },
+        private val booleans: Map<String, Boolean> = emptyMap(),
+    ) : AdConfigSource {
+        override fun isConfigured(key: String): Boolean = configured(key)
+
+        override fun boolean(key: String): Boolean = booleans.getValue(key)
+
+        override fun long(key: String): Long = throw UnsupportedOperationException()
+    }
+
+    @Test
+    fun activatedFalseStillAppliesPublishedValues() {
+        val source =
+            FakeAdConfigSource(
+                configured = { it == "ads_enabled" },
+                booleans = mapOf("ads_enabled" to false),
+            )
+        val adRemoteConfig = AdRemoteConfig(ApplicationProvider.getApplicationContext<Context>())
+
+        adRemoteConfig.applyFetchResult(source, activated = false)
+
+        // `config` is the public read-only view of the private `_config` flow.
+        assertEquals(parseAdConfig(source), adRemoteConfig.config.value)
     }
 }

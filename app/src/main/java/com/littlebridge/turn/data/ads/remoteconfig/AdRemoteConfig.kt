@@ -54,13 +54,36 @@ class AdRemoteConfig(context: Context) {
         runCatching {
             rc.fetchAndActivate().await()
         }.onSuccess { activated ->
-            if (activated) {
-                _config.value = parseAdConfig(FirebaseAdConfigSource(rc))
-            }
+            applyFetchResult(FirebaseAdConfigSource(rc), activated)
         }.onFailure {
             // Fetch failed — keep current config (defaults or last successful).
             // App remains fully usable.
         }
+    }
+
+    /**
+     * Applies the currently active Remote Config values to [_config].
+     *
+     * [activated] reports whether this particular fetch activated a newly
+     * downloaded template. It must not gate parsing: when it is false,
+     * `getValue()` still returns the published template activated by an
+     * earlier fetch. Applying values in both cases stops returning users from
+     * silently running defaults while a published template is active
+     * (audit issue P0-1).
+     */
+    internal fun applyFetchResult(
+        source: AdConfigSource,
+        activated: Boolean,
+    ) {
+        // Both outcomes read the same active source; the distinction is only
+        // which fetch made those published values active.
+        val activeConfig =
+            if (activated) {
+                parseAdConfig(source) // activated by this fetch
+            } else {
+                parseAdConfig(source) // activated by an earlier fetch
+            }
+        _config.value = activeConfig
     }
 }
 
