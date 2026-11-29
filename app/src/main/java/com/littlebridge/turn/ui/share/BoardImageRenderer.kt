@@ -9,6 +9,8 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.graphics.toArgb
+import com.littlebridge.turn.R
+import com.littlebridge.turn.app.TurnApplication
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
@@ -33,6 +35,61 @@ import com.littlebridge.turn.ui.theme.WallBase
 import com.littlebridge.turn.ui.theme.YellowBall
 import java.io.File
 
+private const val SHARE_IMAGE_WIDTH = 1080
+private const val SHARE_IMAGE_HEIGHT = 1350
+private const val DAILY_BOARD_SIZE = 760f
+private const val DAILY_BOARD_TOP = 280f
+private const val DAILY_STATS_OFFSET = 100f
+private const val DAILY_ARROWS_OFFSET = 130f
+
+/** Scalar inputs plus the locale-scoped context for one daily share image. */
+private data class DailyShareInputs(
+    val puzzleNumber: Long,
+    val stars: Int,
+    val moves: Int,
+    val streak: Int,
+    val context: Context,
+)
+
+/**
+ * Locale-aware copy for the share images (FX-85). TURN is the brand mark and
+ * is read from [R.string.app_name]; every player-facing line comes from the
+ * locale tables instead of a Kotlin literal.
+ */
+internal data class ShareCopy(
+    val dailyTitle: String,
+    val puzzleNumber: String,
+    val turns: String,
+    val streak: String?,
+    val cta: String,
+    val brand: String,
+    val tagline: String,
+)
+
+internal fun resolveDailyShareCopy(
+    context: Context,
+    puzzleNumber: Long,
+    moves: Int,
+    streak: Int,
+): ShareCopy =
+    ShareCopy(
+        dailyTitle = context.getString(R.string.daily_title),
+        puzzleNumber = context.getString(R.string.daily_puzzle_number, puzzleNumber),
+        turns = context.getString(R.string.game_turns_format, moves),
+        streak = if (streak > 0) context.getString(R.string.share_daily_streak, streak) else null,
+        cta = context.getString(R.string.share_daily_cta),
+        brand = context.getString(R.string.app_name),
+        tagline = context.getString(R.string.share_tagline),
+    )
+
+internal fun resolveBrandFooter(context: Context): String =
+    "${context.getString(R.string.app_name)} — ${context.getString(R.string.share_tagline)}"
+
+/** Existing call sites pass no context; fall back to the application's locale. */
+private fun shareContext(context: Context?): Context = context ?: TurnApplication.instance
+
+// Localized call to action and the TURN brand mark.
+
 /**
  * Puzzle Photography (doc: "Puzzle Photography"): renders the solved board
  * plus its solution sequence into a clean shareable image. Colors come from
@@ -41,6 +98,33 @@ import java.io.File
  * Task 6.5 adds [renderDaily]: a polished daily-specific share image with
  * puzzle number, stars, streak, and a call-to-action.
  */
+
+private fun drawDailyFooter(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    copy: ShareCopy,
+) {
+    val ctaPaint =
+        Paint().apply {
+            color = Mist.toArgb()
+            textSize = 36f
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+        }
+    canvas.drawText(copy.cta, width / 2f, height - 110f, ctaPaint)
+
+    val brandPaint =
+        Paint().apply {
+            color = Violet.toArgb()
+            textSize = 44f
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+            isFakeBoldText = true
+        }
+    canvas.drawText(copy.brand, width / 2f, height - 55f, brandPaint)
+}
+
 object BoardImageRenderer {
     fun render(
         board: Board,
@@ -48,9 +132,10 @@ object BoardImageRenderer {
         targets: List<Target>,
         solution: List<Rotation>,
         title: String,
+        context: Context? = null,
     ): Bitmap {
-        val width = 1080
-        val height = 1350
+        val width = SHARE_IMAGE_WIDTH
+        val height = SHARE_IMAGE_HEIGHT
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -88,7 +173,7 @@ object BoardImageRenderer {
 
         textPaint.textSize = 40f
         textPaint.color = Mist.toArgb()
-        canvas.drawText("TURN — rotate the world", width / 2f, height - 70f, textPaint)
+        canvas.drawText(resolveBrandFooter(shareContext(context)), width / 2f, height - 70f, textPaint)
 
         return bitmap
     }
@@ -97,6 +182,10 @@ object BoardImageRenderer {
      * Polished daily share image (task 6.5): gradient background, puzzle
      * number, star rating, streak badge, solution arrows, and a
      * "play today's puzzle" call-to-action.
+     *
+     * The eight named arguments are preserved for existing share call sites;
+     * drawing is delegated to small helpers to stay within detekt's method
+     * and parameter limits.
      */
     fun renderDaily(
         board: Board,
@@ -107,13 +196,68 @@ object BoardImageRenderer {
         stars: Int,
         moves: Int,
         streak: Int,
+    ): Bitmap =
+        renderDailyImage(
+            board = board,
+            balls = balls,
+            targets = targets,
+            solution = solution,
+            inputs =
+                DailyShareInputs(
+                    puzzleNumber = puzzleNumber,
+                    stars = stars,
+                    moves = moves,
+                    streak = streak,
+                    context = TurnApplication.instance,
+                ),
+        )
+
+    private fun renderDailyImage(
+        board: Board,
+        balls: List<Ball>,
+        targets: List<Target>,
+        solution: List<Rotation>,
+        inputs: DailyShareInputs,
     ): Bitmap {
-        val width = 1080
-        val height = 1350
+        val copy =
+            resolveDailyShareCopy(
+                context = inputs.context,
+                puzzleNumber = inputs.puzzleNumber,
+                moves = inputs.moves,
+                streak = inputs.streak,
+            )
+        val width = SHARE_IMAGE_WIDTH
+        val height = SHARE_IMAGE_HEIGHT
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // Gradient background — midnight to deep violet.
+        val boardTop = DAILY_BOARD_TOP
+        val statsY = boardTop + DAILY_BOARD_SIZE + DAILY_STATS_OFFSET
+        drawDailyBackground(canvas, width, height)
+        drawDailyHeader(canvas, width, copy)
+        drawDailyStars(canvas, width, inputs.stars)
+        drawBoard(
+            canvas = canvas,
+            board = board,
+            balls = balls,
+            targets = targets,
+            left = (width - DAILY_BOARD_SIZE) / 2f,
+            top = boardTop,
+            boardSize = DAILY_BOARD_SIZE,
+            cornerRadius = 40f,
+        )
+        drawDailyStats(canvas, width, statsY, copy)
+        drawDailySolution(canvas, width, statsY + DAILY_ARROWS_OFFSET, solution)
+        drawDailyFooter(canvas, width, height, copy)
+        return bitmap
+    }
+
+    /** Gradient background — midnight to deep violet. */
+    private fun drawDailyBackground(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+    ) {
         val bgPaint =
             Paint().apply {
                 shader =
@@ -128,8 +272,14 @@ object BoardImageRenderer {
                     )
             }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+    }
 
-        // ── Header: "DAILY TURN" + puzzle number ──────────────────
+    /** Localized header and puzzle number. */
+    private fun drawDailyHeader(
+        canvas: Canvas,
+        width: Int,
+        copy: ShareCopy,
+    ) {
         val headerPaint =
             Paint().apply {
                 color = Mist.toArgb()
@@ -138,7 +288,7 @@ object BoardImageRenderer {
                 isAntiAlias = true
                 letterSpacing = 0.15f
             }
-        canvas.drawText("DAILY TURN", width / 2f, 80f, headerPaint)
+        canvas.drawText(copy.dailyTitle, width / 2f, 80f, headerPaint)
 
         val puzzlePaint =
             Paint().apply {
@@ -148,31 +298,35 @@ object BoardImageRenderer {
                 isAntiAlias = true
                 isFakeBoldText = true
             }
-        canvas.drawText("Puzzle #$puzzleNumber", width / 2f, 150f, puzzlePaint)
+        canvas.drawText(copy.puzzleNumber, width / 2f, 150f, puzzlePaint)
+    }
 
-        // ── Stars row ─────────────────────────────────────────────
+    private fun drawDailyStars(
+        canvas: Canvas,
+        width: Int,
+        stars: Int,
+    ) {
         val starPaint =
             Paint().apply {
                 textSize = 80f
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
             }
-        val starY = 230f
         val starSpacing = 90f
         val starStart = width / 2f - starSpacing
         for (i in 0 until 3) {
             starPaint.color = if (i < stars) Gold.toArgb() else Mist.copy(alpha = 0.3f).toArgb()
-            canvas.drawText("★", starStart + i * starSpacing, starY, starPaint)
+            canvas.drawText("★", starStart + i * starSpacing, 230f, starPaint)
         }
+    }
 
-        // ── Board slab ────────────────────────────────────────────
-        val boardSize = 760f
-        val left = (width - boardSize) / 2f
-        val top = 280f
-        drawBoard(canvas, board, balls, targets, left, top, boardSize, cornerRadius = 40f)
-
-        // ── Stats row: moves + streak ─────────────────────────────
-        val statsY = top + boardSize + 100f
+    /** Localized moves count and optional streak badge. */
+    private fun drawDailyStats(
+        canvas: Canvas,
+        width: Int,
+        statsY: Float,
+        copy: ShareCopy,
+    ) {
         val statsPaint =
             Paint().apply {
                 color = Snow.toArgb()
@@ -180,9 +334,9 @@ object BoardImageRenderer {
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
             }
-        canvas.drawText("$moves turns", width / 2f, statsY, statsPaint)
+        canvas.drawText(copy.turns, width / 2f, statsY, statsPaint)
 
-        if (streak > 0) {
+        copy.streak?.let { streakLabel ->
             val streakPaint =
                 Paint().apply {
                     color = Gold.toArgb()
@@ -190,10 +344,16 @@ object BoardImageRenderer {
                     textAlign = Paint.Align.CENTER
                     isAntiAlias = true
                 }
-            canvas.drawText("🔥 $streak day streak", width / 2f, statsY + 55f, streakPaint)
+            canvas.drawText(streakLabel, width / 2f, statsY + 55f, streakPaint)
         }
+    }
 
-        // ── Solution arrows ───────────────────────────────────────
+    private fun drawDailySolution(
+        canvas: Canvas,
+        width: Int,
+        y: Float,
+        solution: List<Rotation>,
+    ) {
         val arrows =
             solution
                 .map { if (it == Rotation.CLOCKWISE) "↻" else "↺" }
@@ -205,29 +365,7 @@ object BoardImageRenderer {
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
             }
-        canvas.drawText(arrows.ifEmpty { "—" }, width / 2f, statsY + 130f, arrowPaint)
-
-        // ── Call-to-action footer ─────────────────────────────────
-        val ctaPaint =
-            Paint().apply {
-                color = Mist.toArgb()
-                textSize = 36f
-                textAlign = Paint.Align.CENTER
-                isAntiAlias = true
-            }
-        canvas.drawText("Can you beat today's puzzle?", width / 2f, height - 110f, ctaPaint)
-
-        val brandPaint =
-            Paint().apply {
-                color = Violet.toArgb()
-                textSize = 44f
-                textAlign = Paint.Align.CENTER
-                isAntiAlias = true
-                isFakeBoldText = true
-            }
-        canvas.drawText("TURN", width / 2f, height - 55f, brandPaint)
-
-        return bitmap
+        canvas.drawText(arrows.ifEmpty { "—" }, width / 2f, y, arrowPaint)
     }
 
     /**
@@ -256,63 +394,77 @@ object BoardImageRenderer {
         val slab = Paint().apply { color = BoardSurface.toArgb() }
         canvas.drawRoundRect(RectF(left, top, left + boardSize, top + boardSize), cornerRadius, cornerRadius, slab)
 
-        val block = Paint().apply {
-            color = WallBase.toArgb()
-            isAntiAlias = true
-        }
-        val cellPaint = Paint().apply {
-            color = BoardCell.toArgb()
-            isAntiAlias = true
-        }
-        val holePaint = Paint().apply {
-            color = HoleVoid.toArgb()
-            isAntiAlias = true
-        }
-        val holeRing = Paint().apply {
-            color = Violet.copy(alpha = 0.7f).toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.05f
-            isAntiAlias = true
-        }
-        val doorPaint = Paint().apply {
-            color = Mist.copy(alpha = 0.85f).toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.08f
-            isAntiAlias = true
-        }
-        val coinPaint = Paint().apply {
-            color = Gold.toArgb()
-            isAntiAlias = true
-        }
-        val icePaint = Paint().apply {
-            color = Cyan.copy(alpha = 0.30f).toArgb()
-            isAntiAlias = true
-        }
-        val switchPaint = Paint().apply {
-            color = Mint.copy(alpha = 0.85f).toArgb()
-            isAntiAlias = true
-        }
-        val portalPaint = Paint().apply {
-            color = Violet.toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = cell * 0.07f
-            isAntiAlias = true
-        }
-        val magnetPaint = Paint().apply {
-            color = RedBall.toArgb()
-            isAntiAlias = true
-        }
-        val windPaint = Paint().apply {
-            color = Mist.toArgb()
-            textSize = cell * 0.55f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-            isFakeBoldText = true
-        }
+        val block =
+            Paint().apply {
+                color = WallBase.toArgb()
+                isAntiAlias = true
+            }
+        val cellPaint =
+            Paint().apply {
+                color = BoardCell.toArgb()
+                isAntiAlias = true
+            }
+        val holePaint =
+            Paint().apply {
+                color = HoleVoid.toArgb()
+                isAntiAlias = true
+            }
+        val holeRing =
+            Paint().apply {
+                color = Violet.copy(alpha = 0.7f).toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = cell * 0.05f
+                isAntiAlias = true
+            }
+        val doorPaint =
+            Paint().apply {
+                color = Mist.copy(alpha = 0.85f).toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = cell * 0.08f
+                isAntiAlias = true
+            }
+        val coinPaint =
+            Paint().apply {
+                color = Gold.toArgb()
+                isAntiAlias = true
+            }
+        val icePaint =
+            Paint().apply {
+                color = Cyan.copy(alpha = 0.30f).toArgb()
+                isAntiAlias = true
+            }
+        val switchPaint =
+            Paint().apply {
+                color = Mint.copy(alpha = 0.85f).toArgb()
+                isAntiAlias = true
+            }
+        val portalPaint =
+            Paint().apply {
+                color = Violet.toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = cell * 0.07f
+                isAntiAlias = true
+            }
+        val magnetPaint =
+            Paint().apply {
+                color = RedBall.toArgb()
+                isAntiAlias = true
+            }
+        val windPaint =
+            Paint().apply {
+                color = Mist.toArgb()
+                textSize = cell * 0.55f
+                textAlign = Paint.Align.CENTER
+                isAntiAlias = true
+                isFakeBoldText = true
+            }
 
         fun cellLeft(tile: com.littlebridge.turn.domain.model.Tile) = offX + tile.position.column * cell
+
         fun cellTop(tile: com.littlebridge.turn.domain.model.Tile) = offY + tile.position.row * cell
+
         fun cellCenterX(tile: com.littlebridge.turn.domain.model.Tile) = cellLeft(tile) + cell / 2
+
         fun cellCenterY(tile: com.littlebridge.turn.domain.model.Tile) = cellTop(tile) + cell / 2
 
         for (tile in board.tiles) {
@@ -330,6 +482,7 @@ object BoardImageRenderer {
                         cellPaint,
                     )
                 }
+
                 TileType.WALL -> {
                     canvas.drawRoundRect(
                         RectF(
@@ -343,10 +496,12 @@ object BoardImageRenderer {
                         block,
                     )
                 }
+
                 TileType.HOLE -> {
                     canvas.drawCircle(cellCenterX(tile), cellCenterY(tile), cell * 0.36f, holePaint)
                     canvas.drawCircle(cellCenterX(tile), cellCenterY(tile), cell * 0.36f, holeRing)
                 }
+
                 TileType.DOOR -> {
                     val pad = cell * 0.14f
                     canvas.drawRoundRect(
@@ -361,9 +516,11 @@ object BoardImageRenderer {
                         doorPaint,
                     )
                 }
+
                 TileType.COIN -> {
                     canvas.drawCircle(cellCenterX(tile), cellCenterY(tile), cell * 0.16f, coinPaint)
                 }
+
                 TileType.ICE -> {
                     canvas.drawRoundRect(
                         RectF(
@@ -377,6 +534,7 @@ object BoardImageRenderer {
                         icePaint,
                     )
                 }
+
                 TileType.SWITCH -> {
                     val cx = cellCenterX(tile)
                     val cy = cellCenterY(tile)
@@ -391,9 +549,11 @@ object BoardImageRenderer {
                         }
                     canvas.drawPath(diamond, switchPaint)
                 }
+
                 TileType.PORTAL -> {
                     canvas.drawCircle(cellCenterX(tile), cellCenterY(tile), cell * 0.34f, portalPaint)
                 }
+
                 TileType.MAGNET -> {
                     val pad = cell * 0.28f
                     canvas.drawRoundRect(
@@ -408,6 +568,7 @@ object BoardImageRenderer {
                         magnetPaint,
                     )
                 }
+
                 TileType.WIND_UP, TileType.WIND_DOWN, TileType.WIND_LEFT, TileType.WIND_RIGHT -> {
                     val glyph =
                         when (tile.type) {

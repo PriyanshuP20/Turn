@@ -23,9 +23,7 @@ class RewardTransactionManager {
      * Returns true if this is the first time (reward should be granted),
      * false if already processed (duplicate callback — ignore).
      */
-    fun tryGrantReward(rewardId: String): Boolean {
-        return processedRewards.putIfAbsent(rewardId, true) == null
-    }
+    fun tryGrantReward(rewardId: String): Boolean = processedRewards.putIfAbsent(rewardId, true) == null
 
     /** Whether a reward has already been granted for this rewardId. */
     fun isRewardGranted(rewardId: String): Boolean = processedRewards.containsKey(rewardId)
@@ -49,10 +47,11 @@ enum class RewardType {
 /**
  * Map a ad placement to its reward type.
  */
-fun AdPlacement.rewardType(): RewardType? = when (this) {
-    AdPlacement.EXTRA_LIFE -> RewardType.EXTRA_LIFE
-    AdPlacement.DOUBLE_REWARD -> RewardType.DOUBLE_REWARD
-    AdPlacement.HINT_REFRESH -> RewardType.HINT_REFRESH
-    AdPlacement.CHARACTER_UNLOCK -> RewardType.CHARACTER_UNLOCK
-    else -> null
-}
+fun AdPlacement.rewardType(): RewardType? =
+    when (this) {
+        AdPlacement.EXTRA_LIFE -> RewardType.EXTRA_LIFE
+        AdPlacement.DOUBLE_REWARD -> RewardType.DOUBLE_REWARD
+        AdPlacement.HINT_REFRESH -> RewardType.HINT_REFRESH
+        AdPlacement.CHARACTER_UNLOCK -> RewardType.CHARACTER_UNLOCK
+        else -> null
+    }

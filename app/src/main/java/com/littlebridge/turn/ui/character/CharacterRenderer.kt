@@ -74,105 +74,213 @@ private val LeafGreen = Color(0xFF7BD95F)
  */
 fun characterPersona(id: CharacterId): CharacterPersona =
     when (id) {
-        CharacterId.MILO ->
+        CharacterId.MILO -> {
             CharacterPersona(
                 identityColor = Color(0xFFFF647C),
-                squashGain = 1.2f, wobbleAmp = 0.08f, bobAmp = 0f, blinkHz = 0.22f,
-                trail = Trail.NONE, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
+                squashGain = 1.2f,
+                wobbleAmp = 0.08f,
+                bobAmp = 0f,
+                blinkHz = 0.22f,
+                trail = Trail.NONE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.WISP ->
+        }
+
+        CharacterId.WISP -> {
             CharacterPersona(
                 identityColor = Color(0xFFC9BFFF),
-                squashGain = 1.05f, wobbleAmp = 0.06f, bobAmp = 0.055f, blinkHz = 0.22f,
-                trail = Trail.SMOKE, accessory = Accessory.NONE, face = FaceStyle.SLEEPY_EYES,
-                shape = BodyShape.TEARDROP, translucent = true,
+                squashGain = 1.05f,
+                wobbleAmp = 0.06f,
+                bobAmp = 0.055f,
+                blinkHz = 0.22f,
+                trail = Trail.SMOKE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.SLEEPY_EYES,
+                shape = BodyShape.TEARDROP,
+                translucent = true,
             )
-        CharacterId.SPROUT ->
+        }
+
+        CharacterId.SPROUT -> {
             CharacterPersona(
                 identityColor = Color(0xFF8FE06B),
-                squashGain = 1.15f, wobbleAmp = 0.07f, bobAmp = 0f, blinkHz = 0.3f,
-                trail = Trail.NONE, accessory = Accessory.LEAF, face = FaceStyle.DOT_EYES,
+                squashGain = 1.15f,
+                wobbleAmp = 0.07f,
+                bobAmp = 0f,
+                blinkHz = 0.3f,
+                trail = Trail.NONE,
+                accessory = Accessory.LEAF,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.BOUNCE ->
+        }
+
+        CharacterId.BOUNCE -> {
             CharacterPersona(
                 identityColor = Color(0xFFFF8FA3),
-                squashGain = 1.4f, wobbleAmp = 0.05f, bobAmp = 0f, blinkHz = 0.5f,
-                trail = Trail.NONE, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
+                squashGain = 1.4f,
+                wobbleAmp = 0.05f,
+                bobAmp = 0f,
+                blinkHz = 0.5f,
+                trail = Trail.NONE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.MAGMA ->
+        }
+
+        CharacterId.MAGMA -> {
             CharacterPersona(
                 identityColor = EmberGlow,
-                squashGain = 0.72f, wobbleAmp = 0.02f, bobAmp = 0f, blinkHz = 0.12f,
-                trail = Trail.EMBERS, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
+                squashGain = 0.72f,
+                wobbleAmp = 0.02f,
+                bobAmp = 0f,
+                blinkHz = 0.12f,
+                trail = Trail.EMBERS,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.FROST ->
+        }
+
+        CharacterId.FROST -> {
             CharacterPersona(
                 identityColor = IcePale,
-                squashGain = 0.9f, wobbleAmp = 0.01f, bobAmp = 0f, blinkHz = 0.15f,
-                trail = Trail.GLITTER, accessory = Accessory.CROWN, face = FaceStyle.SLEEPY_EYES,
+                squashGain = 0.9f,
+                wobbleAmp = 0.01f,
+                bobAmp = 0f,
+                blinkHz = 0.15f,
+                trail = Trail.GLITTER,
+                accessory = Accessory.CROWN,
+                face = FaceStyle.SLEEPY_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.GLOOP ->
+        }
+
+        CharacterId.GLOOP -> {
             CharacterPersona(
                 identityColor = SlimeGreen,
-                squashGain = 1.25f, wobbleAmp = 0.11f, bobAmp = 0f, blinkHz = 0.26f,
-                trail = Trail.NONE, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
+                squashGain = 1.25f,
+                wobbleAmp = 0.11f,
+                bobAmp = 0f,
+                blinkHz = 0.26f,
+                trail = Trail.NONE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.TEARDROP,
             )
-        CharacterId.NOVA ->
+        }
+
+        CharacterId.NOVA -> {
             CharacterPersona(
                 identityColor = StarGold,
-                squashGain = 1.0f, wobbleAmp = 0.03f, bobAmp = 0.03f, blinkHz = 0.4f,
-                trail = Trail.SPARKLE, accessory = Accessory.CROWN, face = FaceStyle.DOT_EYES,
+                squashGain = 1.0f,
+                wobbleAmp = 0.03f,
+                bobAmp = 0.03f,
+                blinkHz = 0.4f,
+                trail = Trail.SPARKLE,
+                accessory = Accessory.CROWN,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.UMBRA ->
+        }
+
+        CharacterId.UMBRA -> {
             CharacterPersona(
                 identityColor = Color(0xFF3A3F66),
-                squashGain = 1.0f, wobbleAmp = 0.04f, bobAmp = 0.025f, blinkHz = 0.18f,
-                trail = Trail.SMOKE, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
+                squashGain = 1.0f,
+                wobbleAmp = 0.04f,
+                bobAmp = 0.025f,
+                blinkHz = 0.18f,
+                trail = Trail.SMOKE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.BIT ->
+        }
+
+        CharacterId.BIT -> {
             CharacterPersona(
                 identityColor = RetroGreen,
-                squashGain = 1.1f, wobbleAmp = 0f, bobAmp = 0f, blinkHz = 0.45f,
-                trail = Trail.NONE, accessory = Accessory.NONE, face = FaceStyle.PIXEL_EYES,
+                squashGain = 1.1f,
+                wobbleAmp = 0f,
+                bobAmp = 0f,
+                blinkHz = 0.45f,
+                trail = Trail.NONE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.PIXEL_EYES,
                 shape = BodyShape.SQUARE,
             )
-        CharacterId.BUMBLE ->
+        }
+
+        CharacterId.BUMBLE -> {
             CharacterPersona(
                 identityColor = BeeYellow,
-                squashGain = 1.12f, wobbleAmp = 0.05f, bobAmp = 0.02f, blinkHz = 0.35f,
-                trail = Trail.NONE, accessory = Accessory.WINGS, face = FaceStyle.DOT_EYES,
+                squashGain = 1.12f,
+                wobbleAmp = 0.05f,
+                bobAmp = 0.02f,
+                blinkHz = 0.35f,
+                trail = Trail.NONE,
+                accessory = Accessory.WINGS,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        CharacterId.BUBBLES ->
+        }
+
+        CharacterId.BUBBLES -> {
             CharacterPersona(
                 identityColor = BubbleAqua,
-                squashGain = 1.18f, wobbleAmp = 0.04f, bobAmp = 0.045f, blinkHz = 0.28f,
-                trail = Trail.BUBBLES, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
-                shape = BodyShape.BUBBLE, translucent = true,
+                squashGain = 1.18f,
+                wobbleAmp = 0.04f,
+                bobAmp = 0.045f,
+                blinkHz = 0.28f,
+                trail = Trail.BUBBLES,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
+                shape = BodyShape.BUBBLE,
+                translucent = true,
             )
-        CharacterId.ASTRA ->
+        }
+
+        CharacterId.ASTRA -> {
             CharacterPersona(
                 identityColor = CosmosIndigo,
-                squashGain = 1.0f, wobbleAmp = 0.03f, bobAmp = 0.035f, blinkHz = 0.2f,
-                trail = Trail.SPARKLE, accessory = Accessory.MOON, face = FaceStyle.DOT_EYES,
+                squashGain = 1.0f,
+                wobbleAmp = 0.03f,
+                bobAmp = 0.035f,
+                blinkHz = 0.2f,
+                trail = Trail.SPARKLE,
+                accessory = Accessory.MOON,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
-        else ->
+        }
+
+        else -> {
             CharacterPersona(
                 identityColor = Snow,
-                squashGain = 1f, wobbleAmp = 0f, bobAmp = 0f, blinkHz = 0.3f,
-                trail = Trail.NONE, accessory = Accessory.NONE, face = FaceStyle.DOT_EYES,
+                squashGain = 1f,
+                wobbleAmp = 0f,
+                bobAmp = 0f,
+                blinkHz = 0.3f,
+                trail = Trail.NONE,
+                accessory = Accessory.NONE,
+                face = FaceStyle.DOT_EYES,
                 shape = BodyShape.ROUND,
             )
+        }
     }
+
+/**
+ * Personas are immutable and looked up for every ball on every frame —
+ * cache them once instead of rebuilding the data class per draw (audit P1-8).
+ */
+private val cachedPersonas: Map<CharacterId, CharacterPersona> =
+    CharacterId.entries.associateWith { characterPersona(it) }
+
+private fun personaOf(id: CharacterId): CharacterPersona = cachedPersonas[id] ?: characterPersona(id)
 
 /**
  * One expressive ball on the board. `phase` is the shared ambient clock
@@ -194,7 +302,7 @@ fun DrawScope.drawCharacterCreature(
     phase: Float,
     ballHash: Int,
 ) {
-    val p = characterPersona(id)
+    val p = personaOf(id)
     val cx0 = cellPos.x * cell + cell / 2
     val cy0 = cellPos.y * cell + cell / 2
     val radius = cell * 0.33f * (0.6f + 0.4f * appear)
@@ -245,7 +353,7 @@ fun DrawScope.drawCharacterCreature(
     val alpha = if (p.translucent) 0.72f else 1f
 
     when (p.shape) {
-        BodyShape.SQUARE ->
+        BodyShape.SQUARE -> {
             drawRoundRect(
                 brush = bodyBrush,
                 topLeft = bodyTop,
@@ -253,6 +361,7 @@ fun DrawScope.drawCharacterCreature(
                 cornerRadius = CornerRadius(radius * 0.3f),
                 alpha = alpha,
             )
+        }
 
         BodyShape.TEARDROP -> {
             // Slime/ghost: rounded top melting into a wider settle skirt.
@@ -562,7 +671,7 @@ private fun DrawScope.drawBodyOutline(
     width: Float,
 ) {
     when (shape) {
-        BodyShape.SQUARE ->
+        BodyShape.SQUARE -> {
             drawRoundRect(
                 color = Color.White.copy(alpha = 0.85f),
                 topLeft = bodyTop,
@@ -570,20 +679,25 @@ private fun DrawScope.drawBodyOutline(
                 cornerRadius = CornerRadius(bodySize.width * 0.15f),
                 style = Stroke(width = bodySize.width * 0.05f),
             )
-        BodyShape.BUBBLE ->
+        }
+
+        BodyShape.BUBBLE -> {
             drawCircle(
                 color = Color.White.copy(alpha = 0.85f),
                 radius = width,
                 center = Offset(cx, cy),
                 style = Stroke(width = width * 0.09f),
             )
-        else ->
+        }
+
+        else -> {
             drawOval(
                 color = Color.White.copy(alpha = 0.85f),
                 topLeft = bodyTop,
                 size = bodySize,
                 style = Stroke(width = bodySize.width * 0.05f),
             )
+        }
     }
 }
 
@@ -603,38 +717,50 @@ private fun DrawScope.drawTrail(
         val jitterX = sin((t + i) * 12.566f).toFloat() * radius * 0.12f
         val alpha = (1f - t) * 0.5f
         when (trail) {
-            Trail.EMBERS ->
+            Trail.EMBERS -> {
                 drawCircle(
                     color = EmberGlow.copy(alpha = alpha),
                     radius = radius * (0.14f - 0.05f * t),
                     center = back + Offset(jitterX, -cell * 0.08f * t),
                 )
-            Trail.SPARKLE ->
+            }
+
+            Trail.SPARKLE -> {
                 drawCircle(
                     color = StarGold.copy(alpha = alpha),
                     radius = radius * (0.1f - 0.03f * t),
                     center = back + Offset(jitterX * 2f, cell * 0.04f * t),
                 )
-            Trail.SMOKE ->
+            }
+
+            Trail.SMOKE -> {
                 drawCircle(
                     color = SmokeGray.copy(alpha = alpha * 0.8f),
                     radius = radius * (0.2f + 0.15f * t),
                     center = back + Offset(jitterX, 0f),
                 )
-            Trail.GLITTER ->
+            }
+
+            Trail.GLITTER -> {
                 drawCircle(
                     color = Color.White.copy(alpha = alpha),
                     radius = radius * (0.08f - 0.02f * t),
                     center = back + Offset(jitterX * 3f, -cell * 0.03f * t),
                 )
-            Trail.BUBBLES ->
+            }
+
+            Trail.BUBBLES -> {
                 drawCircle(
                     color = BubbleAqua.copy(alpha = alpha * 0.9f),
                     radius = radius * (0.12f - 0.04f * t),
                     center = back + Offset(jitterX * 2f, -cell * 0.06f * t),
                     style = Stroke(width = radius * 0.04f),
                 )
-            Trail.NONE -> Unit
+            }
+
+            Trail.NONE -> {
+                Unit
+            }
         }
     }
 }
@@ -656,7 +782,7 @@ fun DrawScope.drawCharacterPortrait(
     drawCharacterCreature(
         id = id,
         cellPos = Offset(cx / cell - 0.5f, cy / cell - 0.5f),
-        base = characterPersona(id).identityColor,
+        base = personaOf(id).identityColor,
         cell = cell,
         appear = 1f,
         highContrast = false,

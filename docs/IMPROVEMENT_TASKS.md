@@ -1,5 +1,10 @@
 # TURN — Premium Experience Improvement Tracker
 
+> **Doc review 2026-11-29:** Phases 1–6 are code-complete as described. Open
+> items are verification/external only and are collected in
+> `docs/2026-11-29-todo.md`. The 60→100 / 8-world note in 6.3 and the `W` wind
+> character note in 6.7 were stale and are corrected below.
+
 Master task list from the full project audit (Aug 2026). Check items off as
 they land. Each task lists the files involved, what "done" looks like, and a
 rough effort estimate.
@@ -154,20 +159,24 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### Performance measurement
 - [x] **4.5 — Macrobenchmark module + Baseline Profile** ✅ FIXED 🔴 `M`
-  - New `:benchmark` module: StartupBenchmark (cold + warm), BaselineProfileGenerator; run via `./gradlew :benchmark:connectedBenchmarkAndroidTest`.
-  - New `:benchmark` module; generate baseline profile for cold start + first rotation.
-  - Done when: `baseline-prof.txt` packaged; measurable startup improvement (expect 20-30%).
+  - `:benchmark` module: Macrobenchmark cold/warm startup with `StartupTimingMetric` + `FrameTimingMetric`, and `BaselineProfileGenerator`.
+  - Run: `./gradlew :benchmark:connectedBenchmarkBenchmarkAndroidTest`; generate/package with `./gradlew :app:generateBaselineProfile` (the latter is UNVERIFIED on SM-X115 — its `pm dump-profiles` output is rejected by `BaselineProfileRule`).
+  - Done when: generated `baseline-prof.txt` is packaged. **Startup improvement is currently unmeasured** — no A/B Macrobenchmark run with/without the profile has been recorded, so no percentage is claimed. On the available SM-X115 (API 36) device, profile generation could not complete: `BaselineProfileRule` rejects that device's `pm dump-profiles` output. Generation/packaging is configured but UNVERIFIED on hardware.
+  - Measured on SM-X115 (API 36, debug-signed benchmark build): cold `timeToInitialDisplayMs` median ≈ 1333 ms; steady-state home-board `frameDurationCpuMs` P50 ≈ 31 ms / P95 ≈ 59 ms.
 
 - [x] **4.6 — Frame-time regression gate** ✅ FIXED 🟡 `S`
-  - `FrameTimeMonitor` (jank/P95/P99 stats) + CI static check for Thread.sleep/BitmapFactory in composables; regression threshold P95 > 30ms.
-  - Macrobenchmark / JankStats run comparing against a stored baseline.
+  - `FrameTimeMonitor` (jank/P95/P99 stats) wired into a debug-only QA entry point (`adb logcat -s FrameTimeQA`); regression threshold P95 > 30ms.
+  - CI runs the on-device Macrobenchmark frame-timing gate and checks the measured P95 against the existing 30ms threshold. On SM-X115 the measured steady-state P95 (59ms) **fails** that gate. No same-device before/after baseline exists, so this is recorded as known quality debt / a possible device-capability or methodology limit, not proof of a regression; the threshold and gate are unchanged. The CI Pixel 7 x86_64 emulator result is UNVERIFIED locally.
 
 ### CI & tooling
 - [x] **4.7 — GitHub Actions CI** ✅ FIXED 🟠 `M`
-  - `.github/workflows/ci.yml`: PR checks run compile, `test`, `lint`, `assembleRelease` on push/PR.
+  - `.github/workflows/ci.yml`: the workflow triggers on pushes to `main`, `development/**` and `release/**`, and on pull requests targeting those branches. The `build` job runs `:app:ktlintCheck`, `:app:detekt`, `assembleDebug`, `testDebugUnitTest` and `:app:lintRelease`; the `performance` job runs the Macrobenchmark frame gate on a Pixel 7 emulator and `scripts/check_frame_time.py` (30 ms threshold).
+  - ⚠️ As of this document the workflow is **disabled at the GitHub level** (an external setting that cannot be verified from the checkout). YAML filters are correct; exact enablement steps are in `docs/EXTERNAL_ACTION_RUNBOOK.md`. Until enabled, local Gradle runs are the source of truth.
 
 - [x] **4.8 — ktlint/detekt + lint config** ✅ FIXED 🟡 `S`
-  - ktlint + detekt integrated into Gradle (`config/detekt/detekt.yml`); both pass.
+  - ktlint + detekt integrated into Gradle (`config/detekt/detekt.yml`); ktlint style is pinned to `ktlint_official` in `.editorconfig`.
+  - `:app:ktlintCheck` and `:app:lintRelease` are verified green **locally**. `:app:detekt` uses the project's existing baseline mechanism (`app/detekt-baseline.xml`, refreshed in this release-readiness pass) to accept long-standing structural debt in the large Compose files (e.g. `LongMethod` in `GameScreen.kt` / `PuzzleBoard.kt`); the gate still fails on any new finding, with no threshold changes or new suppressions.
+  - These gates were not enforced by CI while the workflow is disabled, so a green local run is the current source of truth.
 
 - [x] **4.9 — Dependency updates** ✅ FIXED 🟡 `S`
   - Compose BOM 2024.12.01 → 2025.08.01; activity 1.9.3 → 1.10.1; lifecycle 2.8.7 → 2.9.2; navigation 2.8.5 → 2.9.2; core-ktx 1.15.0 → 1.16.0.
@@ -175,8 +184,8 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 ### Release
 - [x] **4.10 — Versioning scheme** ✅ FIXED ⚪ `S`
-  - versionCode = major * 10000 + minor * 100 + patch; versionName = semantic "major.minor.patch".
-  - `versionCode` strategy for staged rollout (e.g. build-number based).
+  - `versionCode` is a monotonically increasing integer bumped with each `versionName` release (`1.0.6` → 7, `1.0.7` → 8); it is not derived from the version name. `versionName` stays semantic `"major.minor.patch"`.
+  - Published version codes cannot be reused. Every upload — including a rollback or hotfix — needs a higher `versionCode` than anything already on Play.
 
 - [x] **4.11 — Play staged rollout workflow** ✅ FIXED ⚪ `M`
   - `docs/STAGED_ROLLOUT.md`: 10% → 50% → 100% with crash-free gates; pre-release checklist, AAB build, rollback plan.
@@ -218,14 +227,14 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 - [x] **6.1 — Verify ICE & SWITCH tile usage in generator** ✅ FIXED 🟡 `S`
   - Generator now places ICE (diff 3+), SWITCH+DOOR pairs (diff 4+), COIN (diff 2+); 7 new tests verify appearance + solvability.
-  - Physics wired in commit `699883c`; confirm generator uses them across worlds 2+.
+  - Physics is wired and covered; the old “confirm generator uses them across worlds 2+” follow-up is complete.
 
-- [x] **6.2 — Continuous gravity during drag ("make the drag true")** ✅ FIXED 🟠 `XL`
+- [x] **6.2 — Continuous gravity during drag ("make the drag true")** ✅ FIXED (preview) 🟠 `XL`
   - Balls follow predicted physics paths during drag (including bounces/ice turns); commit on release; fog clears along the same path.
-  - Partial (commit `cb0efa9`): balls preview during tilt. Finish: balls creep in real time while tilting, commit on release. **Highest-leverage gameplay change** — makes the existing physicality the input, not decoration.
+  - Still not shipped: balls creeping in real time while holding. That remaining analog-gravity bet is tracked as TODO-81.
 
 - [x] **6.3 — Campaign content expansion** ✅ FIXED 🟡 `L`
-  - 60→100 levels across 8 themed worlds (Frost, Crystal, Shadow, Inferno, Void, Prism, Echo, Nexus). 39 new level assets (level_062–100). LevelRepository loads 1..100. All validated: settled, solvable, par-matched.
+  - 60→100 levels across 10 themed worlds (FIRST LIGHT, STONEWORKS, THE CROSSING, CROWD, THE ABYSS, CONVERGENCE, FROST, THE GATE, SPRING, SPECTRUM). 39 new level assets (level_062–100). LevelRepository loads 1..100. All validated: settled, solvable, par-matched.
 
 - [x] **6.4 — Endless mode depth** ✅ FIXED 🟡 `L`
   - `PendingGame.stackedChallenges` for true modifier stacking (FOG, BLIND, MIRROR, HIDDEN_WALLS, MEMORY accumulate at levels 3/6/9/12/15). PendingGameStore persists stacked list. EndlessScreen shows all active modifiers. GameScreen win-flow wires stacking.
@@ -238,7 +247,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Lean into "tiny world on a desk" identity (idle/ambient mode already exists).
 
 - [x] **6.7 — Deferred physics (portals, magnets, wind)** ✅ FIXED ⚪ `XL`
-  - `TileType.PORTAL/MAGNET/WIND` + `LevelParser` support (`P`/`M`/`W` characters). PhysicsEngine: portal teleport to matching exit, magnet pull one cell toward nearest magnet before gravity. `Position.distanceTo()` helper. Parser test added.
+  - `TileType.PORTAL/MAGNET/WIND_*` + `LevelParser` support (`P`, `M`, and `^`/`v`/`<`/`>` characters). PhysicsEngine: portal teleport to matching exit, magnet pull one cell toward nearest magnet before gravity. `Position.distanceTo()` helper. Parser test added.
   - Remaining deferred physics (liquid, fire, reverse mode) not implemented.
 
 - [x] **6.8 — Stats "Your Journey" premium gamified revamp** ✅ FIXED 🟡 `M`
@@ -246,7 +255,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Screen: animated journey ring + count-ups (reduced-motion aware), rank badge, 7-day daily streak strip, per-world progress bars with star tallies, signature stat tiles (turns, endless best, perfect rate, avg turns), rotation-balance bar, achievement medal strip → trophy case, seed-of-week card.
 
 - [x] **6.9 — Character roster: 12 new characters with animation + physics** ✅ FIXED 🟡 `M`
-  - Full 14-character roster (Wisp + Sprout promoted from locked placeholders, +10 new: Bo, Magma, Frost, Gloop, Nova, Umbra, Bit, Bumble, Bubbles, Astra) — all unlocked, cosmetics-only.
+  - Full 14-character roster (2 default: Classic Ball + Milo; 12 unlockable via ad/premium: Wisp, Sprout, Bo/Bounce, Magma, Frost, Gloop, Nova, Umbra, Bit, Bumble, Bubbles, Astra) — cosmetics-only.
   - `ui/character/CharacterRenderer.kt`: persona registry (body shape, face style, accessory, trail, identity color) + one parameterized creature renderer consuming shared motion signals — impact squash with personality gain + volume preservation, idle jelly wobble, idle float bob for ghosts/bubbles, per-persona blink clocks, movement trails (embers/sparkle/smoke/glitter/bubbles), target-aware pupil tracking, happy mouth on match.
   - Signatures: Wisp translucent teardrop + smoke tail; Sprout wind-swayed leaf; Bo spring squash ×1.4; Magma pulsing cracks + ember trail; Frost facet lines + crown + glitter; Gloop jelly wobble + drip; Nova crown + sparkle trail + count-up twinkle; Umbra smoke + dark body; Bit rounded-square + pixel face; Bumble fluttering wings; Bubbles soap film + bubble trail; Astra orbiting moon.
   - Characters screen: 2×7 collection grid with live portraits through the same renderer. In-game ball-color coding always wins so target matching stays readable. 8 catalog unit tests (roster size, distinct colors/physics, unlock state, fallback).
@@ -254,17 +263,19 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 ---
 
 ## Quick-Win Batch (one sitting, ~half a day)
-- [ ] 1.13 splash screen + dark theme (kills white flash)
-- [ ] 1.1–1.4 paint caching (biggest jank win)
-- [ ] 1.7–1.8 ViewModel engine singleton
-- [ ] 2.2 monochrome icon layer
-- [ ] 1.11 BackHandler
+- [x] 1.13 splash screen + dark theme (kills white flash)
+- [x] 1.1–1.4 paint caching (biggest jank win)
+- [x] 1.7–1.8 ViewModel engine singleton
+- [x] 2.2 monochrome icon layer
+- [x] 1.11 BackHandler
+- (Historical "quick-win" checklist; all listed items landed in earlier passes.)
 
 ---
 
 ## Verification Checklist (run after each phase)
-- [ ] `./gradlew test` green
-- [ ] `./gradlew lintRelease` green (once 4.8 lands)
+- [x] `./gradlew :app:ktlintCheck :app:detekt :app:lintRelease assembleDebug testDebugUnitTest --no-daemon` green
+- [x] `:app:lintRelease` green
+- [ ] Performance gate on a compatible device/emulator (currently FAIL on SM-X115; see 4.6)
 - [ ] Perfetto trace: 0 allocations in draw path during a full rotation + settle
 - [ ] 60fps rotate on a low-end device (or cold-start emulator profile)
 - [ ] Cold start: no white flash; splash → home transition smooth

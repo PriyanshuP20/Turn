@@ -15,9 +15,18 @@ class CharacterCatalogTest {
         assertEquals(14, CharacterId.entries.size)
         val newRoster =
             setOf(
-                CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
-                CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
-                CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
+                CharacterId.WISP,
+                CharacterId.SPROUT,
+                CharacterId.BOUNCE,
+                CharacterId.MAGMA,
+                CharacterId.FROST,
+                CharacterId.GLOOP,
+                CharacterId.NOVA,
+                CharacterId.UMBRA,
+                CharacterId.BIT,
+                CharacterId.BUMBLE,
+                CharacterId.BUBBLES,
+                CharacterId.ASTRA,
             )
         assertEquals(12, newRoster.size)
         assertTrue(CharacterId.entries.containsAll(newRoster))
@@ -26,18 +35,30 @@ class CharacterCatalogTest {
     @Test
     fun `base characters are unlocked and ad-locked characters are not`() {
         // Only Classic and Milo are free; all others are ad-locked
-        val alwaysUnlocked = setOf(
-            CharacterId.CLASSIC_BALL, CharacterId.MILO,
-        )
+        val alwaysUnlocked =
+            setOf(
+                CharacterId.CLASSIC_BALL,
+                CharacterId.MILO,
+            )
         alwaysUnlocked.forEach { id ->
             assertTrue("${id.name} should be unlocked by default", id.unlocked)
         }
         // Remaining 12 are ad-locked (unlock via rewarded ad for 3 hours)
-        val adLocked = setOf(
-            CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
-            CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
-            CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
-        )
+        val adLocked =
+            setOf(
+                CharacterId.WISP,
+                CharacterId.SPROUT,
+                CharacterId.BOUNCE,
+                CharacterId.MAGMA,
+                CharacterId.FROST,
+                CharacterId.GLOOP,
+                CharacterId.NOVA,
+                CharacterId.UMBRA,
+                CharacterId.BIT,
+                CharacterId.BUMBLE,
+                CharacterId.BUBBLES,
+                CharacterId.ASTRA,
+            )
         adLocked.forEach { id ->
             assertTrue("${id.name} should be ad-locked by default", !id.unlocked)
         }
@@ -46,7 +67,7 @@ class CharacterCatalogTest {
     @Test
     fun `every character resolves to a persona with a real name`() {
         CharacterId.entries.forEach { id ->
-            assertTrue(id.displayName.isNotBlank())
+            assertTrue(id.nameRes != 0)
             assertTrue(characterPersona(id).identityColor.alpha > 0f)
         }
     }

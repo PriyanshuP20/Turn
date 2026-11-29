@@ -19,17 +19,29 @@ import com.littlebridge.turn.ui.theme.JourneyTheme
 /** Painted world art for the hero portal / world thumbnails, 0-indexed. */
 private val worldArtIds =
     listOf(
-        R.drawable.map_bg_w01, R.drawable.map_bg_w02, R.drawable.map_bg_w03,
-        R.drawable.map_bg_w04, R.drawable.map_bg_w05, R.drawable.map_bg_w06,
-        R.drawable.map_bg_w07, R.drawable.map_bg_w08, R.drawable.map_bg_w09,
-        R.drawable.map_bg_w10, R.drawable.map_bg_w11, R.drawable.map_bg_w12,
-        R.drawable.map_bg_w13, R.drawable.map_bg_w14, R.drawable.map_bg_w15,
-        R.drawable.map_bg_w16, R.drawable.map_bg_w17, R.drawable.map_bg_w18,
-        R.drawable.map_bg_w19, R.drawable.map_bg_w20,
+        R.drawable.map_bg_w01,
+        R.drawable.map_bg_w02,
+        R.drawable.map_bg_w03,
+        R.drawable.map_bg_w04,
+        R.drawable.map_bg_w05,
+        R.drawable.map_bg_w06,
+        R.drawable.map_bg_w07,
+        R.drawable.map_bg_w08,
+        R.drawable.map_bg_w09,
+        R.drawable.map_bg_w10,
+        R.drawable.map_bg_w11,
+        R.drawable.map_bg_w12,
+        R.drawable.map_bg_w13,
+        R.drawable.map_bg_w14,
+        R.drawable.map_bg_w15,
+        R.drawable.map_bg_w16,
+        R.drawable.map_bg_w17,
+        R.drawable.map_bg_w18,
+        R.drawable.map_bg_w19,
+        R.drawable.map_bg_w20,
     )
 
 fun journeyWorldArt(worldIndex: Int): Int = worldArtIds[worldIndex % worldArtIds.size]
-
 
 /**
  * The journey environment: a very pale lavender sky with a soft peach sun,

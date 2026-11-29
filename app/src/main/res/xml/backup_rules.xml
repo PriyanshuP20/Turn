@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Pre-API 31 counterpart of data_extraction_rules.xml. Two local caches must
+    never survive a backup/restore:
+
+    1. The entitlement DataStore is an unverifiable premium grant — a restored
+       device must re-verify against Google Play.
+    2. All SharedPreferences are excluded because Firebase Auth stores its
+       refresh token there. Restoring a session onto another device can mix
+       accounts and can resurrect a signed-in identity the user expected to be
+       gone. Remote-config caches live here too and can simply be refetched.
+-->
+<full-backup-content>
+    <exclude domain="root" path="datastore/entitlement.preferences_pb" />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

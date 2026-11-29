@@ -38,36 +38,38 @@ enum class AdPlacement {
 
 /** The ad format for a given placement. */
 val AdPlacement.adType: AdType
-    get() = when (this) {
-        AdPlacement.HOME_BOTTOM,
-        AdPlacement.LEVEL_SELECT_BOTTOM,
-        AdPlacement.SETTINGS_BOTTOM,
-        AdPlacement.STATS_BOTTOM,
-        AdPlacement.GAME_BOTTOM,
-        -> AdType.BANNER
+    get() =
+        when (this) {
+            AdPlacement.HOME_BOTTOM,
+            AdPlacement.LEVEL_SELECT_BOTTOM,
+            AdPlacement.SETTINGS_BOTTOM,
+            AdPlacement.STATS_BOTTOM,
+            AdPlacement.GAME_BOTTOM,
+            -> AdType.BANNER
 
-        AdPlacement.LEVEL_COMPLETE,
-        AdPlacement.DAILY_COMPLETE,
-        AdPlacement.ENDLESS_RUN_END,
-        -> AdType.INTERSTITIAL
+            AdPlacement.LEVEL_COMPLETE,
+            AdPlacement.DAILY_COMPLETE,
+            AdPlacement.ENDLESS_RUN_END,
+            -> AdType.INTERSTITIAL
 
-        AdPlacement.EXTRA_LIFE,
-        AdPlacement.DOUBLE_REWARD,
-        AdPlacement.HINT_REFRESH,
-        AdPlacement.CHARACTER_UNLOCK,
-        -> AdType.REWARDED
+            AdPlacement.EXTRA_LIFE,
+            AdPlacement.DOUBLE_REWARD,
+            AdPlacement.HINT_REFRESH,
+            AdPlacement.CHARACTER_UNLOCK,
+            -> AdType.REWARDED
 
-        AdPlacement.APP_FOREGROUND -> AdType.APP_OPEN
-    }
+            AdPlacement.APP_FOREGROUND -> AdType.APP_OPEN
+        }
 
 /** Whether this placement requires explicit user action (e.g. tapping "Watch ad"). */
 val AdPlacement.requiresUserAction: Boolean
-    get() = when (this) {
-        AdPlacement.EXTRA_LIFE,
-        AdPlacement.DOUBLE_REWARD,
-        AdPlacement.HINT_REFRESH,
-        AdPlacement.CHARACTER_UNLOCK,
-        -> true
+    get() =
+        when (this) {
+            AdPlacement.EXTRA_LIFE,
+            AdPlacement.DOUBLE_REWARD,
+            AdPlacement.HINT_REFRESH,
+            AdPlacement.CHARACTER_UNLOCK,
+            -> true
 
-        else -> false
-    }
+            else -> false
+        }

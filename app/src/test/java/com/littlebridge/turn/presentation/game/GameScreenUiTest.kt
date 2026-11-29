@@ -1,6 +1,17 @@
 package com.littlebridge.turn.presentation.game
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.LevelParser
 import com.littlebridge.turn.domain.model.Rotation
@@ -32,7 +43,14 @@ class GameScreenUiTest {
 
     @Before
     fun setup() {
-        viewModel = GameViewModel(progressRepository = null, solverDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        viewModel =
+            GameViewModel(
+                progressRepository = null,
+                stringResolver =
+                    com.littlebridge.turn.app
+                        .StringResolver { id, _ -> "string($id)" },
+                solverDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+            )
     }
 
     private fun loadLevel(rows: List<String>) {
@@ -198,7 +216,10 @@ class GameScreenUiTest {
 
         viewModel.onHint()
         assertEquals(4, viewModel.uiState.value.hintLevel)
-        assertTrue(viewModel.uiState.value.hintSolution.isNotEmpty())
+        assertTrue(
+            viewModel.uiState.value.hintSolution
+                .isNotEmpty(),
+        )
     }
 
     @Test
@@ -251,7 +272,8 @@ class GameScreenUiTest {
         }
         // The solver's solution should solve the level.
         assertTrue(
-            "Expected WON after applying optimal solution ($solution), got ${viewModel.uiState.value.status} (moves=${viewModel.uiState.value.moveCount})",
+            "Expected WON after applying optimal solution ($solution), " +
+                "got ${viewModel.uiState.value.status} (moves=${viewModel.uiState.value.moveCount})",
             viewModel.uiState.value.isWon,
         )
 
@@ -375,6 +397,59 @@ class GameScreenUiTest {
         paths.forEach { (_, path) ->
             assertTrue("Path must have at least 2 points", path.size >= 2)
         }
+    }
+
+    // ── Real Compose overlay tests (FX-81/FX-94) ───────────────────
+
+    @Test
+    fun `result overlay is modal and consumes background taps`() {
+        var backgroundClicks = 0
+        composeRule.setContent {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable { backgroundClicks++ },
+            )
+            OverlayAnimated(visible = true, paneTitleText = "Solved") {
+                Text("overlay content")
+            }
+        }
+
+        composeRule.onNodeWithText("overlay content").assertIsDisplayed()
+        composeRule.onRoot().performClick()
+        assertEquals(0, backgroundClicks)
+    }
+
+    @Test
+    fun `result overlay is absent while hidden`() {
+        composeRule.setContent {
+            OverlayAnimated(visible = false) {
+                Text("overlay content")
+            }
+        }
+        composeRule.onAllNodesWithText("overlay content").assertCountEquals(0)
+    }
+
+    @Test
+    fun `undo stays available after a max turns failure`() {
+        loadLevel(
+            listOf(
+                "#####",
+                "#  r#",
+                "#   #",
+                "#R  #",
+                "#####",
+            ),
+        )
+        viewModel.setMaxTurns(1)
+        viewModel.onAction(GameAction.RotateClockwise)
+        viewModel.onAction(GameAction.RotateClockwise)
+
+        assertEquals(GameStatus.FAILED, viewModel.uiState.value.status)
+        assertTrue(viewModel.uiState.value.isUndoAvailable)
+        viewModel.onAction(GameAction.Undo)
+        assertEquals(GameStatus.PLAYING, viewModel.uiState.value.status)
     }
 
     @Test

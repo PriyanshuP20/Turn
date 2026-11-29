@@ -253,9 +253,10 @@ internal val StoryDisplay =
     )
 
 /** Body font family (Inter). */
-internal val StoryBody = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold),
-)
+internal val StoryBody =
+    FontFamily(
+        Font(R.font.inter, FontWeight.Normal),
+        Font(R.font.inter, FontWeight.Medium),
+        Font(R.font.inter, FontWeight.SemiBold),
+        Font(R.font.inter, FontWeight.Bold),
+    )

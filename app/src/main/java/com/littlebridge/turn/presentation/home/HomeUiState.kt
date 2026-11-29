@@ -85,7 +85,7 @@ class HomeViewModel(
                     (1..totalLevels).firstOrNull { it !in completed }
                         ?: totalLevels
                 val currentLevelId = "level_%03d".format(currentLevelNumber)
-                val worldIndex = (currentLevelNumber - 1) / 5
+                val worldIndex = SettingsRepository.worldIndexOf(currentLevelNumber)
                 val world = worldThemes.getOrNull(worldIndex)
 
                 HomeUiState(
@@ -119,12 +119,11 @@ class HomeViewModelFactory(
     private val dailyRepository: DailyRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return HomeViewModel(
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        HomeViewModel(
             progressRepository,
             levelRepository,
             settingsRepository,
             dailyRepository,
         ) as T
-    }
 }

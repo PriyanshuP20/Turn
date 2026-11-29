@@ -50,13 +50,14 @@ class BoardRotationTest {
 
 class BoardTest {
     private val board =
-        LevelParser.parse(
-            listOf(
-                "###",
-                "#.#",
-                "###",
-            ),
-        ).board
+        LevelParser
+            .parse(
+                listOf(
+                    "###",
+                    "#.#",
+                    "###",
+                ),
+            ).board
 
     @Test
     fun `tileAt returns correct tile`() {

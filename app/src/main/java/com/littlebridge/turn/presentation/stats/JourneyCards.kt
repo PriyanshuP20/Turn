@@ -53,8 +53,7 @@ internal fun JourneyCard(
                     shape = shape,
                     ambientColor = JourneyTheme.royalPurple.copy(alpha = 0.16f),
                     spotColor = JourneyTheme.royalPurple.copy(alpha = 0.22f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(brush = background)
                 .border(1.dp, JourneyTheme.cardBorder, shape),
     ) {

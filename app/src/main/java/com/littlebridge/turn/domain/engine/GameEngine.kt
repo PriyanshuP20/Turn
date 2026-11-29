@@ -5,9 +5,9 @@ import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.GameSnapshot
 import com.littlebridge.turn.domain.model.GameState
 import com.littlebridge.turn.domain.model.GameStatus
-import com.littlebridge.turn.domain.model.mirroredHorizontally
 import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
+import com.littlebridge.turn.domain.model.mirroredHorizontally
 
 data class SimulationResult(
     val state: GameState,
@@ -55,7 +55,23 @@ class GameEngine(
         }
 
         if (settled.objects == state.objects) {
-            return SimulationResult(state = state.copy(rotation = newRotation))
+            // A rotation that moves nothing is still a turn: FRAGILE wall
+            // hits, holes and pass-through coins are recorded by settle even
+            // when the final object positions match the starting ones.
+            // Dropping them here silently disables FRAGILE against walls and
+            // lets a doomed run look alive (audit P1-1).
+            return SimulationResult(
+                state =
+                    state.copy(
+                        rotation = newRotation,
+                        status = if (settled.status == GameStatus.FAILED) GameStatus.FAILED else state.status,
+                        collectedCoins = settled.collectedCoins,
+                        wallHits = settled.wallHits,
+                        doomedPositions = settled.doomedPositions,
+                        trajectoryPaths = settled.trajectoryPaths,
+                        bouncePaths = settled.bouncePaths,
+                    ),
+            )
         }
 
         val snapshot =
@@ -75,9 +91,15 @@ class GameEngine(
 
         val finalState =
             when (movedState.status) {
-                GameStatus.FAILED -> movedState
+                GameStatus.FAILED -> {
+                    movedState
+                }
+
                 else -> {
-                    if (isSolved(movedState)) {
+                    // settle() leaves SIMULATING; isSolved only accepts a live
+                    // (PLAYING/WON) anchor, so check the board against a live
+                    // copy rather than weakening the status guard.
+                    if (isSolved(movedState.copy(status = GameStatus.PLAYING))) {
                         movedState.copy(status = GameStatus.WON)
                     } else {
                         movedState.copy(status = GameStatus.PLAYING)
@@ -93,26 +115,27 @@ class GameEngine(
         if (history.isEmpty()) return state
 
         val snapshot = history.last()
-        return GameState(
-            levelId = state.levelId,
-            board = state.board,
+        // Copy instead of rebuilding field by field: future persistent state
+        // survives undo automatically. Transient render state is explicitly
+        // cleared — it describes the settle that is being rewound.
+        return state.copy(
             objects = snapshot.objects,
-            targets = state.targets,
             rotation = snapshot.rotation,
             moveCount = snapshot.moveCount,
             status = GameStatus.PLAYING,
             history = history.dropLast(1),
-            physicsMode = state.physicsMode,
-            allowUndo = state.allowUndo,
-            declaredMaxMoves = state.declaredMaxMoves,
-            fragileMode = state.fragileMode,
-            mirrorMode = state.mirrorMode,
             collectedCoins = snapshot.collectedCoins,
             wallHits = snapshot.wallHits,
+            doomedPositions = emptyMap(),
+            trajectoryPaths = emptyMap(),
+            bouncePaths = emptyMap(),
         )
     }
 
     fun isSolved(state: GameState): Boolean {
+        // Dead/simulating boards are never a solution, even if a ball happens
+        // to occupy a target cell (FRAGILE shatter, FX-23).
+        if (state.status != GameStatus.PLAYING && state.status != GameStatus.WON) return false
         return state.targets.all { target ->
             state.objects.any { obj ->
                 obj is Ball &&

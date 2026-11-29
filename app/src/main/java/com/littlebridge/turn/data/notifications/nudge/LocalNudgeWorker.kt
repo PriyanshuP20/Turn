@@ -9,18 +9,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.littlebridge.turn.MainActivity
 import com.littlebridge.turn.R
 import com.littlebridge.turn.data.analytics.Analytics
+import com.littlebridge.turn.data.notifications.TurnWorkManager
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -39,7 +39,6 @@ class LocalNudgeWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
-
     companion object {
         private const val TAG = "LocalNudgeWorker"
         const val WORK_NAME = "turn_local_nudge"
@@ -48,13 +47,14 @@ class LocalNudgeWorker(
 
         internal fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    "Reminders",
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ).apply {
-                    description = "Re-engagement reminders"
-                }
+                val channel =
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        "Reminders",
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ).apply {
+                        description = "Re-engagement reminders"
+                    }
                 val manager = context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(channel)
             }
@@ -78,9 +78,7 @@ class LocalNudgeWorker(
         }
 
         // 2. Check permission
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!NotificationPermissionManager(context).hasPermission()) {
             Log.d(TAG, "No notification permission — skipping")
             scheduleNext(context, config.intervalMinutes)
             return Result.success()
@@ -125,67 +123,87 @@ class LocalNudgeWorker(
 
         // 6. Fire notification
         ensureChannel(context)
-        fireNotification(context, messageText, messageIndex, notificationId)
+        val fired = fireNotification(context, messageText, messageIndex, notificationId)
 
-        // 7. Record state
-        persistence.recordNotification(messageIndex)
+        if (fired) {
+            // 7. Record state
+            persistence.recordNotification(messageIndex)
 
-        // 8. Analytics
-        val analytics = NotificationAnalytics(Analytics(context))
-        analytics.logFired(messageIndex, "local_nudge_$notificationId")
+            // 8. Analytics
+            val analytics = NotificationAnalytics(Analytics(context))
+            analytics.logFired(messageIndex, "local_nudge_$notificationId")
 
-        Log.d(TAG, "Notification fired: id=$notificationId, messageIndex=$messageIndex")
+            Log.d(TAG, "Notification fired: id=$notificationId, messageIndex=$messageIndex")
+        }
 
         // 9. Schedule next
         scheduleNext(context, config.intervalMinutes)
         return Result.success()
     }
 
-    private fun fireNotification(
+    internal fun fireNotification(
         context: Context,
         messageText: String,
         messageIndex: Int,
         notificationId: Int,
-    ) {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = "com.littlebridge.turn.NUDGE"
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("notification_id", notificationId)
-            putExtra("message_key", messageIndex)
+    ): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.d(TAG, "No notification permission — not firing")
+            return false
         }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(messageText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                action = "com.littlebridge.turn.NUDGE"
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("notification_id", notificationId)
+                putExtra("message_key", messageIndex)
+            }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                notificationId,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
+        val notification =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(messageText)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
 
         NotificationManagerCompat.from(context).notify(notificationId, notification)
+        return true
     }
 
-    internal fun scheduleNext(context: Context, intervalMinutes: Long) {
-        val effectiveInterval = if (intervalMinutes < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
-            LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
-        } else {
-            intervalMinutes
-        }
+    internal fun scheduleNext(
+        context: Context,
+        intervalMinutes: Long,
+    ) {
+        val effectiveInterval =
+            if (intervalMinutes < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
+                LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
+            } else {
+                intervalMinutes
+            }
 
-        val request = OneTimeWorkRequestBuilder<LocalNudgeWorker>()
-            .setInitialDelay(effectiveInterval, TimeUnit.MINUTES)
-            .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
-            .build()
+        val request =
+            OneTimeWorkRequestBuilder<LocalNudgeWorker>()
+                .setInitialDelay(effectiveInterval, TimeUnit.MINUTES)
+                .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
+                .build()
 
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        TurnWorkManager.get(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,

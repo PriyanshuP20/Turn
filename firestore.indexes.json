@@ -1,11 +1,11 @@
 {
   "indexes": [
     {
-      "collectionGroup": "daily_scores",
+      "collectionGroup": "scores",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "epochDay", "order": "ASCENDING" },
-        { "fieldPath": "moves", "order": "ASCENDING" }
+        { "fieldPath": "moves", "order": "ASCENDING" },
+        { "fieldPath": "submittedAt", "order": "ASCENDING" }
       ]
     }
   ],

@@ -50,7 +50,11 @@ internal class WorldScenery(
     val foliagePaths: List<Pair<Path, Color>>,
 ) {
     /** The world's sun — big, cream, low over the horizon. */
-    internal data class Sun(val cx: Float, val cy: Float, val r: Float)
+    internal data class Sun(
+        val cx: Float,
+        val cy: Float,
+        val r: Float,
+    )
 
     /** A flat rounded cloud drifting horizontally; [phase] offsets its loop. */
     internal data class Cloud(
@@ -111,14 +115,20 @@ internal fun buildWorldScenery(
             val startY = height * 0.56f
             moveTo(startX, startY)
             cubicTo(
-                width * 0.78f, height * 0.60f,
-                width * 0.88f, height * 0.68f,
-                width * 0.62f, height * 0.74f,
+                width * 0.78f,
+                height * 0.60f,
+                width * 0.88f,
+                height * 0.68f,
+                width * 0.62f,
+                height * 0.74f,
             )
             cubicTo(
-                width * 0.44f, height * 0.79f,
-                width * 0.52f, height * 0.86f,
-                width * 0.30f, height * 0.92f,
+                width * 0.44f,
+                height * 0.79f,
+                width * 0.52f,
+                height * 0.86f,
+                width * 0.30f,
+                height * 0.92f,
             )
         }
 

@@ -33,11 +33,13 @@ data class BallPath(
      */
     val cells: List<Position> = emptyList(),
     /**
-     * True when any leg of this path ended on a hard blocker (wall, closed
-     * door, board boundary). Stops against other balls don't count.
-     * Consumed by the FRAGILE challenge — a ball shatters on its 2nd hit.
+     * How many legs of this path ended on a hard blocker (wall, closed door,
+     * board boundary). Stops against other balls don't count. A single
+     * rotation can produce several impacts (wall then ice leg, or repeated
+     * bounce rebounds), so this is a count rather than a boolean — the
+     * FRAGILE challenge shatters on the 2nd cumulative impact.
      */
-    val hitWall: Boolean = false,
+    val impactCount: Int = 0,
 )
 
 data class GameState(

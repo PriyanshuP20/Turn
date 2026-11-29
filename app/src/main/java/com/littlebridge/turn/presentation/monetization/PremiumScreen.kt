@@ -28,8 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,6 +69,9 @@ import com.littlebridge.turn.ui.theme.PremiumTheme
 // paywall never scrolls on any screen.
 private val PremiumCompactHeight = 560.dp
 private val PremiumFullHeight = 880.dp
+
+/** Figure interpolated into the localized yearly-plan subtitle (FX-85). */
+private const val YEARLY_SAVINGS_PERCENT = 41
 
 private class PremiumLayout(
     val closeSize: Dp,
@@ -143,9 +146,17 @@ private fun premiumLayout(
     )
 }
 
-private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
+private fun lerpDp(
+    a: Dp,
+    b: Dp,
+    t: Float,
+): Dp = a + (b - a) * t
 
-private fun lerpSp(a: Int, b: Int, t: Float): TextUnit = (a + (b - a) * t).sp
+private fun lerpSp(
+    a: Int,
+    b: Int,
+    t: Float,
+): TextUnit = (a + (b - a) * t).sp
 
 /**
  * Premium upgrade screen ("Go Premium") — bright, magical, premium-game
@@ -360,8 +371,7 @@ private fun PremiumFeatureCard(layout: PremiumLayout) {
                     shape = shape,
                     ambientColor = PremiumTheme.violet.copy(alpha = 0.45f),
                     spotColor = PremiumTheme.violet.copy(alpha = 0.5f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(PremiumTheme.jewelBrush)
                 .border(2.dp, PremiumTheme.jewelBorderBrush, shape),
     ) {
@@ -513,7 +523,10 @@ private fun PremiumPlans(
     layout: PremiumLayout,
 ) {
     when {
-        productDetails.isEmpty() -> PremiumPlansPending(layout)
+        productDetails.isEmpty() -> {
+            PremiumPlansPending(layout)
+        }
+
         layout.plansInline -> {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -530,6 +543,7 @@ private fun PremiumPlans(
                 }
             }
         }
+
         else -> {
             Column(verticalArrangement = Arrangement.spacedBy(layout.planGap)) {
                 productDetails.forEach { product ->
@@ -558,8 +572,7 @@ private fun PremiumPlansPending(layout: PremiumLayout) {
                     shape,
                     ambientColor = PremiumTheme.gold.copy(alpha = 0.35f),
                     spotColor = PremiumTheme.gold.copy(alpha = 0.4f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(Brush.verticalGradient(listOf(PremiumTheme.giftTop, PremiumTheme.giftBottom)))
                 .border(1.dp, PremiumTheme.giftBorder, shape)
                 .padding(horizontal = 16.dp, vertical = layout.planVPad),
@@ -625,39 +638,39 @@ private fun PremiumPlanCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = planTitle(product.productId),
-                        style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
-                        color = PremiumTheme.textPrimary,
-                    )
-                    if (product.isBestValue) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(shape = RoundedCornerShape(6.dp), color = PremiumTheme.gold.copy(alpha = 0.22f)) {
-                            Text(
-                                text = stringResource(R.string.premium_best_value),
-                                style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
-                                color = PremiumTheme.goldDeep,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = planTitle(product.productId),
+                            style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
+                            color = PremiumTheme.textPrimary,
+                        )
+                        if (product.isBestValue) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(shape = RoundedCornerShape(6.dp), color = PremiumTheme.gold.copy(alpha = 0.22f)) {
+                                Text(
+                                    text = stringResource(R.string.premium_best_value),
+                                    style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
+                                    color = PremiumTheme.goldDeep,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = planSubtitle(product.productId),
+                        style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
+                        color = PremiumTheme.textSecondary,
+                    )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = planSubtitle(product.productId),
-                    style = PremiumTheme.bannerBody.copy(fontSize = layout.perkBodySize),
-                    color = PremiumTheme.textSecondary,
+                    text = product.price,
+                    style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
+                    color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textPrimary,
                 )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = product.price,
-                style = PremiumTheme.perkTitle.copy(fontSize = layout.perkTitleSize),
-                color = if (isSelected) PremiumTheme.goldDeep else PremiumTheme.textPrimary,
-            )
             }
         }
     }
@@ -805,8 +818,7 @@ private fun PremiumContinueButton(
                                         translationX = shimmer * (maxWidth.toPx() + bandWidth.toPx()) - bandWidth.toPx()
                                         rotationZ = 18f
                                         scaleY = 1.6f
-                                    }
-                                    .background(
+                                    }.background(
                                         Brush.verticalGradient(
                                             listOf(
                                                 Color.Transparent,
@@ -873,20 +885,37 @@ private fun PremiumLegalText(
     )
 }
 
+/** Plan labels come from strings_premium.xml (FX-85); product IDs are unchanged. */
+@Composable
 private fun planTitle(productId: String): String =
     when (productId) {
-        BillingProducts.PREMIUM_MONTHLY -> "Monthly"
-        BillingProducts.PREMIUM_YEARLY -> "Yearly"
-        BillingProducts.PREMIUM_LIFETIME -> "Lifetime"
-        BillingProducts.REMOVE_ADS -> "Remove Ads"
-        else -> "Premium"
+        BillingProducts.PREMIUM_MONTHLY -> stringResource(R.string.premium_plan_monthly)
+        BillingProducts.PREMIUM_YEARLY -> stringResource(R.string.premium_plan_yearly)
+        BillingProducts.PREMIUM_LIFETIME -> stringResource(R.string.premium_plan_lifetime)
+        BillingProducts.REMOVE_ADS -> stringResource(R.string.premium_plan_remove_ads)
+        else -> stringResource(R.string.premium_plan_premium)
     }
 
+@Composable
 private fun planSubtitle(productId: String): String =
     when (productId) {
-        BillingProducts.PREMIUM_MONTHLY -> "Cancel anytime"
-        BillingProducts.PREMIUM_YEARLY -> "Save ~41% vs monthly"
-        BillingProducts.PREMIUM_LIFETIME -> "Pay once, forever"
-        BillingProducts.REMOVE_ADS -> "Ads removed only"
-        else -> ""
+        BillingProducts.PREMIUM_MONTHLY -> {
+            stringResource(R.string.premium_plan_monthly_sub)
+        }
+
+        BillingProducts.PREMIUM_YEARLY -> {
+            stringResource(R.string.premium_plan_yearly_sub, YEARLY_SAVINGS_PERCENT)
+        }
+
+        BillingProducts.PREMIUM_LIFETIME -> {
+            stringResource(R.string.premium_plan_lifetime_sub)
+        }
+
+        BillingProducts.REMOVE_ADS -> {
+            stringResource(R.string.premium_plan_remove_ads_sub)
+        }
+
+        else -> {
+            ""
+        }
     }

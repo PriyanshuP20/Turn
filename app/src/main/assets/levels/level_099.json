@@ -1,12 +1,12 @@
 {
   "id": "level_099",
   "version": 1,
-  "name": "Level 099",
+  "name": "Spectrum Test",
   "rows": 7,
   "columns": 7,
   "tiles": [
     "#######",
-    "#C.g.y#",
+    "#..gCy#",
     "#...#b#",
     "#O#.#r#",
     "##.CI.#",

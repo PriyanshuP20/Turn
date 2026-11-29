@@ -1,6 +1,9 @@
 package com.littlebridge.turn.domain.model
 
 object LevelParser {
+    private const val BALL_CODES = "RBGYN"
+    private const val TARGET_CODES = "rbgyn"
+
     fun parseToGameState(
         levelId: String,
         rows: List<String>,
@@ -47,70 +50,17 @@ object LevelParser {
         val tiles = mutableListOf<Tile>()
         val balls = mutableListOf<Ball>()
         val targets = mutableListOf<Target>()
-
         for ((rowIndex, row) in rows.withIndex()) {
             for (colIndex in 0 until numColumns) {
-                val char = row.getOrNull(colIndex) ?: ' '
-                val position = Position(rowIndex, colIndex)
-                when (char) {
-                    '#' -> tiles.add(Tile(position, TileType.WALL))
-                    '.', ' ' -> tiles.add(Tile(position, TileType.EMPTY))
-                    'R' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        balls.add(Ball(id = "ball_r_${rowIndex}_$colIndex", position = position, color = BallColor.RED))
-                    }
-                    'r' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        targets.add(Target(id = "target_r_${rowIndex}_$colIndex", position = position, color = BallColor.RED))
-                    }
-                    'B' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        balls.add(Ball(id = "ball_b_${rowIndex}_$colIndex", position = position, color = BallColor.BLUE))
-                    }
-                    'b' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        targets.add(Target(id = "target_b_${rowIndex}_$colIndex", position = position, color = BallColor.BLUE))
-                    }
-                    'G' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        balls.add(Ball(id = "ball_g_${rowIndex}_$colIndex", position = position, color = BallColor.GREEN))
-                    }
-                    'g' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        targets.add(Target(id = "target_g_${rowIndex}_$colIndex", position = position, color = BallColor.GREEN))
-                    }
-                    'Y' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        balls.add(Ball(id = "ball_y_${rowIndex}_$colIndex", position = position, color = BallColor.YELLOW))
-                    }
-                    'y' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        targets.add(Target(id = "target_y_${rowIndex}_$colIndex", position = position, color = BallColor.YELLOW))
-                    }
-                    'N' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        balls.add(Ball(id = "ball_n_${rowIndex}_$colIndex", position = position, color = BallColor.NEUTRAL))
-                    }
-                    'n' -> {
-                        tiles.add(Tile(position, TileType.EMPTY))
-                        targets.add(Target(id = "target_n_${rowIndex}_$colIndex", position = position, color = BallColor.NEUTRAL))
-                    }
-                    'O' -> tiles.add(Tile(position, TileType.HOLE))
-                    'I' -> tiles.add(Tile(position, TileType.ICE))
-                    'S' -> tiles.add(Tile(position, TileType.SWITCH))
-                    'D' -> tiles.add(Tile(position, TileType.DOOR))
-                    'C' -> tiles.add(Tile(position, TileType.COIN))
-                    // Task 6.7: deferred physics tiles.
-                    'P' -> tiles.add(Tile(position, TileType.PORTAL))
-                    'M' -> tiles.add(Tile(position, TileType.MAGNET))
-                    '^' -> tiles.add(Tile(position, TileType.WIND_UP))
-                    'v' -> tiles.add(Tile(position, TileType.WIND_DOWN))
-                    '<' -> tiles.add(Tile(position, TileType.WIND_LEFT))
-                    '>' -> tiles.add(Tile(position, TileType.WIND_RIGHT))
-                    else -> throw LevelParseException(
-                        "Unknown character '$char' at row $rowIndex, column $colIndex",
-                    )
-                }
+                appendCell(
+                    char = row.getOrNull(colIndex) ?: ' ',
+                    position = Position(rowIndex, colIndex),
+                    rowIndex = rowIndex,
+                    colIndex = colIndex,
+                    tiles = tiles,
+                    balls = balls,
+                    targets = targets,
+                )
             }
         }
 
@@ -120,9 +70,110 @@ object LevelParser {
             targets = targets,
         )
     }
+
+    private fun appendCell(
+        char: Char,
+        position: Position,
+        rowIndex: Int,
+        colIndex: Int,
+        tiles: MutableList<Tile>,
+        balls: MutableList<Ball>,
+        targets: MutableList<Target>,
+    ) {
+        val spec = cellSpec(char, rowIndex, colIndex)
+        tiles.add(Tile(position, spec.type))
+        spec.ballColor?.let { color ->
+            balls.add(
+                Ball(
+                    id = "ball_${color.code()}_${rowIndex}_$colIndex",
+                    position = position,
+                    color = color,
+                ),
+            )
+        }
+        spec.targetColor?.let { color ->
+            targets.add(
+                Target(
+                    id = "target_${color.code()}_${rowIndex}_$colIndex",
+                    position = position,
+                    color = color,
+                ),
+            )
+        }
+    }
+
+    /** One grid cell: its terrain plus at most one ball or target. */
+    private data class CellSpec(
+        val type: TileType,
+        val ballColor: BallColor? = null,
+        val targetColor: BallColor? = null,
+    )
+
+    private fun cellSpec(
+        char: Char,
+        row: Int,
+        column: Int,
+    ): CellSpec =
+        when (char) {
+            in BALL_CODES -> CellSpec(TileType.EMPTY, ballColor = colorFor(char))
+            in TARGET_CODES -> CellSpec(TileType.EMPTY, targetColor = colorFor(char.uppercaseChar()))
+            else -> terrainSpec(char, row, column)
+        }
+
+    private fun colorFor(code: Char): BallColor =
+        when (code.uppercaseChar()) {
+            'R' -> BallColor.RED
+            'B' -> BallColor.BLUE
+            'G' -> BallColor.GREEN
+            'Y' -> BallColor.YELLOW
+            else -> BallColor.NEUTRAL
+        }
+
+    private fun terrainSpec(
+        char: Char,
+        row: Int,
+        column: Int,
+    ): CellSpec =
+        when (char) {
+            '#' -> CellSpec(TileType.WALL)
+
+            '.', ' ' -> CellSpec(TileType.EMPTY)
+
+            'O' -> CellSpec(TileType.HOLE)
+
+            'I' -> CellSpec(TileType.ICE)
+
+            'S' -> CellSpec(TileType.SWITCH)
+
+            'D' -> CellSpec(TileType.DOOR)
+
+            'C' -> CellSpec(TileType.COIN)
+
+            // Experimental tiles (task 6.7): parsed, not shipped in campaign.
+            'P' -> CellSpec(TileType.PORTAL)
+
+            'M' -> CellSpec(TileType.MAGNET)
+
+            '^' -> CellSpec(TileType.WIND_UP)
+
+            'v' -> CellSpec(TileType.WIND_DOWN)
+
+            '<' -> CellSpec(TileType.WIND_LEFT)
+
+            '>' -> CellSpec(TileType.WIND_RIGHT)
+
+            else -> throw LevelParseException(
+                "Unknown character '$char' at row $row, column $column",
+            )
+        }
+
+    /** Stable short id code: r/b/g/y/n, matching the shipped level data. */
+    private fun BallColor.code(): String = name.first().lowercase()
 }
 
-class LevelParseException(message: String) : IllegalArgumentException(message)
+class LevelParseException(
+    message: String,
+) : IllegalArgumentException(message)
 
 data class ParsedLevel(
     val board: Board,

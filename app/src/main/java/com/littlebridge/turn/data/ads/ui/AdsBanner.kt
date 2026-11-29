@@ -6,8 +6,6 @@ import android.widget.FrameLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.consent.buildAdRequest
 import com.littlebridge.turn.data.ads.core.AdPlacement
 
 /**
@@ -46,9 +44,15 @@ fun AdsBanner(
     val context = LocalContext.current
     val adsManager = context.turnApp.adsManager
     val config by adsManager.config.collectAsState()
+    // Collect as state: UMP resolves after first composition on a cold start.
+    // The ad-request gate and the personalization flag are separate signals.
+    val adsAllowed by adsManager.consentManager().canRequestAdsFlow.collectAsState(initial = false)
+    val personalizedAllowed by adsManager.consentManager().personalizedAllowed.collectAsState(initial = false)
 
-    // Don't render if ads disabled or placement disabled
+    // Don't render if ads disabled, placement disabled, or consent missing —
+    // creating the AdView itself is an ad request (P0-2).
     if (!config.adsEnabled || !config.placementConfig(placement).enabled) return
+    if (!adsAllowed) return
 
     // Skip for premium users
     if (adsManager.eligibilityReason(placement) ==
@@ -67,11 +71,12 @@ fun AdsBanner(
         label = "adFade",
     )
 
-    val adUnitId = if (com.littlebridge.turn.BuildConfig.DEBUG) {
-        "ca-app-pub-3940256099942544/6300978111"
-    } else {
-        "ca-app-pub-3483434340240364/5563021668"
-    }
+    val adUnitId =
+        if (com.littlebridge.turn.BuildConfig.DEBUG) {
+            "ca-app-pub-3940256099942544/6300978111"
+        } else {
+            "ca-app-pub-3483434340240364/5563021668"
+        }
 
     // Create the AdView in the factory — destroyed in onRelease to prevent leaks
     AndroidView(
@@ -79,22 +84,24 @@ fun AdsBanner(
             AdView(ctx).apply {
                 setAdSize(AdSize.BANNER)
                 setAdUnitId(adUnitId)
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                adListener = object : com.google.android.gms.ads.AdListener() {
-                    override fun onAdLoaded() {
-                        adLoaded = true
-                        Log.d("AdsBanner", "Ad loaded for ${placement.name}")
-                    }
+                layoutParams =
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                adListener =
+                    object : com.google.android.gms.ads.AdListener() {
+                        override fun onAdLoaded() {
+                            adLoaded = true
+                            Log.d("AdsBanner", "Ad loaded for ${placement.name}")
+                        }
 
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        adLoaded = false
-                        Log.w("AdsBanner", "Ad failed to load for ${placement.name}: ${error.code} ${error.message}")
+                        override fun onAdFailedToLoad(error: LoadAdError) {
+                            adLoaded = false
+                            Log.w("AdsBanner", "Ad failed to load for ${placement.name}: ${error.code} ${error.message}")
+                        }
                     }
-                }
-                loadAd(AdRequest.Builder().build())
+                loadAd(buildAdRequest(personalizedAllowed))
                 Log.d("AdsBanner", "loadAd called for ${placement.name}")
             }
         },

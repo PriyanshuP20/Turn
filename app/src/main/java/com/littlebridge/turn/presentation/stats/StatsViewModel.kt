@@ -5,8 +5,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.littlebridge.turn.R
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.achievement.Achievements
 import com.littlebridge.turn.data.daily.DailyRepository
@@ -64,9 +65,19 @@ data class StatsUiState(
     val unlockedAchievements: Int = 0,
     val totalAchievements: Int = 0,
     val unlockedIds: Set<String> = emptySet(),
-    val rank: JourneyRank = JourneyRank("🌱", "FIRST STEPS", ""),
-    val style: ThinkingStyle = ThinkingStyle("🔄", "THE TURNER", ""),
-    val insight: String = "",
+    val rank: JourneyRank =
+        JourneyRank(
+            "🌱",
+            R.string.journey_stats_rank_first_steps_title,
+            R.string.journey_stats_rank_first_steps_subtitle,
+        ),
+    val style: ThinkingStyle =
+        ThinkingStyle(
+            "🔄",
+            R.string.journey_stats_style_turner_title,
+            R.string.journey_stats_style_turner_subtitle,
+        ),
+    val insight: JourneyInsight = JourneyInsight(R.string.journey_stats_insight_default),
 )
 
 class StatsViewModel(
@@ -153,7 +164,8 @@ class StatsViewModel(
                     streakBest = maxOf(streak, dailyRepository.bestStreak.first()),
                     dailiesPlayed = dailyRepository.dailyPuzzlesPlayed.first(),
                     weekCompleted =
-                        dailyRepository.history(today.toEpochDay(), days = 7)
+                        dailyRepository
+                            .history(today.toEpochDay(), days = 7)
                             .first()
                             .map { it.completed },
                     endlessBest = endlessBest,
@@ -201,8 +213,8 @@ fun rememberStatsViewModel(): StatsViewModel {
             remember {
                 object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                        return StatsViewModel(
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        StatsViewModel(
                             progressRepository = ProgressRepository(context),
                             statsRepository = StatsRepository(context),
                             dailyRepository = DailyRepository(context),
@@ -210,7 +222,6 @@ fun rememberStatsViewModel(): StatsViewModel {
                             achievementRepository = AchievementRepository(context),
                             levelRepository = LevelRepository(context),
                         ) as T
-                    }
                 }
             },
     )

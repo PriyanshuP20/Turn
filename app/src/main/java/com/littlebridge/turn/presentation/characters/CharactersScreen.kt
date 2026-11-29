@@ -5,10 +5,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.littlebridge.turn.R
@@ -74,8 +73,8 @@ import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
-import kotlin.random.Random
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 private val miloPupil = Color(0xFF141830)
 
@@ -138,12 +137,23 @@ fun CharactersScreen(onBackClick: () -> Unit) {
     val selected = CharacterId.from(selectedRaw)
     val adUnlocked by settingsRepository.adUnlockedCharacters.collectAsState(initial = emptyMap())
 
-    // Tick every second for countdown display
+    // Derived-state emission: emit `now` only while an unlock countdown is
+    // visible, then stop entirely (audit P1-10). The old unconditional 1s
+    // ticker re-composed the whole roster forever, even with no countdowns.
+    val countdownExpiries = remember(adUnlocked) { adUnlocked.values.sorted() }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(countdownExpiries) {
         while (true) {
+            val current = System.currentTimeMillis()
+            val pending = countdownExpiries.filter { it > current }
+            if (pending.isEmpty()) {
+                now = current
+                break
+            }
+            val nextSecondBoundary = ((current / 1000L) + 1L) * 1000L
+            val wakeAt = minOf(nextSecondBoundary, pending.first())
+            kotlinx.coroutines.delay((wakeAt - current).coerceAtLeast(0L))
             now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1000)
         }
     }
 
@@ -225,7 +235,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                                     isPremium == EntitlementType.PREMIUM
                             }
                         Text(
-                            text = "$unlockedCount / ${CharacterId.entries.size}",
+                            text = stringResource(R.string.count_format, unlockedCount, CharacterId.entries.size),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Snow,
@@ -247,8 +257,9 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                 ) { index ->
                     val character = CharacterId.entries[index]
                     val adExpiry = adUnlocked[character.name]
-                    val owned = character.unlocked || adExpiry != null ||
-                        isPremium == EntitlementType.PREMIUM
+                    val owned =
+                        character.unlocked || adExpiry != null ||
+                            isPremium == EntitlementType.PREMIUM
                     val equipped = character == selected
                     CollectionCard(
                         character = character,
@@ -274,7 +285,11 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                                         onReward = {
                                             scope.launch {
                                                 settingsRepository.unlockCharacterAd(character.name, 3)
-                                                toastMessage = "${character.displayName} unlocked for 3 hours!"
+                                                toastMessage =
+                                                    context.getString(
+                                                        R.string.characters_unlock_toast,
+                                                        context.getString(character.nameRes),
+                                                    )
                                             }
                                         },
                                         onDismissed = { adInProgress = false },
@@ -313,7 +328,7 @@ fun CharactersScreen(onBackClick: () -> Unit) {
                         .padding(16.dp),
                 action = {
                     TextButton(onClick = { toastMessage = null }) {
-                        Text("OK", color = Mint)
+                        Text(stringResource(R.string.ok), color = Mint)
                     }
                 },
             ) {
@@ -437,7 +452,6 @@ private fun CosmicBackdrop() {
     }
 }
 
-
 private fun DrawScope.drawPlanet(
     center: Offset,
     radius: Float,
@@ -489,7 +503,7 @@ private fun HeroPodium(
 
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = selected.displayName.uppercase(),
+            text = stringResource(selected.nameRes).uppercase(),
             fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 2.sp,
@@ -543,7 +557,10 @@ private fun HeroPodium(
 
 /** Countdown label for an ad-unlocked equipped character. */
 @Composable
-private fun AdUnlockCountdown(adExpiry: Long?, now: Long) {
+private fun AdUnlockCountdown(
+    adExpiry: Long?,
+    now: Long,
+) {
     val timeLeft = adExpiry ?: return
     if (timeLeft <= now) return
     val hours = (timeLeft - now) / 3_600_000
@@ -551,9 +568,9 @@ private fun AdUnlockCountdown(adExpiry: Long?, now: Long) {
     val seconds = ((timeLeft - now) % 60_000) / 1000
     val timerText =
         if (hours > 0) {
-            String.format("%dh %02dm %02ds left", hours, minutes, seconds)
+            stringResource(R.string.characters_time_left_hms, hours, minutes, seconds)
         } else {
-            String.format("%dm %02ds left", minutes, seconds)
+            stringResource(R.string.characters_time_left_ms, minutes, seconds)
         }
     Spacer(modifier = Modifier.height(4.dp))
     Text(
@@ -686,7 +703,7 @@ private fun CollectionCard(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (owned) character.displayName else stringResource(R.string.characters_locked_name),
+                    text = if (owned) stringResource(character.nameRes) else stringResource(R.string.characters_locked_name),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (owned) Snow else Color(0xFFB3A8CC),
@@ -739,7 +756,12 @@ private fun CollectionCard(
                     val hours = adTimeLeftMs / 3_600_000
                     val minutes = (adTimeLeftMs % 3_600_000) / 60_000
                     Text(
-                        text = if (hours > 0) "${hours}h ${minutes}m left" else "${minutes}m left",
+                        text =
+                            if (hours > 0) {
+                                stringResource(R.string.characters_time_left_hm, hours, minutes)
+                            } else {
+                                stringResource(R.string.characters_time_left_m, minutes)
+                            },
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Mint.copy(alpha = 0.8f),
@@ -792,20 +814,24 @@ private fun CollectionCard(
                             width = 1.5.dp,
                             brush =
                                 when {
-                                    equipped ->
+                                    equipped -> {
                                         Brush.linearGradient(listOf(EquipTeal, Color(0xFF63D9F0)))
-                                    owned ->
+                                    }
+
+                                    owned -> {
                                         Brush.linearGradient(listOf(accent, EquipPink))
-                                    else ->
+                                    }
+
+                                    else -> {
                                         Brush.linearGradient(
                                             listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
                                         )
+                                    }
                                 },
                             shape = RoundedCornerShape(16.dp),
                         ),
             )
         }
-
     }
 }
 
@@ -998,7 +1024,9 @@ fun CharacterPortrait(
             brush = Brush.verticalGradient(listOf(BoardSurface, Color(0xFF20253F))),
             topLeft = Offset(cx - r * 1.9f, cy + r * 0.9f),
             size = Size(r * 3.8f, r * 0.9f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.5f),
+            cornerRadius =
+                androidx.compose.ui.geometry
+                    .CornerRadius(r * 0.5f),
         )
 
         when (character) {
@@ -1105,7 +1133,7 @@ fun CharacterPortrait(
             // The extended roster (task: 12 new characters) renders through
             // the shared creature renderer — the collection looks exactly
             // like the in-game companions, each with its own idle life.
-            else ->
+            else -> {
                 drawCharacterPortrait(
                     id = character,
                     cx = cx,
@@ -1114,6 +1142,7 @@ fun CharacterPortrait(
                     cycle = cycle,
                     sway = sway,
                 )
+            }
         }
     }
 }

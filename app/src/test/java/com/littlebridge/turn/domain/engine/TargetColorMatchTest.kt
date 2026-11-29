@@ -17,15 +17,20 @@ import org.junit.Test
 
 class TargetColorMatchTest {
     private val gameEngine = GameEngine()
-    private val board = Board(
-        rows = 3,
-        columns = 3,
-        tiles = List(9) { idx ->
-            Tile(Position(idx / 3, idx % 3), TileType.EMPTY)
-        },
-    )
+    private val board =
+        Board(
+            rows = 3,
+            columns = 3,
+            tiles =
+                List(9) { idx ->
+                    Tile(Position(idx / 3, idx % 3), TileType.EMPTY)
+                },
+        )
 
-    private fun stateWith(ballColor: BallColor, targetColor: BallColor) = GameState(
+    private fun stateWith(
+        ballColor: BallColor,
+        targetColor: BallColor,
+    ) = GameState(
         levelId = "test",
         board = board,
         objects = listOf(Ball("b1", Position(0, 0), ballColor)),
@@ -88,45 +93,51 @@ class TargetColorMatchTest {
 
     @Test
     fun `mixed targets require correct color matches`() {
-        val state = GameState(
-            levelId = "test",
-            board = board,
-            objects = listOf(
-                Ball("r", Position(0, 0), BallColor.RED),
-                Ball("b", Position(0, 1), BallColor.BLUE),
-            ),
-            targets = listOf(
-                Target("t1", Position(0, 0), BallColor.RED),
-                Target("t2", Position(0, 1), BallColor.BLUE),
-            ),
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-            physicsMode = PhysicsMode.SLIDE,
-        )
+        val state =
+            GameState(
+                levelId = "test",
+                board = board,
+                objects =
+                    listOf(
+                        Ball("r", Position(0, 0), BallColor.RED),
+                        Ball("b", Position(0, 1), BallColor.BLUE),
+                    ),
+                targets =
+                    listOf(
+                        Target("t1", Position(0, 0), BallColor.RED),
+                        Target("t2", Position(0, 1), BallColor.BLUE),
+                    ),
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+                physicsMode = PhysicsMode.SLIDE,
+            )
         assertTrue(gameEngine.isSolved(state))
     }
 
     @Test
     fun `swapped colors do not solve`() {
-        val state = GameState(
-            levelId = "test",
-            board = board,
-            objects = listOf(
-                Ball("r", Position(0, 0), BallColor.RED),
-                Ball("b", Position(0, 1), BallColor.BLUE),
-            ),
-            targets = listOf(
-                Target("t1", Position(0, 0), BallColor.BLUE),
-                Target("t2", Position(0, 1), BallColor.RED),
-            ),
-            rotation = BoardRotation.DEG_0,
-            moveCount = 0,
-            status = GameStatus.PLAYING,
-            history = emptyList(),
-            physicsMode = PhysicsMode.SLIDE,
-        )
+        val state =
+            GameState(
+                levelId = "test",
+                board = board,
+                objects =
+                    listOf(
+                        Ball("r", Position(0, 0), BallColor.RED),
+                        Ball("b", Position(0, 1), BallColor.BLUE),
+                    ),
+                targets =
+                    listOf(
+                        Target("t1", Position(0, 0), BallColor.BLUE),
+                        Target("t2", Position(0, 1), BallColor.RED),
+                    ),
+                rotation = BoardRotation.DEG_0,
+                moveCount = 0,
+                status = GameStatus.PLAYING,
+                history = emptyList(),
+                physicsMode = PhysicsMode.SLIDE,
+            )
         assertFalse(gameEngine.isSolved(state))
     }
 }

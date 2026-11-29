@@ -5,10 +5,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * User entitlement / premium status (PRD §12, B.9).
+ * In-memory mirror of premium status for ad decisions (PRD §12, B.9).
  *
- * Stub implementation — always returns free (non-premium).
- * When premium/IAP is implemented, this will query the billing repository.
+ * This is not a billing stub: [TurnApplication] copies the authoritative
+ * [com.littlebridge.turn.data.monetization.entitlement.EntitlementManager]
+ * state into this repository, so ad eligibility sees the same entitlement
+ * the rest of the app uses. Starting state is free until that copy runs.
  *
  * Premium users:
  *  - No banners, interstitials, or app-open ads

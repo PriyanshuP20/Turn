@@ -13,8 +13,9 @@ import android.util.Log
  * Comparison is strictly `<` (not `<=`) — equal version codes do not trigger update.
  * Invalid config → NONE (fail-open, PRD §5).
  */
-class UpdateChecker(private val versionProvider: VersionProvider) {
-
+class UpdateChecker(
+    private val versionProvider: VersionProvider,
+) {
     companion object {
         private const val TAG = "UpdateChecker"
     }
@@ -33,20 +34,23 @@ class UpdateChecker(private val versionProvider: VersionProvider) {
             return UpdateDecision(UpdateRequirement.NONE, currentVersionCode, null)
         }
 
-        val decision = when {
-            currentVersionCode < config.forceUpdateVersion -> {
-                Log.d(TAG, "currentCode=$currentVersionCode < force=${config.forceUpdateVersion} → FORCE")
-                UpdateDecision(UpdateRequirement.FORCE, currentVersionCode, config.forceUpdateVersion)
+        val decision =
+            when {
+                currentVersionCode < config.forceUpdateVersion -> {
+                    Log.d(TAG, "currentCode=$currentVersionCode < force=${config.forceUpdateVersion} → FORCE")
+                    UpdateDecision(UpdateRequirement.FORCE, currentVersionCode, config.forceUpdateVersion)
+                }
+
+                currentVersionCode < config.softUpdateVersion -> {
+                    Log.d(TAG, "currentCode=$currentVersionCode < soft=${config.softUpdateVersion} → SOFT")
+                    UpdateDecision(UpdateRequirement.SOFT, currentVersionCode, config.softUpdateVersion)
+                }
+
+                else -> {
+                    Log.d(TAG, "currentCode=$currentVersionCode >= soft=${config.softUpdateVersion} → NONE")
+                    UpdateDecision(UpdateRequirement.NONE, currentVersionCode, null)
+                }
             }
-            currentVersionCode < config.softUpdateVersion -> {
-                Log.d(TAG, "currentCode=$currentVersionCode < soft=${config.softUpdateVersion} → SOFT")
-                UpdateDecision(UpdateRequirement.SOFT, currentVersionCode, config.softUpdateVersion)
-            }
-            else -> {
-                Log.d(TAG, "currentCode=$currentVersionCode >= soft=${config.softUpdateVersion} → NONE")
-                UpdateDecision(UpdateRequirement.NONE, currentVersionCode, null)
-            }
-        }
 
         return decision
     }

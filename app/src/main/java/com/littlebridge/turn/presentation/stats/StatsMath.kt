@@ -1,17 +1,24 @@
 package com.littlebridge.turn.presentation.stats
 
+import androidx.annotation.StringRes
+import com.littlebridge.turn.R
+
 /*
  * Pure derivation rules behind the "Your Journey" screen (task 6.8). Kept
  * free of Android/Compose so the whole gamification layer is unit-testable:
  * the rank ladder, thinking style and daily insight are deterministic given
  * the same facts.
+ *
+ * User-visible copy is carried as resource ids (+ format args), never as
+ * English literals. Composables resolve them with `stringResource`, so the
+ * same pure result renders correctly in every locale.
  */
 
 /** The player's current title on the journey ladder. */
 data class JourneyRank(
     val emoji: String,
-    val title: String,
-    val subtitle: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
 )
 
 /**
@@ -20,17 +27,69 @@ data class JourneyRank(
  */
 fun journeyRank(levelsSolved: Int): JourneyRank =
     when {
-        levelsSolved <= 0 -> JourneyRank("🌱", "FIRST STEPS", "Every world starts with one turn.")
-        levelsSolved < 6 -> JourneyRank("🧭", "EXPLORER", "You wander, you wonder, you win.")
-        levelsSolved < 13 -> JourneyRank("🗺️", "PATHFINDER", "The map is starting to trust you.")
-        levelsSolved < 23 -> JourneyRank("🌀", "WORLD BENDER", "Gravity asks you for directions.")
-        levelsSolved < 35 -> JourneyRank("⚙️", "TURN MACHINE", "Precision is your love language.")
-        levelsSolved < 50 -> JourneyRank("👑", "CONVERGENCE ROYAL", "Worlds complete themselves out of respect.")
-        else -> JourneyRank("🌌", "VOID TOUCHED", "The abyss watches back. It's impressed.")
+        levelsSolved <= 0 -> {
+            JourneyRank(
+                "🌱",
+                R.string.journey_stats_rank_first_steps_title,
+                R.string.journey_stats_rank_first_steps_subtitle,
+            )
+        }
+
+        levelsSolved < 6 -> {
+            JourneyRank(
+                "🧭",
+                R.string.journey_stats_rank_explorer_title,
+                R.string.journey_stats_rank_explorer_subtitle,
+            )
+        }
+
+        levelsSolved < 13 -> {
+            JourneyRank(
+                "🗺️",
+                R.string.journey_stats_rank_pathfinder_title,
+                R.string.journey_stats_rank_pathfinder_subtitle,
+            )
+        }
+
+        levelsSolved < 23 -> {
+            JourneyRank(
+                "🌀",
+                R.string.journey_stats_rank_world_bender_title,
+                R.string.journey_stats_rank_world_bender_subtitle,
+            )
+        }
+
+        levelsSolved < 35 -> {
+            JourneyRank(
+                "⚙️",
+                R.string.journey_stats_rank_turn_machine_title,
+                R.string.journey_stats_rank_turn_machine_subtitle,
+            )
+        }
+
+        levelsSolved < 50 -> {
+            JourneyRank(
+                "👑",
+                R.string.journey_stats_rank_convergence_royal_title,
+                R.string.journey_stats_rank_convergence_royal_subtitle,
+            )
+        }
+
+        else -> {
+            JourneyRank(
+                "🌌",
+                R.string.journey_stats_rank_void_touched_title,
+                R.string.journey_stats_rank_void_touched_subtitle,
+            )
+        }
     }
 
 /** Playful thinking-style persona (doc: "Thinking Style"). */
-data class ThinkingStyle(val emoji: String, val title: String, val subtitle: String)
+data class ThinkingStyle(
+    val emoji: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
+)
 
 fun thinkingStyle(
     levelsSolved: Int,
@@ -40,13 +99,61 @@ fun thinkingStyle(
     streak: Int,
 ): ThinkingStyle =
     when {
-        levelsSolved <= 0 -> ThinkingStyle("🌱", "THE NEWCOMER", "Every world starts with one turn.")
-        perfectRate >= 60 -> ThinkingStyle("🧠", "THE PLANNER", "You usually think several rotations ahead.")
-        counterClockwise > clockwise * 2 -> ThinkingStyle("🌀", "THE REBEL", "You take the road less rotated.")
-        clockwise > counterClockwise * 2 -> ThinkingStyle("⚙️", "THE MACHINE", "Clockwise efficiency, always.")
-        streak >= 7 -> ThinkingStyle("🔥", "THE DEVOTED", "Seven sunrises, seven solves — and counting.")
-        perfectRate in 1..29 -> ThinkingStyle("🧭", "THE EXPLORER", "You wander, you wonder, you win.")
-        else -> ThinkingStyle("🔄", "THE TURNER", "Balanced, steady, unstoppable.")
+        levelsSolved <= 0 -> {
+            ThinkingStyle(
+                "🌱",
+                R.string.journey_stats_style_newcomer_title,
+                R.string.journey_stats_style_newcomer_subtitle,
+            )
+        }
+
+        perfectRate >= 60 -> {
+            ThinkingStyle(
+                "🧠",
+                R.string.journey_stats_style_planner_title,
+                R.string.journey_stats_style_planner_subtitle,
+            )
+        }
+
+        counterClockwise > clockwise * 2 -> {
+            ThinkingStyle(
+                "🌀",
+                R.string.journey_stats_style_rebel_title,
+                R.string.journey_stats_style_rebel_subtitle,
+            )
+        }
+
+        clockwise > counterClockwise * 2 -> {
+            ThinkingStyle(
+                "⚙️",
+                R.string.journey_stats_style_machine_title,
+                R.string.journey_stats_style_machine_subtitle,
+            )
+        }
+
+        streak >= 7 -> {
+            ThinkingStyle(
+                "🔥",
+                R.string.journey_stats_style_devoted_title,
+                R.string.journey_stats_style_devoted_subtitle,
+            )
+        }
+
+        perfectRate in 1..29 -> {
+            ThinkingStyle(
+                "🧭",
+                R.string.journey_stats_style_explorer_title,
+                R.string.journey_stats_style_explorer_subtitle,
+            )
+        }
+
+        else -> {
+            ThinkingStyle(
+                "🔄",
+                R.string.journey_stats_style_turner_title,
+                R.string.journey_stats_style_turner_subtitle,
+            )
+        }
     }
 
 /** Clockwise share of all rotations, or null with no data yet. */
@@ -76,33 +183,69 @@ data class InsightFacts(
 
 /**
  * One sassy, factual observation chosen deterministically by [daySeed] so
- * the line changes daily but never flickers mid-session.
+ * the line changes daily but never flickers mid-session. `args` are the
+ * positional values consumed by the selected resource's `%1$d`-style
+ * placeholders; composables format them with `stringResource`.
+ */
+data class JourneyInsight(
+    @StringRes val textRes: Int,
+    val args: List<Any> = emptyList(),
+)
+
+/**
+ * Chooses a resource id + args deterministically for [daySeed]. Localisation
+ * happens only at the UI boundary, so this stays pure and unit-testable.
  */
 fun journeyInsight(
     facts: InsightFacts,
     daySeed: Int,
-): String {
+): JourneyInsight {
     val pool =
         buildList {
             if (facts.levelsSolved <= 0) {
-                add("One turn is all it takes to begin.")
+                add(JourneyInsight(R.string.journey_stats_insight_begin))
             } else {
                 if (facts.totalTurns >= 1000) {
-                    add("You've spun the world ${facts.totalTurns} times. Dizzy yet?")
+                    add(
+                        JourneyInsight(
+                            R.string.journey_stats_insight_total_turns,
+                            listOf(facts.totalTurns),
+                        ),
+                    )
                 }
                 if (facts.streak >= 7) {
-                    add("A ${facts.streak}-day streak. The sun rises with you.")
+                    add(
+                        JourneyInsight(
+                            R.string.journey_stats_insight_streak,
+                            listOf(facts.streak),
+                        ),
+                    )
                 }
                 if (facts.perfectRate >= 60 && facts.levelsSolved >= 5) {
-                    add("${facts.perfectRate}% flawless — the void is taking notes.")
+                    add(
+                        JourneyInsight(
+                            R.string.journey_stats_insight_perfect_rate,
+                            listOf(facts.perfectRate),
+                        ),
+                    )
                 }
                 if (facts.endlessBest >= 5) {
-                    add("Endless marathon record: ${facts.endlessBest} solves in one run.")
+                    add(
+                        JourneyInsight(
+                            R.string.journey_stats_insight_endless_best,
+                            listOf(facts.endlessBest),
+                        ),
+                    )
                 }
                 if (facts.unlockedAchievements >= 10) {
-                    add("${facts.unlockedAchievements} achievements hum quietly in your trophy case.")
+                    add(
+                        JourneyInsight(
+                            R.string.journey_stats_insight_achievements,
+                            listOf(facts.unlockedAchievements),
+                        ),
+                    )
                 }
-                add("Every rotation teaches the world something new.")
+                add(JourneyInsight(R.string.journey_stats_insight_default))
             }
         }
     val index = ((daySeed % pool.size) + pool.size) % pool.size

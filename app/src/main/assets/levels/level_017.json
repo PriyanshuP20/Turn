@@ -1,14 +1,14 @@
 {
   "id": "level_017",
   "version": 1,
-  "name": "Level 017",
+  "name": "Three Gems",
   "rows": 6,
   "columns": 6,
   "tiles": [
     "######",
-    "#C.###",
+    "#..###",
     "###.##",
-    "#.CC.#",
+    "#CCC.#",
     "#r.#R#",
     "######"
   ],

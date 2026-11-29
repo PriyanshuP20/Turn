@@ -12,8 +12,11 @@ import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
 import com.littlebridge.turn.data.ads.remoteconfig.AdRemoteConfig
 import com.littlebridge.turn.data.ads.reward.RewardTransactionManager
 import com.littlebridge.turn.data.ads.session.AdSessionTracker
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The application-facing facade for all ads operations (PRD §5 / B.4).
@@ -63,6 +66,26 @@ class AdsManager(
     /** Whether the user is premium. */
     private val isPremium: Boolean get() = entitlementRepository.isPremium.value
 
+    /**
+     * Consent gate for every ad decision (P0-2). The UMP-backed ad-request
+     * flow starts false and stays false when UMP is unavailable, so ads fail
+     * closed. Personalization is a separate concern handled by the provider.
+     */
+    private val hasConsent: Boolean get() = consentManager.canRequestAdsFlow.value
+
+    /**
+     * Single-flight gate for interstitials. A double-tap on a next-level CTA
+     * must not open two ads or fire two dismiss callbacks (which used to skip
+     * a campaign level). The boolean is atomic because Billing/ad callbacks
+     * can arrive on different threads; the flow mirrors it for UI disabling.
+     */
+    private val interstitialShowing = AtomicBoolean(false)
+
+    private val _interstitialInFlight = MutableStateFlow(false)
+
+    /** True while an interstitial is loading/showing. Observe to disable CTAs. */
+    val interstitialInFlight: StateFlow<Boolean> = _interstitialInFlight.asStateFlow()
+
     /** Current Activity reference for showing full-screen ads. */
     private var currentActivity: WeakReference<android.app.Activity> = WeakReference(null)
 
@@ -79,8 +102,8 @@ class AdsManager(
      * Used by UI to show/hide rewarded buttons.
      */
     fun canShow(placement: AdPlacement): Boolean {
+        if (interstitialShowing.get() && placement.adType == AdType.INTERSTITIAL) return false
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
         return reason == AdEligibilityReason.ALLOWED
     }
@@ -90,7 +113,6 @@ class AdsManager(
      */
     fun eligibilityReason(placement: AdPlacement): AdEligibilityReason {
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         return eligibilityChecker.check(config, placement, isPremium, hasConsent)
     }
 
@@ -111,34 +133,48 @@ class AdsManager(
         onDismissed: () -> Unit = {},
         onFailed: () -> Unit = {},
     ): AdResult {
-        val config = config.value
-        val hasConsent = consentManager.canRequestAds()
-        val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
-
-        if (reason != AdEligibilityReason.ALLOWED) {
-            analytics.logFrequencyBlocked(placement, reason)
-            diagnostics.recordBlock(placement, reason)
-            onFailed()
-            return AdResult.NotEligible(reason)
+        // Reject a second request without invoking callbacks: callers use
+        // onDismissed/onFailed to continue navigation, so firing either here
+        // would advance the game twice. Diagnostics still record the attempt.
+        if (!interstitialShowing.compareAndSet(false, true)) {
+            diagnostics.recordBlock(placement, AdEligibilityReason.INVALID_STATE)
+            return AdResult.NotEligible(AdEligibilityReason.INVALID_STATE)
         }
+        _interstitialInFlight.value = true
+        try {
+            val config = config.value
+            val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
 
-        val result = orchestrator.showWithFallback(
-            config = config,
-            placement = placement,
-            onShown = {
-                sessionTracker.recordAdShown(placement)
-                frequencyTracker.recordAdShown(placement)
-                onShown()
-            },
-            onDismissed = onDismissed,
-        )
+            if (reason != AdEligibilityReason.ALLOWED) {
+                if (reason == AdEligibilityReason.NO_CONSENT) analytics.logConsentBlocked(placement)
+                analytics.logFrequencyBlocked(placement, reason)
+                diagnostics.recordBlock(placement, reason)
+                onFailed()
+                return AdResult.NotEligible(reason)
+            }
 
-        if (result is AdResult.NotAvailable) {
-            diagnostics.recordBlock(placement, AdEligibilityReason.NO_AD)
-            onFailed()
+            val result =
+                orchestrator.showWithFallback(
+                    config = config,
+                    placement = placement,
+                    onShown = {
+                        sessionTracker.recordAdShown(placement)
+                        frequencyTracker.recordAdShown(placement)
+                        onShown()
+                    },
+                    onDismissed = onDismissed,
+                )
+
+            if (result is AdResult.NotAvailable) {
+                diagnostics.recordBlock(placement, AdEligibilityReason.NO_AD)
+                onFailed()
+            }
+
+            return result
+        } finally {
+            interstitialShowing.set(false)
+            _interstitialInFlight.value = false
         }
-
-        return result
     }
 
     /**
@@ -160,7 +196,6 @@ class AdsManager(
         onFailed: () -> Unit = {},
     ): AdResult {
         val config = config.value
-        val hasConsent = consentManager.canRequestAds()
         val reason = eligibilityChecker.check(config, placement, isPremium, hasConsent)
 
         // Premium auto-grant (B.9)
@@ -170,6 +205,7 @@ class AdsManager(
         }
 
         if (reason != AdEligibilityReason.ALLOWED) {
+            if (reason == AdEligibilityReason.NO_CONSENT) analytics.logConsentBlocked(placement)
             analytics.logFrequencyBlocked(placement, reason)
             diagnostics.recordBlock(placement, reason)
             onFailed()
@@ -177,29 +213,31 @@ class AdsManager(
         }
 
         val request = AdRequest(placement = placement)
-        val rewardId = request.rewardId ?: run {
-            onFailed()
-            return AdResult.NotEligible(AdEligibilityReason.INVALID_STATE)
-        }
+        val rewardId =
+            request.rewardId ?: run {
+                onFailed()
+                return AdResult.NotEligible(AdEligibilityReason.INVALID_STATE)
+            }
 
-        val result = orchestrator.showWithFallback(
-            config = config,
-            placement = placement,
-            onShown = {
-                sessionTracker.recordAdShown(placement)
-                frequencyTracker.recordAdShown(placement)
-            },
-            onDismissed = onDismissed,
-            onReward = {
-                // Idempotent reward grant — duplicate callbacks ignored
-                if (rewardTransactionManager.tryGrantReward(rewardId)) {
-                    analytics.logRewardCompleted(placement, "admob")
-                    onReward()
-                } else {
-                    analytics.logRewardDuplicate(placement, "admob")
-                }
-            },
-        )
+        val result =
+            orchestrator.showWithFallback(
+                config = config,
+                placement = placement,
+                onShown = {
+                    sessionTracker.recordAdShown(placement)
+                    frequencyTracker.recordAdShown(placement)
+                },
+                onDismissed = onDismissed,
+                onReward = {
+                    // Idempotent reward grant — duplicate callbacks ignored
+                    if (rewardTransactionManager.tryGrantReward(rewardId)) {
+                        analytics.logRewardCompleted(placement, "admob")
+                        onReward()
+                    } else {
+                        analytics.logRewardDuplicate(placement, "admob")
+                    }
+                },
+            )
 
         if (result is AdResult.NotAvailable) {
             diagnostics.recordBlock(placement, AdEligibilityReason.NO_AD)
@@ -212,8 +250,11 @@ class AdsManager(
     /**
      * Preload an ad for a placement (best-effort). Call before the user
      * reaches the point where the ad would show, so it's ready instantly.
+     * Loading is gated on the same consent flow as showing — a preload is
+     * still an ad request (P0-2).
      */
     suspend fun preload(placement: AdPlacement) {
+        if (!hasConsent) return
         val config = config.value
         if (!config.adsEnabled) return
         if (!config.placementConfig(placement).enabled) return

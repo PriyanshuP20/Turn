@@ -1,9 +1,9 @@
 package com.littlebridge.turn.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
@@ -157,6 +157,9 @@ fun TurnNavGraph(navController: NavHostController) {
                 },
                 onNextLevel = {
                     app.analytics.log(AnalyticsEvents.NEXT_LEVEL_TAP, mapOf("level" to levelId))
+                    // FX-68: a challenge validated for this board must not leak
+                    // into the next one. Consume it exactly once here.
+                    PendingGame.consumeChallenge()
                     val levelNumber = levelId.removePrefix("level_").toIntOrNull() ?: 1
                     if (levelNumber >= 100) {
                         // Last campaign level — celebrate instead of replaying it.
@@ -337,7 +340,8 @@ fun TurnNavGraph(navController: NavHostController) {
  * Tracks screen view + exit duration via [ScreenTracker].
  * Place inside each composable destination — the tracker fires
  * SCREEN_VIEW on enter and SCREEN_EXIT on dispose.
- */@Composable
+ */
+@Composable
 private fun TrackScreen(
     screenName: String,
     analytics: com.littlebridge.turn.data.analytics.Analytics,

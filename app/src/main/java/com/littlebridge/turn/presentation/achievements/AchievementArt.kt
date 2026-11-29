@@ -55,7 +55,13 @@ private fun DrawScope.drawAchievementScenery(
     drawDustParticles(width, height)
 }
 
-private fun DrawScope.drawNebulaCloud(cx: Float, cy: Float, radius: Float, color: Color, alpha: Float) {
+private fun DrawScope.drawNebulaCloud(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    color: Color,
+    alpha: Float,
+) {
     drawCircle(
         brush = Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(cx, cy)),
         radius = radius,
@@ -63,7 +69,10 @@ private fun DrawScope.drawNebulaCloud(cx: Float, cy: Float, radius: Float, color
     )
 }
 
-private fun DrawScope.drawStars(width: Float, height: Float) {
+private fun DrawScope.drawStars(
+    width: Float,
+    height: Float,
+) {
     val random = Random(0xAC11E5)
     repeat(80) {
         val x = random.nextFloat() * width
@@ -81,7 +90,11 @@ private fun DrawScope.drawStars(width: Float, height: Float) {
     }
 }
 
-internal fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
+internal fun DrawScope.drawSparkle(
+    center: Offset,
+    radius: Float,
+    color: Color,
+) {
     val path =
         Path().apply {
             moveTo(center.x, center.y - radius)
@@ -94,7 +107,10 @@ internal fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) 
     drawPath(path, color)
 }
 
-private fun DrawScope.drawLightRays(width: Float, height: Float) {
+private fun DrawScope.drawLightRays(
+    width: Float,
+    height: Float,
+) {
     listOf(0.28f, 0.52f, 0.74f).forEach { x ->
         drawRect(
             brush =
@@ -145,7 +161,10 @@ private fun DrawScope.drawShard(
     drawPath(shard, Color.White.copy(alpha = 0.3f), style = Stroke(width = height * 0.035f))
 }
 
-private fun DrawScope.drawCornerCrystals(width: Float, height: Float) {
+private fun DrawScope.drawCornerCrystals(
+    width: Float,
+    height: Float,
+) {
     // Bottom-left cluster: purple, pink, gold.
     drawShard(width * 0.05f, height * 0.80f, height * 0.11f, Color(0xFFB14BF4))
     drawShard(width * 0.15f, height * 0.80f, height * 0.07f, Color(0xFF9A6BE0))
@@ -158,7 +177,10 @@ private fun DrawScope.drawCornerCrystals(width: Float, height: Float) {
     drawShard(width * 0.80f, height * 0.86f, width * 0.035f, Color(0xFFFFC24B))
 }
 
-private fun DrawScope.drawDustParticles(width: Float, height: Float) {
+private fun DrawScope.drawDustParticles(
+    width: Float,
+    height: Float,
+) {
     val random = Random(0xD057)
     repeat(26) {
         val x = random.nextFloat() * width
@@ -182,18 +204,20 @@ internal fun DrawScope.drawCircularButton(size: Size) {
     val cy = size.height / 2f
     val r = size.minDimension / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFF8A5CF6).copy(alpha = 0.45f), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFF8A5CF6).copy(alpha = 0.45f), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = r * 1.4f,
         center = Offset(cx, cy),
     )
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFF4A2DB8), Color(0xFF2A1854)),
-            center = Offset(cx - r * 0.3f, cy - r * 0.3f),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFF4A2DB8), Color(0xFF2A1854)),
+                center = Offset(cx - r * 0.3f, cy - r * 0.3f),
+            ),
         radius = r * 0.92f,
         center = Offset(cx, cy),
     )
@@ -217,20 +241,22 @@ internal fun DrawScope.drawDiamondOrnament(size: Size) {
     val cy = size.height / 2f
     val r = size.minDimension / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFFFFE08A).copy(alpha = 0.4f), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFFFFE08A).copy(alpha = 0.4f), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = r * 1.6f,
         center = Offset(cx, cy),
     )
-    val diamond = Path().apply {
-        moveTo(cx, cy - r * 0.7f)
-        lineTo(cx + r * 0.7f, cy)
-        lineTo(cx, cy + r * 0.7f)
-        lineTo(cx - r * 0.7f, cy)
-        close()
-    }
+    val diamond =
+        Path().apply {
+            moveTo(cx, cy - r * 0.7f)
+            lineTo(cx + r * 0.7f, cy)
+            lineTo(cx, cy + r * 0.7f)
+            lineTo(cx - r * 0.7f, cy)
+            close()
+        }
     drawPath(diamond, Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12))))
     drawPath(diamond, Color(0xFF6C4BF4), style = Stroke(width = r * 0.12f))
     drawCircle(Color.White, r * 0.08f, Offset(cx - r * 0.2f, cy - r * 0.2f))
@@ -241,10 +267,11 @@ internal fun DrawScope.drawHeroGlow(size: Size) {
     val cx = size.width / 2f
     val cy = size.height / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFF8A5CF6).copy(alpha = 0.25f), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFF8A5CF6).copy(alpha = 0.25f), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = size.width * 0.6f,
         center = Offset(cx, cy),
     )
@@ -257,35 +284,38 @@ internal fun DrawScope.drawTrophyEmblem(size: Size) {
     val m = size.minDimension
     // Outer glow.
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFFFFC24B).copy(alpha = 0.45f), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFFFFC24B).copy(alpha = 0.45f), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = m * 0.52f,
         center = Offset(cx, cy),
     )
     // Shield body.
-    val shield = Path().apply {
-        moveTo(cx, cy - m * 0.44f)
-        cubicTo(cx + m * 0.30f, cy - m * 0.36f, cx + m * 0.34f, cy - m * 0.1f, cx + m * 0.26f, cy + m * 0.12f)
-        quadraticTo(cx + m * 0.18f, cy + m * 0.26f, cx, cy + m * 0.30f)
-        quadraticTo(cx - m * 0.18f, cy + m * 0.16f, cx - m * 0.26f, cy - m * 0.02f)
-        lineTo(cx - m * 0.30f, cy - m * 0.42f)
-        close()
-    }
+    val shield =
+        Path().apply {
+            moveTo(cx, cy - m * 0.44f)
+            cubicTo(cx + m * 0.30f, cy - m * 0.36f, cx + m * 0.34f, cy - m * 0.1f, cx + m * 0.26f, cy + m * 0.12f)
+            quadraticTo(cx + m * 0.18f, cy + m * 0.26f, cx, cy + m * 0.30f)
+            quadraticTo(cx - m * 0.18f, cy + m * 0.16f, cx - m * 0.26f, cy - m * 0.02f)
+            lineTo(cx - m * 0.30f, cy - m * 0.42f)
+            close()
+        }
     drawPath(shield, Brush.verticalGradient(listOf(Color(0xFF8A5CF6), Color(0xFF4A2DB8)), startY = cy - m * 0.3f, endY = cy + m * 0.2f))
     drawPath(shield, Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12))), style = Stroke(width = m * 0.045f))
     // Gold trophy cup.
     val t = m * 0.14f
     val gold = Brush.verticalGradient(listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)), startY = cy - t, endY = cy + t)
-    val cup = Path().apply {
-        moveTo(cx - t * 0.72f, cy - t * 0.9f)
-        lineTo(cx + t * 0.9f, cy - t * 0.9f)
-        lineTo(cx + t * 0.86f, cy + t * 0.05f)
-        quadraticTo(cx + t * 0.72f, cy + t * 0.85f, cx, cy + t * 1.05f)
-        quadraticTo(cx - t * 0.86f, cy + t * 0.9f, cx - t, cy - t * 0.85f)
-        close()
-    }
+    val cup =
+        Path().apply {
+            moveTo(cx - t * 0.72f, cy - t * 0.9f)
+            lineTo(cx + t * 0.9f, cy - t * 0.9f)
+            lineTo(cx + t * 0.86f, cy + t * 0.05f)
+            quadraticTo(cx + t * 0.72f, cy + t * 0.85f, cx, cy + t * 1.05f)
+            quadraticTo(cx - t * 0.86f, cy + t * 0.9f, cx - t, cy - t * 0.85f)
+            close()
+        }
     drawPath(cup, gold)
     drawRoundRect(
         brush = gold,
@@ -305,28 +335,37 @@ internal fun DrawScope.drawTrophyEmblem(size: Size) {
 }
 
 /** Sparkle at the progress bar endpoint. */
-internal fun DrawScope.drawProgressSparkle(size: Size, fraction: Float) {
+internal fun DrawScope.drawProgressSparkle(
+    size: Size,
+    fraction: Float,
+) {
     val x = size.width * fraction
     val cy = size.height / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color.White.copy(alpha = 0.8f), Color.Transparent),
-            center = Offset(x, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color.White.copy(alpha = 0.8f), Color.Transparent),
+                center = Offset(x, cy),
+            ),
         radius = size.height * 0.8f,
         center = Offset(x, cy),
     )
 }
 
 /** Outer glow for an unlocked card. */
-internal fun DrawScope.drawCardGlow(size: Size, accent: Color, alpha: Float) {
+internal fun DrawScope.drawCardGlow(
+    size: Size,
+    accent: Color,
+    alpha: Float,
+) {
     val cx = size.width / 2f
     val cy = size.height / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(accent.copy(alpha = alpha), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(accent.copy(alpha = alpha), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = size.width * 0.55f,
         center = Offset(cx, cy),
     )
@@ -341,8 +380,11 @@ internal fun DrawScope.drawCardBorder(
     val w = size.width
     val corner = w * 0.06f
     val borderColors =
-        if (isUnlocked) listOf(accent.copy(alpha = 0.6f), Color(0xFFFFE08A).copy(alpha = 0.4f), accent.copy(alpha = 0.6f))
-        else listOf(Color(0xFF4A3A78).copy(alpha = 0.5f), Color(0xFF6E5FA8).copy(alpha = 0.3f), Color(0xFF4A3A78).copy(alpha = 0.5f))
+        if (isUnlocked) {
+            listOf(accent.copy(alpha = 0.6f), Color(0xFFFFE08A).copy(alpha = 0.4f), accent.copy(alpha = 0.6f))
+        } else {
+            listOf(Color(0xFF4A3A78).copy(alpha = 0.5f), Color(0xFF6E5FA8).copy(alpha = 0.3f), Color(0xFF4A3A78).copy(alpha = 0.5f))
+        }
     drawRoundRect(
         brush = Brush.horizontalGradient(borderColors),
         topLeft = Offset(0f, 0f),
@@ -360,35 +402,48 @@ internal fun DrawScope.drawCardBorder(
 }
 
 /** 3D collectible badge: outer glow, gold rim, inner gradient, highlight. */
-internal fun DrawScope.drawBadge(size: Size, accent: Color, isUnlocked: Boolean) {
+internal fun DrawScope.drawBadge(
+    size: Size,
+    accent: Color,
+    isUnlocked: Boolean,
+) {
     val cx = size.width / 2f
     val cy = size.height / 2f
     val r = size.minDimension / 2f
     // Outer glow.
     if (isUnlocked) {
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(accent.copy(alpha = 0.35f), Color.Transparent),
-                center = Offset(cx, cy),
-            ),
+            brush =
+                Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.35f), Color.Transparent),
+                    center = Offset(cx, cy),
+                ),
             radius = r * 1.3f,
             center = Offset(cx, cy),
         )
     }
     // Inner gradient body.
     drawCircle(
-        brush = Brush.radialGradient(
-            if (isUnlocked) listOf(Color(0xFF4A3390), Color(0xFF241647))
-            else listOf(Color(0xFF2A1F50), Color(0xFF150D2C)),
-            center = Offset(cx - r * 0.3f, cy - r * 0.3f),
-        ),
+        brush =
+            Brush.radialGradient(
+                if (isUnlocked) {
+                    listOf(Color(0xFF4A3390), Color(0xFF241647))
+                } else {
+                    listOf(Color(0xFF2A1F50), Color(0xFF150D2C))
+                },
+                center = Offset(cx - r * 0.3f, cy - r * 0.3f),
+            ),
         radius = r * 0.88f,
         center = Offset(cx, cy),
     )
     // Metallic rim.
     drawCircle(
-        brush = if (isUnlocked) Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12)))
-        else Brush.verticalGradient(listOf(Color(0xFF6E5FA8), Color(0xFF3A2A64))),
+        brush =
+            if (isUnlocked) {
+                Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFF6E5FA8), Color(0xFF3A2A64)))
+            },
         radius = r * 0.88f,
         center = Offset(cx, cy),
         style = Stroke(width = r * 0.12f),
@@ -408,10 +463,11 @@ internal fun DrawScope.drawCheckRing(size: Size) {
     val cy = size.height / 2f
     val r = size.minDimension / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFF3BC98B).copy(alpha = 0.35f), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFF3BC98B).copy(alpha = 0.35f), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = r * 1.2f,
         center = Offset(cx, cy),
     )
@@ -429,10 +485,11 @@ internal fun DrawScope.drawLockRing(size: Size) {
     val cy = size.height / 2f
     val r = size.minDimension / 2f
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(Color(0xFF8A5CF6).copy(alpha = 0.15f), Color.Transparent),
-            center = Offset(cx, cy),
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(Color(0xFF8A5CF6).copy(alpha = 0.15f), Color.Transparent),
+                center = Offset(cx, cy),
+            ),
         radius = r * 1.1f,
         center = Offset(cx, cy),
     )

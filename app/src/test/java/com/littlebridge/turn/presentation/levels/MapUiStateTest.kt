@@ -9,7 +9,6 @@ import org.junit.Test
  * whose predecessor is reachable. Deeper locked nodes can't jump the queue.
  */
 class MapUiStateTest {
-
     private fun state(vararg unlockedNums: Int): MapUiState =
         MapUiState(
             nodeStates =

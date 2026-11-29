@@ -100,7 +100,7 @@ fun CommunityScreen(
                             },
                 )
                 Text(
-                    text = "COMMUNITY",
+                    text = stringResource(R.string.custom_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Snow,
                 )
@@ -124,10 +124,10 @@ fun CommunityScreen(
                         Text(
                             text =
                                 when (sort) {
-                                    SortOrder.TRENDING -> "Trending"
-                                    SortOrder.NEWEST -> "Newest"
-                                    SortOrder.BEST -> "Best"
-                                },
+                                    SortOrder.TRENDING -> R.string.community_sort_trending
+                                    SortOrder.NEWEST -> R.string.community_sort_newest
+                                    SortOrder.BEST -> R.string.community_sort_best
+                                }.let { stringResource(it) },
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isSelected) Snow else Mist,
                             textAlign = TextAlign.Center,
@@ -136,8 +136,7 @@ fun CommunityScreen(
                                     .clickable(interactionSource = tabInteraction, indication = null) {
                                         soundManager.tap()
                                         sortMode = sort
-                                    }
-                                    .padding(vertical = 8.dp),
+                                    }.padding(vertical = 8.dp),
                         )
                     }
                 }
@@ -148,7 +147,7 @@ fun CommunityScreen(
             if (loading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "Loading community levels...",
+                        text = stringResource(R.string.community_loading),
                         style = MaterialTheme.typography.bodyLarge,
                         color = Mist,
                     )
@@ -157,13 +156,13 @@ fun CommunityScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "No community levels yet",
+                            text = stringResource(R.string.community_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = Snow,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Create a custom level and share it!",
+                            text = stringResource(R.string.community_empty_body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Mist,
                         )
@@ -260,14 +259,18 @@ private fun CommunityLevelCard(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "by ${level.authorName}",
+                text = stringResource(R.string.community_author, level.authorName),
                 style = MaterialTheme.typography.labelSmall,
                 color = Mist.copy(alpha = 0.7f),
             )
             if (level.difficulty > 0) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Difficulty: ${"★".repeat(level.difficulty.toInt().coerceIn(1, 5))}",
+                    text =
+                        stringResource(
+                            R.string.community_difficulty,
+                            "★".repeat(level.difficulty.toInt().coerceIn(1, 5)),
+                        ),
                     style = MaterialTheme.typography.labelSmall,
                     color = Gold,
                 )

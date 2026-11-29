@@ -12,8 +12,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,8 +44,16 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import com.littlebridge.turn.R
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.Board
@@ -51,22 +61,17 @@ import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.Direction
 import com.littlebridge.turn.domain.model.GameObject
 import com.littlebridge.turn.domain.model.Target
+import com.littlebridge.turn.domain.model.Tile
 import com.littlebridge.turn.domain.model.TileType
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.character.drawCharacterCreature
-import com.littlebridge.turn.ui.theme.BlueBall
 import com.littlebridge.turn.ui.theme.BoardCell
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
-import com.littlebridge.turn.ui.theme.GreenBall
-import com.littlebridge.turn.ui.theme.HoleVoid
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.NeutralBall
-import com.littlebridge.turn.ui.theme.RedBall
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import kotlinx.coroutines.delay
@@ -79,6 +84,9 @@ private val cellFill = BoardCell
 private val sideDepthFill = Color(0xFF161A2E)
 private val contactShadow = Color.Black.copy(alpha = 0.55f)
 
+/** Test anchor for the TalkBack board summary (FX-71). */
+private const val BOARD_SEMANTICS_TAG = "puzzle_board"
+
 // Premium fantasy treatment (visual redesign): jewel tiles, gold frame and
 // colorful edge accents. Presentation only — geometry and logic untouched.
 private val frameAccentCyan = Color(0xFF3EC8F0)
@@ -86,14 +94,65 @@ private val frameAccentPink = Color(0xFFFF6AC8)
 private val slabTopColor = Color(0xFF332A5E)
 private val slabBottomColor = Color(0xFF1B1440)
 
-fun ballColor(color: BallColor): Color =
-    when (color) {
-        BallColor.RED -> RedBall
-        BallColor.BLUE -> BlueBall
-        BallColor.GREEN -> GreenBall
-        BallColor.YELLOW -> YellowBall
-        BallColor.NEUTRAL -> NeutralBall
+// Colour mapping, shape cues, interpolation and colour maths live in
+// PuzzleBoardDrawHelpers.kt (same package) to keep this composable file small.
+
+/**
+ * FX-81 helper for screens that own a win/fail overlay (currently GameScreen).
+ *
+ * Wrapping the screen content and the overlay in this host makes the result
+ * modal to TalkBack: while [modal] is true the app behind the result is hidden
+ * from accessibility and the result pane is the first traversal stop. The
+ * companion [ConsumeInputScrim] stops pointer events reaching the board.
+ */
+@Composable
+fun GameResultOverlayHost(
+    modal: Boolean,
+    content: @Composable () -> Unit,
+    overlay: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics { if (modal) hideFromAccessibility() },
+        ) {
+            content()
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = -1f
+                },
+        ) {
+            overlay()
+        }
     }
+}
+
+/** A full-screen scrim that consumes every pointer event (FX-81). */
+@Composable
+fun ConsumeInputScrim(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit = {},
+) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
+        content()
+    }
+}
 
 /** One-shot world reaction attached to a cell: hole fall, absorb, win ripple. */
 private enum class FxKind { SHRINK_HOLE, ABSORB, WIN_RIPPLE, SPARKLE }
@@ -105,15 +164,7 @@ private data class BoardFx(
     val cell: Offset,
 )
 
-/** A single idle dust mote drifting inside the slab (doc: "Living World"). */
-private data class DustMote(
-    val startX: Float,
-    val startY: Float,
-    val driftY: Float,
-    val driftX: Float,
-    val phase: Float,
-    val size: Float,
-)
+// `DustMote` and its deterministic generator live in PuzzleBoardDrawHelpers.kt.
 
 /**
  * The hero element: a small physical artifact sitting in the player's hand
@@ -200,6 +251,12 @@ fun PuzzleBoard(
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
 
+    // FX-72: `filterIsInstance<Ball>()` used to run inside the Canvas draw
+    // lambda — once per animation frame. It only changes when `objects`
+    // changes, so resolve it once here and share the same list with the
+    // effects and the renderer (no gameplay state is derived from it).
+    val balls = remember(objects) { objects.filterIsInstance<Ball>() }
+
     val angle = remember { Animatable(rotation.degrees.toFloat()) }
     val squash = remember { Animatable(1f) }
     val lift = remember { Animatable(0f) }
@@ -221,7 +278,11 @@ fun PuzzleBoard(
     // at draw time (which causes jitter from pixel-level noise), we chase it
     // with a critically-damped spring.  This gives the board a tiny bit of
     // inertia that filters out hand tremor without feeling laggy.
-    val smoothDrag = remember { androidx.compose.animation.core.Animatable(0f) }
+    val smoothDrag =
+        remember {
+            androidx.compose.animation.core
+                .Animatable(0f)
+        }
     // While grabbed, chase the raw finger value with a fast spring —
     // smooths jitter but stays responsive (no perceptible lag).
     // snapshotFlow only emits when the provider's value actually changes,
@@ -453,10 +514,11 @@ fun PuzzleBoard(
     val fxProgress = remember { Animatable(1f) }
     // Cached native paints for the board shadows — allocation-free drawing
     // (perf task 1.1: Paint + BlurMaskFilter were previously created every frame).
-    val shadowPaints = remember { ShadowPaintCache() }
+    // All cached draw resources live in one remembered object so the hot
+    // drawWorld signature stays stable (audit P1-8).
+    val shadowPaints = remember(board) { ShadowPaintCache(BoardTileIndex(board)) }
 
     LaunchedEffect(objects) {
-        val balls = objects.filterIsInstance<Ball>()
         val newEnds =
             objects.associate { obj ->
                 obj.id to Offset(obj.position.column.toFloat(), obj.position.row.toFloat())
@@ -553,12 +615,19 @@ fun PuzzleBoard(
         if (effects.isNotEmpty()) {
             effects.forEach { effect ->
                 when (effect.kind) {
-                    FxKind.SHRINK_HOLE -> onBallLost()
-                    FxKind.ABSORB ->
+                    FxKind.SHRINK_HOLE -> {
+                        onBallLost()
+                    }
+
+                    FxKind.ABSORB -> {
                         onBallAbsorbed(
                             effect.cell.x / board.columns.coerceAtLeast(1) * 2f - 1f,
                         )
-                    FxKind.WIN_RIPPLE, FxKind.SPARKLE -> Unit
+                    }
+
+                    FxKind.WIN_RIPPLE, FxKind.SPARKLE -> {
+                        Unit
+                    }
                 }
             }
             pendingFx = effects
@@ -700,12 +769,13 @@ fun PuzzleBoard(
                 // No bounce waypoints: use the original visual overshoot
                 // (doc: "fall → bounce → roll → stop").
                 bounceDirs =
-                    endPositions.mapValues { (id, end) ->
-                        val s = startPositions[id] ?: end
-                        val d = end - s
-                        val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
-                        if (len < 0.5f) Offset.Zero else d / len
-                    }.filterValues { it != Offset.Zero }
+                    endPositions
+                        .mapValues { (id, end) ->
+                            val s = startPositions[id] ?: end
+                            val d = end - s
+                            val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
+                            if (len < 0.5f) Offset.Zero else d / len
+                        }.filterValues { it != Offset.Zero }
                 if (bounceDirs.isNotEmpty()) {
                     bounceT.snapTo(1f)
                     bounceT.animateTo(
@@ -739,7 +809,6 @@ fun PuzzleBoard(
                 tween(durationMillis = GameMotion.CAMERA_EASE_MS + 60),
             )
         }
-        val balls = objects.filterIsInstance<Ball>()
         val matched =
             targets.filter { target ->
                 balls.any { it.color == target.color && it.position == target.position }
@@ -803,19 +872,24 @@ fun PuzzleBoard(
             label = "grabScale",
         ).value
 
+    // FX-71: the drag/rotate gesture is visual, so TalkBack gets a structured,
+    // always-current summary instead of a bare ball count. Every field is
+    // resolved outside `semantics` because that receiver is not composable.
+    val boardDescription =
+        boardAccessibilityDescription(
+            board = board,
+            balls = balls,
+            targets = targets,
+            gravity = rotation.toGravity(),
+            celebrate = celebrate,
+        )
+
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .semantics {
-                    // Board state for TalkBack (task 3.4): the drag/rotate gesture
-                    // is visual, so the alternative is rotate buttons plus this
-                    // always-current description of what remains to solve.
-                    val ballsLeft = objects.count { it is Ball }
-                    contentDescription =
-                        "Puzzle board. $ballsLeft ball${if (ballsLeft == 1) "" else "s"} to guide home. " +
-                        "Use the rotate buttons below the board to turn the world."
-                },
+                .testTag(BOARD_SEMANTICS_TAG)
+                .semantics { contentDescription = boardDescription },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
@@ -868,7 +942,7 @@ fun PuzzleBoard(
                 drawWorld(
                     board = board,
                     targets = targets,
-                    balls = objects.filterIsInstance<Ball>(),
+                    balls = balls,
                     ballStarts = startPositions,
                     ballEnds = endPositions,
                     slideEnds = slideEndPositions,
@@ -924,74 +998,171 @@ fun PuzzleBoard(
     }
 }
 
-private fun shortestAngleDelta(
-    from: Float,
-    to: Float,
-): Float {
-    val raw = (to - from) % 360f
-    return when {
-        raw > 180f -> raw - 360f
-        raw < -180f -> raw + 360f
-        else -> raw
-    }
-}
-
 /**
- * Interpolate along a multi-point path (task 6.2: "continuous gravity
- * during drag").  [path] is an ordered list of grid positions (start,
- * waypoints, final).  [t] is 0–1 progress along the ENTIRE path.
- * Each segment gets equal time share so bounces are visible.
+ * FX-71 — one TalkBack sentence describing everything the Canvas hides.
+ *
+ * Colour is always paired with a shape word ("red, triangle mark") so a
+ * colour-blind player or a screen reader gets the same identity. Positions
+ * use 1-based row/column numbers to match how levels are authored.
  */
-private fun interpolatePath(
-    path: List<Offset>,
-    t: Float,
-): Offset {
-    if (path.size < 2) return path.firstOrNull() ?: Offset.Zero
-    val segments = path.size - 1
-    val scaled = t * segments
-    val seg = scaled.toInt().coerceIn(0, segments - 1)
-    val localT = (scaled - seg).coerceIn(0f, 1f)
-    val a = path[seg]
-    val b = path[seg + 1]
-    return Offset(
-        a.x + (b.x - a.x) * localT,
-        a.y + (b.y - a.y) * localT,
-    )
-}
-
-/** Deterministic pseudo-random dust layout — no allocation at draw time. */
-private fun buildDustMotes(count: Int): List<DustMote> {
-    var seed = 0x51A7
-
-    fun next(): Float {
-        seed = seed * 1103515245 + 12345
-        return ((seed shr 16) and 0x7FFF).toFloat() / 0x7FFF.toFloat()
-    }
-    return List(count) {
-        DustMote(
-            startX = 0.08f + next() * 0.84f,
-            startY = 0.12f + next() * 0.76f,
-            driftY = -(0.05f + next() * 0.10f),
-            driftX = (next() - 0.5f) * 0.05f,
-            phase = next(),
-            size = 0.008f + next() * 0.010f,
+@Composable
+private fun boardAccessibilityDescription(
+    board: Board,
+    balls: List<Ball>,
+    targets: List<Target>,
+    gravity: Direction,
+    celebrate: Boolean,
+): String {
+    val matched = matchedTargetCount(balls, targets)
+    val summary =
+        stringResource(
+            R.string.board_cd_summary,
+            pluralStringResource(R.plurals.board_cd_balls, balls.size, balls.size),
+            pluralStringResource(R.plurals.board_cd_targets, targets.size, targets.size),
+            boardGravityWord(gravity),
+            stringResource(R.string.board_cd_result, matched, targets.size),
+            boardOutcomeWord(celebrate, matched, targets.size),
         )
-    }
+    return summary +
+        " " + boardBallPhrases(balls) +
+        " " + boardTargetPhrases(balls, targets) +
+        " " + boardObstacleWord(board) +
+        " " + stringResource(R.string.board_cd_rotate)
 }
 
 /**
- * Cached native paints for the board's two soft shadows (ambient + contact).
+ * One pass over the board's tiles per level instead of ~15 passes per frame
+ * (audit P1-8). The board is immutable for its lifetime, so the index is
+ * computed with `remember(board)` in the composable.
+ */
+private class BoardTileIndex(
+    board: Board,
+) {
+    val empty: List<Tile> = board.tiles.filter { it.type == TileType.EMPTY }
+    val hole: List<Tile> = board.tiles.filter { it.type == TileType.HOLE }
+    val wall: List<Tile> = board.tiles.filter { it.type == TileType.WALL }
+    val magnet: List<Tile> = board.tiles.filter { it.type == TileType.MAGNET }
+    val ice: List<Tile> = board.tiles.filter { it.type == TileType.ICE }
+    val switchTiles: List<Tile> = board.tiles.filter { it.type == TileType.SWITCH }
+    val door: List<Tile> = board.tiles.filter { it.type == TileType.DOOR }
+    val coin: List<Tile> = board.tiles.filter { it.type == TileType.COIN }
+    val portal: List<Tile> = board.tiles.filter { it.type == TileType.PORTAL }
+    val wind: List<Tile> = board.tiles.filter { it.type.windDirection() != null }
+    val hasSwitch: Boolean = switchTiles.isNotEmpty()
+}
+
+/**
+ * Static brushes and the slab clip path are rebuilt only when the canvas
+ * geometry changes — never on every animation frame (audit P1-8).
+ */
+private class BoardDrawCache {
+    private data class Key(
+        val cell: Int,
+        val width: Int,
+        val height: Int,
+        val rows: Int,
+    )
+
+    private var key: Key? = null
+    private var slotGradients: List<Brush> = emptyList()
+
+    /**
+     * FX-72: the ornamental frame paints the same gradients on every frame.
+     * Brushes are immutable once built, so keep them keyed by a stable name
+     * and rebuild only when the canvas geometry changes (`update` clears).
+     */
+    private val frameBrushes = HashMap<String, Brush>()
+    private val cachedPaths = HashMap<String, Path>()
+
+    fun frameBrush(
+        key: String,
+        build: () -> Brush,
+    ): Brush = frameBrushes.getOrPut(key, build)
+
+    fun cachedPath(
+        key: String,
+        build: () -> Path,
+    ): Path = cachedPaths.getOrPut(key, build)
+
+    lateinit var slabGradient: Brush
+        private set
+    lateinit var bloomBrush: Brush
+        private set
+    lateinit var vignetteBrush: Brush
+        private set
+    lateinit var clipPath: Path
+        private set
+
+    fun update(
+        cell: Float,
+        slabRect: Rect,
+        slabRadius: CornerRadius,
+        rows: Int,
+    ) {
+        val newKey =
+            Key(
+                cell = cell.toBits(),
+                width = slabRect.width.toBits(),
+                height = slabRect.height.toBits(),
+                rows = rows,
+            )
+        if (key == newKey) return
+        key = newKey
+        // Geometry changed: every cached frame brush/path belongs to the old size.
+        frameBrushes.clear()
+        cachedPaths.clear()
+        val center = slabRect.center
+        slabGradient = Brush.verticalGradient(listOf(slabTopColor, slabBottomColor))
+        bloomBrush =
+            Brush.radialGradient(
+                listOf(Color(0xFF8A5CF6).copy(alpha = 0.28f), Color.Transparent),
+                center = center,
+                radius = slabRect.width * 0.7f,
+            )
+        vignetteBrush =
+            Brush.radialGradient(
+                listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                center = center,
+                radius = slabRect.width * 0.75f,
+            )
+        clipPath = Path().apply { addRoundRect(RoundRect(slabRect, slabRadius)) }
+        val inset = cell * 0.14f
+        val slotSize = cell - inset * 2
+        slotGradients =
+            List(rows.coerceAtLeast(0)) { row ->
+                val startY = row * cell + inset
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent),
+                    startY = startY,
+                    endY = startY + slotSize * 0.6f,
+                )
+            }
+    }
+
+    fun slotGradient(row: Int): Brush = slotGradients.getOrElse(row) { slabGradient }
+}
+
+/**
+ * All per-board draw caches, shared with [drawWorld] through one parameter.
  *
  * `Paint` + `BlurMaskFilter` construction is expensive and was previously
  * repeated on every draw frame while the board animated (perf task 1.1).
  * The paints live for the composable's lifetime; per frame only the color
  * is updated in place and the `BlurMaskFilter` is rebuilt solely when the
  * radius moves by more than half a pixel — so steady-state frames
- * allocate nothing.
+ * allocate nothing. The tile index and static brushes/paths were added here
+ * for the same reason (audit P1-8).
  */
-private class ShadowPaintCache {
+private class ShadowPaintCache(
+    val tileIndex: BoardTileIndex,
+) {
+    val drawCache = BoardDrawCache()
     val ambient = android.graphics.Paint().apply { isAntiAlias = true }
     val contact = android.graphics.Paint().apply { isAntiAlias = true }
+
+    /** FX-71: unit-space shape cues, built once per board instead of per ball per frame. */
+    val cuePaths: Map<BallColor, Path> =
+        BallColor.values().associateWith { color -> colorCuePath(color) }
 
     private var ambientRadiusPx = Float.NaN
     private var contactRadiusPx = Float.NaN
@@ -1011,7 +1182,9 @@ private class ShadowPaintCache {
         ambient.color =
             android.graphics.Color.argb(
                 ((0.42f - lift * 0.10f).coerceIn(0f, 1f) * 255f).toInt(),
-                0, 0, 0,
+                0,
+                0,
+                0,
             )
         val ambientRadius = quantize(cell * (0.45f + lift * 0.10f))
         if (ambientRadius != ambientRadiusPx) {
@@ -1091,6 +1264,9 @@ private fun DrawScope.drawWorld(
     shadowPaints: ShadowPaintCache,
     collectedCoins: Set<com.littlebridge.turn.domain.model.Position> = emptySet(),
 ) {
+    val tileIndex = shadowPaints.tileIndex
+    val drawCache = shadowPaints.drawCache
+    val cuePaths = shadowPaints.cuePaths
     // Room for the ornamental frame + breathing gap around the play field.
     val frameZone = size.width * 0.038f
     val fieldW = size.width - frameZone * 2
@@ -1106,1118 +1282,1262 @@ private fun DrawScope.drawWorld(
     val dustGain = (1f - 0.85f * grab) * (0.85f + 0.5f * ambient)
 
     translate(frameZone, frameZone) {
-    val slabRect =
-        Rect(
-            offset = Offset(cell * 0.04f, cell * 0.02f),
-            size = Size(fieldW - cell * 0.08f, fieldH - cell * 0.10f),
+        val slabRect =
+            Rect(
+                offset = Offset(cell * 0.04f, cell * 0.02f),
+                size = Size(fieldW - cell * 0.08f, fieldH - cell * 0.10f),
+            )
+        drawCache.update(cell, slabRect, slabRadius, board.rows)
+
+        // Rotation trail: faint ghost slabs lagging behind the turn — the world
+        // visibly turns through space (doc: "Rotation Trails").
+        if (trailStrength > 0.01f) {
+            val pivot = Offset(slabRect.center.x, slabRect.center.y)
+            for (k in 1..GameMotion.TRAIL_GHOSTS) {
+                val ghostAlpha =
+                    GameMotion.TRAIL_ALPHA * trailStrength * (1f - k / (GameMotion.TRAIL_GHOSTS + 1f))
+                rotate(degrees = -trailDirection * k * 9f * trailStrength, pivot = pivot) {
+                    drawRoundRect(
+                        color = sideDepthFill.copy(alpha = ghostAlpha),
+                        topLeft = Offset(slabRect.left, slabRect.top + depth),
+                        size = slabRect.size,
+                        cornerRadius = slabRadius,
+                    )
+                    drawRoundRect(
+                        color = BoardSurface.copy(alpha = ghostAlpha * 1.6f),
+                        topLeft = slabRect.topLeft,
+                        size = slabRect.size,
+                        cornerRadius = slabRadius,
+                    )
+                }
+            }
+        }
+
+        // Ambient shadow: large and soft, shifts opposite the rotation (parallax).
+        // Paints come from the cached pool (perf task 1.1) — no per-frame allocation.
+        val ambientShift = -kotlin.math.sin(angleRad).toFloat() * cell * 0.22f
+        shadowPaints.update(cell = cell, lift = lift, grab = grab)
+        drawIntoCanvas { canvas ->
+            canvas.nativeCanvas.drawRoundRect(
+                slabRect.left + cell * 0.25f + ambientShift,
+                slabRect.top + cell * 0.7f + lift * cell * 0.12f,
+                slabRect.right + cell * 0.25f + ambientShift,
+                slabRect.bottom + cell * 0.7f + lift * cell * 0.12f,
+                slabRadius.x,
+                slabRadius.y,
+                shadowPaints.ambient,
+            )
+        }
+
+        // Contact shadow: tight and dark, directly under the board. Tightens
+        // while grabbed/lifted (doc: "grab → shadow tightens").
+        drawIntoCanvas { canvas ->
+            canvas.nativeCanvas.drawRoundRect(
+                slabRect.left + cell * 0.10f - ambientShift * 0.3f,
+                slabRect.bottom - cell * 0.06f,
+                slabRect.right + cell * 0.10f - ambientShift * 0.3f,
+                slabRect.bottom + cell * 0.22f + lift * cell * 0.05f,
+                slabRadius.x,
+                slabRadius.y,
+                shadowPaints.contact,
+            )
+        }
+
+        // Side depth: a slightly darker band of board material peeking below
+        // the slab — thickness (doc: "Give the board thickness").
+        drawRoundRect(
+            color = sideDepthFill,
+            topLeft = Offset(slabRect.left, slabRect.top + depth),
+            size = Size(slabRect.width, slabRect.height),
+            cornerRadius = slabRadius,
+        )
+        // Side shading darkens as the edge turns away from the light.
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.25f - 0.12f * lightFacing),
+            topLeft = Offset(slabRect.left, slabRect.top + depth),
+            size = Size(slabRect.width, slabRect.height),
+            cornerRadius = slabRadius,
         )
 
-    // Rotation trail: faint ghost slabs lagging behind the turn — the world
-    // visibly turns through space (doc: "Rotation Trails").
-    if (trailStrength > 0.01f) {
-        val pivot = Offset(slabRect.center.x, slabRect.center.y)
-        for (k in 1..GameMotion.TRAIL_GHOSTS) {
-            val ghostAlpha =
-                GameMotion.TRAIL_ALPHA * trailStrength * (1f - k / (GameMotion.TRAIL_GHOSTS + 1f))
-            rotate(degrees = -trailDirection * k * 9f * trailStrength, pivot = pivot) {
+        // Slab surface — deep indigo with a violet cast so the jewel tiles pop.
+        drawRoundRect(
+            brush = drawCache.slabGradient,
+            topLeft = slabRect.topLeft,
+            size = slabRect.size,
+            cornerRadius = slabRadius,
+        )
+        // Atmospheric lighting: a violet bloom rising from the center and a
+        // vignette pressing the edges back. Brushes are cached with the
+        // geometry (audit P1-8) — no gradient allocation per frame.
+        drawRoundRect(
+            brush = drawCache.bloomBrush,
+            topLeft = slabRect.topLeft,
+            size = slabRect.size,
+            cornerRadius = slabRadius,
+        )
+        drawRoundRect(
+            brush = drawCache.vignetteBrush,
+            topLeft = slabRect.topLeft,
+            size = slabRect.size,
+            cornerRadius = slabRadius,
+        )
+
+        clipPath(drawCache.clipPath) {
+            // Directional lighting: the top-light bevel brightens when the
+            // light-facing edge turns toward the virtual light (doc: "Make the
+            // lighting directional").
+            drawRoundRect(
+                brush =
+                    Brush.verticalGradient(
+                        colors =
+                            listOf(
+                                Color.White.copy(alpha = 0.08f + 0.05f * lightFacing),
+                                Color.Transparent,
+                            ),
+                        startY = slabRect.top,
+                        endY = slabRect.top + slabRect.height * 0.4f,
+                    ),
+                topLeft = slabRect.topLeft,
+                size = slabRect.size,
+                cornerRadius = slabRadius,
+            )
+
+            // Edge highlight: a thin bright line on the light-facing edge.
+            drawRoundRect(
+                color = Color.White.copy(alpha = (0.10f + 0.10f * lightFacing) * (1f - 0.25f * calm)),
+                topLeft = slabRect.topLeft,
+                size = slabRect.size,
+                cornerRadius = slabRadius,
+                style = Stroke(width = cell * 0.035f),
+            )
+
+            // Living world: microscopic dust drifting across the surface
+            // (doc: "The 'Living World' Board"). Stillness otherwise.
+            if (showDust && dustGain > 0.02f) {
+                for (mote in dust) {
+                    val life = dustPhase + mote.phase
+                    val fy = (life - kotlin.math.floor(life.toDouble())).toFloat()
+                    val cx =
+                        slabRect.left +
+                            (mote.startX + mote.driftX * fy) * slabRect.width
+                    val cy =
+                        slabRect.top +
+                            ((mote.startY + mote.driftY * fy + 1f) % 1f) * slabRect.height
+                    val twinkle = 0.5f + 0.5f * kotlin.math.sin((fy * 6.28318f + mote.phase * 6.28318f).toDouble()).toFloat()
+                    drawCircle(
+                        color = Snow.copy(alpha = 0.05f * twinkle * dustGain),
+                        radius = cell * mote.size,
+                        center = Offset(cx, cy),
+                    )
+                }
+            }
+
+            // Soft cell insets for open floor — recessed slots that sit visibly
+            // lower than the jewel tiles (inner shadow sells the depth).
+            for (tile in tileIndex.empty) {
+                val inset = cell * 0.14f
+                val slotTopLeft =
+                    Offset(
+                        tile.position.column * cell + inset,
+                        tile.position.row * cell + inset,
+                    )
+                val slotSize = Size(cell - inset * 2, cell - inset * 2)
+                val slotRadius = CornerRadius(cell * 0.18f)
                 drawRoundRect(
-                    color = sideDepthFill.copy(alpha = ghostAlpha),
-                    topLeft = Offset(slabRect.left, slabRect.top + depth),
-                    size = slabRect.size,
-                    cornerRadius = slabRadius,
+                    color = cellFill.copy(alpha = 0.55f),
+                    topLeft = slotTopLeft,
+                    size = slotSize,
+                    cornerRadius = slotRadius,
                 )
                 drawRoundRect(
-                    color = BoardSurface.copy(alpha = ghostAlpha * 1.6f),
+                    brush = drawCache.slotGradient(tile.position.row),
+                    topLeft = slotTopLeft,
+                    size = slotSize,
+                    cornerRadius = slotRadius,
+                )
+            }
+
+            // Holes: deep black/purple void with subtle inner glow.
+            if (!contentsHidden) {
+                for (tile in tileIndex.hole) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * 0.40f
+                    // Purple glow halo
+                    drawCircle(Color(0xFF4A1080).copy(alpha = 0.3f), r * 1.15f, Offset(cx, cy))
+                    // Deep void — black with purple tint
+                    drawCircle(Color(0xFF0A0410), r, Offset(cx, cy))
+                    // Inner purple glow
+                    drawCircle(Color(0xFF2A0850).copy(alpha = 0.5f), r * 0.6f, Offset(cx, cy))
+                    // Dark center
+                    drawCircle(Color(0xFF000000), r * 0.35f, Offset(cx, cy))
+                }
+            }
+
+            // Targets under balls.
+            if (!contentsHidden) {
+                for (target in targets) {
+                    drawTarget(target, cell, pulsePhase, pulseGain, highContrast, cuePaths)
+                }
+            }
+
+            // Walls: stone blocks belonging to the world. Hidden-wall challenges
+            // reveal them only on horizontal gravities (doc: "Hidden World").
+            val wallAlpha = if (wallsHidden) 0.12f else 1f
+            if (wallAlpha < 1f) {
+                drawIntoCanvas { canvas ->
+                    val paint = Paint()
+                    paint.asFrameworkPaint().alpha = (wallAlpha * 255).toInt()
+                    canvas.saveLayer(Rect(Offset.Zero, size), paint)
+                }
+            }
+            for (tile in tileIndex.wall) {
+                drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast, drawCache)
+            }
+            if (wallAlpha < 1f) {
+                drawIntoCanvas { it.restore() }
+            }
+
+            // --- Element effect halos: subtle circular/directional rings that
+            // visualize each special element's area of influence on the ball.
+            // Drawn behind the element details so they read as a "field" rather
+            // than a foreground decoration.  Circular halos show omni-directional
+            // influence (magnet pull field, portal link, hole danger, ice slip,
+            // switch/door link, coin glow).  Directional halos show a specific
+            // push direction (wind) by highlighting the target cell the ball is
+            // pushed toward.
+            if (!contentsHidden) {
+                val haloPulse = 0.5f + 0.5f * pulsePhase
+
+                // Magnet: circular pull-field ring (affects balls in all directions).
+                for (tile in tileIndex.magnet) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * (0.48f + 0.03f * haloPulse)
+                    // Outer field ring — blue
+                    drawCircle(
+                        Color(0xFF4080FF).copy(alpha = 0.10f + 0.06f * haloPulse),
+                        r,
+                        Offset(cx, cy),
+                        style = Stroke(cell * 0.04f),
+                    )
+                    // Inner field glow
+                    drawCircle(
+                        Color(0xFF60A0FF).copy(alpha = 0.06f + 0.04f * haloPulse),
+                        r * 0.75f,
+                        Offset(cx, cy),
+                    )
+                }
+
+                // Wind: directional halo highlighting the target cell in the push
+                // direction.  A gradient glow trails from the wind tile into the
+                // adjacent cell, and a ring marks the cell the ball is pushed to.
+                for (tile in tileIndex.wind) {
+                    val windDir = tile.type.windDirection() ?: continue
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val (dx, dy) =
+                        when (windDir) {
+                            Direction.UP -> 0f to -1f
+                            Direction.DOWN -> 0f to 1f
+                            Direction.LEFT -> -1f to 0f
+                            Direction.RIGHT -> 1f to 0f
+                        }
+                    val glowColor =
+                        when (windDir) {
+                            Direction.UP -> Color(0xFF00E060)
+                            Direction.DOWN -> Color(0xFF00D0FF)
+                            Direction.LEFT -> Color(0xFFB060FF)
+                            Direction.RIGHT -> Color(0xFFFFC020)
+                        }
+                    // Target cell center (adjacent cell in wind direction)
+                    val targetCx = cx + dx * cell
+                    val targetCy = cy + dy * cell
+                    // Directional gradient glow from wind tile toward target cell
+                    for (i in 0..4) {
+                        val t = i / 4f
+                        val px = cx + dx * cell * t
+                        val py = cy + dy * cell * t
+                        drawCircle(
+                            glowColor.copy(alpha = (0.12f - 0.02f * i) * (0.7f + 0.3f * haloPulse)),
+                            cell * 0.30f,
+                            Offset(px, py),
+                        )
+                    }
+                    // Target cell ring — shows where the ball will be pushed
+                    drawCircle(
+                        glowColor.copy(alpha = 0.15f + 0.10f * haloPulse),
+                        cell * 0.42f,
+                        Offset(targetCx, targetCy),
+                        style = Stroke(cell * 0.035f),
+                    )
+                }
+
+                // Portal: ring on each portal + dashed connecting beam between
+                // the paired portals, showing the teleport link.
+                val portalTiles = tileIndex.portal
+                if (portalTiles.size >= 2) {
+                    val p1 = portalTiles[0].position
+                    val p2 = portalTiles[1].position
+                    val x1 = p1.column * cell + cell / 2
+                    val y1 = p1.row * cell + cell / 2
+                    val x2 = p2.column * cell + cell / 2
+                    val y2 = p2.row * cell + cell / 2
+                    // Dashed connecting beam
+                    val dashCount = 10
+                    for (i in 0 until dashCount) {
+                        if (i % 2 == 0) {
+                            val t1 = i / dashCount.toFloat()
+                            val t2 = (i + 1) / dashCount.toFloat()
+                            val sx = x1 + (x2 - x1) * t1
+                            val sy = y1 + (y2 - y1) * t1
+                            val ex = x1 + (x2 - x1) * t2
+                            val ey = y1 + (y2 - y1) * t2
+                            drawLine(
+                                Color(0xFF00D0FF).copy(alpha = 0.08f + 0.06f * haloPulse),
+                                Offset(sx, sy),
+                                Offset(ex, ey),
+                                cell * 0.02f,
+                            )
+                        }
+                    }
+                }
+                for (tile in portalTiles) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * (0.44f + 0.03f * haloPulse)
+                    drawCircle(
+                        Color(0xFF00D0FF).copy(alpha = 0.12f + 0.08f * haloPulse),
+                        r,
+                        Offset(cx, cy),
+                        style = Stroke(cell * 0.035f),
+                    )
+                }
+
+                // Hole: dark danger ring warning the player the ball will be lost.
+                for (tile in tileIndex.hole) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * (0.46f + 0.03f * haloPulse)
+                    drawCircle(
+                        Color(0xFF800020).copy(alpha = 0.12f + 0.08f * haloPulse),
+                        r,
+                        Offset(cx, cy),
+                        style = Stroke(cell * 0.035f),
+                    )
+                }
+
+                // Ice: subtle blue glow extending slightly beyond the tile edges,
+                // hinting at the slippery surface.
+                for (tile in tileIndex.ice) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    drawCircle(
+                        Color(0xFF80C0F0).copy(alpha = 0.08f + 0.05f * haloPulse),
+                        cell * 0.48f,
+                        Offset(cx, cy),
+                    )
+                }
+
+                // Switch + Door: the switch gets an amber ring, and every linked
+                // door gets a matching amber halo — visualizing the switch→door
+                // link.  If there is no switch, doors get a standalone barrier halo.
+                val hasSwitch = tileIndex.hasSwitch
+                if (hasSwitch) {
+                    for (tile in tileIndex.switchTiles) {
+                        val cx = tile.position.column * cell + cell / 2
+                        val cy = tile.position.row * cell + cell / 2
+                        val r = cell * (0.46f + 0.03f * haloPulse)
+                        drawCircle(
+                            Color(0xFFE8A030).copy(alpha = 0.12f + 0.08f * haloPulse),
+                            r,
+                            Offset(cx, cy),
+                            style = Stroke(cell * 0.035f),
+                        )
+                    }
+                    for (tile in tileIndex.door) {
+                        val cx = tile.position.column * cell + cell / 2
+                        val cy = tile.position.row * cell + cell / 2
+                        val r = cell * (0.46f + 0.03f * haloPulse)
+                        drawCircle(
+                            Color(0xFFE8A030).copy(alpha = 0.08f + 0.06f * haloPulse),
+                            r,
+                            Offset(cx, cy),
+                            style = Stroke(cell * 0.03f),
+                        )
+                    }
+                } else {
+                    for (tile in tileIndex.door) {
+                        val cx = tile.position.column * cell + cell / 2
+                        val cy = tile.position.row * cell + cell / 2
+                        val r = cell * (0.46f + 0.03f * haloPulse)
+                        drawCircle(
+                            Color(0xFFD4A830).copy(alpha = 0.10f + 0.06f * haloPulse),
+                            r,
+                            Offset(cx, cy),
+                            style = Stroke(cell * 0.03f),
+                        )
+                    }
+                }
+
+                // Coin: golden glow ring showing the collectible.
+                for (tile in tileIndex.coin) {
+                    if (tile.position in collectedCoins) continue
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * (0.40f + 0.03f * haloPulse)
+                    drawCircle(
+                        Color(0xFFFFD700).copy(alpha = 0.10f + 0.06f * haloPulse),
+                        r,
+                        Offset(cx, cy),
+                        style = Stroke(cell * 0.03f),
+                    )
+                }
+            }
+
+            // --- Ice: 3D glossy ice crystal with depth, facets, light refraction.
+            if (!contentsHidden) {
+                for (tile in tileIndex.ice) {
+                    val x = tile.position.column * cell
+                    val y = tile.position.row * cell
+                    val cx = x + cell / 2
+                    val cy = y + cell / 2
+                    val inset = cell * 0.04f
+                    val sz = Size(cell - inset * 2, cell - inset * 2)
+                    val corner = CornerRadius(cell * 0.08f)
+                    // Deep ice base — dark blue gives depth
+                    drawRoundRect(
+                        Color(0xFF2060A0).copy(alpha = 0.5f),
+                        Offset(x + inset, y + inset),
+                        sz,
+                        corner,
+                    )
+                    // Mid ice layer — lighter blue, slightly smaller
+                    drawRoundRect(
+                        Color(0xFF60A0E0).copy(alpha = 0.4f),
+                        Offset(x + inset + cell * 0.03f, y + inset + cell * 0.03f),
+                        Size(cell - inset * 2 - cell * 0.06f, cell - inset * 2 - cell * 0.06f),
+                        CornerRadius(cell * 0.06f),
+                    )
+                    // Top glossy surface — bright cyan-white
+                    drawRoundRect(
+                        Color(0xFFC0F0FF).copy(alpha = 0.35f),
+                        Offset(x + inset + cell * 0.06f, y + inset + cell * 0.06f),
+                        Size(cell - inset * 2 - cell * 0.12f, cell - inset * 2 - cell * 0.12f),
+                        CornerRadius(cell * 0.04f),
+                    )
+                    // Facet lines — diagonal crystalline planes
+                    drawLine(
+                        Color.White.copy(alpha = 0.35f),
+                        Offset(x + cell * 0.15f, y + cell * 0.85f),
+                        Offset(x + cell * 0.85f, y + cell * 0.15f),
+                        cell * 0.02f,
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.25f),
+                        Offset(x + cell * 0.20f, y + cell * 0.20f),
+                        Offset(x + cell * 0.80f, y + cell * 0.80f),
+                        cell * 0.015f,
+                    )
+                    // Top edge bevel highlight — bright white
+                    drawLine(
+                        Color.White.copy(alpha = 0.6f),
+                        Offset(x + cell * 0.12f, y + cell * 0.12f),
+                        Offset(x + cell * 0.88f, y + cell * 0.12f),
+                        cell * 0.025f,
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.6f),
+                        Offset(x + cell * 0.12f, y + cell * 0.12f),
+                        Offset(x + cell * 0.12f, y + cell * 0.88f),
+                        cell * 0.025f,
+                    )
+                    // Specular shine — large bright spot top-left
+                    drawOval(
+                        Color.White.copy(alpha = 0.4f),
+                        Offset(x + cell * 0.15f, y + cell * 0.10f),
+                        Size(cell * 0.35f, cell * 0.15f),
+                    )
+                    // Small sparkle star
+                    drawLine(
+                        Color.White.copy(alpha = 0.8f),
+                        Offset(cx + cell * 0.15f, cy - cell * 0.05f),
+                        Offset(cx + cell * 0.25f, cy - cell * 0.05f),
+                        cell * 0.015f,
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.8f),
+                        Offset(cx + cell * 0.20f, cy - cell * 0.10f),
+                        Offset(cx + cell * 0.20f, cy),
+                        cell * 0.015f,
+                    )
+                }
+            }
+
+            // --- Switch: premium raised metallic button with LED glow, beveled chrome ring.
+            if (!contentsHidden) {
+                for (tile in tileIndex.switchTiles) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * 0.40f
+                    // Drop shadow for depth
+                    drawCircle(Color.Black.copy(alpha = 0.3f), r, Offset(cx + cell * 0.02f, cy + cell * 0.03f))
+                    // Outer chrome ring — dark base
+                    drawCircle(Color(0xFF404048), r, Offset(cx, cy))
+                    // Chrome ring — brushed silver
+                    drawCircle(Color(0xFF9090A0), r * 0.93f, Offset(cx, cy))
+                    drawCircle(Color(0xFFD0D0E0), r * 0.88f, Offset(cx, cy))
+                    // Inner bevel — dark recess
+                    drawCircle(Color(0xFF202028), r * 0.78f, Offset(cx, cy))
+                    // Button surface — deep amber
+                    drawCircle(Color(0xFFB07010), r * 0.70f, Offset(cx, cy))
+                    // Button top — bright amber
+                    drawCircle(Color(0xFFE8A030), r * 0.62f, Offset(cx, cy))
+                    // Button highlight — glossy top
+                    drawCircle(Color(0xFFFFD060), r * 0.48f, Offset(cx, cy))
+                    // Top specular arc — white shine
+                    drawOval(
+                        Color.White.copy(alpha = 0.4f),
+                        Offset(cx - r * 0.35f, cy - r * 0.45f),
+                        Size(r * 0.7f, r * 0.25f),
+                    )
+                    // LED center — bright glowing dot
+                    drawCircle(Color(0xFFFFE080).copy(alpha = 0.5f), r * 0.20f, Offset(cx, cy))
+                    drawCircle(Color(0xFFFFF0A0), r * 0.12f, Offset(cx, cy))
+                    drawCircle(Color.White, r * 0.06f, Offset(cx, cy))
+                }
+            }
+
+            // --- Door: ornate magical gate with golden arch, runic frame, glowing center.
+            if (!contentsHidden) {
+                for (tile in tileIndex.door) {
+                    val x = tile.position.column * cell
+                    val y = tile.position.row * cell
+                    val cx = x + cell / 2
+                    val cy = y + cell / 2
+                    val inset = cell * 0.03f
+                    val w = cell - inset * 2
+                    val h = cell - inset * 2
+                    // Shadow
+                    drawRoundRect(
+                        Color.Black.copy(alpha = 0.3f),
+                        Offset(x + inset + cell * 0.02f, y + inset + cell * 0.03f),
+                        Size(w, h),
+                        CornerRadius(cell * 0.08f),
+                    )
+                    // Outer golden frame — dark gold
+                    drawRoundRect(
+                        Color(0xFF8B6914),
+                        Offset(x + inset, y + inset),
+                        Size(w, h),
+                        CornerRadius(cell * 0.08f),
+                    )
+                    // Bright gold frame
+                    drawRoundRect(
+                        Color(0xFFD4A830),
+                        Offset(x + inset + cell * 0.02f, y + inset + cell * 0.02f),
+                        Size(w - cell * 0.04f, h - cell * 0.04f),
+                        CornerRadius(cell * 0.06f),
+                    )
+                    // Light gold bevel
+                    drawRoundRect(
+                        Color(0xFFFFD060),
+                        Offset(x + inset + cell * 0.04f, y + inset + cell * 0.04f),
+                        Size(w - cell * 0.08f, h - cell * 0.08f),
+                        CornerRadius(cell * 0.05f),
+                    )
+                    // Dark inner — deep purple magical interior
+                    drawRoundRect(
+                        Color(0xFF2A0A40),
+                        Offset(x + inset + cell * 0.07f, y + inset + cell * 0.07f),
+                        Size(w - cell * 0.14f, h - cell * 0.14f),
+                        CornerRadius(cell * 0.03f),
+                    )
+                    // Inner glow — purple
+                    drawRoundRect(
+                        Color(0xFF502080).copy(alpha = 0.5f),
+                        Offset(x + inset + cell * 0.09f, y + inset + cell * 0.09f),
+                        Size(w - cell * 0.18f, h - cell * 0.18f),
+                        CornerRadius(cell * 0.02f),
+                    )
+                    // Runic accents — small gold dots at corners
+                    for (rx in listOf(x + cell * 0.12f, x + cell * 0.88f)) {
+                        for (ry in listOf(y + cell * 0.12f, y + cell * 0.88f)) {
+                            drawCircle(Color(0xFFFFD060), cell * 0.025f, Offset(rx, ry))
+                            drawCircle(Color(0xFFFFE8A0), cell * 0.012f, Offset(rx, ry))
+                        }
+                    }
+                    // Central jewel — large purple gem with facets
+                    drawCircle(Color(0xFF6020A0), cell * 0.11f, Offset(cx, cy))
+                    drawCircle(Color(0xFFA050D0), cell * 0.08f, Offset(cx, cy))
+                    drawCircle(Color(0xFFD080FF), cell * 0.05f, Offset(cx, cy))
+                    // Jewel sparkle
+                    drawCircle(Color.White, cell * 0.02f, Offset(cx - cell * 0.02f, cy - cell * 0.02f))
+                    // Top arch highlight
+                    drawLine(
+                        Color.White.copy(alpha = 0.4f),
+                        Offset(x + cell * 0.15f, y + cell * 0.08f),
+                        Offset(x + cell * 0.85f, y + cell * 0.08f),
+                        cell * 0.02f,
+                    )
+                }
+            }
+
+            // --- Coin: thick polished gold coin with raised star emblem, specular highlights, revolving.
+            if (!contentsHidden) {
+                for (tile in tileIndex.coin) {
+                    if (tile.position in collectedCoins) continue
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val baseR = cell * 0.28f
+                    // Spin: 0→1 maps to 0→2π; widthFactor simulates 3D revolution
+                    val spinAngle = coinSpin * 2f * Math.PI.toFloat()
+                    val widthFactor = kotlin.math.abs(kotlin.math.cos(spinAngle))
+                    val spinW = 0.15f + 0.85f * widthFactor
+                    val coinW = baseR * spinW
+                    val coinH = baseR
+                    // Glow halo
+                    drawCircle(
+                        Color(0xFFFFD700).copy(alpha = 0.15f + 0.20f * widthFactor),
+                        baseR * 1.6f,
+                        Offset(cx, cy),
+                    )
+                    // Coin body — thick gold disc (oval for 3D spin)
+                    drawOval(
+                        Color(0xFFC08020),
+                        Offset(cx - coinW, cy - coinH),
+                        Size(coinW * 2, coinH * 2),
+                    )
+                    drawOval(
+                        Color(0xFFFFD040),
+                        Offset(cx - coinW * 0.85f, cy - coinH * 0.85f),
+                        Size(coinW * 1.7f, coinH * 1.7f),
+                    )
+                    // Raised star emblem (5-point) — only when face is visible
+                    if (widthFactor > 0.25f) {
+                        val starAlpha = widthFactor
+                        val starColor = Color(0xFFB06010).copy(alpha = starAlpha)
+                        val starR = coinH * 0.55f
+                        for (i in 0..4) {
+                            val outerAngle = Math.toRadians((i * 72.0 - 90)).toFloat()
+                            val innerAngle = Math.toRadians((i * 72.0 - 90 + 36)).toFloat()
+                            val ox = cx + starR * kotlin.math.cos(outerAngle) * spinW
+                            val oy = cy + starR * kotlin.math.sin(outerAngle)
+                            val ix = cx + starR * 0.4f * kotlin.math.cos(innerAngle) * spinW
+                            val iy = cy + starR * 0.4f * kotlin.math.sin(innerAngle)
+                            if (i == 0) {
+                                // First line from top point to first inner
+                                drawLine(starColor, Offset(ox, oy), Offset(ix, iy), cell * 0.02f)
+                            }
+                            val nextOuterAngle = Math.toRadians(((i + 1) * 72.0 - 90)).toFloat()
+                            val nox = cx + starR * kotlin.math.cos(nextOuterAngle) * spinW
+                            val noy = cy + starR * kotlin.math.sin(nextOuterAngle)
+                            drawLine(starColor, Offset(ix, iy), Offset(nox, noy), cell * 0.02f)
+                        }
+                    }
+                    // Specular highlight — bright white spot
+                    if (widthFactor > 0.2f) {
+                        drawCircle(
+                            Color.White.copy(alpha = 0.6f * widthFactor),
+                            coinW * 0.2f,
+                            Offset(cx - coinW * 0.3f, cy - coinH * 0.3f),
+                        )
+                    }
+                }
+            }
+
+            // --- Portal: glowing electric-blue oval portal with bright rim and energy particles.
+            if (!contentsHidden) {
+                for (tile in tileIndex.portal) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * 0.36f
+                    // Outer glow
+                    drawCircle(Color(0xFF00B0FF).copy(alpha = 0.2f), r * 1.3f, Offset(cx, cy))
+                    // Bright rim — electric blue
+                    drawCircle(Color(0xFF00D0FF), r, Offset(cx, cy), style = Stroke(cell * 0.06f))
+                    // Inner dark
+                    drawCircle(Color(0xFF001030), r * 0.85f, Offset(cx, cy))
+                    // Energy swirl — blue gradient inner
+                    drawCircle(Color(0xFF0080D0).copy(alpha = 0.5f), r * 0.65f, Offset(cx, cy))
+                    drawCircle(Color(0xFF00B0FF).copy(alpha = 0.4f), r * 0.45f, Offset(cx, cy))
+                    // Bright center spark
+                    drawCircle(Color.White.copy(alpha = 0.7f), r * 0.15f, Offset(cx, cy))
+                    // Energy particles — small dots around the rim
+                    val particlePhase = coinSpin * 2f * Math.PI.toFloat()
+                    for (i in 0..3) {
+                        val pa = particlePhase + i * (Math.PI.toFloat() / 2f)
+                        val px = cx + r * 0.9f * kotlin.math.cos(pa)
+                        val py = cy + r * 0.9f * kotlin.math.sin(pa)
+                        drawCircle(Color(0xFF80E0FF).copy(alpha = 0.6f), cell * 0.03f, Offset(px, py))
+                    }
+                }
+            }
+
+            // --- Magnet: premium glossy horseshoe — red left, blue right, chrome tips, EM field.
+            if (!contentsHidden) {
+                for (tile in tileIndex.magnet) {
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * 0.34f
+                    // EM field glow — subtle blue aura
+                    drawCircle(Color(0xFF3060FF).copy(alpha = 0.10f), r * 1.4f, Offset(cx, cy))
+                    drawCircle(Color(0xFF4080FF).copy(alpha = 0.08f), r * 1.1f, Offset(cx, cy))
+                    // Drop shadow
+                    drawCircle(Color.Black.copy(alpha = 0.25f), r * 0.5f, Offset(cx + cell * 0.02f, cy + r * 0.4f))
+                    // Left arm — deep red shadow
+                    drawRoundRect(
+                        Color(0xFF801010),
+                        Offset(cx - r * 0.52f, cy - r * 0.65f),
+                        Size(r * 0.30f, r * 1.05f),
+                        CornerRadius(cell * 0.03f),
+                    )
+                    // Left arm — bright red
+                    drawRoundRect(
+                        Color(0xFFE02020),
+                        Offset(cx - r * 0.50f, cy - r * 0.65f),
+                        Size(r * 0.26f, r * 1.0f),
+                        CornerRadius(cell * 0.025f),
+                    )
+                    // Left arm — glossy highlight
+                    drawRoundRect(
+                        Color(0xFFFF6060),
+                        Offset(cx - r * 0.48f, cy - r * 0.60f),
+                        Size(r * 0.08f, r * 0.9f),
+                        CornerRadius(cell * 0.02f),
+                    )
+                    // Right arm — deep blue shadow
+                    drawRoundRect(
+                        Color(0xFF101080),
+                        Offset(cx + r * 0.22f, cy - r * 0.65f),
+                        Size(r * 0.30f, r * 1.05f),
+                        CornerRadius(cell * 0.03f),
+                    )
+                    // Right arm — bright blue
+                    drawRoundRect(
+                        Color(0xFF2040E0),
+                        Offset(cx + r * 0.24f, cy - r * 0.65f),
+                        Size(r * 0.26f, r * 1.0f),
+                        CornerRadius(cell * 0.025f),
+                    )
+                    // Right arm — glossy highlight
+                    drawRoundRect(
+                        Color(0xFF6080FF),
+                        Offset(cx + r * 0.26f, cy - r * 0.60f),
+                        Size(r * 0.08f, r * 0.9f),
+                        CornerRadius(cell * 0.02f),
+                    )
+                    // Bottom connector — dark blend
+                    drawCircle(Color(0xFF501030), r * 0.38f, Offset(cx, cy + r * 0.32f))
+                    drawRect(
+                        Color(0xFF501030),
+                        Offset(cx - r * 0.38f, cy + r * 0.05f),
+                        Size(r * 0.76f, r * 0.35f),
+                    )
+                    // Bottom connector — red half
+                    drawRect(
+                        Color(0xFFC01020),
+                        Offset(cx - r * 0.38f, cy + r * 0.05f),
+                        Size(r * 0.38f, r * 0.35f),
+                    )
+                    // Bottom connector — blue half
+                    drawRect(
+                        Color(0xFF1030C0),
+                        Offset(cx, cy + r * 0.05f),
+                        Size(r * 0.38f, r * 0.35f),
+                    )
+                    // Silver pole tip — left (chrome with bevel)
+                    drawRoundRect(
+                        Color(0xFF888890),
+                        Offset(cx - r * 0.52f, cy - r * 0.65f),
+                        Size(r * 0.30f, r * 0.20f),
+                        CornerRadius(cell * 0.02f),
+                    )
+                    drawRoundRect(
+                        Color(0xFFE0E0E8),
+                        Offset(cx - r * 0.50f, cy - r * 0.63f),
+                        Size(r * 0.26f, r * 0.14f),
+                        CornerRadius(cell * 0.015f),
+                    )
+                    // Silver pole tip — right
+                    drawRoundRect(
+                        Color(0xFF888890),
+                        Offset(cx + r * 0.22f, cy - r * 0.65f),
+                        Size(r * 0.30f, r * 0.20f),
+                        CornerRadius(cell * 0.02f),
+                    )
+                    drawRoundRect(
+                        Color(0xFFE0E0E8),
+                        Offset(cx + r * 0.24f, cy - r * 0.63f),
+                        Size(r * 0.26f, r * 0.14f),
+                        CornerRadius(cell * 0.015f),
+                    )
+                    // Chrome specular highlights
+                    drawLine(
+                        Color.White.copy(alpha = 0.7f),
+                        Offset(cx - r * 0.44f, cy - r * 0.58f),
+                        Offset(cx - r * 0.30f, cy - r * 0.58f),
+                        cell * 0.015f,
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.7f),
+                        Offset(cx + r * 0.30f, cy - r * 0.58f),
+                        Offset(cx + r * 0.44f, cy - r * 0.58f),
+                        cell * 0.015f,
+                    )
+                    // EM field lines — subtle arcs between poles
+                    val fieldPhase = coinSpin * 2f * Math.PI.toFloat()
+                    for (i in 0..2) {
+                        val fa = fieldPhase + i * 0.8f
+                        val fx = cx + r * 0.15f * kotlin.math.sin(fa)
+                        val fy = cy - r * 0.5f + r * 0.1f * kotlin.math.cos(fa)
+                        drawCircle(Color(0xFF60A0FF).copy(alpha = 0.3f), cell * 0.015f, Offset(fx, fy))
+                    }
+                }
+            }
+
+            // --- Wind tiles: premium glowing arrows with air streams, particle trails, depth.
+            // ^ Up = green, v Down = cyan, < Left = violet, > Right = golden
+            if (!contentsHidden) {
+                for (tile in tileIndex.wind) {
+                    val windDir = tile.type.windDirection() ?: continue
+                    val cx = tile.position.column * cell + cell / 2
+                    val cy = tile.position.row * cell + cell / 2
+                    val r = cell * 0.42f
+                    // Per-direction colors: arrow, glow, stream
+                    val windColors = windDir.colors()
+                    // Outer glow
+                    drawCircle(windColors.glow.copy(alpha = 0.08f), r * 1.1f, Offset(cx, cy))
+                    // Dark base disc for depth
+                    drawCircle(Color(0xFF0A0A1A).copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy))
+                    // Tinted inner
+                    drawCircle(windColors.glow.copy(alpha = 0.12f), r * 0.75f, Offset(cx, cy))
+                    // Ring — glowing
+                    drawCircle(windColors.arrow.copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy), style = Stroke(cell * 0.025f))
+                    // Direction vector
+                    val (dx, dy) =
+                        when (windDir) {
+                            Direction.UP -> 0f to -1f
+                            Direction.DOWN -> 0f to 1f
+                            Direction.LEFT -> -1f to 0f
+                            Direction.RIGHT -> 1f to 0f
+                        }
+                    // Air stream trails — 3 curved lines behind arrow
+                    val streamPhase = coinSpin * 2f * Math.PI.toFloat()
+                    for (i in -1..1) {
+                        val perpX = -dy
+                        val perpY = dx
+                        val offset = i * r * 0.25f
+                        val streamAlpha = 0.4f - kotlin.math.abs(i) * 0.1f
+                        // Wavy stream line
+                        val sx1 = cx + perpX * offset - dx * r * 0.5f
+                        val sy1 = cy + perpY * offset - dy * r * 0.5f
+                        val sx2 = cx + perpX * (offset + r * 0.08f * kotlin.math.sin(streamPhase + i)) - dx * r * 0.15f
+                        val sy2 = cy + perpY * (offset + r * 0.08f * kotlin.math.sin(streamPhase + i)) - dy * r * 0.15f
+                        val sx3 = cx + perpX * offset + dx * r * 0.1f
+                        val sy3 = cy + perpY * offset + dy * r * 0.1f
+                        drawLine(windColors.stream.copy(alpha = streamAlpha), Offset(sx1, sy1), Offset(sx2, sy2), cell * 0.02f)
+                        drawLine(windColors.stream.copy(alpha = streamAlpha * 0.7f), Offset(sx2, sy2), Offset(sx3, sy3), cell * 0.015f)
+                    }
+                    // Arrow shadow for depth
+                    val arrowSw = cell * 0.13f
+                    val tailX = cx - dx * r * 0.35f
+                    val tailY = cy - dy * r * 0.35f
+                    val tipX = cx + dx * r * 0.5f
+                    val tipY = cy + dy * r * 0.5f
+                    // Dark arrow outline
+                    drawLine(
+                        windColors.dark,
+                        Offset(tailX + cell * 0.01f, tailY + cell * 0.01f),
+                        Offset(tipX + cell * 0.01f, tipY + cell * 0.01f),
+                        arrowSw + cell * 0.02f,
+                    )
+                    // Main arrow — bright
+                    drawLine(windColors.arrow, Offset(tailX, tailY), Offset(tipX, tipY), arrowSw)
+                    // Arrowhead — dark outline then bright
+                    val headLen = r * 0.32f
+                    val headAngle = 2.4f
+                    val aRad = Math.atan2(dy.toDouble(), dx.toDouble()).toFloat()
+                    drawLine(
+                        windColors.dark,
+                        Offset(tipX, tipY),
+                        Offset(
+                            tipX - headLen * kotlin.math.cos(aRad + headAngle),
+                            tipY - headLen * kotlin.math.sin(aRad + headAngle),
+                        ),
+                        arrowSw + cell * 0.02f,
+                    )
+                    drawLine(
+                        windColors.dark,
+                        Offset(tipX, tipY),
+                        Offset(
+                            tipX - headLen * kotlin.math.cos(aRad - headAngle),
+                            tipY - headLen * kotlin.math.sin(aRad - headAngle),
+                        ),
+                        arrowSw + cell * 0.02f,
+                    )
+                    drawLine(
+                        windColors.arrow,
+                        Offset(tipX, tipY),
+                        Offset(
+                            tipX - headLen * kotlin.math.cos(aRad + headAngle),
+                            tipY - headLen * kotlin.math.sin(aRad + headAngle),
+                        ),
+                        arrowSw,
+                    )
+                    drawLine(
+                        windColors.arrow,
+                        Offset(tipX, tipY),
+                        Offset(
+                            tipX - headLen * kotlin.math.cos(aRad - headAngle),
+                            tipY - headLen * kotlin.math.sin(aRad - headAngle),
+                        ),
+                        arrowSw,
+                    )
+                    // Arrow glossy highlight — thin bright line on top
+                    drawLine(
+                        windColors.stream.copy(alpha = 0.6f),
+                        Offset(tailX, tailY),
+                        Offset(tipX, tipY),
+                        cell * 0.03f,
+                    )
+                    // Floating particles — animated around the arrow
+                    for (i in 0..4) {
+                        val pa = streamPhase + i * (Math.PI.toFloat() * 0.4f)
+                        val pr = r * (0.5f + 0.15f * kotlin.math.sin(pa * 2f))
+                        val px = cx + pr * kotlin.math.cos(pa)
+                        val py = cy + pr * kotlin.math.sin(pa)
+                        drawCircle(windColors.stream.copy(alpha = 0.5f), cell * 0.02f, Offset(px, py))
+                    }
+                }
+            }
+
+            if (!contentsHidden) {
+                if (highlightBallId != null) {
+                    val end = ballEnds[highlightBallId]
+                    if (end != null) {
+                        val haloPulse = (0.5f + 0.5f * pulsePhase) * pulseGain
+                        drawCircle(
+                            color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
+                            radius = cell * (0.42f + 0.04f * haloPulse),
+                            center =
+                                Offset(
+                                    end.x * cell + cell / 2,
+                                    end.y * cell + cell / 2,
+                                ),
+                            style = Stroke(width = cell * 0.06f),
+                        )
+                    }
+                }
+
+                // Live prediction target rings (doc #1/#20: "predict what
+                // happens"): a pulsing ring at where each ball will settle after
+                // the pending rotation.  The real ball slides toward this ring
+                // in real-time (dragPreview), so we no longer render a ghost
+                // ball — just the destination marker.  Fades in as the drag
+                // crosses the threshold.
+                if (ghostAlpha > 0.01f && predictedGhosts.isNotEmpty()) {
+                    val ballsList = balls
+                    for ((ballId, predPos) in predictedGhosts) {
+                        val ball = ballsList.firstOrNull { it.id == ballId } ?: continue
+                        // Skip if the ball isn't actually moving.
+                        if (ball.position == predPos) continue
+                        val targetCenter =
+                            Offset(
+                                predPos.column.toFloat() * cell + cell / 2,
+                                predPos.row.toFloat() * cell + cell / 2,
+                            )
+                        // Pulsing ring at the predicted landing spot.
+                        val pulse = 0.5f + 0.5f * pulsePhase
+                        drawCircle(
+                            color = ballColor(ball.color).copy(alpha = 0.3f * ghostAlpha),
+                            radius = cell * (0.38f + 0.03f * pulse),
+                            center = targetCenter,
+                            style = Stroke(width = cell * 0.06f),
+                        )
+                    }
+                }
+
+                // Balls last: they are the brightest interactive elements.
+                val eased = FastOutSlowInEasing.transform(travel)
+                val dragEased = FastOutSlowInEasing.transform(dragProgress)
+                for (ball in balls) {
+                    val end =
+                        ballEnds[ball.id]
+                            ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                    val start = ballStarts[ball.id] ?: end
+                    // When bounce waypoints are active, the initial slide
+                    // animates to the wall-impact position (first waypoint),
+                    // not the final resting position.  The bounce segments
+                    // then animate through the remaining waypoints.
+                    val slideEnd = slideEnds[ball.id] ?: end
+                    // During drag: balls follow their actual travel path in
+                    // real-time (task 6.2: "continuous gravity during drag").
+                    // The drag IS the input — balls creep along their path
+                    // while you tilt, you commit when you release.  When not
+                    // dragging, the normal start→end travel animation runs.
+                    val dragTarget = dragPreview[ball.id]
+                    val dragPath = dragPaths[ball.id]
+                    val wps = bounceWaypoints[ball.id]
+                    val pos =
+                        if (dragTarget != null && dragProgress > 0.01f) {
+                            if (dragPath != null && dragPath.size >= 2) {
+                                // Path-following: interpolate along the actual
+                                // travel path (start → waypoints → final) so
+                                // bounces and ice turns are visible during drag.
+                                interpolatePath(dragPath, dragEased)
+                            } else {
+                                // Fallback: straight-line to destination.
+                                Offset(
+                                    end.x + (dragTarget.x - end.x) * dragEased,
+                                    end.y + (dragTarget.y - end.y) * dragEased,
+                                )
+                            }
+                        } else if (wps != null && wps.size >= 2) {
+                            // Multi-bounce animation (doc #2): interpolate within
+                            // the current bounce segment.  bounceSegment selects
+                            // which pair of waypoints to interpolate between.
+                            val seg = bounceSegment.toInt().coerceIn(0, wps.size - 2)
+                            val segStart = wps[seg]
+                            val segEnd = wps[seg + 1]
+                            Offset(
+                                segStart.x + (segEnd.x - segStart.x) * eased,
+                                segStart.y + (segEnd.y - segStart.y) * eased,
+                            )
+                        } else {
+                            Offset(
+                                start.x + (slideEnd.x - start.x) * eased,
+                                start.y + (slideEnd.y - start.y) * eased,
+                            )
+                        }
+                    val bounce = bounceDirs[ball.id] ?: Offset.Zero
+                    val bouncePx = GameMotion.BALL_BOUNCE_FRACTION * bounceT
+                    // If the ball is sliding toward a hole during drag, shrink
+                    // it as it approaches — the ball is being "swallowed."
+                    val headingToHole =
+                        dragTarget != null && dragProgress > 0.01f &&
+                            board
+                                .tileAt(
+                                    com.littlebridge.turn.domain.model.Position(
+                                        dragTarget.y.toInt(),
+                                        dragTarget.x.toInt(),
+                                    ),
+                                )?.type == TileType.HOLE
+                    val dragAppear =
+                        if (headingToHole) {
+                            appear * (1f - dragProgress * 0.65f)
+                        } else {
+                            appear
+                        }
+                    if (character == CharacterId.MILO) {
+                        // Milo (doc: "Character PRD 2"): same physics, expressive
+                        // renderer. One large eye tracks the matching target —
+                        // tutorialization through character behavior.
+                        val match = targets.firstOrNull { it.color == ball.color }
+                        val onTarget = match != null && ball.position == match.position
+                        val moveDir = bounceDirs[ball.id] ?: Offset.Zero
+                        val look =
+                            when {
+                                onTarget -> {
+                                    Offset.Zero
+                                }
+
+                                moveDir != Offset.Zero -> {
+                                    moveDir
+                                }
+
+                                match != null -> {
+                                    val d =
+                                        Offset(
+                                            match.position.column.toFloat() - ball.position.column.toFloat(),
+                                            match.position.row.toFloat() - ball.position.row.toFloat(),
+                                        )
+                                    val len = d.getDistance()
+                                    if (len > 0.01f) d / len else Offset.Zero
+                                }
+
+                                else -> {
+                                    Offset.Zero
+                                }
+                            }
+                        // Occasional idle blink (~every 4.5s, offset per ball).
+                        val blink = ((dustPhase * 2f + (ball.id.hashCode() and 7) * 0.125f) % 1f) < 0.05f
+                        // The ribbon hangs with gravity; it trails behind motion.
+                        val ribbonDir =
+                            if (moveDir != Offset.Zero) {
+                                Offset(-moveDir.x, -moveDir.y)
+                            } else {
+                                Offset(0f, 1f)
+                            }
+                        drawMilo(
+                            cellPos = pos + bounce * bouncePx,
+                            color = ball.color,
+                            cell = cell,
+                            appear = dragAppear,
+                            highContrast = highContrast,
+                            squash = ballSquash,
+                            look = look,
+                            onTarget = onTarget,
+                            blink = blink,
+                            ribbonDir = ribbonDir,
+                            sway = pulsePhase,
+                        )
+                    } else if (character != CharacterId.CLASSIC_BALL) {
+                        // The extended roster (task: 12 new characters): each a
+                        // persona with its own body, face, accessory, trail and
+                        // squash/wobble/bob physics — same engine ball, though.
+                        val match = targets.firstOrNull { it.color == ball.color }
+                        val onTarget = match != null && ball.position == match.position
+                        val moveDir = bounceDirs[ball.id] ?: Offset.Zero
+                        val look =
+                            when {
+                                moveDir != Offset.Zero -> {
+                                    moveDir
+                                }
+
+                                match != null -> {
+                                    val d =
+                                        Offset(
+                                            match.position.column.toFloat() - ball.position.column.toFloat(),
+                                            match.position.row.toFloat() - ball.position.row.toFloat(),
+                                        )
+                                    val len = d.getDistance()
+                                    if (len > 0.01f) d / len else Offset.Zero
+                                }
+
+                                else -> {
+                                    Offset.Zero
+                                }
+                            }
+                        val moving =
+                            start != slideEnd ||
+                                (wps != null && wps.size >= 2) ||
+                                (dragTarget != null && dragProgress > 0.01f && dragTarget != end)
+                        drawCharacterCreature(
+                            id = character,
+                            cellPos = pos + bounce * bouncePx,
+                            base = ballColor(ball.color),
+                            cell = cell,
+                            appear = dragAppear,
+                            highContrast = highContrast,
+                            squash = ballSquash,
+                            look = look,
+                            onTarget = onTarget,
+                            moving = moving,
+                            phase = dustPhase,
+                            ballHash = ball.id.hashCode(),
+                        )
+                    } else {
+                        drawBall(
+                            pos + bounce * bouncePx,
+                            ball.color,
+                            cell,
+                            dragAppear,
+                            highContrast,
+                            ballSquash,
+                            cuePaths,
+                        )
+                    }
+                    // FX-71: the character skin replaces the orb body, so the
+                    // identity cue is drawn above every renderer variant.
+                    if (character != CharacterId.CLASSIC_BALL) {
+                        drawColorCue(
+                            pos + bounce * bouncePx,
+                            cell * 0.22f * (0.6f + 0.4f * dragAppear),
+                            ball.color,
+                            cuePaths,
+                            highContrast,
+                        )
+                    }
+                }
+            }
+
+            // One-shot world effects: hole falls, absorbs, win ripples, sparkles.
+            if (fx.isNotEmpty() && !contentsHidden) {
+                for (effect in fx) {
+                    drawFx(effect, fxT.coerceIn(0f, 1f), cell)
+                }
+            }
+
+            // §22 "Perfect": the board material briefly brightens — 300ms of
+            // perfection is enough.
+            if (flash > 0.01f) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.12f * flash),
                     topLeft = slabRect.topLeft,
                     size = slabRect.size,
                     cornerRadius = slabRadius,
                 )
             }
-        }
-    }
 
-    // Ambient shadow: large and soft, shifts opposite the rotation (parallax).
-    // Paints come from the cached pool (perf task 1.1) — no per-frame allocation.
-    val ambientShift = -kotlin.math.sin(angleRad).toFloat() * cell * 0.22f
-    shadowPaints.update(cell = cell, lift = lift, grab = grab)
-    drawIntoCanvas { canvas ->
-        canvas.nativeCanvas.drawRoundRect(
-            slabRect.left + cell * 0.25f + ambientShift,
-            slabRect.top + cell * 0.7f + lift * cell * 0.12f,
-            slabRect.right + cell * 0.25f + ambientShift,
-            slabRect.bottom + cell * 0.7f + lift * cell * 0.12f,
-            slabRadius.x,
-            slabRadius.y,
-            shadowPaints.ambient,
-        )
-    }
-
-    // Contact shadow: tight and dark, directly under the board. Tightens
-    // while grabbed/lifted (doc: "grab → shadow tightens").
-    drawIntoCanvas { canvas ->
-        canvas.nativeCanvas.drawRoundRect(
-            slabRect.left + cell * 0.10f - ambientShift * 0.3f,
-            slabRect.bottom - cell * 0.06f,
-            slabRect.right + cell * 0.10f - ambientShift * 0.3f,
-            slabRect.bottom + cell * 0.22f + lift * cell * 0.05f,
-            slabRadius.x,
-            slabRadius.y,
-            shadowPaints.contact,
-        )
-    }
-
-    // Side depth: a slightly darker band of board material peeking below
-    // the slab — thickness (doc: "Give the board thickness").
-    drawRoundRect(
-        color = sideDepthFill,
-        topLeft = Offset(slabRect.left, slabRect.top + depth),
-        size = Size(slabRect.width, slabRect.height),
-        cornerRadius = slabRadius,
-    )
-    // Side shading darkens as the edge turns away from the light.
-    drawRoundRect(
-        color = Color.Black.copy(alpha = 0.25f - 0.12f * lightFacing),
-        topLeft = Offset(slabRect.left, slabRect.top + depth),
-        size = Size(slabRect.width, slabRect.height),
-        cornerRadius = slabRadius,
-    )
-
-    // Slab surface — deep indigo with a violet cast so the jewel tiles pop.
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                colors = listOf(slabTopColor, slabBottomColor),
-            ),
-        topLeft = slabRect.topLeft,
-        size = slabRect.size,
-        cornerRadius = slabRadius,
-    )
-    // Atmospheric lighting: a violet bloom rising from the center and a
-    // vignette pressing the edges back.
-    drawRoundRect(
-        brush =
-            Brush.radialGradient(
-                listOf(Color(0xFF8A5CF6).copy(alpha = 0.28f), Color.Transparent),
-                center = Offset(slabRect.center.x, slabRect.center.y),
-                radius = slabRect.width * 0.7f,
-            ),
-        topLeft = slabRect.topLeft,
-        size = slabRect.size,
-        cornerRadius = slabRadius,
-    )
-    drawRoundRect(
-        brush =
-            Brush.radialGradient(
-                listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                center = Offset(slabRect.center.x, slabRect.center.y),
-                radius = slabRect.width * 0.75f,
-            ),
-        topLeft = slabRect.topLeft,
-        size = slabRect.size,
-        cornerRadius = slabRadius,
-    )
-
-    val clip =
-        Path().apply {
-            addRoundRect(RoundRect(slabRect, slabRadius))
-        }
-    clipPath(clip) {
-        // Directional lighting: the top-light bevel brightens when the
-        // light-facing edge turns toward the virtual light (doc: "Make the
-        // lighting directional").
-        drawRoundRect(
-            brush =
-                Brush.verticalGradient(
-                    colors =
-                        listOf(
-                            Color.White.copy(alpha = 0.08f + 0.05f * lightFacing),
-                            Color.Transparent,
-                        ),
-                    startY = slabRect.top,
-                    endY = slabRect.top + slabRect.height * 0.4f,
-                ),
-            topLeft = slabRect.topLeft,
-            size = slabRect.size,
-            cornerRadius = slabRadius,
-        )
-
-        // Edge highlight: a thin bright line on the light-facing edge.
-        drawRoundRect(
-            color = Color.White.copy(alpha = (0.10f + 0.10f * lightFacing) * (1f - 0.25f * calm)),
-            topLeft = slabRect.topLeft,
-            size = slabRect.size,
-            cornerRadius = slabRadius,
-            style = Stroke(width = cell * 0.035f),
-        )
-
-        // Living world: microscopic dust drifting across the surface
-        // (doc: "The 'Living World' Board"). Stillness otherwise.
-        if (showDust && dustGain > 0.02f) {
-            for (mote in dust) {
-                val life = dustPhase + mote.phase
-                val fy = (life - kotlin.math.floor(life.toDouble())).toFloat()
-                val cx =
-                    slabRect.left +
-                        (mote.startX + mote.driftX * fy) * slabRect.width
-                val cy =
-                    slabRect.top +
-                        ((mote.startY + mote.driftY * fy + 1f) % 1f) * slabRect.height
-                val twinkle = 0.5f + 0.5f * kotlin.math.sin((fy * 6.28318f + mote.phase * 6.28318f).toDouble()).toFloat()
-                drawCircle(
-                    color = Snow.copy(alpha = 0.05f * twinkle * dustGain),
-                    radius = cell * mote.size,
-                    center = Offset(cx, cy),
-                )
-            }
-        }
-
-        // Soft cell insets for open floor — recessed slots that sit visibly
-        // lower than the jewel tiles (inner shadow sells the depth).
-        for (tile in board.tiles) {
-            if (tile.type != TileType.EMPTY) continue
-            val inset = cell * 0.14f
-            val slotTopLeft =
-                Offset(
-                    tile.position.column * cell + inset,
-                    tile.position.row * cell + inset,
-                )
-            val slotSize = Size(cell - inset * 2, cell - inset * 2)
-            val slotRadius = CornerRadius(cell * 0.18f)
-            drawRoundRect(
-                color = cellFill.copy(alpha = 0.55f),
-                topLeft = slotTopLeft,
-                size = slotSize,
-                cornerRadius = slotRadius,
-            )
-            drawRoundRect(
-                brush =
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent),
-                        startY = slotTopLeft.y,
-                        endY = slotTopLeft.y + slotSize.height * 0.6f,
-                    ),
-                topLeft = slotTopLeft,
-                size = slotSize,
-                cornerRadius = slotRadius,
-            )
-        }
-
-        // Holes: deep black/purple void with subtle inner glow.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.HOLE) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * 0.40f
-                // Purple glow halo
-                drawCircle(Color(0xFF4A1080).copy(alpha = 0.3f), r * 1.15f, Offset(cx, cy))
-                // Deep void — black with purple tint
-                drawCircle(Color(0xFF0A0410), r, Offset(cx, cy))
-                // Inner purple glow
-                drawCircle(Color(0xFF2A0850).copy(alpha = 0.5f), r * 0.6f, Offset(cx, cy))
-                // Dark center
-                drawCircle(Color(0xFF000000), r * 0.35f, Offset(cx, cy))
-            }
-        }
-
-        // Targets under balls.
-        if (!contentsHidden) {
-            for (target in targets) {
-                drawTarget(target, cell, pulsePhase, pulseGain, highContrast)
-            }
-        }
-
-        // Walls: stone blocks belonging to the world. Hidden-wall challenges
-        // reveal them only on horizontal gravities (doc: "Hidden World").
-        val wallAlpha = if (wallsHidden) 0.12f else 1f
-        if (wallAlpha < 1f) {
-            drawIntoCanvas { canvas ->
-                val paint = Paint()
-                paint.asFrameworkPaint().alpha = (wallAlpha * 255).toInt()
-                canvas.saveLayer(Rect(Offset.Zero, size), paint)
-            }
-        }
-        for (tile in board.tiles) {
-            if (tile.type != TileType.WALL) continue
-            drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast)
-        }
-        if (wallAlpha < 1f) {
-            drawIntoCanvas { it.restore() }
-        }
-
-        // --- Element effect halos: subtle circular/directional rings that
-        // visualize each special element's area of influence on the ball.
-        // Drawn behind the element details so they read as a "field" rather
-        // than a foreground decoration.  Circular halos show omni-directional
-        // influence (magnet pull field, portal link, hole danger, ice slip,
-        // switch/door link, coin glow).  Directional halos show a specific
-        // push direction (wind) by highlighting the target cell the ball is
-        // pushed toward.
-        if (!contentsHidden) {
-            val haloPulse = 0.5f + 0.5f * pulsePhase
-
-            // Magnet: circular pull-field ring (affects balls in all directions).
-            for (tile in board.tiles) {
-                if (tile.type != TileType.MAGNET) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * (0.48f + 0.03f * haloPulse)
-                // Outer field ring — blue
-                drawCircle(
-                    Color(0xFF4080FF).copy(alpha = 0.10f + 0.06f * haloPulse),
-                    r, Offset(cx, cy), style = Stroke(cell * 0.04f),
-                )
-                // Inner field glow
-                drawCircle(
-                    Color(0xFF60A0FF).copy(alpha = 0.06f + 0.04f * haloPulse),
-                    r * 0.75f, Offset(cx, cy),
-                )
-            }
-
-            // Wind: directional halo highlighting the target cell in the push
-            // direction.  A gradient glow trails from the wind tile into the
-            // adjacent cell, and a ring marks the cell the ball is pushed to.
-            for (tile in board.tiles) {
-                val windDir = tile.type.windDirection() ?: continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val (dx, dy) = when (windDir) {
-                    Direction.UP -> 0f to -1f
-                    Direction.DOWN -> 0f to 1f
-                    Direction.LEFT -> -1f to 0f
-                    Direction.RIGHT -> 1f to 0f
-                }
-                val glowColor = when (windDir) {
-                    Direction.UP -> Color(0xFF00E060)
-                    Direction.DOWN -> Color(0xFF00D0FF)
-                    Direction.LEFT -> Color(0xFFB060FF)
-                    Direction.RIGHT -> Color(0xFFFFC020)
-                }
-                // Target cell center (adjacent cell in wind direction)
-                val targetCx = cx + dx * cell
-                val targetCy = cy + dy * cell
-                // Directional gradient glow from wind tile toward target cell
-                for (i in 0..4) {
-                    val t = i / 4f
-                    val px = cx + dx * cell * t
-                    val py = cy + dy * cell * t
-                    drawCircle(
-                        glowColor.copy(alpha = (0.12f - 0.02f * i) * (0.7f + 0.3f * haloPulse)),
-                        cell * 0.30f, Offset(px, py),
-                    )
-                }
-                // Target cell ring — shows where the ball will be pushed
-                drawCircle(
-                    glowColor.copy(alpha = 0.15f + 0.10f * haloPulse),
-                    cell * 0.42f, Offset(targetCx, targetCy),
-                    style = Stroke(cell * 0.035f),
-                )
-            }
-
-            // Portal: ring on each portal + dashed connecting beam between
-            // the paired portals, showing the teleport link.
-            val portalTiles = board.tiles.filter { it.type == TileType.PORTAL }
-            if (portalTiles.size >= 2) {
-                val p1 = portalTiles[0].position
-                val p2 = portalTiles[1].position
-                val x1 = p1.column * cell + cell / 2
-                val y1 = p1.row * cell + cell / 2
-                val x2 = p2.column * cell + cell / 2
-                val y2 = p2.row * cell + cell / 2
-                // Dashed connecting beam
-                val dashCount = 10
-                for (i in 0 until dashCount) {
-                    if (i % 2 == 0) {
-                        val t1 = i / dashCount.toFloat()
-                        val t2 = (i + 1) / dashCount.toFloat()
-                        val sx = x1 + (x2 - x1) * t1
-                        val sy = y1 + (y2 - y1) * t1
-                        val ex = x1 + (x2 - x1) * t2
-                        val ey = y1 + (y2 - y1) * t2
-                        drawLine(
-                            Color(0xFF00D0FF).copy(alpha = 0.08f + 0.06f * haloPulse),
-                            Offset(sx, sy), Offset(ex, ey), cell * 0.02f,
+            // Fog of war (doc: "Fog of War"): dim the world except around balls.
+            if (fog) {
+                drawIntoCanvas { canvas ->
+                    // The fog must be its own layer: a CLEAR punch on the shared
+                    // canvas would erase the board AND the balls underneath.
+                    // Inside a saveLayer, CLEAR only removes fog-layer pixels.
+                    val layerId =
+                        canvas.nativeCanvas.saveLayer(
+                            0f,
+                            0f,
+                            fieldW,
+                            fieldH,
+                            null,
                         )
-                    }
-                }
-            }
-            for (tile in portalTiles) {
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * (0.44f + 0.03f * haloPulse)
-                drawCircle(
-                    Color(0xFF00D0FF).copy(alpha = 0.12f + 0.08f * haloPulse),
-                    r, Offset(cx, cy), style = Stroke(cell * 0.035f),
-                )
-            }
-
-            // Hole: dark danger ring warning the player the ball will be lost.
-            for (tile in board.tiles) {
-                if (tile.type != TileType.HOLE) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * (0.46f + 0.03f * haloPulse)
-                drawCircle(
-                    Color(0xFF800020).copy(alpha = 0.12f + 0.08f * haloPulse),
-                    r, Offset(cx, cy), style = Stroke(cell * 0.035f),
-                )
-            }
-
-            // Ice: subtle blue glow extending slightly beyond the tile edges,
-            // hinting at the slippery surface.
-            for (tile in board.tiles) {
-                if (tile.type != TileType.ICE) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                drawCircle(
-                    Color(0xFF80C0F0).copy(alpha = 0.08f + 0.05f * haloPulse),
-                    cell * 0.48f, Offset(cx, cy),
-                )
-            }
-
-            // Switch + Door: the switch gets an amber ring, and every linked
-            // door gets a matching amber halo — visualizing the switch→door
-            // link.  If there is no switch, doors get a standalone barrier halo.
-            val hasSwitch = board.tiles.any { it.type == TileType.SWITCH }
-            if (hasSwitch) {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.SWITCH) continue
-                    val cx = tile.position.column * cell + cell / 2
-                    val cy = tile.position.row * cell + cell / 2
-                    val r = cell * (0.46f + 0.03f * haloPulse)
-                    drawCircle(
-                        Color(0xFFE8A030).copy(alpha = 0.12f + 0.08f * haloPulse),
-                        r, Offset(cx, cy), style = Stroke(cell * 0.035f),
-                    )
-                }
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.DOOR) continue
-                    val cx = tile.position.column * cell + cell / 2
-                    val cy = tile.position.row * cell + cell / 2
-                    val r = cell * (0.46f + 0.03f * haloPulse)
-                    drawCircle(
-                        Color(0xFFE8A030).copy(alpha = 0.08f + 0.06f * haloPulse),
-                        r, Offset(cx, cy), style = Stroke(cell * 0.03f),
-                    )
-                }
-            } else {
-                for (tile in board.tiles) {
-                    if (tile.type != TileType.DOOR) continue
-                    val cx = tile.position.column * cell + cell / 2
-                    val cy = tile.position.row * cell + cell / 2
-                    val r = cell * (0.46f + 0.03f * haloPulse)
-                    drawCircle(
-                        Color(0xFFD4A830).copy(alpha = 0.10f + 0.06f * haloPulse),
-                        r, Offset(cx, cy), style = Stroke(cell * 0.03f),
-                    )
-                }
-            }
-
-            // Coin: golden glow ring showing the collectible.
-            for (tile in board.tiles) {
-                if (tile.type != TileType.COIN) continue
-                if (tile.position in collectedCoins) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * (0.40f + 0.03f * haloPulse)
-                drawCircle(
-                    Color(0xFFFFD700).copy(alpha = 0.10f + 0.06f * haloPulse),
-                    r, Offset(cx, cy), style = Stroke(cell * 0.03f),
-                )
-            }
-        }
-
-        // --- Ice: 3D glossy ice crystal with depth, facets, light refraction.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.ICE) continue
-                val x = tile.position.column * cell
-                val y = tile.position.row * cell
-                val cx = x + cell / 2
-                val cy = y + cell / 2
-                val inset = cell * 0.04f
-                val sz = Size(cell - inset * 2, cell - inset * 2)
-                val corner = CornerRadius(cell * 0.08f)
-                // Deep ice base — dark blue gives depth
-                drawRoundRect(Color(0xFF2060A0).copy(alpha = 0.5f),
-                    Offset(x + inset, y + inset), sz, corner)
-                // Mid ice layer — lighter blue, slightly smaller
-                drawRoundRect(Color(0xFF60A0E0).copy(alpha = 0.4f),
-                    Offset(x + inset + cell * 0.03f, y + inset + cell * 0.03f),
-                    Size(cell - inset * 2 - cell * 0.06f, cell - inset * 2 - cell * 0.06f),
-                    CornerRadius(cell * 0.06f))
-                // Top glossy surface — bright cyan-white
-                drawRoundRect(Color(0xFFC0F0FF).copy(alpha = 0.35f),
-                    Offset(x + inset + cell * 0.06f, y + inset + cell * 0.06f),
-                    Size(cell - inset * 2 - cell * 0.12f, cell - inset * 2 - cell * 0.12f),
-                    CornerRadius(cell * 0.04f))
-                // Facet lines — diagonal crystalline planes
-                drawLine(Color.White.copy(alpha = 0.35f),
-                    Offset(x + cell * 0.15f, y + cell * 0.85f),
-                    Offset(x + cell * 0.85f, y + cell * 0.15f), cell * 0.02f)
-                drawLine(Color.White.copy(alpha = 0.25f),
-                    Offset(x + cell * 0.20f, y + cell * 0.20f),
-                    Offset(x + cell * 0.80f, y + cell * 0.80f), cell * 0.015f)
-                // Top edge bevel highlight — bright white
-                drawLine(Color.White.copy(alpha = 0.6f),
-                    Offset(x + cell * 0.12f, y + cell * 0.12f),
-                    Offset(x + cell * 0.88f, y + cell * 0.12f), cell * 0.025f)
-                drawLine(Color.White.copy(alpha = 0.6f),
-                    Offset(x + cell * 0.12f, y + cell * 0.12f),
-                    Offset(x + cell * 0.12f, y + cell * 0.88f), cell * 0.025f)
-                // Specular shine — large bright spot top-left
-                drawOval(Color.White.copy(alpha = 0.4f),
-                    Offset(x + cell * 0.15f, y + cell * 0.10f),
-                    Size(cell * 0.35f, cell * 0.15f))
-                // Small sparkle star
-                drawLine(Color.White.copy(alpha = 0.8f),
-                    Offset(cx + cell * 0.15f, cy - cell * 0.05f),
-                    Offset(cx + cell * 0.25f, cy - cell * 0.05f), cell * 0.015f)
-                drawLine(Color.White.copy(alpha = 0.8f),
-                    Offset(cx + cell * 0.20f, cy - cell * 0.10f),
-                    Offset(cx + cell * 0.20f, cy), cell * 0.015f)
-            }
-        }
-
-        // --- Switch: premium raised metallic button with LED glow, beveled chrome ring.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.SWITCH) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * 0.40f
-                // Drop shadow for depth
-                drawCircle(Color.Black.copy(alpha = 0.3f), r, Offset(cx + cell * 0.02f, cy + cell * 0.03f))
-                // Outer chrome ring — dark base
-                drawCircle(Color(0xFF404048), r, Offset(cx, cy))
-                // Chrome ring — brushed silver
-                drawCircle(Color(0xFF9090A0), r * 0.93f, Offset(cx, cy))
-                drawCircle(Color(0xFFD0D0E0), r * 0.88f, Offset(cx, cy))
-                // Inner bevel — dark recess
-                drawCircle(Color(0xFF202028), r * 0.78f, Offset(cx, cy))
-                // Button surface — deep amber
-                drawCircle(Color(0xFFB07010), r * 0.70f, Offset(cx, cy))
-                // Button top — bright amber
-                drawCircle(Color(0xFFE8A030), r * 0.62f, Offset(cx, cy))
-                // Button highlight — glossy top
-                drawCircle(Color(0xFFFFD060), r * 0.48f, Offset(cx, cy))
-                // Top specular arc — white shine
-                drawOval(Color.White.copy(alpha = 0.4f),
-                    Offset(cx - r * 0.35f, cy - r * 0.45f),
-                    Size(r * 0.7f, r * 0.25f))
-                // LED center — bright glowing dot
-                drawCircle(Color(0xFFFFE080).copy(alpha = 0.5f), r * 0.20f, Offset(cx, cy))
-                drawCircle(Color(0xFFFFF0A0), r * 0.12f, Offset(cx, cy))
-                drawCircle(Color.White, r * 0.06f, Offset(cx, cy))
-            }
-        }
-
-        // --- Door: ornate magical gate with golden arch, runic frame, glowing center.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.DOOR) continue
-                val x = tile.position.column * cell
-                val y = tile.position.row * cell
-                val cx = x + cell / 2
-                val cy = y + cell / 2
-                val inset = cell * 0.03f
-                val w = cell - inset * 2
-                val h = cell - inset * 2
-                // Shadow
-                drawRoundRect(Color.Black.copy(alpha = 0.3f),
-                    Offset(x + inset + cell * 0.02f, y + inset + cell * 0.03f),
-                    Size(w, h), CornerRadius(cell * 0.08f))
-                // Outer golden frame — dark gold
-                drawRoundRect(Color(0xFF8B6914),
-                    Offset(x + inset, y + inset), Size(w, h), CornerRadius(cell * 0.08f))
-                // Bright gold frame
-                drawRoundRect(Color(0xFFD4A830),
-                    Offset(x + inset + cell * 0.02f, y + inset + cell * 0.02f),
-                    Size(w - cell * 0.04f, h - cell * 0.04f), CornerRadius(cell * 0.06f))
-                // Light gold bevel
-                drawRoundRect(Color(0xFFFFD060),
-                    Offset(x + inset + cell * 0.04f, y + inset + cell * 0.04f),
-                    Size(w - cell * 0.08f, h - cell * 0.08f), CornerRadius(cell * 0.05f))
-                // Dark inner — deep purple magical interior
-                drawRoundRect(Color(0xFF2A0A40),
-                    Offset(x + inset + cell * 0.07f, y + inset + cell * 0.07f),
-                    Size(w - cell * 0.14f, h - cell * 0.14f), CornerRadius(cell * 0.03f))
-                // Inner glow — purple
-                drawRoundRect(Color(0xFF502080).copy(alpha = 0.5f),
-                    Offset(x + inset + cell * 0.09f, y + inset + cell * 0.09f),
-                    Size(w - cell * 0.18f, h - cell * 0.18f), CornerRadius(cell * 0.02f))
-                // Runic accents — small gold dots at corners
-                for (rx in listOf(x + cell * 0.12f, x + cell * 0.88f)) {
-                    for (ry in listOf(y + cell * 0.12f, y + cell * 0.88f)) {
-                        drawCircle(Color(0xFFFFD060), cell * 0.025f, Offset(rx, ry))
-                        drawCircle(Color(0xFFFFE8A0), cell * 0.012f, Offset(rx, ry))
-                    }
-                }
-                // Central jewel — large purple gem with facets
-                drawCircle(Color(0xFF6020A0), cell * 0.11f, Offset(cx, cy))
-                drawCircle(Color(0xFFA050D0), cell * 0.08f, Offset(cx, cy))
-                drawCircle(Color(0xFFD080FF), cell * 0.05f, Offset(cx, cy))
-                // Jewel sparkle
-                drawCircle(Color.White, cell * 0.02f, Offset(cx - cell * 0.02f, cy - cell * 0.02f))
-                // Top arch highlight
-                drawLine(Color.White.copy(alpha = 0.4f),
-                    Offset(x + cell * 0.15f, y + cell * 0.08f),
-                    Offset(x + cell * 0.85f, y + cell * 0.08f), cell * 0.02f)
-            }
-        }
-
-        // --- Coin: thick polished gold coin with raised star emblem, specular highlights, revolving.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.COIN) continue
-                if (tile.position in collectedCoins) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val baseR = cell * 0.28f
-                // Spin: 0→1 maps to 0→2π; widthFactor simulates 3D revolution
-                val spinAngle = coinSpin * 2f * Math.PI.toFloat()
-                val widthFactor = kotlin.math.abs(kotlin.math.cos(spinAngle))
-                val spinW = 0.15f + 0.85f * widthFactor
-                val coinW = baseR * spinW
-                val coinH = baseR
-                // Glow halo
-                drawCircle(Color(0xFFFFD700).copy(alpha = 0.15f + 0.20f * widthFactor),
-                    baseR * 1.6f, Offset(cx, cy))
-                // Coin body — thick gold disc (oval for 3D spin)
-                drawOval(Color(0xFFC08020),
-                    Offset(cx - coinW, cy - coinH), Size(coinW * 2, coinH * 2))
-                drawOval(Color(0xFFFFD040),
-                    Offset(cx - coinW * 0.85f, cy - coinH * 0.85f),
-                    Size(coinW * 1.7f, coinH * 1.7f))
-                // Raised star emblem (5-point) — only when face is visible
-                if (widthFactor > 0.25f) {
-                    val starAlpha = widthFactor
-                    val starColor = Color(0xFFB06010).copy(alpha = starAlpha)
-                    val starR = coinH * 0.55f
-                    for (i in 0..4) {
-                        val outerAngle = Math.toRadians((i * 72.0 - 90)).toFloat()
-                        val innerAngle = Math.toRadians((i * 72.0 - 90 + 36)).toFloat()
-                        val ox = cx + starR * kotlin.math.cos(outerAngle) * spinW
-                        val oy = cy + starR * kotlin.math.sin(outerAngle)
-                        val ix = cx + starR * 0.4f * kotlin.math.cos(innerAngle) * spinW
-                        val iy = cy + starR * 0.4f * kotlin.math.sin(innerAngle)
-                        if (i == 0) {
-                            // First line from top point to first inner
-                            drawLine(starColor, Offset(ox, oy), Offset(ix, iy), cell * 0.02f)
+                    val fogPaint =
+                        Paint().asFrameworkPaint().apply {
+                            color = android.graphics.Color.argb(215, 11, 15, 30)
                         }
-                        val nextOuterAngle = Math.toRadians(((i + 1) * 72.0 - 90)).toFloat()
-                        val nox = cx + starR * kotlin.math.cos(nextOuterAngle) * spinW
-                        val noy = cy + starR * kotlin.math.sin(nextOuterAngle)
-                        drawLine(starColor, Offset(ix, iy), Offset(nox, noy), cell * 0.02f)
-                    }
-                }
-                // Specular highlight — bright white spot
-                if (widthFactor > 0.2f) {
-                    drawCircle(Color.White.copy(alpha = 0.6f * widthFactor),
-                        coinW * 0.2f, Offset(cx - coinW * 0.3f, cy - coinH * 0.3f))
-                }
-            }
-        }
-
-        // --- Portal: glowing electric-blue oval portal with bright rim and energy particles.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.PORTAL) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * 0.36f
-                // Outer glow
-                drawCircle(Color(0xFF00B0FF).copy(alpha = 0.2f), r * 1.3f, Offset(cx, cy))
-                // Bright rim — electric blue
-                drawCircle(Color(0xFF00D0FF), r, Offset(cx, cy), style = Stroke(cell * 0.06f))
-                // Inner dark
-                drawCircle(Color(0xFF001030), r * 0.85f, Offset(cx, cy))
-                // Energy swirl — blue gradient inner
-                drawCircle(Color(0xFF0080D0).copy(alpha = 0.5f), r * 0.65f, Offset(cx, cy))
-                drawCircle(Color(0xFF00B0FF).copy(alpha = 0.4f), r * 0.45f, Offset(cx, cy))
-                // Bright center spark
-                drawCircle(Color.White.copy(alpha = 0.7f), r * 0.15f, Offset(cx, cy))
-                // Energy particles — small dots around the rim
-                val particlePhase = coinSpin * 2f * Math.PI.toFloat()
-                for (i in 0..3) {
-                    val pa = particlePhase + i * (Math.PI.toFloat() / 2f)
-                    val px = cx + r * 0.9f * kotlin.math.cos(pa)
-                    val py = cy + r * 0.9f * kotlin.math.sin(pa)
-                    drawCircle(Color(0xFF80E0FF).copy(alpha = 0.6f), cell * 0.03f, Offset(px, py))
-                }
-            }
-        }
-
-        // --- Magnet: premium glossy horseshoe — red left, blue right, chrome tips, EM field.
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                if (tile.type != TileType.MAGNET) continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * 0.34f
-                // EM field glow — subtle blue aura
-                drawCircle(Color(0xFF3060FF).copy(alpha = 0.10f), r * 1.4f, Offset(cx, cy))
-                drawCircle(Color(0xFF4080FF).copy(alpha = 0.08f), r * 1.1f, Offset(cx, cy))
-                // Drop shadow
-                drawCircle(Color.Black.copy(alpha = 0.25f), r * 0.5f, Offset(cx + cell * 0.02f, cy + r * 0.4f))
-                // Left arm — deep red shadow
-                drawRoundRect(Color(0xFF801010),
-                    Offset(cx - r * 0.52f, cy - r * 0.65f),
-                    Size(r * 0.30f, r * 1.05f), CornerRadius(cell * 0.03f))
-                // Left arm — bright red
-                drawRoundRect(Color(0xFFE02020),
-                    Offset(cx - r * 0.50f, cy - r * 0.65f),
-                    Size(r * 0.26f, r * 1.0f), CornerRadius(cell * 0.025f))
-                // Left arm — glossy highlight
-                drawRoundRect(Color(0xFFFF6060),
-                    Offset(cx - r * 0.48f, cy - r * 0.60f),
-                    Size(r * 0.08f, r * 0.9f), CornerRadius(cell * 0.02f))
-                // Right arm — deep blue shadow
-                drawRoundRect(Color(0xFF101080),
-                    Offset(cx + r * 0.22f, cy - r * 0.65f),
-                    Size(r * 0.30f, r * 1.05f), CornerRadius(cell * 0.03f))
-                // Right arm — bright blue
-                drawRoundRect(Color(0xFF2040E0),
-                    Offset(cx + r * 0.24f, cy - r * 0.65f),
-                    Size(r * 0.26f, r * 1.0f), CornerRadius(cell * 0.025f))
-                // Right arm — glossy highlight
-                drawRoundRect(Color(0xFF6080FF),
-                    Offset(cx + r * 0.26f, cy - r * 0.60f),
-                    Size(r * 0.08f, r * 0.9f), CornerRadius(cell * 0.02f))
-                // Bottom connector — dark blend
-                drawCircle(Color(0xFF501030), r * 0.38f, Offset(cx, cy + r * 0.32f))
-                drawRect(Color(0xFF501030),
-                    Offset(cx - r * 0.38f, cy + r * 0.05f),
-                    Size(r * 0.76f, r * 0.35f))
-                // Bottom connector — red half
-                drawRect(Color(0xFFC01020),
-                    Offset(cx - r * 0.38f, cy + r * 0.05f),
-                    Size(r * 0.38f, r * 0.35f))
-                // Bottom connector — blue half
-                drawRect(Color(0xFF1030C0),
-                    Offset(cx, cy + r * 0.05f),
-                    Size(r * 0.38f, r * 0.35f))
-                // Silver pole tip — left (chrome with bevel)
-                drawRoundRect(Color(0xFF888890),
-                    Offset(cx - r * 0.52f, cy - r * 0.65f),
-                    Size(r * 0.30f, r * 0.20f), CornerRadius(cell * 0.02f))
-                drawRoundRect(Color(0xFFE0E0E8),
-                    Offset(cx - r * 0.50f, cy - r * 0.63f),
-                    Size(r * 0.26f, r * 0.14f), CornerRadius(cell * 0.015f))
-                // Silver pole tip — right
-                drawRoundRect(Color(0xFF888890),
-                    Offset(cx + r * 0.22f, cy - r * 0.65f),
-                    Size(r * 0.30f, r * 0.20f), CornerRadius(cell * 0.02f))
-                drawRoundRect(Color(0xFFE0E0E8),
-                    Offset(cx + r * 0.24f, cy - r * 0.63f),
-                    Size(r * 0.26f, r * 0.14f), CornerRadius(cell * 0.015f))
-                // Chrome specular highlights
-                drawLine(Color.White.copy(alpha = 0.7f),
-                    Offset(cx - r * 0.44f, cy - r * 0.58f),
-                    Offset(cx - r * 0.30f, cy - r * 0.58f), cell * 0.015f)
-                drawLine(Color.White.copy(alpha = 0.7f),
-                    Offset(cx + r * 0.30f, cy - r * 0.58f),
-                    Offset(cx + r * 0.44f, cy - r * 0.58f), cell * 0.015f)
-                // EM field lines — subtle arcs between poles
-                val fieldPhase = coinSpin * 2f * Math.PI.toFloat()
-                for (i in 0..2) {
-                    val fa = fieldPhase + i * 0.8f
-                    val fx = cx + r * 0.15f * kotlin.math.sin(fa)
-                    val fy = cy - r * 0.5f + r * 0.1f * kotlin.math.cos(fa)
-                    drawCircle(Color(0xFF60A0FF).copy(alpha = 0.3f), cell * 0.015f, Offset(fx, fy))
-                }
-            }
-        }
-
-        // --- Wind tiles: premium glowing arrows with air streams, particle trails, depth.
-        // ^ Up = green, v Down = cyan, < Left = violet, > Right = golden
-        if (!contentsHidden) {
-            for (tile in board.tiles) {
-                val windDir = tile.type.windDirection() ?: continue
-                val cx = tile.position.column * cell + cell / 2
-                val cy = tile.position.row * cell + cell / 2
-                val r = cell * 0.42f
-                // Per-direction colors: arrow, glow, stream
-                val arrowColor: Color
-                val glowColor: Color
-                val streamColor: Color
-                val darkColor: Color
-                when (windDir) {
-                    Direction.UP -> { arrowColor = Color(0xFF00E060); glowColor = Color(0xFF00E060); streamColor = Color(0xFF80FFA0); darkColor = Color(0xFF008030) }
-                    Direction.DOWN -> { arrowColor = Color(0xFF00D0FF); glowColor = Color(0xFF00D0FF); streamColor = Color(0xFF80E0FF); darkColor = Color(0xFF0060A0) }
-                    Direction.LEFT -> { arrowColor = Color(0xFFB060FF); glowColor = Color(0xFFB060FF); streamColor = Color(0xFFD0A0FF); darkColor = Color(0xFF6020A0) }
-                    Direction.RIGHT -> { arrowColor = Color(0xFFFFC020); glowColor = Color(0xFFFFC020); streamColor = Color(0xFFFFE080); darkColor = Color(0xFFA07010) }
-                }
-                // Outer glow
-                drawCircle(glowColor.copy(alpha = 0.08f), r * 1.1f, Offset(cx, cy))
-                // Dark base disc for depth
-                drawCircle(Color(0xFF0A0A1A).copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy))
-                // Tinted inner
-                drawCircle(glowColor.copy(alpha = 0.12f), r * 0.75f, Offset(cx, cy))
-                // Ring — glowing
-                drawCircle(arrowColor.copy(alpha = 0.4f), r * 0.85f, Offset(cx, cy), style = Stroke(cell * 0.025f))
-                // Direction vector
-                val (dx, dy) = when (windDir) {
-                    Direction.UP -> 0f to -1f
-                    Direction.DOWN -> 0f to 1f
-                    Direction.LEFT -> -1f to 0f
-                    Direction.RIGHT -> 1f to 0f
-                }
-                // Air stream trails — 3 curved lines behind arrow
-                val streamPhase = coinSpin * 2f * Math.PI.toFloat()
-                for (i in -1..1) {
-                    val perpX = -dy
-                    val perpY = dx
-                    val offset = i * r * 0.25f
-                    val streamAlpha = 0.4f - kotlin.math.abs(i) * 0.1f
-                    // Wavy stream line
-                    val sx1 = cx + perpX * offset - dx * r * 0.5f
-                    val sy1 = cy + perpY * offset - dy * r * 0.5f
-                    val sx2 = cx + perpX * (offset + r * 0.08f * kotlin.math.sin(streamPhase + i)) - dx * r * 0.15f
-                    val sy2 = cy + perpY * (offset + r * 0.08f * kotlin.math.sin(streamPhase + i)) - dy * r * 0.15f
-                    val sx3 = cx + perpX * offset + dx * r * 0.1f
-                    val sy3 = cy + perpY * offset + dy * r * 0.1f
-                    drawLine(streamColor.copy(alpha = streamAlpha), Offset(sx1, sy1), Offset(sx2, sy2), cell * 0.02f)
-                    drawLine(streamColor.copy(alpha = streamAlpha * 0.7f), Offset(sx2, sy2), Offset(sx3, sy3), cell * 0.015f)
-                }
-                // Arrow shadow for depth
-                val arrowSw = cell * 0.13f
-                val tailX = cx - dx * r * 0.35f
-                val tailY = cy - dy * r * 0.35f
-                val tipX = cx + dx * r * 0.5f
-                val tipY = cy + dy * r * 0.5f
-                // Dark arrow outline
-                drawLine(darkColor, Offset(tailX + cell * 0.01f, tailY + cell * 0.01f),
-                    Offset(tipX + cell * 0.01f, tipY + cell * 0.01f), arrowSw + cell * 0.02f)
-                // Main arrow — bright
-                drawLine(arrowColor, Offset(tailX, tailY), Offset(tipX, tipY), arrowSw)
-                // Arrowhead — dark outline then bright
-                val headLen = r * 0.32f
-                val headAngle = 2.4f
-                val aRad = Math.atan2(dy.toDouble(), dx.toDouble()).toFloat()
-                drawLine(darkColor, Offset(tipX, tipY),
-                    Offset(tipX - headLen * kotlin.math.cos(aRad + headAngle),
-                           tipY - headLen * kotlin.math.sin(aRad + headAngle)), arrowSw + cell * 0.02f)
-                drawLine(darkColor, Offset(tipX, tipY),
-                    Offset(tipX - headLen * kotlin.math.cos(aRad - headAngle),
-                           tipY - headLen * kotlin.math.sin(aRad - headAngle)), arrowSw + cell * 0.02f)
-                drawLine(arrowColor, Offset(tipX, tipY),
-                    Offset(tipX - headLen * kotlin.math.cos(aRad + headAngle),
-                           tipY - headLen * kotlin.math.sin(aRad + headAngle)), arrowSw)
-                drawLine(arrowColor, Offset(tipX, tipY),
-                    Offset(tipX - headLen * kotlin.math.cos(aRad - headAngle),
-                           tipY - headLen * kotlin.math.sin(aRad - headAngle)), arrowSw)
-                // Arrow glossy highlight — thin bright line on top
-                drawLine(streamColor.copy(alpha = 0.6f),
-                    Offset(tailX, tailY), Offset(tipX, tipY), cell * 0.03f)
-                // Floating particles — animated around the arrow
-                for (i in 0..4) {
-                    val pa = streamPhase + i * (Math.PI.toFloat() * 0.4f)
-                    val pr = r * (0.5f + 0.15f * kotlin.math.sin(pa * 2f))
-                    val px = cx + pr * kotlin.math.cos(pa)
-                    val py = cy + pr * kotlin.math.sin(pa)
-                    drawCircle(streamColor.copy(alpha = 0.5f), cell * 0.02f, Offset(px, py))
-                }
-            }
-        }
-
-        if (!contentsHidden) {
-            if (highlightBallId != null) {
-                val end = ballEnds[highlightBallId]
-                if (end != null) {
-                    val haloPulse = (0.5f + 0.5f * pulsePhase) * pulseGain
-                    drawCircle(
-                        color = Snow.copy(alpha = 0.35f + 0.25f * haloPulse),
-                        radius = cell * (0.42f + 0.04f * haloPulse),
-                        center =
-                            Offset(
-                                end.x * cell + cell / 2,
-                                end.y * cell + cell / 2,
-                            ),
-                        style = Stroke(width = cell * 0.06f),
-                    )
-                }
-            }
-
-            // Live prediction target rings (doc #1/#20: "predict what
-            // happens"): a pulsing ring at where each ball will settle after
-            // the pending rotation.  The real ball slides toward this ring
-            // in real-time (dragPreview), so we no longer render a ghost
-            // ball — just the destination marker.  Fades in as the drag
-            // crosses the threshold.
-            if (ghostAlpha > 0.01f && predictedGhosts.isNotEmpty()) {
-                val ballsList = balls
-                for ((ballId, predPos) in predictedGhosts) {
-                    val ball = ballsList.firstOrNull { it.id == ballId } ?: continue
-                    // Skip if the ball isn't actually moving.
-                    if (ball.position == predPos) continue
-                    val targetCenter =
-                        Offset(
-                            predPos.column.toFloat() * cell + cell / 2,
-                            predPos.row.toFloat() * cell + cell / 2,
-                        )
-                    // Pulsing ring at the predicted landing spot.
-                    val pulse = 0.5f + 0.5f * pulsePhase
-                    drawCircle(
-                        color = ballColor(ball.color).copy(alpha = 0.3f * ghostAlpha),
-                        radius = cell * (0.38f + 0.03f * pulse),
-                        center = targetCenter,
-                        style = Stroke(width = cell * 0.06f),
-                    )
-                }
-            }
-
-            // Balls last: they are the brightest interactive elements.
-            val eased = FastOutSlowInEasing.transform(travel)
-            val dragEased = FastOutSlowInEasing.transform(dragProgress)
-            for (ball in balls) {
-                val end =
-                    ballEnds[ball.id]
-                        ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
-                val start = ballStarts[ball.id] ?: end
-                // When bounce waypoints are active, the initial slide
-                // animates to the wall-impact position (first waypoint),
-                // not the final resting position.  The bounce segments
-                // then animate through the remaining waypoints.
-                val slideEnd = slideEnds[ball.id] ?: end
-                // During drag: balls follow their actual travel path in
-                // real-time (task 6.2: "continuous gravity during drag").
-                // The drag IS the input — balls creep along their path
-                // while you tilt, you commit when you release.  When not
-                // dragging, the normal start→end travel animation runs.
-                val dragTarget = dragPreview[ball.id]
-                val dragPath = dragPaths[ball.id]
-                val wps = bounceWaypoints[ball.id]
-                val pos =
-                    if (dragTarget != null && dragProgress > 0.01f) {
-                        if (dragPath != null && dragPath.size >= 2) {
-                            // Path-following: interpolate along the actual
-                            // travel path (start → waypoints → final) so
-                            // bounces and ice turns are visible during drag.
-                            interpolatePath(dragPath, dragEased)
-                        } else {
-                            // Fallback: straight-line to destination.
-                            Offset(
-                                end.x + (dragTarget.x - end.x) * dragEased,
-                                end.y + (dragTarget.y - end.y) * dragEased,
-                            )
-                        }
-                    } else if (wps != null && wps.size >= 2) {
-                        // Multi-bounce animation (doc #2): interpolate within
-                        // the current bounce segment.  bounceSegment selects
-                        // which pair of waypoints to interpolate between.
-                        val seg = bounceSegment.toInt().coerceIn(0, wps.size - 2)
-                        val segStart = wps[seg]
-                        val segEnd = wps[seg + 1]
-                        Offset(
-                            segStart.x + (segEnd.x - segStart.x) * eased,
-                            segStart.y + (segEnd.y - segStart.y) * eased,
-                        )
-                    } else {
-                        Offset(
-                            start.x + (slideEnd.x - start.x) * eased,
-                            start.y + (slideEnd.y - start.y) * eased,
-                        )
-                    }
-                val bounce = bounceDirs[ball.id] ?: Offset.Zero
-                val bouncePx = GameMotion.BALL_BOUNCE_FRACTION * bounceT
-                // If the ball is sliding toward a hole during drag, shrink
-                // it as it approaches — the ball is being "swallowed."
-                val headingToHole =
-                    dragTarget != null && dragProgress > 0.01f &&
-                        board.tileAt(
-                            com.littlebridge.turn.domain.model.Position(
-                                dragTarget.y.toInt(), dragTarget.x.toInt(),
-                            ),
-                        )?.type == TileType.HOLE
-                val dragAppear =
-                    if (headingToHole) {
-                        appear * (1f - dragProgress * 0.65f)
-                    } else {
-                        appear
-                    }
-                if (character == CharacterId.MILO) {
-                    // Milo (doc: "Character PRD 2"): same physics, expressive
-                    // renderer. One large eye tracks the matching target —
-                    // tutorialization through character behavior.
-                    val match = targets.firstOrNull { it.color == ball.color }
-                    val onTarget = match != null && ball.position == match.position
-                    val moveDir = bounceDirs[ball.id] ?: Offset.Zero
-                    val look =
-                        when {
-                            onTarget -> Offset.Zero
-                            moveDir != Offset.Zero -> moveDir
-                            match != null -> {
-                                val d =
-                                    Offset(
-                                        match.position.column.toFloat() - ball.position.column.toFloat(),
-                                        match.position.row.toFloat() - ball.position.row.toFloat(),
-                                    )
-                                val len = d.getDistance()
-                                if (len > 0.01f) d / len else Offset.Zero
-                            }
-                            else -> Offset.Zero
-                        }
-                    // Occasional idle blink (~every 4.5s, offset per ball).
-                    val blink = ((dustPhase * 2f + (ball.id.hashCode() and 7) * 0.125f) % 1f) < 0.05f
-                    // The ribbon hangs with gravity; it trails behind motion.
-                    val ribbonDir =
-                        if (moveDir != Offset.Zero) {
-                            Offset(-moveDir.x, -moveDir.y)
-                        } else {
-                            Offset(0f, 1f)
-                        }
-                    drawMilo(
-                        cellPos = pos + bounce * bouncePx,
-                        color = ball.color,
-                        cell = cell,
-                        appear = dragAppear,
-                        highContrast = highContrast,
-                        squash = ballSquash,
-                        look = look,
-                        onTarget = onTarget,
-                        blink = blink,
-                        ribbonDir = ribbonDir,
-                        sway = pulsePhase,
-                    )
-                } else if (character != CharacterId.CLASSIC_BALL) {
-                    // The extended roster (task: 12 new characters): each a
-                    // persona with its own body, face, accessory, trail and
-                    // squash/wobble/bob physics — same engine ball, though.
-                    val match = targets.firstOrNull { it.color == ball.color }
-                    val onTarget = match != null && ball.position == match.position
-                    val moveDir = bounceDirs[ball.id] ?: Offset.Zero
-                    val look =
-                        when {
-                            moveDir != Offset.Zero -> moveDir
-                            match != null -> {
-                                val d =
-                                    Offset(
-                                        match.position.column.toFloat() - ball.position.column.toFloat(),
-                                        match.position.row.toFloat() - ball.position.row.toFloat(),
-                                    )
-                                val len = d.getDistance()
-                                if (len > 0.01f) d / len else Offset.Zero
-                            }
-                            else -> Offset.Zero
-                        }
-                    val moving =
-                        start != slideEnd ||
-                            (wps != null && wps.size >= 2) ||
-                            (dragTarget != null && dragProgress > 0.01f && dragTarget != end)
-                    drawCharacterCreature(
-                        id = character,
-                        cellPos = pos + bounce * bouncePx,
-                        base = ballColor(ball.color),
-                        cell = cell,
-                        appear = dragAppear,
-                        highContrast = highContrast,
-                        squash = ballSquash,
-                        look = look,
-                        onTarget = onTarget,
-                        moving = moving,
-                        phase = dustPhase,
-                        ballHash = ball.id.hashCode(),
-                    )
-                } else {
-                    drawBall(
-                        pos + bounce * bouncePx,
-                        ball.color,
-                        cell,
-                        dragAppear,
-                        highContrast,
-                        ballSquash,
-                    )
-                }
-            }
-        }
-
-        // One-shot world effects: hole falls, absorbs, win ripples, sparkles.
-        if (fx.isNotEmpty() && !contentsHidden) {
-            for (effect in fx) {
-                drawFx(effect, fxT.coerceIn(0f, 1f), cell)
-            }
-        }
-
-        // §22 "Perfect": the board material briefly brightens — 300ms of
-        // perfection is enough.
-        if (flash > 0.01f) {
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.12f * flash),
-                topLeft = slabRect.topLeft,
-                size = slabRect.size,
-                cornerRadius = slabRadius,
-            )
-        }
-
-        // Fog of war (doc: "Fog of War"): dim the world except around balls.
-        if (fog) {
-            drawIntoCanvas { canvas ->
-                // The fog must be its own layer: a CLEAR punch on the shared
-                // canvas would erase the board AND the balls underneath.
-                // Inside a saveLayer, CLEAR only removes fog-layer pixels.
-                val layerId =
-                    canvas.nativeCanvas.saveLayer(
+                    canvas.nativeCanvas.drawRect(
                         0f,
                         0f,
                         fieldW,
                         fieldH,
-                        null,
+                        fogPaint,
                     )
-                val fogPaint =
-                    Paint().asFrameworkPaint().apply {
-                        color = android.graphics.Color.argb(215, 11, 15, 30)
-                    }
-                canvas.nativeCanvas.drawRect(
-                    0f,
-                    0f,
-                    fieldW,
-                    fieldH,
-                    fogPaint,
-                )
-                val clear =
-                    Paint().asFrameworkPaint().apply {
-                        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-                    }
-                val cellW = fieldW / board.columns.coerceAtLeast(1)
-                val cellH = fieldH / board.rows.coerceAtLeast(1)
-                balls.forEach { ball ->
-                    val end =
-                        ballEnds[ball.id]
-                            ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
-                    // During drag, the ball follows its travel path —
-                    // clear fog around the visual spot.
-                    val dragTarget = dragPreview[ball.id]
-                    val dragPath = dragPaths[ball.id]
-                    val visualPos =
-                        if (dragTarget != null && dragProgress > 0.01f) {
-                            val de = FastOutSlowInEasing.transform(dragProgress)
-                            if (dragPath != null && dragPath.size >= 2) {
-                                interpolatePath(dragPath, de)
-                            } else {
-                                Offset(
-                                    end.x + (dragTarget.x - end.x) * de,
-                                    end.y + (dragTarget.y - end.y) * de,
-                                )
-                            }
-                        } else {
-                            end
+                    val clear =
+                        Paint().asFrameworkPaint().apply {
+                            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
                         }
-                    canvas.nativeCanvas.drawCircle(
-                        visualPos.x * cellW + cellW / 2,
-                        visualPos.y * cellH + cellH / 2,
-                        cellW * 1.9f,
-                        clear,
-                    )
+                    val cellW = fieldW / board.columns.coerceAtLeast(1)
+                    val cellH = fieldH / board.rows.coerceAtLeast(1)
+                    balls.forEach { ball ->
+                        val end =
+                            ballEnds[ball.id]
+                                ?: Offset(ball.position.column.toFloat(), ball.position.row.toFloat())
+                        // During drag, the ball follows its travel path —
+                        // clear fog around the visual spot.
+                        val dragTarget = dragPreview[ball.id]
+                        val dragPath = dragPaths[ball.id]
+                        val visualPos =
+                            if (dragTarget != null && dragProgress > 0.01f) {
+                                val de = FastOutSlowInEasing.transform(dragProgress)
+                                if (dragPath != null && dragPath.size >= 2) {
+                                    interpolatePath(dragPath, de)
+                                } else {
+                                    Offset(
+                                        end.x + (dragTarget.x - end.x) * de,
+                                        end.y + (dragTarget.y - end.y) * de,
+                                    )
+                                }
+                            } else {
+                                end
+                            }
+                        canvas.nativeCanvas.drawCircle(
+                            visualPos.x * cellW + cellW / 2,
+                            visualPos.y * cellH + cellH / 2,
+                            cellW * 1.9f,
+                            clear,
+                        )
+                    }
+                    canvas.nativeCanvas.restoreToCount(layerId)
                 }
-                canvas.nativeCanvas.restoreToCount(layerId)
             }
         }
-    }
 
-    // The ornamental frame draws after the clip so its full band and gems
-    // extend past the slab edge.
-    drawOrnamentalFrame(slabRect, slabRadius, cell)
+        // The ornamental frame draws after the clip so its full band and gems
+        // extend past the slab edge.
+        drawOrnamentalFrame(slabRect, slabRadius, cell, drawCache)
     }
 }
 
@@ -2230,6 +2550,7 @@ private fun DrawScope.drawOrnamentalFrame(
     slabRect: Rect,
     slabRadius: CornerRadius,
     cell: Float,
+    cache: BoardDrawCache,
 ) {
     val expand = cell * 0.10f
     val frameTopLeft = Offset(slabRect.left - expand, slabRect.top - expand)
@@ -2238,10 +2559,10 @@ private fun DrawScope.drawOrnamentalFrame(
     val band = cell * 0.15f
     val frameCenter = Offset(frameTopLeft.x + frameSize.width / 2f, frameTopLeft.y + frameSize.height / 2f)
 
-    drawFrameShadowAndAura(frameTopLeft, frameSize, frameRadius, band)
-    drawFrameMetal(frameTopLeft, frameSize, frameRadius, band, frameCenter)
-    drawFrameInnerBevel(slabRect, slabRadius, cell)
-    drawEdgeAccents(slabRect, slabRadius)
+    drawFrameShadowAndAura(frameTopLeft, frameSize, frameRadius, band, cache)
+    drawFrameMetal(frameTopLeft, frameSize, frameRadius, band, frameCenter, cache)
+    drawFrameInnerBevel(slabRect, slabRadius, cell, cache)
+    drawEdgeAccents(slabRect, slabRadius, cache)
 
     // ── Corner armor: gold plates binding the frame joints. ─────────
     val cornerCenters =
@@ -2255,10 +2576,12 @@ private fun DrawScope.drawOrnamentalFrame(
     listOf(180f, 270f, 0f, 90f).forEachIndexed { i, start ->
         drawArc(
             brush =
-                Brush.sweepGradient(
-                    listOf(Color(0xFFFFE08A), Color(0xFFC77E12), Color(0xFFFFE08A)),
-                    center = cornerCenters[i],
-                ),
+                cache.frameBrush("corner_arc_$i") {
+                    Brush.sweepGradient(
+                        listOf(Color(0xFFFFE08A), Color(0xFFC77E12), Color(0xFFFFE08A)),
+                        center = cornerCenters[i],
+                    )
+                },
             startAngle = start,
             sweepAngle = 90f,
             useCenter = false,
@@ -2285,14 +2608,14 @@ private fun DrawScope.drawOrnamentalFrame(
     val midLeft = Offset(frameTopLeft.x, frameCenter.y)
     val midRight = Offset(frameTopLeft.x + frameSize.width, frameCenter.y)
     // Top center — the prominent keystone with metallic extensions.
-    drawFrameExtension(midTop, band, horizontal = true)
-    drawFrameJewel(midTop, cell * 0.26f, prominent = true)
+    drawFrameExtension(midTop, band, horizontal = true, cache)
+    drawFrameJewel(midTop, cell * 0.26f, prominent = true, key = "jewel_top", cache = cache)
     // Bottom center — slightly smaller mirror.
-    drawFrameExtension(midBottom, band * 0.85f, horizontal = true)
-    drawFrameJewel(midBottom, cell * 0.21f, prominent = false)
+    drawFrameExtension(midBottom, band * 0.85f, horizontal = true, cache)
+    drawFrameJewel(midBottom, cell * 0.21f, prominent = false, key = "jewel_bottom", cache = cache)
     // Side locks.
-    drawFrameJewel(midLeft, cell * 0.19f, prominent = false)
-    drawFrameJewel(midRight, cell * 0.19f, prominent = false)
+    drawFrameJewel(midLeft, cell * 0.19f, prominent = false, key = "jewel_left", cache = cache)
+    drawFrameJewel(midRight, cell * 0.19f, prominent = false, key = "jewel_right", cache = cache)
     // Corner gems.
     val cornerInset = frameRadius.x * 0.30f
     listOf(
@@ -2300,7 +2623,7 @@ private fun DrawScope.drawOrnamentalFrame(
         Offset(frameTopLeft.x + frameSize.width - cornerInset, frameTopLeft.y + cornerInset),
         Offset(frameTopLeft.x + cornerInset, frameTopLeft.y + frameSize.height - cornerInset),
         Offset(frameTopLeft.x + frameSize.width - cornerInset, frameTopLeft.y + frameSize.height - cornerInset),
-    ).forEach { drawGem(it, cell * 0.17f) }
+    ).forEachIndexed { i, center -> drawGem(center, cell * 0.17f, "gem_$i", cache) }
 }
 
 /** Layer 1+2 — floating shadow and the multicolor energy aura. */
@@ -2309,6 +2632,7 @@ private fun DrawScope.drawFrameShadowAndAura(
     frameSize: Size,
     frameRadius: CornerRadius,
     band: Float,
+    cache: BoardDrawCache,
 ) {
     drawRoundRect(
         color = Color(0xFF0A0620).copy(alpha = 0.55f),
@@ -2338,20 +2662,24 @@ private fun DrawScope.drawFrameShadowAndAura(
         Offset(frameTopLeft.x + frameSize.width, frameTopLeft.y),
         Offset(frameTopLeft.x, frameTopLeft.y + frameSize.height),
         Offset(frameTopLeft.x + frameSize.width, frameTopLeft.y + frameSize.height),
-    ).forEach { corner ->
+    ).forEachIndexed { i, corner ->
         drawCircle(
             brush =
-                Brush.radialGradient(
-                    listOf(Color(0xFFFF6AC8).copy(alpha = 0.30f), Color(0xFF8A5CF6).copy(alpha = 0.12f), Color.Transparent),
-                    center = corner,
-                ),
+                cache.frameBrush("aura_corner_$i") {
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFFFF6AC8).copy(alpha = 0.30f),
+                            Color(0xFF8A5CF6).copy(alpha = 0.12f),
+                            Color.Transparent,
+                        ),
+                        center = corner,
+                    )
+                },
             radius = band * 3.2f,
             center = corner,
         )
     }
 }
-
-private fun cellShadowPad(band: Float): Float = band * 0.6f
 
 private data class AuraStep(
     val scale: Float,
@@ -2366,6 +2694,7 @@ private fun DrawScope.drawFrameMetal(
     frameRadius: CornerRadius,
     band: Float,
     frameCenter: Offset,
+    cache: BoardDrawCache,
 ) {
     drawRoundRect(
         color = Color(0xFF140B2E),
@@ -2376,18 +2705,20 @@ private fun DrawScope.drawFrameMetal(
     )
     drawRoundRect(
         brush =
-            Brush.sweepGradient(
-                0.00f to Color(0xFF3EC8F0),
-                0.12f to Color(0xFF7FD8F0),
-                0.25f to Color(0xFFFF8A5E),
-                0.38f to Color(0xFFFFC24B),
-                0.50f to Color(0xFF8A5CF6),
-                0.62f to Color(0xFFB14BF4),
-                0.75f to Color(0xFFFFD9EC),
-                0.88f to Color(0xFFFFC24B),
-                1.00f to Color(0xFF3EC8F0),
-                center = frameCenter,
-            ),
+            cache.frameBrush("frame_metal_sweep") {
+                Brush.sweepGradient(
+                    0.00f to Color(0xFF3EC8F0),
+                    0.12f to Color(0xFF7FD8F0),
+                    0.25f to Color(0xFFFF8A5E),
+                    0.38f to Color(0xFFFFC24B),
+                    0.50f to Color(0xFF8A5CF6),
+                    0.62f to Color(0xFFB14BF4),
+                    0.75f to Color(0xFFFFD9EC),
+                    0.88f to Color(0xFFFFC24B),
+                    1.00f to Color(0xFF3EC8F0),
+                    center = frameCenter,
+                )
+            },
         topLeft = frameTopLeft,
         size = frameSize,
         cornerRadius = frameRadius,
@@ -2395,11 +2726,13 @@ private fun DrawScope.drawFrameMetal(
     )
     drawRoundRect(
         brush =
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.10f)),
-                startY = frameTopLeft.y,
-                endY = frameTopLeft.y + frameSize.height,
-            ),
+            cache.frameBrush("frame_metal_bevel") {
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.10f)),
+                    startY = frameTopLeft.y,
+                    endY = frameTopLeft.y + frameSize.height,
+                )
+            },
         topLeft = Offset(frameTopLeft.x + band * 0.28f, frameTopLeft.y + band * 0.28f),
         size = Size(frameSize.width - band * 0.56f, frameSize.height - band * 0.56f),
         cornerRadius = CornerRadius(frameRadius.x - band * 0.28f),
@@ -2419,6 +2752,7 @@ private fun DrawScope.drawFrameInnerBevel(
     slabRect: Rect,
     slabRadius: CornerRadius,
     cell: Float,
+    cache: BoardDrawCache,
 ) {
     drawRoundRect(
         color = Color(0xFFC9AEFA).copy(alpha = 0.65f),
@@ -2429,11 +2763,13 @@ private fun DrawScope.drawFrameInnerBevel(
     )
     drawRoundRect(
         brush =
-            Brush.verticalGradient(
-                listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.15f)),
-                startY = slabRect.top,
-                endY = slabRect.top + slabRect.height,
-            ),
+            cache.frameBrush("frame_inner_bevel") {
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.15f)),
+                    startY = slabRect.top,
+                    endY = slabRect.top + slabRect.height,
+                )
+            },
         topLeft = Offset(slabRect.left + cell * 0.012f, slabRect.top + cell * 0.012f),
         size = Size(slabRect.width - cell * 0.024f, slabRect.height - cell * 0.024f),
         cornerRadius = CornerRadius(slabRadius.x - cell * 0.012f),
@@ -2551,6 +2887,7 @@ private fun DrawScope.drawFrameExtension(
     center: Offset,
     band: Float,
     horizontal: Boolean,
+    cache: BoardDrawCache,
 ) {
     val length = band * 2.6f
     val thickness = band * 0.42f
@@ -2562,7 +2899,9 @@ private fun DrawScope.drawFrameExtension(
         }
     drawRoundRect(
         brush =
-            Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12))),
+            cache.frameBrush("frame_extension") {
+                Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12)))
+            },
         topLeft = Offset(center.x - size.width / 2f, center.y - size.height / 2f),
         size = size,
         cornerRadius = CornerRadius(thickness * 0.5f),
@@ -2580,14 +2919,21 @@ private fun DrawScope.drawFrameJewel(
     center: Offset,
     radius: Float,
     prominent: Boolean,
+    key: String,
+    cache: BoardDrawCache,
 ) {
     // Outer glow.
     drawCircle(
         brush =
-            Brush.radialGradient(
-                listOf(Color(0xFFFFC24B).copy(alpha = if (prominent) 0.50f else 0.35f), Color.Transparent),
-                center = center,
-            ),
+            cache.frameBrush("$key-glow") {
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFFFFC24B).copy(alpha = if (prominent) 0.50f else 0.35f),
+                        Color.Transparent,
+                    ),
+                    center = center,
+                )
+            },
         radius = radius * (if (prominent) 2.6f else 2.1f),
         center = center,
     )
@@ -2595,11 +2941,13 @@ private fun DrawScope.drawFrameJewel(
         // Gold diamond frame.
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius),
-                ),
+                cache.frameBrush("$key-gold") {
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
+                        start = Offset(center.x - radius, center.y - radius),
+                        end = Offset(center.x + radius, center.y + radius),
+                    )
+                },
             topLeft = Offset(center.x - radius, center.y - radius),
             size = Size(radius * 2f, radius * 2f),
             cornerRadius = CornerRadius(radius * 0.34f),
@@ -2607,11 +2955,13 @@ private fun DrawScope.drawFrameJewel(
         // Purple inner diamond.
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color(0xFFC9AEFA), Color(0xFF7C3FC0), Color(0xFF4A2DB8)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius),
-                ),
+                cache.frameBrush("$key-core") {
+                    Brush.linearGradient(
+                        listOf(Color(0xFFC9AEFA), Color(0xFF7C3FC0), Color(0xFF4A2DB8)),
+                        start = Offset(center.x - radius, center.y - radius),
+                        end = Offset(center.x + radius, center.y + radius),
+                    )
+                },
             topLeft = Offset(center.x - radius * 0.62f, center.y - radius * 0.62f),
             size = Size(radius * 1.24f, radius * 1.24f),
             cornerRadius = CornerRadius(radius * 0.22f),
@@ -2619,11 +2969,13 @@ private fun DrawScope.drawFrameJewel(
         // Top facet highlight.
         drawRoundRect(
             brush =
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
-                    startY = center.y - radius,
-                    endY = center.y,
-                ),
+                cache.frameBrush("$key-facet") {
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        startY = center.y - radius,
+                        endY = center.y,
+                    )
+                },
             topLeft = Offset(center.x - radius, center.y - radius),
             size = Size(radius * 2f, radius),
             cornerRadius = CornerRadius(radius * 0.34f),
@@ -2640,17 +2992,20 @@ private fun DrawScope.drawFrameJewel(
 private fun DrawScope.drawEdgeAccents(
     slabRect: Rect,
     slabRadius: CornerRadius,
+    cache: BoardDrawCache,
 ) {
-    clipPath(
-        Path().apply { addRoundRect(RoundRect(slabRect, slabRadius)) },
-    ) {
+    // FX-72: reuse the clip path and gradient objects cached by drawWorld for
+    // this exact slab geometry instead of allocating three per frame.
+    clipPath(cache.clipPath) {
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(frameAccentCyan.copy(alpha = 0.55f), Color.Transparent),
-                    start = Offset(slabRect.left, slabRect.top),
-                    end = Offset(slabRect.left + slabRect.width * 0.6f, slabRect.top + slabRect.height * 0.4f),
-                ),
+                cache.frameBrush("edge_cyan") {
+                    Brush.linearGradient(
+                        listOf(frameAccentCyan.copy(alpha = 0.55f), Color.Transparent),
+                        start = Offset(slabRect.left, slabRect.top),
+                        end = Offset(slabRect.left + slabRect.width * 0.6f, slabRect.top + slabRect.height * 0.4f),
+                    )
+                },
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
@@ -2658,11 +3013,13 @@ private fun DrawScope.drawEdgeAccents(
         )
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color.Transparent, frameAccentPink.copy(alpha = 0.45f)),
-                    start = Offset(slabRect.left, slabRect.top),
-                    end = Offset(slabRect.left + slabRect.width * 0.7f, slabRect.top + slabRect.height),
-                ),
+                cache.frameBrush("edge_pink") {
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, frameAccentPink.copy(alpha = 0.45f)),
+                        start = Offset(slabRect.left, slabRect.top),
+                        end = Offset(slabRect.left + slabRect.width * 0.7f, slabRect.top + slabRect.height),
+                    )
+                },
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
@@ -2671,20 +3028,22 @@ private fun DrawScope.drawEdgeAccents(
     }
 }
 
-private fun cellAccentWidth(slabRect: Rect): Float = slabRect.width * 0.011f
-
 /** One polished diamond gem: glow, faceted body, dark seat and speculars. */
 private fun DrawScope.drawGem(
     center: Offset,
     radius: Float,
+    key: String,
+    cache: BoardDrawCache,
 ) {
     // Glow.
     drawCircle(
         brush =
-            Brush.radialGradient(
-                listOf(Color(0xFFFFC24B).copy(alpha = 0.30f), Color.Transparent),
-                center = center,
-            ),
+            cache.frameBrush("$key-glow") {
+                Brush.radialGradient(
+                    listOf(Color(0xFFFFC24B).copy(alpha = 0.30f), Color.Transparent),
+                    center = center,
+                )
+            },
         radius = radius * 1.8f,
         center = center,
     )
@@ -2699,11 +3058,13 @@ private fun DrawScope.drawGem(
         // Faceted body — light top-left falling into deep gold.
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius),
-                ),
+                cache.frameBrush("$key-body") {
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
+                        start = Offset(center.x - radius, center.y - radius),
+                        end = Offset(center.x + radius, center.y + radius),
+                    )
+                },
             topLeft = Offset(center.x - radius * 0.8f, center.y - radius * 0.8f),
             size = Size(radius * 1.6f, radius * 1.6f),
             cornerRadius = CornerRadius(radius * 0.3f),
@@ -2711,11 +3072,13 @@ private fun DrawScope.drawGem(
         // Top facet highlight.
         drawRoundRect(
             brush =
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
-                    startY = center.y - radius * 0.8f,
-                    endY = center.y,
-                ),
+                cache.frameBrush("$key-facet") {
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
+                        startY = center.y - radius * 0.8f,
+                        endY = center.y,
+                    )
+                },
             topLeft = Offset(center.x - radius * 0.8f, center.y - radius * 0.8f),
             size = Size(radius * 1.6f, radius * 0.8f),
             cornerRadius = CornerRadius(radius * 0.3f),
@@ -2797,43 +3160,13 @@ private fun DrawScope.drawFx(
     }
 }
 
-private fun DrawScope.drawHole(
-    x: Float,
-    y: Float,
-    cell: Float,
-) {
-    val center = Offset(x + cell / 2, y + cell / 2)
-    val radius = cell * 0.42f
-
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(HoleVoid, Color(0xFF12162B)),
-                center = center,
-                radius = radius,
-            ),
-        radius = radius,
-        center = center,
-    )
-    // Rim shadow sells the depth.
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
-                center = center,
-                radius = radius,
-            ),
-        radius = radius,
-        center = center,
-    )
-}
-
 private fun DrawScope.drawTarget(
     target: Target,
     cell: Float,
     pulsePhase: Float,
     pulseGain: Float,
     highContrast: Boolean,
+    cuePaths: Map<BallColor, Path>,
 ) {
     val center =
         Offset(
@@ -2888,6 +3221,8 @@ private fun DrawScope.drawTarget(
     // Inner dot with a hot center.
     drawCircle(color = color.copy(alpha = if (highContrast) 1f else 0.85f), radius = cell * 0.12f, center = center)
     drawCircle(color = color.lighten(1.5f).copy(alpha = 0.9f), radius = cell * 0.05f, center = center)
+    // FX-71: shape cue — the socket's family is readable without colour.
+    drawColorCue(center, cell * 0.19f, target.color, cuePaths, highContrast)
 }
 
 private fun DrawScope.drawWallBlock(
@@ -2895,23 +3230,27 @@ private fun DrawScope.drawWallBlock(
     y: Float,
     cell: Float,
     highContrast: Boolean,
+    cache: BoardDrawCache,
 ) {
     val inset = cell * 0.045f
     val rectTopLeft = Offset(x + inset, y + inset)
     val rectSize = Size(cell - inset * 2, cell - inset * 2)
     val radius = CornerRadius(cell * 0.17f)
+    // FX-72: one clip path per tile geometry, reused across animation frames.
     val tilePath =
-        Path().apply {
-            addRoundRect(
-                RoundRect(
-                    rectTopLeft.x,
-                    rectTopLeft.y,
-                    rectTopLeft.x + rectSize.width,
-                    rectTopLeft.y + rectSize.height,
-                    radius.x,
-                    radius.y,
-                ),
-            )
+        cache.cachedPath("wall_${x.toBits()}_${y.toBits()}_${cell.toBits()}") {
+            Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        rectTopLeft.x,
+                        rectTopLeft.y,
+                        rectTopLeft.x + rectSize.width,
+                        rectTopLeft.y + rectSize.height,
+                        radius.x,
+                        radius.y,
+                    ),
+                )
+            }
         }
 
     // 1. Drop shadow — soft, offset down; lifts the tile off the slab.
@@ -2925,11 +3264,13 @@ private fun DrawScope.drawWallBlock(
     // 2. Body — saturated violet with lavender light at the top.
     drawRoundRect(
         brush =
-            Brush.verticalGradient(
-                listOf(Color(0xFF7C52E0), Color(0xFF5430B8), Color(0xFF2E1A66)),
-                startY = rectTopLeft.y,
-                endY = rectTopLeft.y + rectSize.height,
-            ),
+            cache.frameBrush("wall_body_${rectTopLeft.y.toBits()}_${rectSize.height.toBits()}") {
+                Brush.verticalGradient(
+                    listOf(Color(0xFF7C52E0), Color(0xFF5430B8), Color(0xFF2E1A66)),
+                    startY = rectTopLeft.y,
+                    endY = rectTopLeft.y + rectSize.height,
+                )
+            },
         topLeft = rectTopLeft,
         size = rectSize,
         cornerRadius = radius,
@@ -3046,6 +3387,7 @@ private fun DrawScope.drawBall(
     appear: Float,
     highContrast: Boolean,
     squash: Float = 1f,
+    cuePaths: Map<BallColor, Path> = emptyMap(),
 ) {
     val cx = cellPos.x * cell + cell / 2
     val cy = cellPos.y * cell + cell / 2
@@ -3107,6 +3449,8 @@ private fun DrawScope.drawBall(
         radius = radius * 0.13f,
         center = Offset(cx - radius * 0.34f, cy - radius * 0.40f),
     )
+    // FX-71: colour-blind-safe identity marker.
+    drawColorCue(center, radius * 0.52f, color, cuePaths, highContrast)
 }
 
 /** Floor energy ring + bloom halos — the orb lights its surroundings. */
@@ -3371,12 +3715,4 @@ private fun DrawScope.drawGravityHint(
     }
 }
 
-private fun Color.lighten(factor: Float): Color =
-    Color(
-        red = (red * factor).coerceAtMost(1f),
-        green = (green * factor).coerceAtMost(1f),
-        blue = (blue * factor).coerceAtMost(1f),
-        alpha = alpha,
-    )
-
-private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)
+// `Direction.colors()` and WindColors live in PuzzleBoardDrawHelpers.kt.

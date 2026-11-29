@@ -12,7 +12,6 @@ import org.junit.Test
  * unrelated level launch (doc #8).
  */
 class PendingGameTest {
-
     @Test
     fun `reset clears every launch payload field`() {
         PendingGame.level = Level(id = "x", name = "", rows = 3, columns = 3, tiles = listOf("###", "#R#", "###"))

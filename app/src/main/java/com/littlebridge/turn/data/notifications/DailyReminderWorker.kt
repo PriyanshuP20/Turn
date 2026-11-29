@@ -5,13 +5,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.core.app.ActivityCompat
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.littlebridge.turn.MainActivity
@@ -58,16 +58,19 @@ class DailyReminderWorker(
             val hour = LocalTime.now().hour
             val title: String
             val body: String
+            val analyticsParams: Map<String, Any>
             if (streak >= 3 && hour >= 18) {
                 title = applicationContext.getString(R.string.notification_streak_saver_title, streak)
                 body = applicationContext.getString(R.string.notification_streak_saver_body)
-                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, mapOf("type" to "streak_saver", "streak" to streak))
+                analyticsParams = mapOf("type" to "streak_saver", "streak" to streak)
             } else {
                 title = applicationContext.getString(R.string.notification_daily_title)
                 body = applicationContext.getString(R.string.notification_daily_body)
-                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, mapOf("type" to "daily"))
+                analyticsParams = mapOf("type" to "daily")
             }
-            showNotification(applicationContext, title, body)
+            if (showNotification(applicationContext, title, body)) {
+                Analytics(applicationContext).log(AnalyticsEvents.NOTIFICATION_SHOWN, analyticsParams)
+            }
         }
 
         // Schedule tomorrow's check.
@@ -79,15 +82,17 @@ class DailyReminderWorker(
         private const val CHANNEL_ID = "turn_daily"
         private const val NOTIFICATION_ID = 5001
 
+        /** Posts the notification when permitted; returns true only if it was actually posted. */
         internal fun showNotification(
             context: Context,
             title: String,
             body: String,
-        ) {
-            if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+        ): Boolean {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
-                return
+                return false
             }
             val intent =
                 Intent(context, MainActivity::class.java).apply {
@@ -102,7 +107,8 @@ class DailyReminderWorker(
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
             val notification =
-                NotificationCompat.Builder(context, CHANNEL_ID)
+                NotificationCompat
+                    .Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(title)
                     .setContentText(body)
@@ -112,6 +118,7 @@ class DailyReminderWorker(
                     .setContentIntent(pendingIntent)
                     .build()
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            return true
         }
     }
 }
@@ -130,7 +137,7 @@ object DailyReminderScheduler {
     }
 
     fun disable(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        TurnWorkManager.get(context).cancelUniqueWork(WORK_NAME)
     }
 
     fun scheduleNext(context: Context) {
@@ -144,7 +151,7 @@ object DailyReminderScheduler {
                 .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
                 .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
                 .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        TurnWorkManager.get(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,

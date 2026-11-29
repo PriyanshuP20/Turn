@@ -80,18 +80,18 @@ fun UpdateFeatureCard(
 private fun UpdateFeatureRow(item: UpdateFeatureItem) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            item.accentTop.copy(alpha = 0.30f),
-                            item.accentBottom.copy(alpha = 0.18f),
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                item.accentTop.copy(alpha = 0.30f),
+                                item.accentBottom.copy(alpha = 0.18f),
+                            ),
                         ),
-                    ),
-                )
-                .border(1.dp, item.accentTop.copy(alpha = 0.28f), RoundedCornerShape(13.dp)),
+                    ).border(1.dp, item.accentTop.copy(alpha = 0.28f), RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center,
         ) {
             UpdateFeatureGlyph(
@@ -106,21 +106,23 @@ private fun UpdateFeatureRow(item: UpdateFeatureItem) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = Snow,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                ),
+                style =
+                    MaterialTheme.typography.bodyMedium.copy(
+                        color = Snow,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                    ),
             )
             if (item.subtitle != null) {
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = item.subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = Mist.copy(alpha = 0.72f),
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp,
-                    ),
+                    style =
+                        MaterialTheme.typography.bodySmall.copy(
+                            color = Mist.copy(alpha = 0.72f),
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                        ),
                 )
             }
         }
@@ -129,27 +131,30 @@ private fun UpdateFeatureRow(item: UpdateFeatureItem) {
 
         // Check indicator in the row's accent gradient.
         Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(UpdateSheetTokens.PillShape)
-                .background(
-                    Brush.verticalGradient(listOf(item.accentTop, item.accentBottom)),
-                ),
+            modifier =
+                Modifier
+                    .size(22.dp)
+                    .clip(UpdateSheetTokens.PillShape)
+                    .background(
+                        Brush.verticalGradient(listOf(item.accentTop, item.accentBottom)),
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(11.dp)) {
                 drawPath(
-                    path = Path().apply {
-                        moveTo(size.width * 0.15f, size.height * 0.52f)
-                        lineTo(size.width * 0.38f, size.height * 0.75f)
-                        lineTo(size.width * 0.85f, size.height * 0.25f)
-                    },
+                    path =
+                        Path().apply {
+                            moveTo(size.width * 0.15f, size.height * 0.52f)
+                            lineTo(size.width * 0.38f, size.height * 0.75f)
+                            lineTo(size.width * 0.85f, size.height * 0.25f)
+                        },
                     color = Snow,
-                    style = Stroke(
-                        width = size.width * 0.14f,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
+                    style =
+                        Stroke(
+                            width = size.width * 0.14f,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
                 )
             }
         }
@@ -163,58 +168,67 @@ private fun UpdateFeatureGlyph(
     modifier: Modifier = Modifier,
 ) {
     when (icon) {
-        UpdateFeatureIcon.STAR -> Canvas(modifier = modifier) {
-            drawFourPointStar(
-                c = Offset(size.width / 2f, size.height / 2f),
-                outer = size.minDimension * 0.48f,
-                inner = size.minDimension * 0.19f,
-                color = Snow,
-            )
-        }
-        UpdateFeatureIcon.SPEED -> Canvas(modifier = modifier) {
-            val inset = size.minDimension * 0.10f
-            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
-            drawArc(
-                Snow,
-                startAngle = 150f,
-                sweepAngle = 240f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(size.width * 0.10f, cap = StrokeCap.Round),
-            )
-            drawLine(
-                Snow,
-                start = Offset(size.width * 0.5f, size.height * 0.55f),
-                end = Offset(size.width * 0.72f, size.height * 0.33f),
-                strokeWidth = size.width * 0.09f,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(accent, size.width * 0.08f, Offset(size.width * 0.5f, size.height * 0.55f))
-        }
-        UpdateFeatureIcon.SHIELD -> Canvas(modifier = modifier) {
-            val w = size.width
-            val h = size.height
-            val shield = Path().apply {
-                moveTo(w * 0.5f, h * 0.06f)
-                lineTo(w * 0.88f, h * 0.20f)
-                lineTo(w * 0.88f, h * 0.50f)
-                cubicTo(w * 0.88f, h * 0.74f, w * 0.70f, h * 0.88f, w * 0.5f, h * 0.95f)
-                cubicTo(w * 0.30f, h * 0.88f, w * 0.12f, h * 0.74f, w * 0.12f, h * 0.50f)
-                lineTo(w * 0.12f, h * 0.20f)
-                close()
+        UpdateFeatureIcon.STAR -> {
+            Canvas(modifier = modifier) {
+                drawFourPointStar(
+                    c = Offset(size.width / 2f, size.height / 2f),
+                    outer = size.minDimension * 0.48f,
+                    inner = size.minDimension * 0.19f,
+                    color = Snow,
+                )
             }
-            drawPath(shield, accent.copy(alpha = 0.35f))
-            drawPath(shield, Snow, style = Stroke(w * 0.09f, join = StrokeJoin.Round))
-            drawPath(
-                Path().apply {
-                    moveTo(w * 0.34f, h * 0.50f)
-                    lineTo(w * 0.46f, h * 0.62f)
-                    lineTo(w * 0.68f, h * 0.38f)
-                },
-                Snow,
-                style = Stroke(w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
+        }
+
+        UpdateFeatureIcon.SPEED -> {
+            Canvas(modifier = modifier) {
+                val inset = size.minDimension * 0.10f
+                val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                drawArc(
+                    Snow,
+                    startAngle = 150f,
+                    sweepAngle = 240f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(size.width * 0.10f, cap = StrokeCap.Round),
+                )
+                drawLine(
+                    Snow,
+                    start = Offset(size.width * 0.5f, size.height * 0.55f),
+                    end = Offset(size.width * 0.72f, size.height * 0.33f),
+                    strokeWidth = size.width * 0.09f,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(accent, size.width * 0.08f, Offset(size.width * 0.5f, size.height * 0.55f))
+            }
+        }
+
+        UpdateFeatureIcon.SHIELD -> {
+            Canvas(modifier = modifier) {
+                val w = size.width
+                val h = size.height
+                val shield =
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.06f)
+                        lineTo(w * 0.88f, h * 0.20f)
+                        lineTo(w * 0.88f, h * 0.50f)
+                        cubicTo(w * 0.88f, h * 0.74f, w * 0.70f, h * 0.88f, w * 0.5f, h * 0.95f)
+                        cubicTo(w * 0.30f, h * 0.88f, w * 0.12f, h * 0.74f, w * 0.12f, h * 0.50f)
+                        lineTo(w * 0.12f, h * 0.20f)
+                        close()
+                    }
+                drawPath(shield, accent.copy(alpha = 0.35f))
+                drawPath(shield, Snow, style = Stroke(w * 0.09f, join = StrokeJoin.Round))
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.34f, h * 0.50f)
+                        lineTo(w * 0.46f, h * 0.62f)
+                        lineTo(w * 0.68f, h * 0.38f)
+                    },
+                    Snow,
+                    style = Stroke(w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
         }
     }
 }
@@ -243,31 +257,34 @@ fun VersionComparisonCard(
             Column {
                 Text(
                     text = stringResource(R.string.update_version_current).uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = Mist.copy(alpha = 0.55f),
-                        fontSize = 10.sp,
-                        letterSpacing = 1.2.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            color = Mist.copy(alpha = 0.55f),
+                            fontSize = 10.sp,
+                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "v$currentVersionName",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        color = Snow,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                    ),
+                    style =
+                        MaterialTheme.typography.titleMedium.copy(
+                            color = Snow,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                        ),
                 )
             }
 
             // Transition indicator.
             Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(UpdateSheetTokens.PillShape)
-                    .background(PlayTop.copy(alpha = 0.12f))
-                    .border(1.dp, PlayTop.copy(alpha = 0.25f), UpdateSheetTokens.PillShape),
+                modifier =
+                    Modifier
+                        .size(30.dp)
+                        .clip(UpdateSheetTokens.PillShape)
+                        .background(PlayTop.copy(alpha = 0.12f))
+                        .border(1.dp, PlayTop.copy(alpha = 0.25f), UpdateSheetTokens.PillShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.size(12.dp)) {
@@ -282,11 +299,12 @@ fun VersionComparisonCard(
                             lineTo(w * 0.55f, h * 0.76f)
                         },
                         color = Snow.copy(alpha = 0.85f),
-                        style = Stroke(
-                            width = w * 0.14f,
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round,
-                        ),
+                        style =
+                            Stroke(
+                                width = w * 0.14f,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
                     )
                 }
             }
@@ -294,28 +312,31 @@ fun VersionComparisonCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = stringResource(R.string.update_version_latest).uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = Mist.copy(alpha = 0.55f),
-                        fontSize = 10.sp,
-                        letterSpacing = 1.2.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            color = Mist.copy(alpha = 0.55f),
+                            fontSize = 10.sp,
+                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
-                    modifier = Modifier
-                        .clip(UpdateSheetTokens.PillShape)
-                        .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom)))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    modifier =
+                        Modifier
+                            .clip(UpdateSheetTokens.PillShape)
+                            .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom)))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.update_version_new).uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = Snow,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp,
-                        ),
+                        style =
+                            MaterialTheme.typography.labelSmall.copy(
+                                color = Snow,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.sp,
+                            ),
                     )
                 }
             }

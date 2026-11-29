@@ -1,5 +1,8 @@
 package com.littlebridge.turn.ui.character
 
+import androidx.annotation.StringRes
+import com.littlebridge.turn.R
+
 /**
  * The Character System (doc: "Character PRD 2").
  *
@@ -13,21 +16,24 @@ package com.littlebridge.turn.ui.character
  * portraits and on neutral balls; in-game the ball's color coding always
  * wins so target matching stays readable.
  */
-enum class CharacterId(val displayName: String, val unlocked: Boolean) {
-    CLASSIC_BALL("Classic", true),
-    MILO("Milo", true),
-    WISP("Wisp", false),
-    SPROUT("Sprout", false),
-    BOUNCE("Bo", false),
-    MAGMA("Magma", false),
-    FROST("Frost", false),
-    GLOOP("Gloop", false),
-    NOVA("Nova", false),
-    UMBRA("Umbra", false),
-    BIT("Bit", false),
-    BUMBLE("Bumble", false),
-    BUBBLES("Bubbles", false),
-    ASTRA("Astra", false),
+enum class CharacterId(
+    @StringRes val nameRes: Int,
+    val unlocked: Boolean,
+) {
+    CLASSIC_BALL(R.string.character_name_classic, true),
+    MILO(R.string.character_name_milo, true),
+    WISP(R.string.character_name_wisp, false),
+    SPROUT(R.string.character_name_sprout, false),
+    BOUNCE(R.string.character_name_bounce, false),
+    MAGMA(R.string.character_name_magma, false),
+    FROST(R.string.character_name_frost, false),
+    GLOOP(R.string.character_name_gloop, false),
+    NOVA(R.string.character_name_nova, false),
+    UMBRA(R.string.character_name_umbra, false),
+    BIT(R.string.character_name_bit, false),
+    BUMBLE(R.string.character_name_bumble, false),
+    BUBBLES(R.string.character_name_bubbles, false),
+    ASTRA(R.string.character_name_astra, false),
     ;
 
     companion object {

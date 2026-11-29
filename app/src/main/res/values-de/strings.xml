@@ -15,6 +15,17 @@
     <string name="cd_rotate_counter_clockwise">Die Welt gegen den Uhrzeigersinn drehen</string>
     <string name="cd_hint">Einen Tipp anzeigen</string>
 
+    <!-- Level-map node TalkBack labels (task 11: canvas-only state made audible) -->
+    <string name="cd_level_locked">Level %1$d, gesperrt</string>
+    <plurals name="cd_level_completed">
+        <item quantity="one">Level %1$d, abgeschlossen, %2$d Stern</item>
+        <item quantity="other">Level %1$d, abgeschlossen, %2$d Sterne</item>
+    </plurals>
+    <string name="cd_level_current">Level %1$d, aktuell, spielen</string>
+    <string name="cd_level_available">Level %1$d, spielen</string>
+    <string name="cd_level_challenges">Level-Herausforderungen öffnen</string>
+    <string name="cd_rate_difficulty">Schwierigkeit %1$d von 5 bewerten</string>
+
     <!-- Common glyphs/symbols -->
     <string name="glyph_cw">↻</string>
     <string name="glyph_ccw">↺</string>
@@ -34,6 +45,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">DREHE. DENKE. LÖSE.</string>
     <string name="home_board_preview">Live-Rätselvorschau. Zum Spielen aktivieren.</string>
+    <string name="home_learn_chip">LERNEN</string>
+    <string name="home_learn_gravity">Schwerkraft — jede Drehung ändert, wohin der Ball fällt.</string>
+    <string name="home_learn_rotation">Drehung — drehe die Welt, nicht den Ball.</string>
+    <string name="home_learn_target">Ziel — führe jeden Ball zu seinem passenden Zuhause.</string>
+    <string name="home_solved_caption">GELÖST — alle Bälle haben ihr Zuhause gefunden.</string>
     <string name="profile_title">PROFIL</string>
     <string name="profile_guest_name">Gastspieler</string>
     <string name="profile_premium_active">Premium aktiv</string>
@@ -186,6 +202,7 @@
     <string name="notification_disclosure_allow">Benachrichtigungen zulassen</string>
     <string name="notification_disclosure_deny">Nicht jetzt</string>
     <string name="notification_blocked">Benachrichtigungen sind in den Android-Einstellungen deaktiviert. Aktiviere sie, um tägliche Erinnerungen zu erhalten.</string>
+    <string name="notification_schedule_failed">Tägliche Erinnerungen konnten nicht geplant werden. Bitte versuche es erneut.</string>
 
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">HEUTIGE BESTENLISTE</string>
@@ -222,6 +239,11 @@
     <!-- Settings: account -->
     <string name="settings_title_signed_in">Angemeldet als %1$s</string>
     <string name="settings_desc_signed_in">Fortschritt ist auf deinem Konto gespeichert</string>
+    <string name="sign_out_dialog_title">Abmelden</string>
+    <string name="sign_out_dialog_body">Dein Fortschritt bleibt auf diesem Gerät. Wähle „Behalten“, um ihn nach der erneuten Anmeldung weiter zu synchronisieren, oder „Löschen“, um die lokalen Daten hier zu entfernen.</string>
+    <string name="sign_out_dialog_keep">Meine Daten behalten</string>
+    <string name="sign_out_dialog_erase">Lokale Daten löschen</string>
+    <string name="sign_out_dialog_cancel">Abbrechen</string>
     <string name="settings_action_sign_out">ABMELDEN</string>
     <string name="settings_title_restore">Aus der Cloud wiederherstellen</string>
     <string name="settings_desc_restore">Gespeicherten Fortschritt auf dieses Gerät zusammenführen — verliert nie einen Bestwert</string>
@@ -236,11 +258,11 @@
     <string name="settings_title_delete_account">Konto löschen</string>
     <string name="settings_desc_delete_account">Entfernung deiner Cloud-Daten und deines Kontos anfordern</string>
     <string name="delete_account_dialog_title">Konto löschen</string>
-    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher und deine Bestenlisteneinträge. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
+    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher und deine Bestenlisteneinträge auf allen angemeldeten Geräten. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie von dem Konto ab, das du in der App verwendest. Eine Selbstbedienungslösung gibt es noch nicht, daher muss der Support die Anfrage manuell bearbeiten. Danach kannst du als Gast weiterspielen.</string>
     <string name="delete_account_dialog_email">E-Mail-Anfrage öffnen</string>
     <string name="delete_account_dialog_cancel">Abbrechen</string>
     <string name="delete_account_email_subject">Turn — Antrag auf Kontolöschung</string>
-    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher und meine Bestenlisteneinträge innerhalb von 30 Tagen entfernt.</string>
+    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten (Cloud-Speicher und Bestenliste). Ich sende diese Anfrage von dem Konto, das ich in der App verwende. Ich verstehe, dass der Support diese Löschung manuell bearbeitet.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Fortschritt ist auf diesem Gerät gespeichert.</string>
@@ -261,7 +283,7 @@
     <string name="settings_data_summary">%1$d Level gelöst · ★ %2$d · 🎟 %3$d</string>
     <string name="settings_data_turns">%1$d Drehungen gemacht · nur auf diesem Gerät gespeichert</string>
     <string name="settings_title_reset_progress">Fortschritt zurücksetzen</string>
-    <string name="settings_desc_reset_progress">Löscht Level, Sterne, Statistiken, Serien und Erfolge</string>
+    <string name="settings_desc_reset_progress">Löscht Level, Sterne, Statistiken und Erfolge hier und in der Cloud (alle angemeldeten Geräte)</string>
     <string name="toast_tutorial_reset">Gesten-Tutorial wird beim nächsten Level wiederholt</string>
     <string name="toast_progress_erased">Allen Fortschritt gelöscht — eine neue Welt wartet</string>
 
@@ -271,12 +293,15 @@
     <string name="settings_title_privacy">Datenschutzrichtlinie</string>
     <string name="settings_desc_privacy">Unsere Datenschutzerklärung ansehen</string>
     <string name="settings_action_view">ANZEIGEN</string>
+    <string name="settings_action_manage">VERWALTEN</string>
+    <string name="settings_desc_privacy_choices">Einwilligung für Werbung und Messung prüfen oder widerrufen</string>
+    <string name="privacy_choices_unavailable">Datenschutzoptionen sind gerade nicht verfügbar</string>
     <string name="settings_title_sound_credits">Ton-Credits</string>
     <string name="settings_desc_sound_credits">Interface-Sounds von Kenney (CC0)</string>
 
     <!-- Settings: reset dialog -->
     <string name="reset_dialog_title">FORTSCHRITT ZURÜCKSETZEN?</string>
-    <string name="reset_dialog_body">Dies löscht %1$d gelöste %2$s, ★ %3$d, deine Statistiken, täglichen Serien, Erfolge und die geheime Welt. Deine eigenen Level und Einstellungen bleiben. Es gibt kein Rückgängig.</string>
+    <string name="reset_dialog_body">Dies löscht %1$d gelöste %2$s, ★ %3$d, deine Statistiken, täglichen Serien, Erfolge und die geheime Welt auf diesem Gerät UND aus deinem Cloud-Speicher. Andere Geräte mit demselben Konto verlieren bei der nächsten Synchronisierung denselben Fortschritt. Deine eigenen Level und Einstellungen bleiben. Es gibt kein Rückgängig.</string>
     <string name="reset_dialog_erase">ALLES LÖSCHEN</string>
     <string name="reset_dialog_keep">MEINEN FORTSCHRITT BEHALTEN</string>
 
@@ -297,6 +322,18 @@
     <string name="toast_level_locked">Schließe Level %1$02d ab, um freizuschalten</string>
     <string name="toast_level_unlocked">Level %1$02d freigeschaltet</string>
     <string name="toast_no_tokens">Keine Token mehr</string>
+
+    <!-- Level select: deluxe journey map -->
+    <string name="journey_up_next">ALS NÄCHSTES</string>
+    <string name="journey_continue">WEITER</string>
+    <string name="journey_world_position">WELT %1$02d · %2$s</string>
+    <string name="journey_level_number">LEVEL %1$02d</string>
+    <string name="journey_campaign_complete">KAMPAGNE KOMPLETT</string>
+    <string name="world_stars_chip">%1$d/%2$d</string>
+    <string name="world_locked_hint">Schließe die vorherige Welt ab, um diese Region zu öffnen</string>
+    <string name="world_complete_badge">VOLLSTÄNDIG</string>
+    <string name="world_active_badge">DU BIST HIER</string>
+    <string name="node_play_hint">SPIELEN</string>
 
     <!-- Level select: challenge dialog -->
     <string name="challenge_dialog_title">HERAUSFORDERUNG %1$02d</string>
@@ -338,7 +375,7 @@
     <!-- Modifikator-Beschreibungen (Info-Popup) -->
     <string name="modifier_desc_fog">Nur der Raum um deine Bälle ist erhellt. Der Rest ist Dunkelheit — plane aus dem Gedächtnis.</string>
     <string name="modifier_desc_blind">Das Brett versteckt sich, während die Bälle rollen. Schau genau hin, bevor du drehst.</string>
-    <string name="modifier_desc_mirror">Die ganze Welt kippt nach jeder Drehung horizontal. Links wird zu rechts.</string>
+    <string name="modifier_desc_mirror">Nach jeder Drehung werden die Bälle horizontal gespiegelt — das Brett und seine Wände bleiben an Ort und Stelle.</string>
     <string name="modifier_desc_memory">Du bekommst 2 Sekunden Vorschau, dann versteckt sich das Brett bis die Bälle ruhen.</string>
     <string name="modifier_desc_hidden_walls">Wände sind unsichtbar — sie zeigen sich nur, wenn ein Ball daran vorbeigleitet.</string>
     <string name="modifier_desc_no_undo">Kein Zurück. Jede Drehung ist endgültig. Denk nach, bevor du drehst.</string>
@@ -516,7 +553,7 @@
     <string name="challenge_blind_rotation_label">BLINDE DREHUNG</string>
     <string name="challenge_blind_rotation_description">Das Brett versteckt sich nach jeder Drehung</string>
     <string name="challenge_mirror_label">SPIEGEL</string>
-    <string name="challenge_mirror_description">🪞 Die Welt spiegelt sich nach jeder Drehung</string>
+    <string name="challenge_mirror_description">🪞 Die Bälle werden nach jeder Drehung horizontal gespiegelt</string>
     <string name="challenge_hidden_walls_label">VERSTECKTE WÄNDE</string>
     <string name="challenge_hidden_walls_description">Wände zeigen sich nur seitwärts</string>
     <string name="challenge_fog_of_war_label">NEBEL DES KRIEGES</string>
@@ -701,6 +738,18 @@
     <string name="update_button_maybe_later">Vielleicht später</string>
     <string name="update_button_launching">Aktualisierung wird geöffnet…</string>
 
+    <!-- Download / Installation des flexiblen Updates -->
+    <string name="update_downloading_title">Update wird heruntergeladen…</string>
+    <string name="update_download_percent">%1$d%%</string>
+    <string name="update_downloaded_title">Update heruntergeladen</string>
+    <string name="update_downloaded_message">Neu starten, um die Installation der neuesten Version abzuschließen.</string>
+    <string name="update_button_restart">Neu starten</string>
+    <string name="update_notification_channel">App-Updates</string>
+    <string name="update_notification_downloading">Update wird heruntergeladen</string>
+    <string name="update_notification_progress">%1$d%% heruntergeladen</string>
+    <string name="update_notification_ready_title">Update bereit</string>
+    <string name="update_notification_ready_body">Neu starten, um die Installation der neuesten Version abzuschließen.</string>
+
     <!-- Premium / Monetarisierung -->
     <string name="premium_title">Premium holen</string>
     <string name="premium_subtitle">Schalte die volle LittleBridge-Erfenschaft frei.</string>
@@ -721,6 +770,10 @@
     <string name="premium_plans_pending_title">Die Pläne werden eingerichtet.</string>
     <string name="premium_plans_pending_body">Schau bald wieder vorbei!</string>
     <string name="paywall_title">Mit Premium freischalten</string>
+    <string name="paywall_msg_undo_limit">Du hast dein kostenloses Rückgängig für dieses Level genutzt. Mit Premium kannst du beliebig oft rückgängig machen.</string>
+    <string name="paywall_msg_hint_locked">Mit Premium sind mehr Hinweise verfügbar. Schalte alle Hinweislevel frei, um jedes Rätsel zu lösen.</string>
+    <string name="paywall_msg_character_locked">Mit Premium werden alle Charaktere dauerhaft freigeschaltet. Keine durch Werbung gesperrten Charaktere mehr.</string>
+    <string name="paywall_msg_default">Erschließe das volle LittleBridge-Erlebnis mit Premium.</string>
     <string name="paywall_upgrade">Premium holen →</string>
     <string name="purchase_success_title">Premium aktiviert!</string>
     <string name="purchase_success_message">Willkommen bei Premium! Alle Funktionen sind freigeschaltet.</string>
@@ -740,4 +793,59 @@
     <string name="complete_endless">ENDLOS SPIELEN</string>
     <string name="complete_map">REISEKARTE</string>
     <string name="endless_generate_failed">Level konnte nicht erzeugt werden — erneut versuchen</string>
+
+    <!-- ═══ Localized game hints, tutorials and dialogs (P1-13) ═══ -->
+    <string name="hint_gravity">Denk darüber nach, wohin die Schwerkraft nach der nächsten Drehung zieht.</string>
+    <string name="hint_ball_target">Dieser Ball erreicht zuerst sein Ziel.</string>
+    <string name="hint_full_solution">Vollständige Lösung:</string>
+    <string name="hint_first_clockwise">Beginne damit, das Brett im Uhrzeigersinn zu drehen (↻).</string>
+    <string name="hint_first_counter_clockwise">Beginne damit, das Brett gegen den Uhrzeigersinn zu drehen (↺).</string>
+    <string name="hint_no_moves">Keine Züge nötig.</string>
+    <string name="cd_element_info">Informationen zum Element</string>
+    <string name="element_dialog_label">Elemente des Levels</string>
+    <string name="element_dialog_title">Das ist in diesem Level</string>
+    <string name="got_it">Verstanden</string>
+    <string name="element_new_title_one">Neues Element!</string>
+    <string name="element_new_title_many">Neue Elemente!</string>
+    <string name="element_new_count">%1$d neue Elemente sind erschienen</string>
+    <string name="element_new_badge">NEU</string>
+
+    <!-- Board element tutorial names and descriptions -->
+    <string name="element_name_hole">Loch</string>
+    <string name="element_desc_hole">Eine dunkle Leere. Bälle, die in ein Loch rollen, fallen vom Brett und sind verloren.</string>
+    <string name="element_name_ice">Eis</string>
+    <string name="element_desc_ice">Eine glatte Oberfläche. Ein Ball, der auf Eis landet, dreht sich einmal um 90° und rutscht dann in die neue Richtung.</string>
+    <string name="element_name_switch">Schalter</string>
+    <string name="element_desc_switch">Eine Druckplatte. Wenn ein Ball darüber rollt, öffnen sich verbundene Türen.</string>
+    <string name="element_name_door">Tür</string>
+    <string name="element_desc_door">Ein vergittertes Tor, das die Bewegung blockiert. Es öffnet sich, wenn der verbundene Schalter betätigt wird.</string>
+    <string name="element_name_coin">Münze</string>
+    <string name="element_desc_coin">Ein glänzender Sammelgegenstand. Bälle rollen hindurch — sammle alle Münzen für eine perfekte Runde.</string>
+    <string name="element_name_portal">Portal</string>
+    <string name="element_desc_portal">Ein wirbelndes Tor. Ein Ball, der ein Portal betritt, landet am zugehörigen Ausgang und beendet dort seinen Weg für diese Runde.</string>
+    <string name="element_name_magnet">Magnet</string>
+    <string name="element_desc_magnet">Jeder Ball wird vor der Schwerkraft eine Zelle zu seinem nächsten Magneten gezogen.</string>
+    <string name="element_name_wind">Wind</string>
+    <string name="element_desc_wind">Eine gerichtete Strömung, die Bälle vor der Schwerkraft eine Zelle in ihre Richtung schiebt.</string>
+
+    <!-- ═══ Localized community / characters / achievements (P1-13) ═══ -->
+    <string name="community_sort_trending">Im Trend</string>
+    <string name="community_sort_newest">Neueste</string>
+    <string name="community_sort_best">Beste</string>
+    <string name="community_loading">Community-Levels werden geladen...</string>
+    <string name="community_empty_title">Noch keine Community-Levels</string>
+    <string name="community_empty_body">Erstelle ein eigenes Level und teile es!</string>
+    <string name="community_author">von %1$s</string>
+    <string name="community_difficulty">Schwierigkeit: %1$s</string>
+    <string name="ok">OK</string>
+    <string name="count_format">%1$d / %2$d</string>
+    <string name="characters_unlock_toast">%1$s für 3 Stunden freigeschaltet!</string>
+    <string name="characters_time_left_hms">Noch %1$dh %2$02dm %3$02ds</string>
+    <string name="characters_time_left_ms">Noch %1$dm %2$02ds</string>
+    <string name="characters_time_left_hm">Noch %1$dh %2$dm</string>
+    <string name="characters_time_left_m">Noch %1$dm</string>
+    <string name="achievements_unlocked_label">freigeschaltet</string>
+    <string name="achievement_secret_label">GEHEIM</string>
+    <string name="cd_unlocked">Freigeschaltet</string>
+    <string name="cd_locked">Gesperrt</string>
 </resources>

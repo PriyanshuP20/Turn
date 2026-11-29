@@ -5,10 +5,10 @@ import android.util.Log
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.BuildConfig
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Reads local notification configuration from Firebase Remote Config (PRD §1, §13, §14).
@@ -20,8 +20,9 @@ import kotlinx.coroutines.tasks.await
  *
  * Fail-safe: if remote fetch fails, uses cached config. If no cache, returns disabled config.
  */
-class NotificationConfigRepository(context: Context) {
-
+class NotificationConfigRepository(
+    context: Context,
+) {
     companion object {
         private const val TAG = "NudgeConfigRepo"
         private const val KEY_ENABLED = "local_notification_enabled"
@@ -49,9 +50,11 @@ class NotificationConfigRepository(context: Context) {
 
     init {
         remoteConfig?.let { rc ->
-            val settings = FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-                .build()
+            val settings =
+                FirebaseRemoteConfigSettings
+                    .Builder()
+                    .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                    .build()
             rc.setConfigSettingsAsync(settings)
             rc.setDefaultsAsync(
                 mapOf(
@@ -71,13 +74,16 @@ class NotificationConfigRepository(context: Context) {
     suspend fun fetchAndActivate(): LocalNotificationConfig {
         val rc = remoteConfig ?: return _config.value
         return try {
-            // Try to fetch — but since other components may have already fetched,
-            // this just ensures we have the latest. If it fails, we read activated values.
-            runCatching { rc.fetchAndActivate().await() }
+            // One shared fetch owner; a later reader simply reuses the
+            // activated template instead of issuing another network call.
+            runCatching { RemoteConfigOwner.fetchAndActivate() }
             val newConfig = parseRemoteConfig()
             cacheConfig(newConfig)
             _config.value = newConfig
-            Log.d(TAG, "Fetched config: enabled=${newConfig.enabled}, interval=${newConfig.intervalMinutes}, messages=${newConfig.messages.size}")
+            Log.d(
+                TAG,
+                "Fetched config: enabled=${newConfig.enabled}, interval=${newConfig.intervalMinutes}, messages=${newConfig.messages.size}",
+            )
             newConfig
         } catch (e: Exception) {
             Log.w(TAG, "Remote config fetch failed — reading activated values: ${e.message}")
@@ -99,12 +105,13 @@ class NotificationConfigRepository(context: Context) {
         val messages = MESSAGE_KEYS.map { rc.getString(it) }.filter { it.isNotBlank() }
 
         // Validate interval (PRD §11)
-        val interval = if (rawInterval < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
-            Log.w(TAG, "Interval $rawInterval below minimum — using fallback")
-            LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
-        } else {
-            rawInterval
-        }
+        val interval =
+            if (rawInterval < LocalNotificationConfig.MIN_INTERVAL_MINUTES) {
+                Log.w(TAG, "Interval $rawInterval below minimum — using fallback")
+                LocalNotificationConfig.FALLBACK_INTERVAL_MINUTES
+            } else {
+                rawInterval
+            }
 
         return LocalNotificationConfig(
             enabled = enabled,
@@ -144,7 +151,6 @@ class NotificationConfigRepository(context: Context) {
     }
 
     /** Compute a config fingerprint hash for change detection (PRD §29). */
-    fun configHash(config: LocalNotificationConfig): String {
-        return "${config.enabled}|${config.intervalMinutes}|${config.messages.joinToString("|")}"
-    }
+    fun configHash(config: LocalNotificationConfig): String =
+        "${config.enabled}|${config.intervalMinutes}|${config.messages.joinToString("|")}"
 }

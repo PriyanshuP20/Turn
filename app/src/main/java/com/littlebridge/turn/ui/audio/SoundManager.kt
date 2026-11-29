@@ -36,15 +36,16 @@ class SoundManager(
     private val applicationContext = context.applicationContext
 
     private val soundPool: SoundPool =
-        SoundPool.Builder()
+        SoundPool
+            .Builder()
             .setMaxStreams(4)
             .setAudioAttributes(
-                AudioAttributes.Builder()
+                AudioAttributes
+                    .Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build(),
-            )
-            .build()
+            ).build()
 
     // Transient game focus (task 1.10): our effects duck anything the user
     // is already hearing instead of playing over it, and we go silent when
@@ -88,7 +89,9 @@ class SoundManager(
                     soundPool.autoResume()
                 }
 
-                else -> Unit
+                else -> {
+                    Unit
+                }
             }
         }
 
@@ -121,14 +124,15 @@ class SoundManager(
 
     private fun requestFocus() {
         val request =
-            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            AudioFocusRequest
+                .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(
-                    AudioAttributes.Builder()
+                    AudioAttributes
+                        .Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
-                )
-                .setOnAudioFocusChangeListener(audioFocusListener)
+                ).setOnAudioFocusChangeListener(audioFocusListener)
                 .build()
         pendingFocusRequest = request
         runCatching { audioManager.requestAudioFocus(request) }

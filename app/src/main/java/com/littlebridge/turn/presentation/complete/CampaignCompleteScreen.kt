@@ -57,7 +57,6 @@ import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.Violet
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -98,8 +97,7 @@ fun CampaignCompleteScreen(
                     Brush.verticalGradient(
                         listOf(Color(0xFF241447), Night, Color(0xFF1A0F2E)),
                     ),
-                )
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                ).windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ConfettiField(reducedMotion)
 
@@ -135,8 +133,7 @@ fun CampaignCompleteScreen(
                                 Brush.verticalGradient(
                                     listOf(Color(0xFFFFE08A), Color(0xFFE8A02E)),
                                 ),
-                            )
-                            .border(3.dp, Color(0xFFFFF3C4), CircleShape),
+                            ).border(3.dp, Color(0xFFFFF3C4), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

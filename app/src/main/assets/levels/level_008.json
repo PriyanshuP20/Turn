@@ -1,13 +1,13 @@
 {
   "id": "level_008",
   "version": 1,
-  "name": "Level 008",
+  "name": "Twin Coins",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#r..#",
-    "#CC##",
+    "#rC.#",
+    "#.C##",
     "##.R#",
     "#####"
   ],

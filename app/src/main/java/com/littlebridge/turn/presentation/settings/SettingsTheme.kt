@@ -6,11 +6,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.littlebridge.turn.ui.theme.StoryBody
 import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.StoryDisplay
 import com.littlebridge.turn.ui.theme.Ink
 import com.littlebridge.turn.ui.theme.InkSoft
+import com.littlebridge.turn.ui.theme.StoryBody
+import com.littlebridge.turn.ui.theme.StoryDisplay
 
 /**
  * Design tokens for the settings screen ("storybook cream" redesign).

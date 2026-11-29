@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -29,8 +31,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/**
+/*
  * Deep midnight-indigo backdrop with two almost imperceptible ambient glows
  * drifting over 15-20s (doc §42 "Background"). Every screen composes this.
  * Unlockable world themes recolor the gradient (doc: "Board Collectibles").
@@ -49,6 +53,7 @@ import androidx.compose.ui.unit.dp
  * without any Canvas redraw — the background Canvas draws the gradient once
  * and never invalidates again.
  */
+
 /**
  * Per-screen environment backdrop ("Screen color worlds").
  *
@@ -60,6 +65,8 @@ import androidx.compose.ui.unit.dp
  *
  * Perf (tasks 1.2/1.5/1.6): glows and hills are pre-rendered bitmaps;
  * drift is GPU-only via graphicsLayer and suspends off-RESUME.
+ * Perf (audit P1-9): bitmap construction runs on Dispatchers.Default, never
+ * in composition on the main thread.
  */
 @Composable
 fun TurnBackground(
@@ -107,13 +114,20 @@ fun TurnBackground(
     var canvasWidth by remember { mutableIntStateOf(0) }
     var canvasHeight by remember { mutableIntStateOf(0) }
 
-    // Glows rendered at 1/4 resolution — a soft blur upscales losslessly,
-    // and quarter-res bitmaps cost ~16x less memory than full-res.
-    val glowABitmap = remember(canvasWidth, glowA) { buildGlowBitmap(canvasWidth, glowA) }
-    val glowBBitmap = remember(canvasWidth, glowB) { buildGlowBitmap(canvasWidth, glowB) }
-    // Static star field — drawn once into a bitmap, composited every frame
-    // for free. Gives every screen a night-sky texture instead of flat color.
-    val starsBitmap = remember(canvasWidth, canvasHeight) { buildStarsBitmap(canvasWidth, canvasHeight) }
+    // Bitmap construction is off the main thread (audit P1-9): a full-screen
+    // star field allocated during composition showed up as cold-start jank.
+    // produceState keeps the last image until the new size is ready, so a
+    // resize never flashes an empty background.
+    val glowABitmap by produceState<ImageBitmap?>(null, canvasWidth, glowA) {
+        value = withContext(Dispatchers.Default) { buildGlowBitmap(canvasWidth, glowA)?.asImageBitmap() }
+    }
+    val glowBBitmap by produceState<ImageBitmap?>(null, canvasWidth, glowB) {
+        value = withContext(Dispatchers.Default) { buildGlowBitmap(canvasWidth, glowB)?.asImageBitmap() }
+    }
+    // Star field: a deterministic list of points drawn directly into the
+    // background Canvas. No full-screen bitmap allocation (FX-04) and no
+    // extra compositor layer; the static Canvas already draws the gradient.
+    val stars = remember(canvasWidth, canvasHeight) { buildStars(canvasWidth, canvasHeight) }
 
     // Pre-compute glow display sizes in dp for the Image composables.
     val glowASizeDp =
@@ -138,16 +152,17 @@ fun TurnBackground(
                     },
         ) {
             drawRect(brush = backgroundBrush)
-        }
-
-        // Star field — static bitmap, no per-frame cost. Fades out on
-        // bright screens (cream) where stars would read as dirt.
-        if (starsBitmap != null && canvasWidth > 0 && canvasHeight > 0 && !hills) {
-            Image(
-                bitmap = starsBitmap.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-            )
+            // Sparse stars are part of the same static draw pass. Bright
+            // (cream/hills) screens skip them so they don't read as dirt.
+            if (!hills) {
+                stars.forEach { star ->
+                    drawCircle(
+                        color = Color.White.copy(alpha = star.alpha),
+                        radius = star.radius,
+                        center = Offset(star.x, star.y),
+                    )
+                }
+            }
         }
 
         // Layered green hills — the bottom of the screen becomes a
@@ -162,10 +177,11 @@ fun TurnBackground(
         // The drift read inside graphicsLayer is a draw-phase operation:
         // the compositing layer moves on the GPU without invalidating
         // the background Canvas.
-        if (glowABitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+        val glowAImage = glowABitmap
+        if (glowAImage != null && canvasWidth > 0 && canvasHeight > 0) {
             val glowSizePx = canvasWidth * 1.5f
             Image(
-                bitmap = glowABitmap.asImageBitmap(),
+                bitmap = glowAImage,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -180,10 +196,11 @@ fun TurnBackground(
         }
 
         // Glow B — static bitmap, GPU-translated via graphicsLayer.
-        if (glowBBitmap != null && canvasWidth > 0 && canvasHeight > 0) {
+        val glowBImage = glowBBitmap
+        if (glowBImage != null && canvasWidth > 0 && canvasHeight > 0) {
             val glowSizePx = canvasWidth * 1.3f
             Image(
-                bitmap = glowBBitmap.asImageBitmap(),
+                bitmap = glowBImage,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -290,36 +307,35 @@ private fun buildGlowBitmap(
     return bitmap
 }
 
+/** One pre-computed star point in pixel coordinates of the background. */
+private data class Star(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val alpha: Float,
+)
+
 /**
- * Pre-render a sparse star field across the full canvas — tiny white dots
- * with varied size and alpha, denser toward the top. Drawn once; the
- * bitmap is composited for free every frame afterwards.
+ * Deterministic sparse star points across the canvas — tiny white dots with
+ * varied size and alpha, denser toward the top. Kept as plain data so the
+ * static background Canvas draws them with zero bitmap allocation (FX-04).
  */
-private fun buildStarsBitmap(
+private fun buildStars(
     widthPx: Int,
     heightPx: Int,
-): android.graphics.Bitmap? {
-    if (widthPx <= 0 || heightPx <= 0) return null
-    val bitmap =
-        android.graphics.Bitmap.createBitmap(
-            widthPx,
-            heightPx,
-            android.graphics.Bitmap.Config.ARGB_8888,
-        )
-    val canvas = android.graphics.Canvas(bitmap)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+): List<Star> {
+    if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val random = java.util.Random(widthPx * 31L + heightPx)
     val count = (widthPx / 26f).toInt().coerceIn(24, 90)
-    repeat(count) {
-        val x = random.nextFloat() * widthPx
-        // Denser near the top of the screen.
-        val y = random.nextFloat() * random.nextFloat() * heightPx * 0.9f
-        val radius = 1f + random.nextFloat() * 2.2f
-        paint.color = android.graphics.Color.WHITE
-        paint.alpha = (40f + random.nextFloat() * 90f).toInt().coerceAtMost(255)
-        canvas.drawCircle(x, y, radius, paint)
+    return List(count) {
+        Star(
+            x = random.nextFloat() * widthPx,
+            // Denser near the top of the screen.
+            y = random.nextFloat() * random.nextFloat() * heightPx * 0.9f,
+            radius = 1f + random.nextFloat() * 2.2f,
+            alpha = ((40f + random.nextFloat() * 90f) / 255f).coerceAtMost(1f),
+        )
     }
-    return bitmap
 }
 
 /**
@@ -341,14 +357,20 @@ private fun DrawScope.drawHillLayers(
                 moveTo(0f, height)
                 lineTo(0f, farTop + height * 0.02f)
                 cubicTo(
-                    width * 0.18f, farTop - height * 0.05f,
-                    width * 0.30f, farTop + height * 0.03f,
-                    width * 0.5f, farTop,
+                    width * 0.18f,
+                    farTop - height * 0.05f,
+                    width * 0.30f,
+                    farTop + height * 0.03f,
+                    width * 0.5f,
+                    farTop,
                 )
                 cubicTo(
-                    width * 0.68f, farTop - height * 0.04f,
-                    width * 0.82f, farTop + height * 0.02f,
-                    width, farTop + height * 0.01f,
+                    width * 0.68f,
+                    farTop - height * 0.04f,
+                    width * 0.82f,
+                    farTop + height * 0.02f,
+                    width,
+                    farTop + height * 0.01f,
                 )
                 lineTo(width, height)
                 close()
@@ -363,9 +385,12 @@ private fun DrawScope.drawHillLayers(
                 moveTo(0f, height)
                 lineTo(0f, nearTop + height * 0.03f)
                 cubicTo(
-                    width * 0.3f, nearTop - height * 0.045f,
-                    width * 0.62f, nearTop + height * 0.025f,
-                    width, nearTop - height * 0.015f,
+                    width * 0.3f,
+                    nearTop - height * 0.045f,
+                    width * 0.62f,
+                    nearTop + height * 0.025f,
+                    width,
+                    nearTop - height * 0.015f,
                 )
                 lineTo(width, height)
                 close()

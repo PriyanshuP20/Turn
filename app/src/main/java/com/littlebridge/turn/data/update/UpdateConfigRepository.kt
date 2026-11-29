@@ -5,10 +5,10 @@ import android.util.Log
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.BuildConfig
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Fetches update configuration from Firebase Remote Config with caching (PRD §20-22).
@@ -20,8 +20,9 @@ import kotlinx.coroutines.tasks.await
  * Fail-open policy (PRD §20): if remote fetch fails and no cached config exists,
  * the app continues without update enforcement.
  */
-class UpdateConfigRepository(context: Context) {
-
+class UpdateConfigRepository(
+    context: Context,
+) {
     companion object {
         private const val TAG = "UpdateConfigRepo"
         private const val KEY_FORCE = "force_update_version"
@@ -44,9 +45,11 @@ class UpdateConfigRepository(context: Context) {
     init {
         remoteConfig?.let { rc ->
             // Set minimum fetch interval to 1 hour in production, 0 in debug
-            val settings = FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-                .build()
+            val settings =
+                FirebaseRemoteConfigSettings
+                    .Builder()
+                    .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                    .build()
             rc.setConfigSettingsAsync(settings)
             // Set defaults so the first fetch has something to work with
             rc.setDefaultsAsync(
@@ -62,14 +65,15 @@ class UpdateConfigRepository(context: Context) {
     suspend fun fetchAndActivate(): UpdateConfig? {
         val rc = remoteConfig ?: return _config.value
         return try {
-            rc.fetchAndActivate().await()
+            RemoteConfigOwner.fetchAndActivate()
             val force = rc.getLong(KEY_FORCE)
             val soft = rc.getLong(KEY_SOFT)
             val newConfig = UpdateConfig(forceUpdateVersion = force, softUpdateVersion = soft)
 
             if (newConfig.isValid) {
                 // Cache valid config
-                prefs.edit()
+                prefs
+                    .edit()
                     .putLong(PREF_FORCE, force)
                     .putLong(PREF_SOFT, soft)
                     .putLong(PREF_FETCHED_AT, System.currentTimeMillis())

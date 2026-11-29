@@ -1,12 +1,12 @@
 {
   "id": "level_051",
   "version": 1,
-  "name": "Level 051",
+  "name": "Converging Lines",
   "rows": 7,
   "columns": 7,
   "tiles": [
     "#######",
-    "#C.##.#",
+    "#.C##.#",
     "#....C#",
     "##r...#",
     "#.C.###",

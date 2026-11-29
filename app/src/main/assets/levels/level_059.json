@@ -1,13 +1,13 @@
 {
   "id": "level_059",
   "version": 1,
-  "name": "Level 059",
+  "name": "Dual Path",
   "rows": 8,
   "columns": 8,
   "tiles": [
     "########",
     "#r.....#",
-    "#.#.C..#",
+    "#.#C...#",
     "##..O..#",
     "#r#C..##",
     "#.r..###",

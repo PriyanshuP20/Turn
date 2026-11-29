@@ -1,14 +1,14 @@
 {
   "id": "level_010",
   "version": 1,
-  "name": "Level 010",
+  "name": "Morning Haul",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#C#.#",
+    "#.#.#",
     "#rC##",
-    "##.R#",
+    "##CR#",
     "#####"
   ],
   "objects": [],

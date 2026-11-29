@@ -9,6 +9,10 @@
 .cxx
 .kotlin
 
+# Rules-unit test tooling
+/rules-tests/node_modules/
+/firestore-debug.log
+
 # Signing secrets — never commit
 keystore.properties
 *.jks
@@ -17,3 +21,6 @@ keystore.properties
 
 # Devin local MCP config (contains API keys)
 .devin/mcp_config.local.json
+
+# Python bytecode cache
+scripts/__pycache__/

@@ -9,15 +9,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * Tracks ad events within the current app session (PRD §20).
  * Reset when the app process is killed/restarted.
  */
-class AdSessionTracker {
-    private val sessionStart = System.currentTimeMillis()
+class AdSessionTracker(
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val sessionStart = clock()
     private val actionCount = AtomicInteger(0)
     private val shownAdsByPlacement = mutableMapOf<AdPlacement, AtomicInteger>()
     private val shownAdsByType = mutableMapOf<AdType, AtomicInteger>()
 
     /** Minutes since the session started. */
     val minutesSinceStart: Long
-        get() = (System.currentTimeMillis() - sessionStart) / 60_000L
+        get() = (clock() - sessionStart) / 60_000L
 
     /** Total user actions (level starts, taps, etc.) — used for first-session grace. */
     val totalActions: Int get() = actionCount.get()
@@ -34,10 +36,8 @@ class AdSessionTracker {
     }
 
     /** Count of ads shown at a placement this session. */
-    fun sessionCount(placement: AdPlacement): Int =
-        shownAdsByPlacement[placement]?.get() ?: 0
+    fun sessionCount(placement: AdPlacement): Int = shownAdsByPlacement[placement]?.get() ?: 0
 
     /** Count of ads shown of a type this session. */
-    fun sessionCountByType(adType: AdType): Int =
-        shownAdsByType[adType]?.get() ?: 0
+    fun sessionCountByType(adType: AdType): Int = shownAdsByType[adType]?.get() ?: 0
 }

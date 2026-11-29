@@ -1,14 +1,14 @@
 {
   "id": "level_019",
   "version": 1,
-  "name": "Level 019",
+  "name": "Quarry Line",
   "rows": 6,
   "columns": 6,
   "tiles": [
     "######",
     "##..##",
-    "##C.##",
-    "##.rC#",
+    "##CC##",
+    "##.r.#",
     "##R###",
     "######"
   ],

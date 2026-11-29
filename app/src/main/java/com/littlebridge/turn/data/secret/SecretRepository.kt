@@ -19,7 +19,9 @@ private val Context.secretStore: DataStore<Preferences> by preferencesDataStore(
  * Hidden content (doc: "Secrets", "Easter Eggs"): long-press the title on
  * the home screen to unlock THE VOID.
  */
-class SecretRepository(private val context: Context) {
+class SecretRepository(
+    private val context: Context,
+) {
     private object Keys {
         val secretWorldUnlocked = booleanPreferencesKey("secret_world_unlocked")
     }
@@ -51,5 +53,8 @@ class SecretRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.secretStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(
+        entries: Map<String, SyncEntry>,
+        replaceAll: Boolean = false,
+    ) = context.secretStore.applySyncEntries(entries, replaceAll)
 }

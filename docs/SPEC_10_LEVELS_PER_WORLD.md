@@ -1,8 +1,17 @@
 # SPEC: 10 Levels Per World + "Coming Soon" Worlds 11–20
 
-**Status:** Ready for implementation
-**Branch:** `feature/level_optimization`
-**Date:** 2026-09-02
+**Status:** Implemented — verified against the current tree on 2026-11-29
+**Branch at implementation:** `development/1.0.7`
+**Original date:** 2026-09-02
+
+> **Current status (2026-11-29):** all code changes in §4 are present:
+> `LEVELS_PER_CHAPTER = 10`, `LEVELS_PER_WORLD = 10`, `LevelRepository`
+> chunks by 10, worlds 11–20 are appended as coming-soon sections, stats
+> renders 20 worlds, and the secret-level filter is gone from the level-select
+> path. `SecretRepository` still exists for other features (settings/home
+> secrets), which matches the spec's “leave it intact if other touchpoints”
+> note. Strings exist in en/es/de. The verification steps in §7 remain the
+> on-device acceptance checklist; they are not a code TODO.
 
 ---
 
@@ -17,7 +26,10 @@ The 100 existing level files are reused as-is (no renumbering, no content change
 
 ---
 
-## 2. Current State
+## 2. State Before This Change (historical)
+
+The table below describes the pre-change tree. It is kept for context; do not
+use it as the current state.
 
 | Aspect | Current |
 |---|---|
@@ -33,6 +45,24 @@ The 100 existing level files are reused as-is (no renumbering, no content change
 | Navigation cap | `Navigation.kt` line 100: `(levelNumber + 1).coerceAtMost(100)` — stays at 100. |
 | Stats screen | Hex grid of worlds from `LevelRepository.getLevelsByChapter()`, 5 hexes per row, `VISIBLE_WORLD_ROWS = 10` (shows 2 rows of 5 = 10 worlds). |
 | Locked-world UI | Already exists — a world whose first level is locked renders as a compact `WorldCard` in `LevelSelectScreen.kt`. |
+
+---
+
+## 2.1 Current State (2026-11-29)
+
+| Aspect | Current |
+|---|---|
+| Level files | 100 JSON files (`level_001`…`level_100`) |
+| Levels per world | **10** (`LEVELS_PER_CHAPTER = 10`, `LEVELS_PER_WORLD = 10`) |
+| Worlds | **10 playable** (1–10) + **10 coming-soon** (11–20) |
+| Level select | 10 played sections + 10 dimmed coming-soon cards; no secret filter |
+| Stats | 10 playable hexes + 10 coming-soon hexes |
+| Theme unlocks | Aurora at 1 completed world, Sunset at 3, via `completedWorlds()` |
+| Secret level | `level_031` is a normal world-4 level; no level-select filter |
+| Strings | `world_coming_soon` / `world_coming_soon_short` in en/es/de |
+
+The original change list and migration notes below are retained as historical
+implementation detail.
 
 ---
 

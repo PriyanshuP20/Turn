@@ -12,8 +12,12 @@ sealed class AdResult {
     data object NotAvailable : AdResult()
 
     /** Ad was not eligible to show (frequency, consent, premium, etc.). */
-    data class NotEligible(val reason: AdEligibilityReason) : AdResult()
+    data class NotEligible(
+        val reason: AdEligibilityReason,
+    ) : AdResult()
 
     /** Ad failed to show at the provider/SDK level. */
-    data class Failed(val reason: AdFailureReason) : AdResult()
+    data class Failed(
+        val reason: AdFailureReason,
+    ) : AdResult()
 }

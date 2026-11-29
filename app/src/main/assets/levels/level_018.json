@@ -1,14 +1,14 @@
 {
   "id": "level_018",
   "version": 1,
-  "name": "Level 018",
+  "name": "Granite Slide",
   "rows": 6,
   "columns": 6,
   "tiles": [
     "######",
     "#.####",
-    "#C##r#",
-    "#..C.#",
+    "#.##r#",
+    "#..CC#",
     "##.R##",
     "######"
   ],

@@ -2,6 +2,8 @@
 
 package com.littlebridge.turn.presentation.settings
 
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -21,13 +23,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,12 +41,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.littlebridge.turn.R
 import com.littlebridge.turn.app.turnApp
+import com.littlebridge.turn.data.ads.core.AdsManager
 import com.littlebridge.turn.data.analytics.AnalyticsEvents
 import com.littlebridge.turn.ui.theme.Coral
-import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 
-/**
+/*
  * Settings dialogs (notification disclosure, language picker, account
  * deletion, reset confirmation) plus the one-shot event toasts — extracted
  * from the screen file so each stays small. Behaviour is unchanged from the
@@ -68,6 +69,37 @@ fun SettingsEventToasts(viewModel: SettingsViewModel) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+/**
+ * Remembers the Settings → Privacy choices action. UMP owns the form; when it
+ * cannot be shown, the user gets a local toast. Ads and analytics consent
+ * flows update themselves through the manager, with ads still fail-closed.
+ */
+@Composable
+internal fun rememberPrivacyChoicesClick(adsManager: AdsManager): () -> Unit {
+    val context = LocalContext.current
+    return remember<() -> Unit>(adsManager, context) {
+        {
+            val activity = context as? Activity
+            if (activity == null) {
+                showPrivacyChoicesUnavailable(context)
+            } else {
+                adsManager.consentManager().showPrivacyOptionsForm(activity) { shown ->
+                    if (!shown) showPrivacyChoicesUnavailable(context)
+                }
+            }
+        }
+    }
+}
+
+private fun showPrivacyChoicesUnavailable(context: Context) {
+    Toast
+        .makeText(
+            context,
+            context.getString(R.string.privacy_choices_unavailable),
+            Toast.LENGTH_SHORT,
+        ).show()
 }
 
 /** Play-policy disclosure shown before the Android 13+ permission prompt. */
@@ -155,13 +187,16 @@ fun LanguagePickerDialog(
     }
 }
 
-/** Play-policy account deletion: pre-filled mailto to the support inbox. */
+/**
+ * Play-policy account deletion request. No authenticated deletion callable
+ * exists in this repo, so the only available path is a hand-off to the
+ * support inbox. Deliberately no uid/email is copied into the mail client:
+ * the user sends the request from their own account and support can verify
+ * identity there. A self-serve Auth + Firestore deletion endpoint is still
+ * required externally (see EXTERNAL_ACTION_RUNBOOK).
+ */
 @Composable
-fun DeleteAccountDialog(
-    uid: String,
-    email: String,
-    onDismiss: () -> Unit,
-) {
+fun DeleteAccountDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val app = context.turnApp
     AlertDialog(
@@ -171,9 +206,10 @@ fun DeleteAccountDialog(
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                app.analytics.log(AnalyticsEvents.ACCOUNT_DELETION_REQUESTED, mapOf("uid" to uid))
+                // No PII in analytics: the event records intent, not identity.
+                app.analytics.log(AnalyticsEvents.ACCOUNT_DELETION_REQUESTED)
                 val subject = context.getString(R.string.delete_account_email_subject)
-                val body = context.getString(R.string.delete_account_email_body, uid, email)
+                val body = context.getString(R.string.delete_account_email_body)
                 val mailto =
                     "mailto:${DELETION_REQUEST_EMAIL}?subject=" +
                         Uri.encode(subject) + "&body=" + Uri.encode(body)
@@ -243,8 +279,7 @@ fun ResetConfirmDialog(
                                     interactionSource = rememberPressInteraction(),
                                     indication = null,
                                     onClick = onConfirm,
-                                )
-                                .padding(vertical = 13.dp),
+                                ).padding(vertical = 13.dp),
                     )
                 }
                 Spacer(modifier = Modifier.padding(top = 6.dp))
@@ -260,9 +295,59 @@ fun ResetConfirmDialog(
                                 interactionSource = rememberPressInteraction(),
                                 indication = null,
                                 onClick = onCancel,
-                            )
-                            .padding(vertical = 10.dp),
+                            ).padding(vertical = 10.dp),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * FX-91 sign-out choice: local progress stays on this device by design, but a
+ * fresh guest must never silently import it into another account. Letting the
+ * player keep or erase it gives cloud sync a release valve after sign-out.
+ */
+@Composable
+fun SignOutDialog(
+    onKeep: () -> Unit,
+    onErase: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Dialog(onDismissRequest = onCancel) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = SettingsTheme.cardSurface,
+            border = BorderStroke(1.dp, SettingsTheme.cardBorder),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.sign_out_dialog_title),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.5.sp,
+                    color = Coral,
+                )
+                Spacer(modifier = Modifier.padding(top = 10.dp))
+                Text(
+                    text = stringResource(R.string.sign_out_dialog_body),
+                    fontSize = 12.sp,
+                    color = SettingsTheme.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.padding(top = 18.dp))
+                TextButton(onClick = onKeep, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.sign_out_dialog_keep))
+                }
+                TextButton(onClick = onErase, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.sign_out_dialog_erase))
+                }
+                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.sign_out_dialog_cancel))
+                }
             }
         }
     }

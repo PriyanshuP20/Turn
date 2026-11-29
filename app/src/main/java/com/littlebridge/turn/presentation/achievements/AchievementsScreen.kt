@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,15 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -63,15 +55,12 @@ import com.littlebridge.turn.data.achievement.Achievement
 import com.littlebridge.turn.data.achievement.AchievementRepository
 import com.littlebridge.turn.data.achievement.Achievements
 import com.littlebridge.turn.ui.theme.AchievementTheme
-import com.littlebridge.turn.ui.theme.achievementAccentColor
-import com.littlebridge.turn.ui.theme.achievementIconRes
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.StoryBody
-import com.littlebridge.turn.ui.theme.StoryDisplay
+import com.littlebridge.turn.ui.theme.achievementAccentColor
+import com.littlebridge.turn.ui.theme.achievementIconRes
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Trophy room: a premium, colorful achievement collection (doc: "Achievements"). */
 @Composable
@@ -111,20 +100,21 @@ private fun AchievementsHeader(
     soundManager: com.littlebridge.turn.ui.audio.SoundManager,
 ) {
     val backInteraction = rememberPressInteraction()
+    val backDescription = stringResource(R.string.cd_back)
     Box(modifier = Modifier.fillMaxWidth()) {
         // Premium circular back button — left.
         Box(
-            modifier = Modifier
-                .size(44.dp)
-                .pressScale(backInteraction)
-                .clickable(
-                    interactionSource = backInteraction,
-                    indication = null,
-                ) {
-                    soundManager.back()
-                    onBackClick()
-                }
-                .semantics { contentDescription = "Back" },
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .pressScale(backInteraction)
+                    .clickable(
+                        interactionSource = backInteraction,
+                        indication = null,
+                    ) {
+                        soundManager.back()
+                        onBackClick()
+                    }.semantics { contentDescription = backDescription },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -144,11 +134,13 @@ private fun AchievementsHeader(
         ) {
             Text(
                 text = stringResource(R.string.achievements_title),
-                style = AchievementTheme.screenTitle.copy(
-                    brush = Brush.verticalGradient(
-                        listOf(Color.White, Color(0xFFD9C8FF), Color(0xFFFF9ED4)),
+                style =
+                    AchievementTheme.screenTitle.copy(
+                        brush =
+                            Brush.verticalGradient(
+                                listOf(Color.White, Color(0xFFD9C8FF), Color(0xFFFF9ED4)),
+                            ),
                     ),
-                ),
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -165,14 +157,15 @@ private fun GoldDiamondDivider() {
         horizontalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier
-                .width(48.dp)
-                .height(1.5.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color(0xFFE8930C), Color(0xFFFFE08A)),
+            modifier =
+                Modifier
+                    .width(48.dp)
+                    .height(1.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color(0xFFE8930C), Color(0xFFFFE08A)),
+                        ),
                     ),
-                ),
         )
         Spacer(modifier = Modifier.width(6.dp))
         Canvas(modifier = Modifier.size(10.dp)) {
@@ -180,14 +173,15 @@ private fun GoldDiamondDivider() {
         }
         Spacer(modifier = Modifier.width(6.dp))
         Box(
-            modifier = Modifier
-                .width(48.dp)
-                .height(1.5.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFFFFE08A), Color(0xFFE8930C), Color.Transparent),
+            modifier =
+                Modifier
+                    .width(48.dp)
+                    .height(1.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFFFFE08A), Color(0xFFE8930C), Color.Transparent),
+                        ),
                     ),
-                ),
         )
     }
 }
@@ -210,12 +204,13 @@ private fun AchievementProgressHero(
         }
         // Card body.
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-                .clip(RoundedCornerShape(AchievementTheme.cardCorner))
-                .background(AchievementTheme.cardUnlockedBrush)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(AchievementTheme.cardCorner))
+                    .background(AchievementTheme.cardUnlockedBrush)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Trophy emblem.
@@ -225,20 +220,23 @@ private fun AchievementProgressHero(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "$unlockedCount / $total",
-                        style = AchievementTheme.bigNumber.copy(
-                            brush = Brush.verticalGradient(
-                                listOf(Color.White, Color(0xFFFFE08A)),
+                        text = stringResource(R.string.count_format, unlockedCount, total),
+                        style =
+                            AchievementTheme.bigNumber.copy(
+                                brush =
+                                    Brush.verticalGradient(
+                                        listOf(Color.White, Color(0xFFFFE08A)),
+                                    ),
                             ),
-                        ),
                     )
                     Text(
-                        text = "unlocked",
-                        style = TextStyle(
-                            fontFamily = StoryBody,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                        ),
+                        text = stringResource(R.string.achievements_unlocked_label),
+                        style =
+                            TextStyle(
+                                fontFamily = StoryBody,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                            ),
                         color = Color(0xFF5FE8C8),
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -252,31 +250,34 @@ private fun AchievementProgressHero(
 @Composable
 private fun PremiumProgressBar(fraction: Float) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(10.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(AchievementTheme.track),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(AchievementTheme.track),
     ) {
         if (fraction > 0f) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFF3BC98B), Color(0xFF3EC8F0), Color(0xFF8A5CF6)),
+                modifier =
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF3BC98B), Color(0xFF3EC8F0), Color(0xFF8A5CF6)),
+                            ),
                         ),
-                    ),
             )
         }
         // Sparkle at the endpoint.
         if (fraction > 0.02f) {
             Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(10.dp),
             ) {
                 drawProgressSparkle(size, fraction)
             }
@@ -296,9 +297,13 @@ private fun AchievementList(unlocked: Set<String>) {
             val isUnlocked = achievement.id in unlocked
             val isSecret = achievement.id in Achievements.SECRET_IDS
             val displayAchievement =
-                if (isSecret && !isUnlocked) achievement
-                else if (isSecret && isUnlocked) Achievements.reveal(achievement.id) ?: achievement
-                else achievement
+                if (isSecret && !isUnlocked) {
+                    achievement
+                } else if (isSecret && isUnlocked) {
+                    Achievements.reveal(achievement.id) ?: achievement
+                } else {
+                    achievement
+                }
             AchievementCard(
                 achievement = displayAchievement,
                 isUnlocked = isUnlocked,
@@ -326,10 +331,11 @@ private fun AchievementCard(
     val glowAlpha by glow.animateFloat(
         initialValue = 0.15f,
         targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
         label = "glowAlpha",
     )
 
@@ -340,14 +346,18 @@ private fun AchievementCard(
             }
         }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = if (isUnlocked && !reducedMotion) 4.dp else 0.dp)
-                .clip(RoundedCornerShape(AchievementTheme.cardCorner))
-                .background(
-                    if (isUnlocked) AchievementTheme.cardUnlockedBrush
-                    else AchievementTheme.cardLockedBrush,
-                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = if (isUnlocked && !reducedMotion) 4.dp else 0.dp)
+                    .clip(RoundedCornerShape(AchievementTheme.cardCorner))
+                    .background(
+                        if (isUnlocked) {
+                            AchievementTheme.cardUnlockedBrush
+                        } else {
+                            AchievementTheme.cardLockedBrush
+                        },
+                    ),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCardBorder(size, isUnlocked, accent)
@@ -374,9 +384,10 @@ private fun AchievementCardContent(
     reducedMotion: Boolean,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AchievementBadge(
@@ -388,28 +399,37 @@ private fun AchievementCardContent(
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = achievement.title,
+                text = stringResource(achievement.titleRes),
                 style = AchievementTheme.cardTitle,
-                color = if (isUnlocked) AchievementTheme.textPrimary
-                else AchievementTheme.cardTitleLocked,
+                color =
+                    if (isUnlocked) {
+                        AchievementTheme.textPrimary
+                    } else {
+                        AchievementTheme.cardTitleLocked
+                    },
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = achievement.description,
+                text = stringResource(achievement.descriptionRes),
                 style = AchievementTheme.cardBody,
-                color = if (isUnlocked) AchievementTheme.cardBodyColor
-                else AchievementTheme.cardBodyLocked,
+                color =
+                    if (isUnlocked) {
+                        AchievementTheme.cardBodyColor
+                    } else {
+                        AchievementTheme.cardBodyLocked
+                    },
             )
             if (isSecret && !isUnlocked) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "SECRET",
-                    style = TextStyle(
-                        fontFamily = StoryBody,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 9.sp,
-                        letterSpacing = 2.sp,
-                    ),
+                    text = stringResource(R.string.achievement_secret_label),
+                    style =
+                        TextStyle(
+                            fontFamily = StoryBody,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.sp,
+                            letterSpacing = 2.sp,
+                        ),
                     color = Color(0xFFB14BF4).copy(alpha = 0.7f),
                 )
             }
@@ -459,20 +479,27 @@ private fun CompletionIndicator(
     val scale by transition.animateFloat(
         initialValue = 0.92f,
         targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
         label = "checkScale",
     )
     val alpha = if (pulse) scale else 1f
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = alpha; scaleY = alpha }) {
+        Canvas(
+            modifier =
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = alpha
+                    scaleY = alpha
+                },
+        ) {
             drawCheckRing(size)
         }
         Icon(
             painter = painterResource(R.drawable.ic_ach_check),
-            contentDescription = "Unlocked",
+            contentDescription = stringResource(R.string.cd_unlocked),
             tint = Color.White,
             modifier = Modifier.size(16.dp),
         )
@@ -489,7 +516,7 @@ private fun LockedIndicator(modifier: Modifier = Modifier) {
         }
         Icon(
             painter = painterResource(R.drawable.ic_ach_lock),
-            contentDescription = "Locked",
+            contentDescription = stringResource(R.string.cd_locked),
             tint = AchievementTheme.textSecondary,
             modifier = Modifier.size(14.dp),
         )
@@ -504,10 +531,11 @@ private fun animateProgress(
     reducedMotion: Boolean,
 ): Float {
     if (reducedMotion) return target
-    val animated = androidx.compose.animation.core.animateFloatAsState(
-        targetValue = target,
-        animationSpec = tween(1200, easing = FastOutSlowInEasing),
-        label = "progressFill",
-    )
+    val animated =
+        androidx.compose.animation.core.animateFloatAsState(
+            targetValue = target,
+            animationSpec = tween(1200, easing = FastOutSlowInEasing),
+            label = "progressFill",
+        )
     return animated.value
 }

@@ -15,6 +15,17 @@
     <string name="cd_rotate_counter_clockwise">Rotate the world counterclockwise</string>
     <string name="cd_hint">Show a hint</string>
 
+    <!-- Level-map node TalkBack labels (task 11: canvas-only state made audible) -->
+    <string name="cd_level_locked">Level %1$d, locked</string>
+    <plurals name="cd_level_completed">
+        <item quantity="one">Level %1$d, completed %2$d star</item>
+        <item quantity="other">Level %1$d, completed %2$d stars</item>
+    </plurals>
+    <string name="cd_level_current">Level %1$d, current, play</string>
+    <string name="cd_level_available">Level %1$d, play</string>
+    <string name="cd_level_challenges">Open level challenges</string>
+    <string name="cd_rate_difficulty">Rate difficulty %1$d of 5</string>
+
     <!-- Common glyphs/symbols -->
     <string name="glyph_cw">↻</string>
     <string name="glyph_ccw">↺</string>
@@ -34,6 +45,11 @@
          ═══════════════════════════════════════════════════════════════ -->
     <string name="home_tagline">ROTATE. THINK. SOLVE.</string>
     <string name="home_board_preview">Live puzzle preview. Activate to play.</string>
+    <string name="home_learn_chip">LEARN</string>
+    <string name="home_learn_gravity">Gravity — each turn changes where the ball falls.</string>
+    <string name="home_learn_rotation">Rotation — turn the world, not the ball.</string>
+    <string name="home_learn_target">Target — guide every ball to its matching home.</string>
+    <string name="home_solved_caption">SOLVED — every ball found its home.</string>
     <string name="profile_title">PROFILE</string>
     <string name="profile_guest_name">Guest player</string>
     <string name="profile_premium_active">Premium active</string>
@@ -186,6 +202,7 @@
     <string name="notification_disclosure_allow">Allow notifications</string>
     <string name="notification_disclosure_deny">Not now</string>
     <string name="notification_blocked">Notifications are turned off in Android Settings. Enable them to receive daily reminders.</string>
+    <string name="notification_schedule_failed">Could not schedule daily reminders. Please try again.</string>
 
     <!-- Daily leaderboard -->
     <string name="leaderboard_title">TODAY\'S LEADERBOARD</string>
@@ -222,6 +239,11 @@
     <!-- Settings: account -->
     <string name="settings_title_signed_in">Signed in as %1$s</string>
     <string name="settings_desc_signed_in">Progress is saved to your account</string>
+    <string name="sign_out_dialog_title">Sign out</string>
+    <string name="sign_out_dialog_body">Your progress stays on this device. Choose Keep to keep syncing it after you sign in again, or Erase to clear this device’s local data.</string>
+    <string name="sign_out_dialog_keep">Keep my data</string>
+    <string name="sign_out_dialog_erase">Erase local data</string>
+    <string name="sign_out_dialog_cancel">Cancel</string>
     <string name="settings_action_sign_out">SIGN OUT</string>
     <string name="settings_title_restore">Restore from cloud</string>
     <string name="settings_desc_restore">Merge saved progress into this device — never loses a best</string>
@@ -236,11 +258,11 @@
     <string name="settings_title_delete_account">Delete account</string>
     <string name="settings_desc_delete_account">Request removal of your cloud data and account</string>
     <string name="delete_account_dialog_title">Delete account</string>
-    <string name="delete_account_dialog_body">Deleting your account removes your cloud save and leaderboard entries. This opens a pre-filled email to our support inbox — send it and we\'ll process the deletion within 30 days. You can continue playing as a guest afterwards.</string>
+    <string name="delete_account_dialog_body">Deleting your account removes your cloud save and leaderboard entries from every signed-in device. This opens a pre-filled email to our support inbox — send it from the account you use in the app. There is no self-serve deletion endpoint yet, so support must process the request manually. You can keep playing as a guest afterwards.</string>
     <string name="delete_account_dialog_email">Open email request</string>
     <string name="delete_account_dialog_cancel">Cancel</string>
     <string name="delete_account_email_subject">Turn — Account deletion request</string>
-    <string name="delete_account_email_body">Please delete my Turn account and all associated cloud data.\n\nUser ID: %1$s\nEmail: %2$s\n\nI understand this will remove my cloud save and leaderboard entries within 30 days.</string>
+    <string name="delete_account_email_body">Please delete my Turn account and all associated cloud data (cloud save and leaderboard entries). I am sending this request from the account I use in the app. I understand support processes this deletion manually.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Progress is stored on this device.</string>
@@ -261,7 +283,7 @@
     <string name="settings_data_summary">%1$d levels solved · ★ %2$d · 🎟 %3$d</string>
     <string name="settings_data_turns">%1$d turns taken · stored on this device only</string>
     <string name="settings_title_reset_progress">Reset progress</string>
-    <string name="settings_desc_reset_progress">Erase levels, stars, stats, streaks and achievements</string>
+    <string name="settings_desc_reset_progress">Erase levels, stars, stats and achievements here and in the cloud (all signed-in devices)</string>
     <string name="toast_tutorial_reset">Gesture tutorial will replay on your next level</string>
     <string name="toast_progress_erased">All progress erased — a fresh world awaits</string>
 
@@ -271,12 +293,15 @@
     <string name="settings_title_privacy">Privacy policy</string>
     <string name="settings_desc_privacy">View our privacy policy</string>
     <string name="settings_action_view">VIEW</string>
+    <string name="settings_action_manage">MANAGE</string>
+    <string name="settings_desc_privacy_choices">Review or withdraw consent for ads and measurement</string>
+    <string name="privacy_choices_unavailable">Privacy choices are not available right now</string>
     <string name="settings_title_sound_credits">Sound credits</string>
     <string name="settings_desc_sound_credits">Interface sounds by Kenney (CC0)</string>
 
     <!-- Settings: reset dialog -->
     <string name="reset_dialog_title">RESET PROGRESS?</string>
-    <string name="reset_dialog_body">This erases %1$d solved %2$s, ★ %3$d, your stats, daily streaks, achievements and the secret world. Your own created levels and settings stay. There is no undo.</string>
+    <string name="reset_dialog_body">This erases %1$d solved %2$s, ★ %3$d, your stats, daily streaks, achievements and the secret world on this device AND from your cloud save. Other devices signed in to the same account will lose the same progress at their next sync. Your created levels and settings stay. There is no undo.</string>
     <string name="reset_dialog_erase">ERASE EVERYTHING</string>
     <string name="reset_dialog_keep">KEEP MY PROGRESS</string>
 
@@ -352,7 +377,7 @@
     <!-- Modifier descriptions (shown in the info popup) -->
     <string name="modifier_desc_fog">Only the space around your balls is lit. The rest is darkness — plan from memory.</string>
     <string name="modifier_desc_blind">The board hides itself while balls are settling. Watch carefully before you rotate.</string>
-    <string name="modifier_desc_mirror">The entire world flips horizontally after every rotation. Left becomes right.</string>
+    <string name="modifier_desc_mirror">After every rotation, the balls flip horizontally. The board and its walls stay put.</string>
     <string name="modifier_desc_memory">You get a 2-second preview, then the board hides until the balls settle.</string>
     <string name="modifier_desc_hidden_walls">Walls are invisible — they only reveal themselves when a ball slides past them.</string>
     <string name="modifier_desc_no_undo">No take-backs. Every rotation is final. Think before you turn.</string>
@@ -530,7 +555,7 @@
     <string name="challenge_blind_rotation_label">BLIND ROTATION</string>
     <string name="challenge_blind_rotation_description">The board hides itself after every turn</string>
     <string name="challenge_mirror_label">MIRROR</string>
-    <string name="challenge_mirror_description">🪞 The world reflects after every rotation</string>
+    <string name="challenge_mirror_description">🪞 The balls flip horizontally after every rotation</string>
     <string name="challenge_hidden_walls_label">HIDDEN WALLS</string>
     <string name="challenge_hidden_walls_description">Walls reveal themselves only sideways</string>
     <string name="challenge_fog_of_war_label">FOG OF WAR</string>
@@ -722,6 +747,18 @@
     <string name="update_button_maybe_later">Maybe Later</string>
     <string name="update_button_launching">Opening update…</string>
 
+    <!-- Flexible update download / install -->
+    <string name="update_downloading_title">Downloading update…</string>
+    <string name="update_download_percent">%1$d%%</string>
+    <string name="update_downloaded_title">Update downloaded</string>
+    <string name="update_downloaded_message">Restart to finish installing the latest version.</string>
+    <string name="update_button_restart">Restart</string>
+    <string name="update_notification_channel">App updates</string>
+    <string name="update_notification_downloading">Downloading update</string>
+    <string name="update_notification_progress">%1$d%% downloaded</string>
+    <string name="update_notification_ready_title">Update ready</string>
+    <string name="update_notification_ready_body">Restart to finish installing the latest version.</string>
+
     <!-- ═══ Premium / Monetization (PREMIUM_USER_FLOW_SPEC) ═══ -->
     <!-- Premium screen -->
     <string name="premium_title">Go Premium</string>
@@ -745,6 +782,10 @@
     <string name="premium_plans_pending_body">Please check back soon!</string>
     <!-- Paywall -->
     <string name="paywall_title">Unlock with Premium</string>
+    <string name="paywall_msg_undo_limit">You\'ve used your free undo for this level. Upgrade to Premium for unlimited undo.</string>
+    <string name="paywall_msg_hint_locked">More hints are available with Premium. Unlock all hint levels to solve any puzzle.</string>
+    <string name="paywall_msg_character_locked">All characters are permanently unlocked with Premium. No more ad-locked characters.</string>
+    <string name="paywall_msg_default">Unlock the full LittleBridge experience with Premium.</string>
     <string name="paywall_upgrade">Go Premium →</string>
     <!-- Purchase result -->
     <string name="purchase_success_title">Premium Activated!</string>
@@ -763,4 +804,59 @@
     <string name="complete_endless">ENTER ENDLESS</string>
     <string name="complete_map">JOURNEY MAP</string>
     <string name="endless_generate_failed">Couldn\'t generate a board — try again</string>
+
+    <!-- ═══ Localized game hints, tutorials and dialogs (P1-13) ═══ -->
+    <string name="hint_gravity">Think about where gravity pulls after the next rotation.</string>
+    <string name="hint_ball_target">This ball reaches its target first.</string>
+    <string name="hint_full_solution">Full solution:</string>
+    <string name="hint_first_clockwise">Start by rotating the board clockwise (↻).</string>
+    <string name="hint_first_counter_clockwise">Start by rotating the board counter-clockwise (↺).</string>
+    <string name="hint_no_moves">No moves needed.</string>
+    <string name="cd_element_info">Element info</string>
+    <string name="element_dialog_label">Level Elements</string>
+    <string name="element_dialog_title">What\'s in this level</string>
+    <string name="got_it">Got it</string>
+    <string name="element_new_title_one">New Element!</string>
+    <string name="element_new_title_many">New Elements!</string>
+    <string name="element_new_count">%1$d new elements appeared</string>
+    <string name="element_new_badge">NEW</string>
+
+    <!-- Board element tutorial names and descriptions -->
+    <string name="element_name_hole">Hole</string>
+    <string name="element_desc_hole">A dark void. Balls that roll into a hole fall off the board and are lost.</string>
+    <string name="element_name_ice">Ice</string>
+    <string name="element_desc_ice">A slippery surface. A ball landing on ice turns 90° once, then slides in the new direction.</string>
+    <string name="element_name_switch">Switch</string>
+    <string name="element_desc_switch">A pressure plate. When a ball rolls over it, linked doors open.</string>
+    <string name="element_name_door">Door</string>
+    <string name="element_desc_door">A barred gate that blocks movement. Opens when its linked switch is pressed.</string>
+    <string name="element_name_coin">Coin</string>
+    <string name="element_desc_coin">A shiny collectible. Balls pass through — collect all coins for a perfect run.</string>
+    <string name="element_name_portal">Portal</string>
+    <string name="element_desc_portal">A swirling gateway. A ball entering a portal lands at the matching exit — the exit ends its path for that turn.</string>
+    <string name="element_name_magnet">Magnet</string>
+    <string name="element_desc_magnet">Every ball is pulled one cell toward its nearest magnet before gravity acts.</string>
+    <string name="element_name_wind">Wind</string>
+    <string name="element_desc_wind">A directional current that pushes balls one cell in its direction before gravity acts.</string>
+
+    <!-- ═══ Localized community / characters / achievements (P1-13) ═══ -->
+    <string name="community_sort_trending">Trending</string>
+    <string name="community_sort_newest">Newest</string>
+    <string name="community_sort_best">Best</string>
+    <string name="community_loading">Loading community levels...</string>
+    <string name="community_empty_title">No community levels yet</string>
+    <string name="community_empty_body">Create a custom level and share it!</string>
+    <string name="community_author">by %1$s</string>
+    <string name="community_difficulty">Difficulty: %1$s</string>
+    <string name="ok">OK</string>
+    <string name="count_format">%1$d / %2$d</string>
+    <string name="characters_unlock_toast">%1$s unlocked for 3 hours!</string>
+    <string name="characters_time_left_hms">%1$dh %2$02dm %3$02ds left</string>
+    <string name="characters_time_left_ms">%1$dm %2$02ds left</string>
+    <string name="characters_time_left_hm">%1$dh %2$dm left</string>
+    <string name="characters_time_left_m">%1$dm left</string>
+    <string name="achievements_unlocked_label">unlocked</string>
+    <string name="achievement_secret_label">SECRET</string>
+    <string name="cd_unlocked">Unlocked</string>
+    <string name="cd_locked">Locked</string>
 </resources>

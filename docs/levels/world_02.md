@@ -2,37 +2,43 @@
 
 > *Stone rises. Paths narrow.*
 
-Levels 011–020. This file documents each of the 10 levels in this world using the full 13-section level spec.
+Levels 011–020. Regenerated from `app/src/main/assets/levels` and the real `LevelSolver`/`GameEngine` on 2026-11-29 after the coin, par, validation and naming remediation.
 
-## Level 011 — "Level 011"
+> **Generated documentation.** Do not hand-edit level data here; update the JSON asset and regenerate this file from the audited asset data.
+
+---
+## Level 011 — "Stone Passage"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_011` |
-| Display name | Level 011 |
+| Display name | Stone Passage |
 | World | 2 — STONEWORKS |
 | Position in world | Level 1 of 10 |
 | Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Par (maxMoves) | 3 |
+| Solver optimum | 3 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **3** rotation action(s); the declared par is **3**. 3★ requires ≤ 3 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
 #####
-#rC.#
-#...#
-#R#.#
+#rC##
+##C##
+##R.#
 #####
 ```
 
@@ -40,25 +46,24 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,1) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,1) | Goal | Level is won when the ball rests on this cell |
-| Coins | 1 coin(s) at (1,2) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (3,2) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (1,1) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (1,2) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,2) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -67,151 +72,94 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CCW → CCW → CW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CCW | DOWN | 0 | Red: stays (3,2) | — | PLAYING |
+| 2 | CCW | LEFT | 1 | Red: (3,2) → (1,2) | 1,2 2,2 | PLAYING |
+| 3 | CW | UP | 1 | Red: (1,2) → (1,1) | 1,2 2,2 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,1).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,1) → (1,1).
-   → Ball lands on target (1,1). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,1) and the target sits at (1,1). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 2 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 3 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 3 |
+| Planning required | 4 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 1 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_011.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_010 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 2 counted move(s) (optimal 3).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 1 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_012, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_011",
-  "version": 1,
-  "name": "Level 011",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#rC.#",
-        "#...#",
-        "#R#.#",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (0/1 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 012 — "Level 012"
+## Level 012 — "Narrow Seam"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_012` |
-| Display name | Level 012 |
+| Display name | Narrow Seam |
 | World | 2 — STONEWORKS |
 | Position in world | Level 2 of 10 |
 | Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Par (maxMoves) | 3 |
+| Solver optimum | 3 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 1 |
+| Difficulty (heuristic) | 2/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **3** rotation action(s); the declared par is **3**. 3★ requires ≤ 3 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
 #####
-#rC.#
-#...#
-#R..#
+###.#
+#Cr##
+#R###
 #####
 ```
 
@@ -219,25 +167,23 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,1) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,1) | Goal | Level is won when the ball rests on this cell |
-| Coins | 1 coin(s) at (1,2) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (3,1) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (2,2) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (2,1) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -246,151 +192,94 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CCW
 
-1. CCW
-2. CCW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (3,1) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (3,1) → (2,1) | 2,1 | PLAYING |
+| 3 | CCW | UP | 1 | Red: (2,1) → (2,2) | 2,1 | WON |
 
-**Solution:** CCW → CCW
-
-**Step-by-step trace:**
-
-1. **Rotate Counter-Clockwise** → gravity = LEFT. Ball already against a wall — stays at (3,1).
-2. **Rotate Counter-Clockwise** → gravity = UP. Ball slides (3,1) → (1,1).
-   → Ball lands on target (1,1). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,1) and the target sits at (1,1). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 2 / 10
+**Overall (heuristic): 2/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 3 |
+| Objects (balls + coins) | 3 |
+| Rotations (solver optimum) | 3 |
+| Planning required | 4 |
+| Misleading paths / hazards | 1 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 1 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_012.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_011 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 1 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 2 counted move(s) (optimal 3).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 1 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_013, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_012",
-  "version": 1,
-  "name": "Level 012",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#rC.#",
-        "#...#",
-        "#R..#",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (0/1 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 013 — "Level 013"
+## Level 013 — "Twin Alcoves"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_013` |
-| Display name | Level 013 |
+| Display name | Twin Alcoves |
 | World | 2 — STONEWORKS |
 | Position in world | Level 3 of 10 |
 | Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Par (maxMoves) | 3 |
+| Solver optimum | 3 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **3** rotation action(s); the declared par is **3**. 3★ requires ≤ 3 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
 #####
-##r.#
-#..C#
-#CR##
+###.#
+#CCr#
+#R###
 #####
 ```
 
@@ -398,25 +287,24 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,2) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,2) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,3), (3,1) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (3,1) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (2,3) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (2,1) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,2) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -425,151 +313,94 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CCW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (3,1) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (3,1) → (2,1) | 2,1 | PLAYING |
+| 3 | CCW | UP | 1 | Red: (2,1) → (2,3) | 2,1 2,2 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,2).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,2) → (1,2).
-   → Ball lands on target (1,2). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,2) and the target sits at (1,2). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 3 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 3 |
+| Planning required | 4 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_013.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_012 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 2 counted move(s) (optimal 3).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_014, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_013",
-  "version": 1,
-  "name": "Level 013",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "##r.#",
-        "#..C#",
-        "#CR##",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (0/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 014 — "Level 014"
+## Level 014 — "Stone Corner"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_014` |
-| Display name | Level 014 |
+| Display name | Stone Corner |
 | World | 2 — STONEWORKS |
 | Position in world | Level 4 of 10 |
 | Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
 #####
-##r.#
-#.C.#
-#CR##
+#.r##
+##CC#
+###R#
 #####
 ```
 
@@ -577,25 +408,24 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,2) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,2) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,2), (3,1) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (3,3) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (1,2) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (2,2) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,3) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -604,151 +434,95 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CW → CCW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (3,3) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (3,3) → (2,3) | 2,3 | PLAYING |
+| 3 | CW | UP | 1 | Red: (2,3) → (2,2) | 2,2 2,3 | PLAYING |
+| 4 | CCW | LEFT | 1 | Red: (2,2) → (1,2) | 2,2 2,3 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,2).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,2) → (1,2).
-   → Ball lands on target (1,2). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,2) and the target sits at (1,2). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 3 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_014.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_013 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 3 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_015, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_014",
-  "version": 1,
-  "name": "Level 014",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "##r.#",
-        "#.C.#",
-        "#CR##",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (1/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 015 — "Level 015"
+## Level 015 — "Blocked Path"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_015` |
-| Display name | Level 015 |
+| Display name | Blocked Path |
 | World | 2 — STONEWORKS |
 | Position in world | Level 5 of 10 |
 | Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
 #####
-##r.#
-#C..#
-#CR##
+#C.##
+#rC##
+##R##
 #####
 ```
 
@@ -756,25 +530,24 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
+| `C` | Coin — pass-through collectible |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,2) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,2) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,1), (3,1) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (3,2) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (2,1) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (1,1) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,2) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -783,177 +556,121 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CW → CW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (3,2) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (3,2) → (1,2) | 2,2 | PLAYING |
+| 3 | CW | UP | 1 | Red: (1,2) → (1,1) | 1,1 2,2 | PLAYING |
+| 4 | CW | LEFT | 1 | Red: (1,1) → (2,1) | 1,1 2,2 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,2).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,2) → (1,2).
-   → Ball lands on target (1,2). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,2) and the target sits at (1,2). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 3 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_015.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_014 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 3 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_016, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_015",
-  "version": 1,
-  "name": "Level 015",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "##r.#",
-        "#C..#",
-        "#CR##",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (0/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 016 — "Level 016"
+## Level 016 — "Chiseled Route"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_016` |
-| Display name | Level 016 |
+| Display name | Chiseled Route |
 | World | 2 — STONEWORKS |
 | Position in world | Level 6 of 10 |
-| Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Board size | 6 × 6 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
-#####
-#.#r#
-#.C.#
-#C.R#
-#####
+######
+#..#.#
+##CC##
+##r..#
+#.#R##
+######
 ```
 
 ### 4. Grid Legend
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,3) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,3) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,2), (3,1) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (4,3) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (3,2) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (2,2) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,3) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -962,177 +679,122 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CW → CW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (4,3) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (4,3) → (2,3) | 2,3 | PLAYING |
+| 3 | CW | UP | 1 | Red: (2,3) → (2,2) | 2,2 2,3 | PLAYING |
+| 4 | CW | LEFT | 1 | Red: (2,2) → (3,2) | 2,2 2,3 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,3).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,3) → (1,3).
-   → Ball lands on target (1,3). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,3) and the target sits at (1,3). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 4 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_016.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_015 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 3 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_017, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_016",
-  "version": 1,
-  "name": "Level 016",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#.#r#",
-        "#.C.#",
-        "#C.R#",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (0/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 017 — "Level 017"
+## Level 017 — "Three Gems"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_017` |
-| Display name | Level 017 |
+| Display name | Three Gems |
 | World | 2 — STONEWORKS |
 | Position in world | Level 7 of 10 |
-| Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Board size | 6 × 6 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 3 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
-#####
-#.#r#
-#C..#
-#C.R#
-#####
+######
+#..###
+###.##
+#CCC.#
+#r.#R#
+######
 ```
 
 ### 4. Grid Legend
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,3) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,3) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,1), (3,1) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (4,4) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (4,1) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (3,1) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (3,2) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (3,3) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -1141,177 +803,121 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CW → CW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (4,4) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (4,4) → (3,4) | — | PLAYING |
+| 3 | CW | UP | 1 | Red: (3,4) → (3,1) | 3,1 3,2 3,3 | PLAYING |
+| 4 | CW | LEFT | 1 | Red: (3,1) → (4,1) | 3,1 3,2 3,3 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,3).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,3) → (1,3).
-   → Ball lands on target (1,3). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,3) and the target sits at (1,3). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 4 |
+| Objects (balls + coins) | 5 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 3 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_017.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_016 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 3 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 3 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_018, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_017",
-  "version": 1,
-  "name": "Level 017",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#.#r#",
-        "#C..#",
-        "#C.R#",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (0/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 018 — "Level 018"
+## Level 018 — "Granite Slide"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_018` |
-| Display name | Level 018 |
+| Display name | Granite Slide |
 | World | 2 — STONEWORKS |
 | Position in world | Level 8 of 10 |
-| Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Board size | 6 × 6 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
-#####
-#.Cr#
-#..C#
-#..R#
-#####
+######
+#.####
+#.##r#
+#..CC#
+##.R##
+######
 ```
 
 ### 4. Grid Legend
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,3) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,3) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (1,2), (2,3) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (4,3) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (2,4) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (3,3) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (3,4) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -1320,177 +926,121 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CCW → CW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (4,3) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (4,3) → (3,3) | 3,3 | PLAYING |
+| 3 | CCW | UP | 1 | Red: (3,3) → (3,4) | 3,3 3,4 | PLAYING |
+| 4 | CW | RIGHT | 1 | Red: (3,4) → (2,4) | 3,3 3,4 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,3).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,3) → (1,3).
-   → Ball lands on target (1,3). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,3) and the target sits at (1,3). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 4 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_018.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_017 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 3 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_019, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_018",
-  "version": 1,
-  "name": "Level 018",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#.Cr#",
-        "#..C#",
-        "#..R#",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (1/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 019 — "Level 019"
+## Level 019 — "Quarry Line"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_019` |
-| Display name | Level 019 |
+| Display name | Quarry Line |
 | World | 2 — STONEWORKS |
 | Position in world | Level 9 of 10 |
-| Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Board size | 6 × 6 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 2 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
-#####
-#r..#
-#C.C#
-#.R##
-#####
+######
+##..##
+##CC##
+##.r.#
+##R###
+######
 ```
 
 ### 4. Grid Legend
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,2) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,1) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,1), (2,3) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (4,2) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (3,3) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (2,2) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,3) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -1499,177 +1049,122 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CCW → CCW
 
-1. CCW
-2. CCW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 0 | Red: stays (4,2) | — | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (4,2) → (1,2) | 2,2 | PLAYING |
+| 3 | CCW | UP | 1 | Red: (1,2) → (1,3) | 2,2 | PLAYING |
+| 4 | CCW | RIGHT | 1 | Red: (1,3) → (3,3) | 2,2 2,3 | WON |
 
-**Solution:** CCW → CCW
-
-**Step-by-step trace:**
-
-1. **Rotate Counter-Clockwise** → gravity = LEFT. Ball slides (3,2) → (3,1).
-2. **Rotate Counter-Clockwise** → gravity = UP. Ball slides (3,1) → (1,1).
-   → Ball lands on target (1,1). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,2) and the target sits at (1,1). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 4 |
+| Objects (balls + coins) | 4 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 2 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_019.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_018 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 2 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 3 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_020, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_019",
-  "version": 1,
-  "name": "Level 019",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#r..#",
-        "#C.C#",
-        "#.R##",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (1/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---
 
-## Level 020 — "Level 020"
+## Level 020 — "Stone Treasury"
 
 ### 1. Overview
 
 | Field | Value |
 |---|---|
 | Level ID | `level_020` |
-| Display name | Level 020 |
+| Display name | Stone Treasury |
 | World | 2 — STONEWORKS |
 | Position in world | Level 10 of 10 |
-| Board size | 5 × 5 |
-| Par (maxMoves) | 2 |
-| Optimal moves | 2 |
+| Board size | 6 × 6 |
+| Par (maxMoves) | 4 |
+| Solver optimum | 4 |
 | Solvable | YES (BFS-verified) |
-| Mechanic | Single-ball gravity slide + coins |
+| Replay result | WON |
+| Mechanic | single-ball gravity slide, coins |
 | Bounce physics | False |
 | Undo allowed | True |
+| Coins | 3 |
+| Difficulty (heuristic) | 3/10 |
 
 ### 2. Objective
 
-Guide the red ball `R` to the red target `r` by rotating the board. Gravity pulls every ball in the current gravity direction after each rotation; the ball slides until it hits a wall or the board edge. Solve in ≤ 2 rotations for 3 stars.
+Guide every ball to its matching target by rotating the board. The solver-verified optimum is **4** rotation action(s); the declared par is **4**. 3★ requires ≤ 4 counted moves. Coins are optional score pickups; see §11 for Perfect Run status.
 
 ### 3. Grid
 
 ```
-#####
-#r..#
-#C.C#
-#R#.#
-#####
+######
+#.####
+###CC#
+#.#.r#
+##RC##
+######
 ```
 
 ### 4. Grid Legend
 
 | Symbol | Meaning |
 |---|---|
-| `#` | Wall / blocked |
+| `#` | Wall — blocks every ball |
 | `.` | Empty floor |
-| `R` | Red ball (player) |
-| `r` | Red target (goal) |
-| `C` | Coin (collectible, balls pass through) |
+| `C` | Coin — pass-through collectible |
+
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
 ### 5. Objects
 
 | Object | Position | Type | Behavior |
 |---|---|---|---|
-| Red ball `R` | (3,1) | Ball | Slides under gravity; must reach the red target |
-| Red target `r` | (1,1) | Goal | Level is won when the ball rests on this cell |
-| Coins | 2 coin(s) at (2,1), (2,3) | Collectible | Pass-through; collected for bonus score (Perfect Run) |
+| Red ball `R` | (4,2) | Ball | Slides under gravity; must reach a matching target |
+| Red target `r` | (3,4) | Goal | Must be covered by a matching ball (or a neutral) |
+| Coin `C` | (2,3) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (2,4) | Collectible | Pass-through; collected for score and Perfect Run |
+| Coin `C` | (4,3) | Collectible | Pass-through; collected for score and Perfect Run |
 
 ### 6. Movement / Rotation Rules
 
-**Available Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo.
-
-**Gravity by rotation:**
+**Actions:** Rotate Clockwise (CW), Rotate Counter-Clockwise (CCW), Undo (if allowed).
 
 | Rotation | Gravity | Balls fall toward |
 |---|---|---|
@@ -1678,118 +1173,59 @@ Guide the red ball `R` to the red target `r` by rotating the board. Gravity pull
 | 180° (2 CW / 2 CCW) | UP | Lower row numbers (top) |
 | 270° (1 CCW) | LEFT | Lower column numbers (left) |
 
-**Movement behavior:** After each rotation, gravity reorients and the ball slides in a straight line in the new gravity direction until the next cell is a wall or the board edge. Coins are passable (the ball slides through and collects them). The ball starts gravity-settled (resting against a wall in the DOWN direction).
+Coins are pass-through: a ball collects every coin cell it traverses, not just its final resting cell.
 
-### 7. Intended Solution
+### 7. Solver-Verified Solution
 
-**Solution sequence:**
+**Sequence:** CW → CW → CCW → CCW
 
-1. CW
-2. CW
+| Step | Action | Gravity | Counted move | Ball movement | Coins after move | Status |
+|---|---|---|---|---|---|---|
+| 1 | CW | DOWN | 1 | Red: (4,2) → (4,3) | 4,3 | PLAYING |
+| 2 | CW | RIGHT | 1 | Red: (4,3) → (2,3) | 2,3 4,3 | PLAYING |
+| 3 | CCW | UP | 1 | Red: (2,3) → (2,4) | 2,3 2,4 4,3 | PLAYING |
+| 4 | CCW | RIGHT | 1 | Red: (2,4) → (3,4) | 2,3 2,4 4,3 | WON |
 
-**Solution:** CW → CW
-
-**Step-by-step trace:**
-
-1. **Rotate Clockwise** → gravity = RIGHT. Ball already against a wall — stays at (3,1).
-2. **Rotate Clockwise** → gravity = UP. Ball slides (3,1) → (1,1).
-   → Ball lands on target (1,1). **SOLVED.**
-
-| Metric | Value |
-|---|---|
-| Optimal | 2 |
-| Intended | 2 |
-| Maximum allowed (par) | 2 |
-
-**Why this solution works:** The ball begins settled at (3,1) and the target sits at (1,1). The rotation sequence reorients gravity so the ball slides along the open corridors and comes to rest exactly on the target cell. The solver (BFS) confirms this is the shortest possible sequence.
+> A counted move of `0` means the rotation changed orientation but no ball changed its resting cell; the game does not increment the move counter for that action.
 
 ### 8. Puzzle Design Intent
 
-**Core idea:** Teach the player that two rotations in the same direction reorient gravity 180°, sliding a bottom-resting ball up to a target near the top.
-
-**Player insight:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
-
-**Main challenge:** Recognizing which pair of rotations (CW/CW vs CCW/CCW) aligns gravity with the open corridor leading to the target.
-
-**Expected player behavior:** Players typically try a single rotation first, discover the ball either does not move or stops short of the target, then realize a second (or further) rotation is needed to reorient gravity toward the target.
-
-**Intended "Aha!" moment:** The ball is already settled against a wall in the start direction; rotating twice flips gravity to the opposite side and carries the ball to the target.
+Teach the player to predict a 1-ball slide under a changing gravity direction. Coins add an optional score route; the player may need to choose between the fastest win and full collection.
 
 ### 9. Difficulty Analysis
 
-**Difficulty rating:** 3 / 10
+**Overall (heuristic): 3/10.** Derived from board size, ball count, solver optimum and special mechanics; this is a documentation aid, not a player telemetry score.
 
-| Factor | Rating (1-10) |
+| Factor | Rating (1–10) |
 |---|---|
-| Spatial complexity | 2 |
-| Number of objects | 1 |
-| Number of rotations | 2 |
-| Planning required | 3 |
-| Misleading paths | 3 |
-| Timing / execution | 1 (no real-time element) |
+| Spatial complexity | 4 |
+| Objects (balls + coins) | 5 |
+| Rotations (solver optimum) | 4 |
+| Planning required | 5 |
+| Misleading paths / hazards | 3 |
 | New mechanic complexity | 2 |
 
-**Why this level is this difficulty:** A par-2 level on a 5×5 board with 2 coin(s). The difficulty comes mainly from the number of rotations to plan and the board size giving more candidate paths to evaluate.
+### 10. Validation
 
-### 10. Progression Role
+- Parses from `app/src/main/assets/levels/level_020.json`: YES
+- Solver finds a win within 60 actions: YES
+- Replaying the solver solution through `GameEngine` wins: YES
+- Declared par equals solver optimum: YES
+- Start state is gravity-settled: YES (covered by `LevelAssetsTest`)
+- LevelValidator reports no errors: YES
 
-**Previous level connection:** Builds on level_019 (same par-2 double-rotation pattern)
+### 11. Coins and Perfect Run
 
-**New concept:** Double-rotation pattern
+All 3 coin(s) are collectable on a winning run within the optimal move count. Perfect Run possible at 4 counted move(s) (optimal 4).
 
-**Familiar concept:** Single ball + single target, slide physics, walled border.
+### 12. Test Command
 
-**Twist:** 2 coin(s) to collect for bonus
-
-**Next level setup:** Prepares the player for level_021, which extends the board/par further.
-
-### 11. Solvability Validation
-
-| Check | Value |
-|---|---|
-| Solvable | YES |
-| Unique solution | Likely YES (BFS finds this as the shortest; the walled corridor constrains alternatives) |
-| Optimal solution known | YES |
-| Minimum moves | 2 |
-| Maximum moves | 2 (par; undo allows retry) |
-| Deadlock states | None — the board is walled and the ball can always be re-rotated |
-| Unreachable states | None |
-| Accidental solutions | Unlikely; the walled corridor constrains the ball to the intended path |
-
-**Validation notes:** The in-game BFS solver (`LevelSolver`) finds this solution in 2 moves and replaying it through `GameEngine` results in a WIN. The start position is gravity-settled (verified by `LevelAssetsTest`).
-
-### 12. Level Data
-
-```json
-{
-  "id": "level_020",
-  "version": 1,
-  "name": "Level 020",
-  "rows": 5,
-  "columns": 5,
-  "tiles": [
-        "#####",
-        "#r..#",
-        "#C.C#",
-        "#R#.#",
-        "#####"
-    ],
-  "objects": [],
-  "targets": [],
-  "rules": {
-    "maxMoves": 2,
-    "allowUndo": true,
-    "bounce": false
-  }
-}
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.littlebridge.turn.domain.assets.LevelAssetsTest"
 ```
 
-### 13. Implementation Notes
+### 13. Known Issues / Notes
 
-- All balls/targets are encoded directly in the `tiles` grid (the `objects` and `targets` arrays are empty in the JSON; `LevelParser` extracts them from the tile characters).
-- Coins (1/2 collected along the optimal path) do not affect the win/lose condition; they only contribute to the bonus "Perfect Run" score.
-- The board is fully bordered by walls (`#`) so the ball can never slide off the edge.
-- Solution verified by `LevelSolver` (BFS) and replayed through `GameEngine` — see `LevelAssetsTest`.
-
+None found in the 2026-11-29 audit.
 
 ---

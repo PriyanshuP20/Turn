@@ -21,7 +21,9 @@ import android.os.VibratorManager
  *   hole      —·       heavy drop into a void
  *   success   ····     solve resolution pattern
  */
-class HapticsManager(context: Context) {
+class HapticsManager(
+    context: Context,
+) {
     private val vibrator: Vibrator? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager

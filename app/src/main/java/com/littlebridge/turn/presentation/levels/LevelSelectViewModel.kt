@@ -126,9 +126,10 @@ class LevelSelectViewModel(
             } ?: visibleLevels.lastOrNull()
 
         val currentWorldIndex =
-            currentNode?.let { node ->
-                sections.indexOfFirst { sec -> sec.nodes.any { it.level.id == node.id } }
-            }?.takeIf { it >= 0 } ?: 0
+            currentNode
+                ?.let { node ->
+                    sections.indexOfFirst { sec -> sec.nodes.any { it.level.id == node.id } }
+                }?.takeIf { it >= 0 } ?: 0
 
         return MapUiState(
             sections = allSections,
@@ -160,10 +161,9 @@ class LevelSelectViewModelFactory(
     private val progressRepository: ProgressRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return LevelSelectViewModel(
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        LevelSelectViewModel(
             levelRepository,
             progressRepository,
         ) as T
-    }
 }

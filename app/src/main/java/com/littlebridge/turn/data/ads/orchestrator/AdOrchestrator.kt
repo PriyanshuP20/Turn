@@ -14,6 +14,9 @@ import com.littlebridge.turn.data.ads.preload.AdPreloader
 import com.littlebridge.turn.data.ads.registry.AdProviderRegistry
 import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 /**
@@ -38,28 +41,41 @@ class AdOrchestrator(
     private val analytics: AdAnalytics,
 ) {
     /**
+     * Per-placement locks make load/show attempts single-flight. Without them
+     * two callers racing on the same placement can request two ad objects or
+     * show two ads, and the second dismiss can advance the caller's flow.
+     * Separate maps avoid self-deadlock when [show] calls [load].
+     */
+    private val loadLocks = ConcurrentHashMap<AdPlacement, Mutex>()
+    private val showLocks = ConcurrentHashMap<AdPlacement, Mutex>()
+
+    /**
      * Load an ad for a placement, trying providers in priority order.
      * Stores the loaded ad in cache. Returns true if an ad is ready to show.
      */
-    suspend fun load(config: AdConfig, placement: AdPlacement): Boolean {
-        // Check cache first
-        if (cache.hasValid(placement)) return true
+    suspend fun load(
+        config: AdConfig,
+        placement: AdPlacement,
+    ): Boolean =
+        loadLocks.getOrPut(placement) { Mutex() }.withLock {
+            // Check cache first
+            if (cache.hasValid(placement)) return@withLock true
 
-        val providers = registry.getProvidersForType(config, placement.adType)
-        if (providers.isEmpty()) return false
+            val providers = registry.getProvidersForType(config, placement.adType)
+            if (providers.isEmpty()) return@withLock false
 
-        for (provider in providers) {
-            analytics.logRequest(placement, provider.providerId)
-            val loaded = preloader.preload(provider, config, placement)
-            if (loaded) {
-                analytics.logLoaded(placement, provider.providerId)
-                return true
-            } else {
-                analytics.logNoFill(placement, provider.providerId)
+            for (provider in providers) {
+                analytics.logRequest(placement, provider.providerId)
+                val loaded = preloader.preload(provider, config, placement)
+                if (loaded) {
+                    analytics.logLoaded(placement, provider.providerId)
+                    return@withLock true
+                } else {
+                    analytics.logNoFill(placement, provider.providerId)
+                }
             }
+            false
         }
-        return false
-    }
 
     /**
      * Show an ad for a placement. Must be called after [load] returned true,
@@ -129,6 +145,19 @@ class AdOrchestrator(
         onShown: () -> Unit = {},
         onDismissed: () -> Unit = {},
         onReward: () -> Unit = {},
+    ): AdResult =
+        showLocks.getOrPut(placement) { Mutex() }.withLock {
+            showWithFallbackLocked(
+                config,
+                placement,
+                ShowCallbacks(onShown, onDismissed, onReward),
+            )
+        }
+
+    private suspend fun showWithFallbackLocked(
+        config: AdConfig,
+        placement: AdPlacement,
+        callbacks: ShowCallbacks,
     ): AdResult {
         val providers = registry.getProvidersForType(config, placement.adType)
         if (providers.isEmpty()) return AdResult.NotAvailable
@@ -136,63 +165,113 @@ class AdOrchestrator(
         // 1) Preload cache first — a cached ad was loaded earlier by one of
         //    these providers; without this the whole preload system is dead
         //    code and every show pays a fresh network load.
-        val cached = cache.take(placement)
-        if (cached != null) {
-            // Show through the provider that loaded it — a different
-            // provider can't show a foreign ad object.
-            providers.firstOrNull { it.providerId == cached.providerId }?.let { provider ->
-                when (awaitShow(provider, cached.adObject, placement, onShown, onDismissed, onReward)) {
-                    ShowOutcome.DISMISSED -> return AdResult.Shown
-                    is ShowOutcome.FAILED -> { /* stale cached ad — fall through to fresh loads */ }
-                }
-            }
-        }
+        tryCachedAd(cache.take(placement), providers, placement, callbacks)?.let { return it }
 
         // 2) Fresh waterfall: load then show per provider.
-        for ((index, provider) in providers.withIndex()) {
-            // Log fallback if not the first provider
-            if (index > 0) {
-                analytics.logProviderFallback(placement, providers[index - 1].providerId, provider.providerId)
-            }
-
-            analytics.logRequest(placement, provider.providerId)
-            val request = AdRequest(placement = placement)
-            val loadResult = when (placement.adType) {
-                AdType.BANNER -> provider.loadBanner(request)
-                AdType.INTERSTITIAL -> provider.loadInterstitial(request)
-                AdType.REWARDED -> provider.loadRewarded(request)
-                AdType.NATIVE -> provider.loadNative(request)
-                AdType.APP_OPEN -> provider.loadInterstitial(request)
-                else -> return AdResult.NotAvailable
-            }
-
-            val adObject = when (loadResult) {
-                is AdLoadResult.Loaded -> {
-                    analytics.logLoaded(placement, provider.providerId)
-                    loadResult.adObject
-                }
-                AdLoadResult.NoFill -> {
-                    analytics.logNoFill(placement, provider.providerId)
-                    continue
-                }
-                is AdLoadResult.Error -> {
-                    analytics.logLoadFailed(placement, provider.providerId, loadResult.reason)
-                    continue
-                }
-            }
-
-            when (awaitShow(provider, adObject, placement, onShown, onDismissed, onReward)) {
-                ShowOutcome.DISMISSED -> return AdResult.Shown
-                is ShowOutcome.FAILED -> {
-                    // Show failed — try next provider
-                    continue
-                }
-            }
-        }
-
         // All providers failed — the caller surfaces failure via the result.
+        return tryFreshProviders(providers, placement, callbacks)
+    }
+
+    /**
+     * A cached ad may only be shown by the provider that loaded it. A stale
+     * ad that fails to show is consumed and the fresh waterfall proceeds.
+     */
+    private suspend fun tryCachedAd(
+        cached: AdCache.CachedAd?,
+        providers: List<AdProvider>,
+        placement: AdPlacement,
+        callbacks: ShowCallbacks,
+    ): AdResult? {
+        if (cached == null) return null
+        val provider = providers.firstOrNull { it.providerId == cached.providerId } ?: return null
+        return when (
+            awaitShow(
+                provider,
+                cached.adObject,
+                placement,
+                callbacks.onShown,
+                callbacks.onDismissed,
+                callbacks.onReward,
+            )
+        ) {
+            ShowOutcome.DISMISSED -> AdResult.Shown
+            is ShowOutcome.FAILED -> null
+        }
+    }
+
+    /** Walk the provider waterfall until one ad is dismissed successfully. */
+    private suspend fun tryFreshProviders(
+        providers: List<AdProvider>,
+        placement: AdPlacement,
+        callbacks: ShowCallbacks,
+    ): AdResult {
+        for ((index, provider) in providers.withIndex()) {
+            logProviderFallbackIfNeeded(index, providers, placement)
+            analytics.logRequest(placement, provider.providerId)
+            val loadResult = loadForProvider(provider, placement) ?: return AdResult.NotAvailable
+            val adObject = mapLoadResult(loadResult, placement, provider) ?: continue
+            val outcome =
+                awaitShow(
+                    provider,
+                    adObject,
+                    placement,
+                    callbacks.onShown,
+                    callbacks.onDismissed,
+                    callbacks.onReward,
+                )
+            if (outcome == ShowOutcome.DISMISSED) return AdResult.Shown
+        }
         return AdResult.NotAvailable
     }
+
+    private fun logProviderFallbackIfNeeded(
+        index: Int,
+        providers: List<AdProvider>,
+        placement: AdPlacement,
+    ) {
+        if (index > 0) {
+            analytics.logProviderFallback(placement, providers[index - 1].providerId, providers[index].providerId)
+        }
+    }
+
+    /** Null means the placement's ad type is not supported by any provider. */
+    private suspend fun loadForProvider(
+        provider: AdProvider,
+        placement: AdPlacement,
+    ): AdLoadResult? {
+        val request = AdRequest(placement = placement)
+        return when (placement.adType) {
+            AdType.BANNER -> provider.loadBanner(request)
+            AdType.INTERSTITIAL -> provider.loadInterstitial(request)
+            AdType.REWARDED -> provider.loadRewarded(request)
+            AdType.NATIVE -> provider.loadNative(request)
+            AdType.APP_OPEN -> provider.loadInterstitial(request)
+            else -> null
+        }
+    }
+
+    /** Maps a load result to the ad object, logging and skipping non-fills. */
+    private fun mapLoadResult(
+        result: AdLoadResult,
+        placement: AdPlacement,
+        provider: AdProvider,
+    ): Any? =
+        when (result) {
+            is AdLoadResult.Loaded -> {
+                analytics.logLoaded(placement, provider.providerId)
+                result.adObject
+            }
+
+            AdLoadResult.NoFill -> {
+                analytics.logNoFill(placement, provider.providerId)
+                null
+            }
+
+            is AdLoadResult.Error -> {
+                analytics.logLoadFailed(placement, provider.providerId, result.reason)
+                null
+            }
+        }
 
     /**
      * Show [adObject] via [provider], suspending until dismiss/fail — with a
@@ -212,7 +291,9 @@ class AdOrchestrator(
         // diagnostics but must NOT drive user-facing side effects (a late
         // dismiss would navigate atop a different screen; a late reward
         // would double-credit).
-        val stale = java.util.concurrent.atomic.AtomicBoolean(false)
+        val stale =
+            java.util.concurrent.atomic
+                .AtomicBoolean(false)
         return kotlinx.coroutines.withTimeoutOrNull(SHOW_TIMEOUT_MS) {
             suspendCancellableCoroutine<ShowOutcome> { cont ->
                 var callbackFired = false
@@ -256,10 +337,20 @@ class AdOrchestrator(
         }
     }
 
+    /** Callback bundle passed through the waterfall helpers. */
+    private data class ShowCallbacks(
+        val onShown: () -> Unit,
+        val onDismissed: () -> Unit,
+        val onReward: () -> Unit,
+    )
+
     /** Internal show outcome for suspendCancellableCoroutine. */
     private sealed class ShowOutcome {
         data object DISMISSED : ShowOutcome()
-        data class FAILED(val reason: AdFailureReason) : ShowOutcome()
+
+        data class FAILED(
+            val reason: AdFailureReason,
+        ) : ShowOutcome()
     }
 
     private companion object {

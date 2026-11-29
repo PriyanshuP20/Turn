@@ -3,94 +3,297 @@ rules_version = '2';
 // TURN — Firestore security rules (BACKEND_TRACKER §7 C.5).
 // Deploy: firebase deploy --only firestore:rules
 // (or paste into Console → Firestore → Rules).
+//
+// Clients may still author their own data, but the invariants that protect
+// shared/aggregate state are enforced here. Trusted replay validation and
+// aggregate Cloud Functions are follow-up runbook items.
+//
+// NOTE (FX-64): these rules bind the daily score to the *server* clock and
+// validate its shape. They cannot replay a rotation log to prove the score was
+// earned — that needs a trusted Cloud Function plus App Check, both of which
+// are external (see docs/EXTERNAL_ACTION_RUNBOOK.md). Nothing is invented here.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
     // Each player owns exactly their own subtree: progress snapshots live
     // at users/{uid}/stores/{storeName}. Nothing else is readable or
     // writable by clients.
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if isOwner(uid);
 
       match /stores/{store} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if isOwner(uid);
       }
     }
 
     // Daily leaderboard (task 5.5): daily_scores/{day}/scores/{uid}
     // Readable by any authenticated player; writable only by the owner
-    // of that uid.  Scores are range-checked so a tampered client can't
-    // post moves=0 to top the board; the doc is bound to the {day} in
-    // its path and can only ever improve (moves strictly decrease).
+    // of that uid. The score shape is closed (no extra fields), the day is
+    // bound to the server clock with a 15-minute rollover grace, and an
+    // existing score can only ever improve.
     match /daily_scores/{day}/scores/{uid} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.moves is int
-        && request.resource.data.moves >= 1
-        && request.resource.data.moves <= 200
-        && request.resource.data.stars is int
-        && request.resource.data.stars >= 1
-        && request.resource.data.stars <= 3
-        && request.resource.data.epochDay == int(day);
-      allow update: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.moves is int
-        && request.resource.data.moves >= 1
-        && request.resource.data.moves <= 200
-        && request.resource.data.stars is int
-        && request.resource.data.stars >= 1
-        && request.resource.data.stars <= 3
-        && request.resource.data.epochDay == int(day)
+      function scoreFields() {
+        return ['uid', 'displayName', 'anonymous', 'moves', 'stars', 'epochDay', 'submittedAt'];
+      }
+
+      function serverEpochDay() {
+        return request.time.toMillis() / 86400000;
+      }
+
+      // Today is always valid. Yesterday is accepted for the first 15 minutes
+      // after UTC midnight so a late submission is not lost; any other past or
+      // future day is rejected. int(day) is also checked against epochDay.
+      function validDay() {
+        return request.resource.data.epochDay == int(day)
+          && (
+            int(day) == serverEpochDay()
+            || (int(day) == serverEpochDay() - 1
+                && request.time.toMillis() % 86400000 <= 900000)
+          );
+      }
+
+      function validScore() {
+        return signedIn()
+          && request.resource.data.keys().hasAll(scoreFields())
+          && request.resource.data.keys().hasOnly(scoreFields())
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.moves is int
+          && request.resource.data.moves >= 1
+          && request.resource.data.moves <= 200
+          && request.resource.data.stars is int
+          && request.resource.data.stars >= 1
+          && request.resource.data.stars <= 3
+          && request.resource.data.anonymous is bool
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 40
+          && (request.resource.data.anonymous == true
+              ? request.resource.data.displayName == ''
+              : request.resource.data.displayName.size() >= 1)
+          && validDay()
+          // Written with FieldValue.serverTimestamp() by the client; a
+          // client-clock value is rejected rather than trusted for ties.
+          && request.resource.data.submittedAt == request.time;
+      }
+
+      function improved() {
         // Only ever improve: strictly fewer moves, or the same moves with
         // strictly more stars (a better-scored identical run).
-        && (request.resource.data.moves < resource.data.moves
-            || (request.resource.data.moves == resource.data.moves
-                && request.resource.data.stars > resource.data.stars));
+        return request.resource.data.moves < resource.data.moves
+          || (request.resource.data.moves == resource.data.moves
+              && request.resource.data.stars > resource.data.stars);
+      }
+
+      allow read: if signedIn();
+      allow create: if isOwner(uid) && validScore();
+      allow update: if isOwner(uid) && validScore() && improved();
     }
 
     // Community levels (task 5.7 — hidden in 1.0.1, ships in 1.0.2 with
-    // in-app reporting/blocking). Readable by any authenticated player;
-    // create/update/delete only by the author. Reports are create-only
-    // by the reporter and read by admin SDK only.
+    // in-app reporting/blocking). Readable by any authenticated player.
+    // Content belongs to the author; aggregate counters are only reachable
+    // through the matching like/rating subcollection write in the same
+    // transaction, so a tampered client cannot set them directly.
     match /community_levels/{levelId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.authorUid == request.auth.uid;
-      // Authors may update everything.  Anyone signed in may additionally
-      // update ONLY the aggregate counters (likes, difficulty) — the client
-      // batches those with its own likes/{uid} or ratings/{uid} write.
-      // likes can only move ±1 per write (it's a toggle counter), and
-      // difficulty stays a 0..5 average — counters can't be spam-set.
-      allow update: if request.auth != null
-        && (
-          resource.data.authorUid == request.auth.uid
-          ||
-          (request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['likes', 'difficulty'])
-            && request.resource.data.likes is int
-            && request.resource.data.likes >= 0
-            && request.resource.data.likes >= resource.data.likes - 1
-            && request.resource.data.likes <= resource.data.likes + 1
-            && request.resource.data.difficulty is number
-            && request.resource.data.difficulty >= 0
-            && request.resource.data.difficulty <= 5)
-        );
-      allow delete: if request.auth != null
-        && resource.data.authorUid == request.auth.uid;
+      function levelFields() {
+        return ['id', 'name', 'authorName', 'authorUid', 'levelJson',
+                'likes', 'difficulty', 'ratingSum', 'ratingCount', 'uploadedAt'];
+      }
+
+      function levelPath() {
+        return /databases/$(database)/documents/community_levels/$(levelId);
+      }
+
+      function likePath(uid) {
+        return /databases/$(database)/documents/community_levels/$(levelId)/likes/$(uid);
+      }
+
+      function ratingPath(uid) {
+        return /databases/$(database)/documents/community_levels/$(levelId)/ratings/$(uid);
+      }
+
+      function validName() {
+        return request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 80;
+      }
+
+      function validAuthorName() {
+        return request.resource.data.authorName is string
+          && request.resource.data.authorName.size() >= 1
+          && request.resource.data.authorName.size() <= 40;
+      }
+
+      function validLevelJson() {
+        return request.resource.data.levelJson is string
+          && request.resource.data.levelJson.size() >= 2
+          && request.resource.data.levelJson.size() <= 64000;
+      }
+
+      // The author may edit content, but never the shared counters.
+      function authorContentEdit() {
+        return resource.data.authorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'authorName', 'levelJson'])
+          && request.resource.data.keys().hasOnly(levelFields())
+          && validName()
+          && validAuthorName()
+          && validLevelJson();
+      }
+
+      // A like count may move by exactly one, and only when the caller's
+      // like doc is created (increment) or removed (decrement) atomically.
+      function likeToggle() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+          && request.resource.data.likes is int
+          && request.resource.data.likes >= 0
+          && (
+            (request.resource.data.likes == resource.data.likes + 1
+              && !exists(likePath(request.auth.uid))
+              && existsAfter(likePath(request.auth.uid)))
+            ||
+            (request.resource.data.likes == resource.data.likes - 1
+              && exists(likePath(request.auth.uid))
+              && !existsAfter(likePath(request.auth.uid)))
+          );
+      }
+
+      // Ratings are summed incrementally: the caller's rating doc in the
+      // same transaction supplies the delta, and difficulty must be the
+      // resulting average. No client can invent a sum or an average.
+      function ratingAggregate() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['ratingSum', 'ratingCount', 'difficulty'])
+          && request.resource.data.ratingSum is number
+          && request.resource.data.ratingCount is int
+          && request.resource.data.ratingCount >= 0
+          && request.resource.data.difficulty is number
+          && request.resource.data.difficulty >= 0
+          && request.resource.data.difficulty <= 5
+          && existsAfter(ratingPath(request.auth.uid))
+          && getAfter(ratingPath(request.auth.uid)).data.rating is int
+          && getAfter(ratingPath(request.auth.uid)).data.rating >= 0
+          && getAfter(ratingPath(request.auth.uid)).data.rating <= 5
+          && (
+            // First rating: count +1, sum += rating.
+            (
+              !exists(ratingPath(request.auth.uid))
+              && request.resource.data.ratingCount == resource.data.get('ratingCount', 0) + 1
+              && request.resource.data.ratingSum
+                  == resource.data.get('ratingSum', 0)
+                      + getAfter(ratingPath(request.auth.uid)).data.rating
+            )
+            ||
+            // Change (or re-affirm) an existing rating: count unchanged.
+            (
+              exists(ratingPath(request.auth.uid))
+              && request.resource.data.ratingCount == resource.data.get('ratingCount', 0)
+              && request.resource.data.ratingSum
+                  == resource.data.get('ratingSum', 0)
+                      - get(ratingPath(request.auth.uid)).data.rating
+                      + getAfter(ratingPath(request.auth.uid)).data.rating
+            )
+          )
+          // difficulty is derived, never independently chosen.
+          && request.resource.data.difficulty
+              == (request.resource.data.ratingCount > 0
+                  ? request.resource.data.ratingSum / request.resource.data.ratingCount
+                  : 0);
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(levelFields())
+        && request.resource.data.keys().hasOnly(levelFields())
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.id == levelId
+        && validName()
+        && validAuthorName()
+        && validLevelJson()
+        && request.resource.data.likes == 0
+        && request.resource.data.difficulty == 0
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.ratingCount == 0
+        && request.resource.data.uploadedAt == request.time;
+      allow update: if signedIn()
+        && (authorContentEdit() || likeToggle() || ratingAggregate());
+      allow delete: if isOwner(resource.data.authorUid);
 
       match /likes/{uid} {
-        allow read: if request.auth != null;
-        allow write: if request.auth != null && request.auth.uid == uid;
+        allow read: if signedIn();
+        // A like is immutable; toggling means create or delete in the same
+        // transaction as the counter write above. The parent counter's
+        // post-state must mirror this write, so a direct like-doc write
+        // cannot inflate likes or drive them negative.
+        allow create: if isOwner(uid)
+          && request.resource.data.uid == request.auth.uid
+          && getAfter(levelPath()).data.likes == get(levelPath()).data.likes + 1;
+        allow update: if false;
+        allow delete: if isOwner(uid)
+          && getAfter(levelPath()).data.likes == get(levelPath()).data.likes - 1
+          && getAfter(levelPath()).data.likes >= 0;
       }
       match /ratings/{uid} {
-        allow read: if request.auth != null;
-        allow write: if request.auth != null && request.auth.uid == uid;
+        allow read: if signedIn();
+        // The parent aggregate's post-state must mirror this rating doc's
+        // delta. A direct doc write (with no sum/count change) is rejected,
+        // so it cannot be paired with a later legitimate change to inflate
+        // ratingSum while leaving ratingCount untouched.
+        allow write: if isOwner(uid)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 0
+          && request.resource.data.rating <= 5
+          && (
+            // First rating: count +1, sum += rating.
+            (
+              !exists(ratingPath(uid))
+              && getAfter(levelPath()).data.ratingCount
+                  == get(levelPath()).data.get('ratingCount', 0) + 1
+              && getAfter(levelPath()).data.ratingSum
+                  == get(levelPath()).data.get('ratingSum', 0)
+                      + request.resource.data.rating
+            )
+            ||
+            // Changed rating: count unchanged, sum += (new - old).
+            (
+              exists(ratingPath(uid))
+              && getAfter(levelPath()).data.ratingCount
+                  == get(levelPath()).data.get('ratingCount', 0)
+              && getAfter(levelPath()).data.ratingSum
+                  == get(levelPath()).data.get('ratingSum', 0)
+                      - get(ratingPath(uid)).data.rating
+                      + request.resource.data.rating
+            )
+          );
       }
       match /reports/{reportId} {
-        allow create: if request.auth != null;
-        allow read: if false;
+        function reportFields() {
+          return ['levelId', 'reporterUid', 'reason', 'createdAt'];
+        }
+
+        // FX-87: reports are no longer write-only. The reporter can read their
+        // own report; a moderator custom claim (`moderator: true`) can read
+        // all reports. Setting that claim requires the Admin SDK / console and
+        // is an external action, not app code.
+        allow create: if signedIn()
+          && request.resource.data.keys().hasAll(reportFields())
+          && request.resource.data.keys().hasOnly(reportFields())
+          && request.resource.data.reporterUid == request.auth.uid
+          && request.resource.data.levelId is string
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow read: if signedIn()
+          && (resource.data.reporterUid == request.auth.uid
+              || request.auth.token.moderator == true);
+        allow update, delete: if false;
       }
     }
 

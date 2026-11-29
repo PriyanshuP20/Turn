@@ -23,23 +23,32 @@ class AdDiagnostics {
     private val _entries = MutableStateFlow<List<DiagnosticEntry>>(emptyList())
     val entries: StateFlow<List<DiagnosticEntry>> = _entries.asStateFlow()
 
-    fun recordBlock(placement: AdPlacement, reason: AdEligibilityReason, detail: String? = null) {
-        val entry = DiagnosticEntry(
-            timestamp = System.currentTimeMillis(),
-            placement = placement,
-            reason = reason.name,
-            detail = detail,
-        )
+    fun recordBlock(
+        placement: AdPlacement,
+        reason: AdEligibilityReason,
+        detail: String? = null,
+    ) {
+        val entry =
+            DiagnosticEntry(
+                timestamp = System.currentTimeMillis(),
+                placement = placement,
+                reason = reason.name,
+                detail = detail,
+            )
         _entries.value = (_entries.value + entry).takeLast(MAX_ENTRIES)
     }
 
-    fun recordLoadFailure(placement: AdPlacement, detail: String) {
-        val entry = DiagnosticEntry(
-            timestamp = System.currentTimeMillis(),
-            placement = placement,
-            reason = "LOAD_FAILED",
-            detail = detail,
-        )
+    fun recordLoadFailure(
+        placement: AdPlacement,
+        detail: String,
+    ) {
+        val entry =
+            DiagnosticEntry(
+                timestamp = System.currentTimeMillis(),
+                placement = placement,
+                reason = "LOAD_FAILED",
+                detail = detail,
+            )
         _entries.value = (_entries.value + entry).takeLast(MAX_ENTRIES)
     }
 

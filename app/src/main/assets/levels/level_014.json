@@ -1,13 +1,13 @@
 {
   "id": "level_014",
   "version": 1,
-  "name": "Level 014",
+  "name": "Stone Corner",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#Cr##",
-    "##.C#",
+    "#.r##",
+    "##CC#",
     "###R#",
     "#####"
   ],

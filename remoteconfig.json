@@ -1,5 +1,33 @@
 {
   "parameters": {
+    "ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Master switch for ads"
+    },
+    "app_open_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable app-open ads globally"
+    },
+    "banner_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable banner ads globally"
+    },
+    "first_session_grace_minutes": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "valueType": "NUMBER",
+      "description": "Grace period in minutes before first ad on a new install"
+    },
     "force_update_version": {
       "defaultValue": {
         "value": "1"
@@ -7,33 +35,33 @@
       "valueType": "NUMBER",
       "description": "Minimum versionCode required to avoid mandatory update"
     },
-    "soft_update_version": {
+    "interstitial_cooldown": {
       "defaultValue": {
-        "value": "2"
+        "value": "120"
       },
       "valueType": "NUMBER",
-      "description": "Minimum versionCode recommended for users (soft update)"
+      "description": "Minimum seconds between interstitial ads"
     },
-    "payments_enabled": {
+    "interstitial_daily_limit": {
+      "defaultValue": {
+        "value": "12"
+      },
+      "valueType": "NUMBER",
+      "description": "Maximum interstitial ads per day"
+    },
+    "interstitial_enabled": {
       "defaultValue": {
         "value": "true"
       },
       "valueType": "BOOLEAN",
-      "description": "Master kill switch for all payment features"
+      "description": "Enable interstitial ads globally"
     },
-    "premium_enabled": {
+    "interstitial_session_limit": {
       "defaultValue": {
-        "value": "true"
+        "value": "4"
       },
-      "valueType": "BOOLEAN",
-      "description": "Enable premium subscription and lifetime products"
-    },
-    "subscriptions_enabled": {
-      "defaultValue": {
-        "value": "true"
-      },
-      "valueType": "BOOLEAN",
-      "description": "Enable monthly and yearly subscriptions"
+      "valueType": "NUMBER",
+      "description": "Maximum interstitial ads per session"
     },
     "lifetime_enabled": {
       "defaultValue": {
@@ -42,40 +70,12 @@
       "valueType": "BOOLEAN",
       "description": "Enable lifetime purchase"
     },
-    "remove_ads_enabled": {
-      "defaultValue": {
-        "value": "true"
-      },
-      "valueType": "BOOLEAN",
-      "description": "Enable standalone remove-ads purchase"
-    },
-    "premium_monthly_product_id": {
-      "defaultValue": {
-        "value": "premium_monthly"
-      },
-      "valueType": "STRING",
-      "description": "Play Console product ID for monthly subscription"
-    },
-    "premium_yearly_product_id": {
-      "defaultValue": {
-        "value": "premium_yearly"
-      },
-      "valueType": "STRING",
-      "description": "Play Console product ID for yearly subscription"
-    },
     "lifetime_product_id": {
       "defaultValue": {
         "value": "premium_lifetime"
       },
       "valueType": "STRING",
       "description": "Play Console product ID for lifetime purchase"
-    },
-    "remove_ads_product_id": {
-      "defaultValue": {
-        "value": "remove_ads"
-      },
-      "valueType": "STRING",
-      "description": "Play Console product ID for remove-ads purchase"
     },
     "local_notification_enabled": {
       "defaultValue": {
@@ -90,6 +90,20 @@
       },
       "valueType": "NUMBER",
       "description": "Minutes between notification attempts"
+    },
+    "min_actions_before_first": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "valueType": "NUMBER",
+      "description": "Minimum user actions before the first ad"
+    },
+    "native_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable native ads globally"
     },
     "noti_1_text": {
       "defaultValue": {
@@ -125,6 +139,517 @@
       },
       "valueType": "STRING",
       "description": "Nudge notification message 5"
+    },
+    "payments_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Master kill switch for all payment features"
+    },
+    "placement_app_foreground_cooldown": {
+      "defaultValue": {
+        "value": "600"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for App Foreground placement"
+    },
+    "placement_app_foreground_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable App Foreground ad placement"
+    },
+    "placement_app_foreground_max_day": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for App Foreground placement per day"
+    },
+    "placement_app_foreground_max_session": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for App Foreground placement per session"
+    },
+    "placement_character_unlock_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Character Unlock placement"
+    },
+    "placement_character_unlock_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Character Unlock ad placement"
+    },
+    "placement_character_unlock_max_day": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Character Unlock placement per day"
+    },
+    "placement_character_unlock_max_session": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Character Unlock placement per session"
+    },
+    "placement_daily_complete_cooldown": {
+      "defaultValue": {
+        "value": "180"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Daily Complete placement"
+    },
+    "placement_daily_complete_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Daily Complete ad placement"
+    },
+    "placement_daily_complete_max_day": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Daily Complete placement per day"
+    },
+    "placement_daily_complete_max_session": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Daily Complete placement per session"
+    },
+    "placement_double_reward_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Double Reward placement"
+    },
+    "placement_double_reward_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Double Reward ad placement"
+    },
+    "placement_double_reward_max_day": {
+      "defaultValue": {
+        "value": "20"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Double Reward placement per day"
+    },
+    "placement_double_reward_max_session": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Double Reward placement per session"
+    },
+    "placement_endless_run_end_cooldown": {
+      "defaultValue": {
+        "value": "120"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Endless Run End placement"
+    },
+    "placement_endless_run_end_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Endless Run End ad placement"
+    },
+    "placement_endless_run_end_max_day": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Endless Run End placement per day"
+    },
+    "placement_endless_run_end_max_session": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Endless Run End placement per session"
+    },
+    "placement_extra_life_cooldown": {
+      "defaultValue": {
+        "value": "60"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Extra Life placement"
+    },
+    "placement_extra_life_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Extra Life ad placement"
+    },
+    "placement_extra_life_max_day": {
+      "defaultValue": {
+        "value": "6"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Extra Life placement per day"
+    },
+    "placement_extra_life_max_session": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Extra Life placement per session"
+    },
+    "placement_game_bottom_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Game Bottom placement"
+    },
+    "placement_game_bottom_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Game Bottom ad placement"
+    },
+    "placement_game_bottom_max_day": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Game Bottom placement per day"
+    },
+    "placement_game_bottom_max_session": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Game Bottom placement per session"
+    },
+    "placement_hint_refresh_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Hint Refresh placement"
+    },
+    "placement_hint_refresh_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Hint Refresh ad placement"
+    },
+    "placement_hint_refresh_max_day": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Hint Refresh placement per day"
+    },
+    "placement_hint_refresh_max_session": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Hint Refresh placement per session"
+    },
+    "placement_home_bottom_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Home Bottom placement"
+    },
+    "placement_home_bottom_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Home Bottom ad placement"
+    },
+    "placement_home_bottom_max_day": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Home Bottom placement per day"
+    },
+    "placement_home_bottom_max_session": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Home Bottom placement per session"
+    },
+    "placement_level_complete_cooldown": {
+      "defaultValue": {
+        "value": "120"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Level Complete placement"
+    },
+    "placement_level_complete_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Level Complete ad placement"
+    },
+    "placement_level_complete_max_day": {
+      "defaultValue": {
+        "value": "12"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Level Complete placement per day"
+    },
+    "placement_level_complete_max_session": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Level Complete placement per session"
+    },
+    "placement_level_select_bottom_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Level Select Bottom placement"
+    },
+    "placement_level_select_bottom_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Level Select Bottom ad placement"
+    },
+    "placement_level_select_bottom_max_day": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Level Select Bottom placement per day"
+    },
+    "placement_level_select_bottom_max_session": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Level Select Bottom placement per session"
+    },
+    "placement_settings_bottom_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Settings Bottom placement"
+    },
+    "placement_settings_bottom_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Settings Bottom ad placement"
+    },
+    "placement_settings_bottom_max_day": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Settings Bottom placement per day"
+    },
+    "placement_settings_bottom_max_session": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Settings Bottom placement per session"
+    },
+    "placement_stats_bottom_cooldown": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "valueType": "NUMBER",
+      "description": "Cooldown seconds for Stats Bottom placement"
+    },
+    "placement_stats_bottom_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Stats Bottom ad placement"
+    },
+    "placement_stats_bottom_max_day": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Stats Bottom placement per day"
+    },
+    "placement_stats_bottom_max_session": {
+      "defaultValue": {
+        "value": "2147483647"
+      },
+      "valueType": "NUMBER",
+      "description": "Max ads for Stats Bottom placement per session"
+    },
+    "premium_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable premium subscription and lifetime products"
+    },
+    "premium_monthly_product_id": {
+      "defaultValue": {
+        "value": "premium_monthly"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for monthly subscription"
+    },
+    "premium_reward_auto_grant": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Auto-grant rewarded benefits to premium users"
+    },
+    "premium_yearly_product_id": {
+      "defaultValue": {
+        "value": "premium_yearly"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for yearly subscription"
+    },
+    "provider_admob_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable AdMob ad provider"
+    },
+    "provider_admob_priority": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "valueType": "NUMBER",
+      "description": "AdMob provider priority (lower = tried first)"
+    },
+    "provider_applovin_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable AppLovin provider"
+    },
+    "provider_applovin_priority": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "valueType": "NUMBER",
+      "description": "AppLovin provider priority"
+    },
+    "provider_meta_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Meta Audience Network provider"
+    },
+    "provider_meta_priority": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "valueType": "NUMBER",
+      "description": "Meta Audience Network provider priority"
+    },
+    "provider_unity_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable Unity Ads provider"
+    },
+    "provider_unity_priority": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "valueType": "NUMBER",
+      "description": "Unity Ads provider priority"
+    },
+    "remove_ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable standalone remove-ads purchase"
+    },
+    "remove_ads_product_id": {
+      "defaultValue": {
+        "value": "remove_ads"
+      },
+      "valueType": "STRING",
+      "description": "Play Console product ID for remove-ads purchase"
+    },
+    "rewarded_cooldown": {
+      "defaultValue": {
+        "value": "60"
+      },
+      "valueType": "NUMBER",
+      "description": "Minimum seconds between rewarded ads"
+    },
+    "rewarded_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable rewarded ads globally"
+    },
+    "soft_update_version": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "valueType": "NUMBER",
+      "description": "Minimum versionCode recommended for users (soft update)"
+    },
+    "subscriptions_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Enable monthly and yearly subscriptions"
+    },
+    "tag_for_child_directed_treatment": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "COPPA tag-for-child-directed-treatment flag"
+    },
+    "tag_for_under_age_of_consent": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "GDPR tag-for-under-age-of-consent flag"
     }
   }
 }

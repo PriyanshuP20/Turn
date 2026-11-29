@@ -1,7 +1,7 @@
 package com.littlebridge.turn.presentation.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,8 +116,7 @@ private fun UpgradePill(compact: Boolean = false) {
                             listOf(HomeTheme.premiumCrownTop, HomeTheme.premiumCrownBottom),
                         ),
                     shape = RoundedCornerShape(18.dp),
-                )
-                .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp),
+                ).padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.littlebridge.turn.data.daily.DailyRepository
@@ -32,7 +31,9 @@ class WeeklyRecapWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val settings = com.littlebridge.turn.data.progress.SettingsRepository(applicationContext)
+        val settings =
+            com.littlebridge.turn.data.progress
+                .SettingsRepository(applicationContext)
         if (!settings.dailyRemindersEnabled.first()) return Result.success()
 
         val dailyRepo = DailyRepository(applicationContext)
@@ -82,7 +83,7 @@ object WeeklyRecapScheduler {
     }
 
     fun disable(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        TurnWorkManager.get(context).cancelUniqueWork(WORK_NAME)
     }
 
     fun scheduleNext(context: Context) {
@@ -106,7 +107,7 @@ object WeeklyRecapScheduler {
                 .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
                 .setInputData(workDataOf("scheduled_at" to System.currentTimeMillis()))
                 .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        TurnWorkManager.get(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,

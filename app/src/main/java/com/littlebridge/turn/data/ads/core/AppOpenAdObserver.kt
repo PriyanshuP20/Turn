@@ -1,6 +1,5 @@
 package com.littlebridge.turn.data.ads.core
 
-import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -61,8 +60,10 @@ class AppOpenAdObserver(
         // Check eligibility
         if (!adsManager.canShow(AdPlacement.APP_FOREGROUND)) return
 
-        // Show the app-open ad
+        // Warm the app-open cache on foreground, then show. Both calls are
+        // consent-gated inside AdsManager (P0-2).
         scope.launch {
+            adsManager.preload(AdPlacement.APP_FOREGROUND)
             adsManager.showInterstitial(
                 placement = AdPlacement.APP_FOREGROUND,
                 onShown = { lastShowTime = System.currentTimeMillis() },

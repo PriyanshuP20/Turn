@@ -35,19 +35,19 @@ class AdProviderRegistry {
      * Only providers that are both registered AND enabled in config are returned.
      */
     fun getEnabledProvidersByPriority(config: AdConfig): List<AdProvider> {
-        val priorityMap = mapOf(
-            "admob" to (config.providerAdmobEnabled to config.providerAdmobPriority),
-            "unity" to (config.providerUnityEnabled to config.providerUnityPriority),
-            "meta" to (config.providerMetaEnabled to config.providerMetaPriority),
-            "applovin" to (config.providerApplovinEnabled to config.providerApplovinPriority),
-        )
+        val priorityMap =
+            mapOf(
+                "admob" to (config.providerAdmobEnabled to config.providerAdmobPriority),
+                "unity" to (config.providerUnityEnabled to config.providerUnityPriority),
+                "meta" to (config.providerMetaEnabled to config.providerMetaPriority),
+                "applovin" to (config.providerApplovinEnabled to config.providerApplovinPriority),
+            )
 
         return providers.values
             .filter { provider ->
                 val (enabled, _) = priorityMap[provider.providerId] ?: (false to Int.MAX_VALUE)
                 enabled
-            }
-            .sortedBy { provider ->
+            }.sortedBy { provider ->
                 val (_, priority) = priorityMap[provider.providerId] ?: (false to Int.MAX_VALUE)
                 priority
             }
@@ -56,7 +56,10 @@ class AdProviderRegistry {
     /**
      * Get enabled providers that support a specific ad type, sorted by priority.
      */
-    fun getProvidersForType(config: AdConfig, adType: AdType): List<AdProvider> =
+    fun getProvidersForType(
+        config: AdConfig,
+        adType: AdType,
+    ): List<AdProvider> =
         getEnabledProvidersByPriority(config)
             .filter { it.isAvailable(adType) }
 

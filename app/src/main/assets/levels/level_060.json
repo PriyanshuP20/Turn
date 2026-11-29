@@ -1,14 +1,14 @@
 {
   "id": "level_060",
   "version": 1,
-  "name": "Level 060",
+  "name": "Grand Convergence",
   "rows": 8,
   "columns": 8,
   "tiles": [
     "########",
     "###...##",
-    "##O....#",
-    "#.#OCC##",
+    "##O..C.#",
+    "#.#O.C##",
     "#.###.##",
     "##.#..r#",
     "#.rRRRr#",

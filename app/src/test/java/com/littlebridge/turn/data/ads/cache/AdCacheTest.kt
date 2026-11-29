@@ -72,9 +72,12 @@ class AdCacheTest {
 
     @Test
     fun expiredEntryReturnsNull() {
-        val cache = AdCache(ttlMillis = 1L, clock = { System.currentTimeMillis() })
+        // Deterministic clock: no Thread.sleep and no wall-clock race.
+        var now = 1_000L
+        val cache = AdCache(ttlMillis = 1L, clock = { now })
         cache.put(AdPlacement.LEVEL_COMPLETE, Any(), "admob")
-        Thread.sleep(10)
+        assertTrue(cache.hasValid(AdPlacement.LEVEL_COMPLETE))
+        now += 10L
         assertNull(cache.get(AdPlacement.LEVEL_COMPLETE))
     }
 }

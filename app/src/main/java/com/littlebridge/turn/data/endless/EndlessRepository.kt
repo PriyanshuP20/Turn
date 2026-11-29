@@ -19,7 +19,9 @@ private val Context.endlessStore: DataStore<Preferences> by preferencesDataStore
  * Endless mode persistence (doc: "Endless / Infinite Mode"): best solve
  * streak per run. The live run state is session-scoped and lives in the UI.
  */
-class EndlessRepository(private val context: Context) {
+class EndlessRepository(
+    private val context: Context,
+) {
     private val bestRunKey = intPreferencesKey("endless_best_run")
 
     val bestRun: Flow<Int> = context.endlessStore.data.map { it[bestRunKey] ?: 0 }
@@ -44,5 +46,8 @@ class EndlessRepository(private val context: Context) {
         }
 
     /** Applies a merged snapshot back into the store (§7 C.3). */
-    suspend fun applySyncEntries(entries: Map<String, SyncEntry>) = context.endlessStore.applySyncEntries(entries)
+    suspend fun applySyncEntries(
+        entries: Map<String, SyncEntry>,
+        replaceAll: Boolean = false,
+    ) = context.endlessStore.applySyncEntries(entries, replaceAll)
 }

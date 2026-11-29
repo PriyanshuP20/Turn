@@ -1,13 +1,13 @@
 {
   "id": "level_009",
   "version": 1,
-  "name": "Level 009",
+  "name": "Crossing Coin",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#r..#",
-    "#C..#",
+    "#rC.#",
+    "#...#",
     "##RC#",
     "#####"
   ],

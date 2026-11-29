@@ -23,8 +23,9 @@ private val Context.nudgeStore: DataStore<Preferences> by preferencesDataStore(n
  * - daily_notification_count
  * - config_hash (for change detection)
  */
-class NotificationPersistence(context: Context) {
-
+class NotificationPersistence(
+    context: Context,
+) {
     private val store = context.applicationContext.nudgeStore
 
     private object Keys {
@@ -41,7 +42,10 @@ class NotificationPersistence(context: Context) {
 
     /** Get the current daily notification count, resetting if it's a new day. */
     suspend fun getDailyCount(): Int {
-        val today = java.time.LocalDate.now().toString()
+        val today =
+            java.time.LocalDate
+                .now()
+                .toString()
         return store.data.first().let { prefs ->
             val countDate = prefs[Keys.dailyCountDate]
             if (countDate != today) 0 else prefs[Keys.dailyNotificationCount] ?: 0
@@ -50,7 +54,10 @@ class NotificationPersistence(context: Context) {
 
     /** Record that a notification was fired. */
     suspend fun recordNotification(messageKey: Int) {
-        val today = java.time.LocalDate.now().toString()
+        val today =
+            java.time.LocalDate
+                .now()
+                .toString()
         store.edit { prefs ->
             val countDate = prefs[Keys.dailyCountDate]
             val currentCount = if (countDate != today) 0 else prefs[Keys.dailyNotificationCount] ?: 0

@@ -5,10 +5,10 @@ import android.util.Log
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.littlebridge.turn.BuildConfig
+import com.littlebridge.turn.data.remoteconfig.RemoteConfigOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 
 /**
  * Remote Config reader for payment feature flags (PREMIUM_USER_FLOW_SPEC §4).
@@ -26,8 +26,9 @@ import kotlinx.coroutines.tasks.await
  *
  * Prices are NEVER set here — they come from Play Billing API.
  */
-class MonetizationConfig(context: Context) {
-
+class MonetizationConfig(
+    context: Context,
+) {
     companion object {
         private const val TAG = "MonetizationConfig"
         private const val KEY_PAYMENTS_ENABLED = "payments_enabled"
@@ -50,9 +51,11 @@ class MonetizationConfig(context: Context) {
 
     init {
         remoteConfig?.let { rc ->
-            val settings = FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
-                .build()
+            val settings =
+                FirebaseRemoteConfigSettings
+                    .Builder()
+                    .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
+                    .build()
             rc.setConfigSettingsAsync(settings)
             rc.setDefaultsAsync(
                 mapOf(
@@ -74,18 +77,19 @@ class MonetizationConfig(context: Context) {
     suspend fun fetchAndActivate(): MonetizationFlags {
         val rc = remoteConfig ?: return _config.value
         return try {
-            rc.fetchAndActivate().await()
-            val flags = MonetizationFlags(
-                paymentsEnabled = rc.getBoolean(KEY_PAYMENTS_ENABLED),
-                premiumEnabled = rc.getBoolean(KEY_PREMIUM_ENABLED),
-                subscriptionsEnabled = rc.getBoolean(KEY_SUBSCRIPTIONS_ENABLED),
-                lifetimeEnabled = rc.getBoolean(KEY_LIFETIME_ENABLED),
-                removeAdsEnabled = rc.getBoolean(KEY_REMOVE_ADS_ENABLED),
-                premiumMonthlyProductId = rc.getString(KEY_PREMIUM_MONTHLY_ID),
-                premiumYearlyProductId = rc.getString(KEY_PREMIUM_YEARLY_ID),
-                lifetimeProductId = rc.getString(KEY_LIFETIME_ID),
-                removeAdsProductId = rc.getString(KEY_REMOVE_ADS_ID),
-            )
+            RemoteConfigOwner.fetchAndActivate()
+            val flags =
+                MonetizationFlags(
+                    paymentsEnabled = rc.getBoolean(KEY_PAYMENTS_ENABLED),
+                    premiumEnabled = rc.getBoolean(KEY_PREMIUM_ENABLED),
+                    subscriptionsEnabled = rc.getBoolean(KEY_SUBSCRIPTIONS_ENABLED),
+                    lifetimeEnabled = rc.getBoolean(KEY_LIFETIME_ENABLED),
+                    removeAdsEnabled = rc.getBoolean(KEY_REMOVE_ADS_ENABLED),
+                    premiumMonthlyProductId = rc.getString(KEY_PREMIUM_MONTHLY_ID),
+                    premiumYearlyProductId = rc.getString(KEY_PREMIUM_YEARLY_ID),
+                    lifetimeProductId = rc.getString(KEY_LIFETIME_ID),
+                    removeAdsProductId = rc.getString(KEY_REMOVE_ADS_ID),
+                )
             _config.value = flags
             Log.d(TAG, "Fetched monetization config: $flags")
             flags

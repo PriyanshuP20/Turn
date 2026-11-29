@@ -1,12 +1,12 @@
 {
   "id": "level_012",
   "version": 1,
-  "name": "Level 012",
+  "name": "Narrow Seam",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "###C#",
+    "###.#",
     "#Cr##",
     "#R###",
     "#####"

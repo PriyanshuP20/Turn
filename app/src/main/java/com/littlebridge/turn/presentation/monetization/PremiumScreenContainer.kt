@@ -3,6 +3,7 @@ package com.littlebridge.turn.presentation.monetization
 import android.app.Activity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,11 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
 import com.littlebridge.turn.app.turnApp
-import com.littlebridge.turn.data.monetization.billing.BillingProductDetails
 import com.littlebridge.turn.data.monetization.billing.PurchaseState
-import com.littlebridge.turn.ui.theme.Mist
 import com.littlebridge.turn.ui.theme.Violet
 import kotlinx.coroutines.launch
 
@@ -34,9 +32,7 @@ import kotlinx.coroutines.launch
  * - Restore purchases
  */
 @Composable
-fun PremiumScreenContainer(
-    onDismiss: () -> Unit,
-) {
+fun PremiumScreenContainer(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val monetizationManager = remember(context) { context.turnApp.monetizationManager }
     val scope = rememberCoroutineScope()
@@ -53,9 +49,10 @@ fun PremiumScreenContainer(
     LaunchedEffect(Unit) {
         monetizationManager.monetizationAnalytics.logPremiumScreenViewed(entitlementType.name)
         // Timeout after 3 seconds — if billing can't connect, show screen anyway
-        val result = kotlinx.coroutines.withTimeoutOrNull(3000L) {
-            monetizationManager.loadProductDetails()
-        } ?: emptyList()
+        val result =
+            kotlinx.coroutines.withTimeoutOrNull(3000L) {
+                monetizationManager.loadProductDetails()
+            } ?: emptyList()
         // Default-select yearly (best value) if available
         if (selectedProductId == null) {
             selectedProductId = result.firstOrNull { it.isBestValue }?.productId
@@ -86,7 +83,10 @@ fun PremiumScreenContainer(
         selectedProductId = selectedProductId,
         onProductSelected = { selectedProductId = it },
         onContinue = {
-            android.util.Log.d("PremiumScreen", "Continue tapped — selectedProductId=$selectedProductId, productDetails=${productDetails.size}")
+            android.util.Log.d(
+                "PremiumScreen",
+                "Continue tapped — selectedProductId=$selectedProductId, productDetails=${productDetails.size}",
+            )
             val productId = selectedProductId
             if (productId == null) {
                 android.util.Log.w("PremiumScreen", "No product selected — cannot start purchase")

@@ -15,6 +15,40 @@ what the engine actually lets you predict.
 
 ---
 
+## Status update (2026-11-29) — read this before the original audit
+
+The original text below is a **September 2026 snapshot**. Several claims are
+now false because the engine, campaign, editor and meta systems changed. Keep
+the analysis as historical input, but use this table for the current state.
+
+| # | Original finding | Current status | Evidence |
+|---|---|---|---|
+| 1 | Core mechanic is binary 90° rotation | **Still true** | `BoardRotation` is still DEG_0/90/180/270 |
+| 2 | Uniform slide, no momentum | **Partially fixed** | Bounce, ice, magnets, wind and portals are implemented; still discrete slide, no continuous momentum/friction/per-ball mass |
+| 3 | 5-symbol vocabulary; ICE/SWITCH do nothing | **Outdated** | Holes, ice, switches, doors, coins, portals, magnets and wind are implemented; campaign uses the first six. P/M/wind are experimental |
+| 4 | Only two ball colors | **Outdated** | Red, blue, green, yellow and neutral balls/targets are shipped |
+| 5 | Demo-sized 30-level campaign | **Outdated** | 100 levels across 10 worlds; worlds 11–20 are “Coming Soon.” Still trope-structured |
+| 6 | Binary all-match win condition | **Still true** | Targets must all be covered; challenges add turn-limit/FRAGILE failure states |
+| 7 | Universal moves-vs-optimal star formula | **Still true** | Stars remain 3/2/1; elegance is an extra axis |
+| 8 | Canonical mobile-puzzle meta shell | **Partially fixed** | Home, map, Journey stats, characters, premium, daily/endless; still conventional |
+| 9 | Linear sequential unlock | **Still true** | Unlock remains by level number; skip tokens exist but `awardSkipToken()` has no caller (dead code) |
+| 10 | Boilerplate achievements | **Partially fixed** | 15 achievements incl. 5 secret ones; still conventional |
+| 11 | Endless is “more of the same” | **Partially fixed** | Stacking modifiers (FOG/BLIND/MIRROR/HIDDEN_WALLS/MEMORY) implemented; same core |
+| 12 | Daily is “endless with a fixed seed” | **Still true** | Deterministic daily; share image implemented |
+| 13 | Tab 2 mechanics are UI wrappers | **Outdated** | Ice/switch/door/bounce/magnet/wind/portal physics implemented; P/M/wind unshipped |
+| 14 | No failure state beyond hole/over-limit | **Partially fixed** | Holes, turn-limit failure and FRAGILE are implemented |
+| 15 | No narrative/world identity | **Partially fixed** | 10 themed worlds, 14 characters, Milo story beats; still light |
+| 16 | Editor capped at 5 symbols | **Outdated** | Editor palette now includes all campaign tiles (R/B/G/Y/N, targets, O, D, I, S, C) plus wall/erase |
+| 17 | No social/competitive loop | **Partially fixed** | Daily leaderboard + share image shipped; community screen exists but is not routed |
+| 18 | Stats are generic counts | **Outdated** | “Your Journey” rank/persona/streak/rotation stats implemented |
+| 19 | Settings are table-stakes | **Partially fixed** | Sound/haptics/reduced motion/high contrast/theme/language/account/premium; still mostly table-stakes |
+| 20 | Physicality is decorative | **Partially fixed** | Drag preview follows real physics paths; commit is still a binary CW/CCW action |
+
+The rest of this document is the original audit, preserved for context. Where
+it conflicts with the table above, the table and the current code win.
+
+---
+
 ## TL;DR — the one-sentence diagnosis
 
 The board **looks** like a physical world you turn, but the model underneath

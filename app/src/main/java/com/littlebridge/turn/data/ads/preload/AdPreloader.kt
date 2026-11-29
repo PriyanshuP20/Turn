@@ -1,11 +1,11 @@
 package com.littlebridge.turn.data.ads.preload
 
+import com.littlebridge.turn.data.ads.cache.AdCache
 import com.littlebridge.turn.data.ads.core.AdPlacement
-import com.littlebridge.turn.data.ads.core.AdType
 import com.littlebridge.turn.data.ads.core.AdProvider
 import com.littlebridge.turn.data.ads.core.AdRequest
+import com.littlebridge.turn.data.ads.core.AdType
 import com.littlebridge.turn.data.ads.core.adType
-import com.littlebridge.turn.data.ads.cache.AdCache
 import com.littlebridge.turn.data.ads.remoteconfig.AdConfig
 
 /**
@@ -36,22 +36,26 @@ class AdPreloader(
         if (!provider.isAvailable(placement.adType)) return false
 
         val request = AdRequest(placement = placement)
-        val result = when (placement.adType) {
-            AdType.BANNER -> provider.loadBanner(request)
-            AdType.INTERSTITIAL -> provider.loadInterstitial(request)
-            AdType.REWARDED -> provider.loadRewarded(request)
-            AdType.NATIVE -> provider.loadNative(request)
-            AdType.APP_OPEN -> provider.loadInterstitial(request)
-            AdType.REWARDED_INTERSTITIAL -> provider.loadRewarded(request)
-            else -> return false
-        }
+        val result =
+            when (placement.adType) {
+                AdType.BANNER -> provider.loadBanner(request)
+                AdType.INTERSTITIAL -> provider.loadInterstitial(request)
+                AdType.REWARDED -> provider.loadRewarded(request)
+                AdType.NATIVE -> provider.loadNative(request)
+                AdType.APP_OPEN -> provider.loadInterstitial(request)
+                AdType.REWARDED_INTERSTITIAL -> provider.loadRewarded(request)
+                else -> return false
+            }
 
         return when (result) {
             is com.littlebridge.turn.data.ads.core.AdLoadResult.Loaded -> {
                 cache.put(placement, result.adObject, provider.providerId)
                 true
             }
-            else -> false
+
+            else -> {
+                false
+            }
         }
     }
 }

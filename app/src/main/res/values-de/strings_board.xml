@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Barrierefreiheit des Boards (FX-71). Farbe ist nie das einzige Merkmal. -->
+    <plurals name="board_cd_balls">
+        <item quantity="one">%1$d Kugel</item>
+        <item quantity="other">%1$d Kugeln</item>
+    </plurals>
+    <plurals name="board_cd_targets">
+        <item quantity="one">%1$d Ziel</item>
+        <item quantity="other">%1$d Ziele</item>
+    </plurals>
+    <plurals name="board_cd_obstacles">
+        <item quantity="one">%1$d Hindernis</item>
+        <item quantity="other">%1$d Hindernisse</item>
+    </plurals>
+    <string name="board_cd_summary">Spielbrett. %1$s, %2$s. Die Schwerkraft zieht nach %3$s. %4$s. %5$s</string>
+    <string name="board_cd_gravity_down">unten</string>
+    <string name="board_cd_gravity_up">oben</string>
+    <string name="board_cd_gravity_left">links</string>
+    <string name="board_cd_gravity_right">rechts</string>
+    <string name="board_cd_ball">Kugel in Reihe %1$d Spalte %2$d, %3$s, %4$s-Markierung</string>
+    <string name="board_cd_target">Ziel in Reihe %1$d Spalte %2$d, %3$s, %4$s-Markierung, %5$s</string>
+    <string name="board_cd_target_filled">gefüllt</string>
+    <string name="board_cd_target_empty">leer</string>
+    <string name="board_cd_result">%1$d von %2$d Zielen gefüllt</string>
+    <string name="board_cd_solved">Brett gelöst</string>
+    <string name="board_cd_rotate">Nutze die Drehknöpfe unter dem Brett, um die Welt zu drehen.</string>
+
+    <string name="board_color_red">rot</string>
+    <string name="board_color_blue">blau</string>
+    <string name="board_color_green">grün</string>
+    <string name="board_color_yellow">gelb</string>
+    <string name="board_color_neutral">neutral</string>
+    <string name="board_cue_red">Dreieck</string>
+    <string name="board_cue_blue">Kreis</string>
+    <string name="board_cue_green">Quadrat</string>
+    <string name="board_cue_yellow">Stern</string>
+    <string name="board_cue_neutral">Raute</string>
+
+    <string name="daily_result_turns_format">%1$d ZÜGE</string>
+    <plurals name="streak_days_format">
+        <item quantity="one">🔥 %1$d TAG SERIE</item>
+        <item quantity="other">🔥 %1$d TAGE SERIE</item>
+    </plurals>
+    <plurals name="streak_subtitle_format">
+        <item quantity="one">%1$d TAG SERIE</item>
+        <item quantity="other">%1$d TAGE SERIE</item>
+    </plurals>
+</resources>

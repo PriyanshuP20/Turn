@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,15 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,6 +75,8 @@ import com.littlebridge.turn.presentation.stats.rememberStatsViewModel
 import com.littlebridge.turn.ui.theme.HomeBackdrop
 import com.littlebridge.turn.ui.theme.HomeTheme
 import com.littlebridge.turn.ui.theme.JourneyTheme
+import com.littlebridge.turn.ui.theme.isLargeScreen
+import com.littlebridge.turn.ui.theme.maxContentWidth
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import kotlinx.coroutines.launch
@@ -81,6 +87,13 @@ private val TitleShadow =
         offset = Offset(0f, 2f),
         blurRadius = 6f,
     )
+
+/** Full bleed on phones, capped and centered on tablets/foldables. */
+private fun Modifier.profileContentWidth(): Modifier =
+    this
+        .fillMaxSize()
+        .maxContentWidth()
+        .wrapContentWidth(Alignment.CenterHorizontally)
 
 /**
  * Player profile: identity (Google sign-in data or guest), the full
@@ -106,7 +119,6 @@ fun ProfileScreen(
     )
     val statsViewModel = rememberStatsViewModel()
     val journey by statsViewModel.state.collectAsStateWithLifecycle()
-
     val homeBgId =
         remember(context) {
             context.resources.getIdentifier("home_bg", "drawable", context.packageName)
@@ -120,12 +132,16 @@ fun ProfileScreen(
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "success"))
                     Toast.makeText(context, context.getString(R.string.toast_sign_in_success), Toast.LENGTH_SHORT).show()
                 }
-                GoogleSignInResult.Cancelled ->
+
+                GoogleSignInResult.Cancelled -> {
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "cancelled"))
+                }
+
                 GoogleSignInResult.BackendNotConfigured -> {
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "backend_not_configured"))
                     Toast.makeText(context, context.getString(R.string.toast_cloud_not_configured), Toast.LENGTH_SHORT).show()
                 }
+
                 is GoogleSignInResult.Error -> {
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "error", "message" to result.message))
                     Toast.makeText(context, context.getString(R.string.toast_sign_in_failed, result.message), Toast.LENGTH_SHORT).show()
@@ -144,9 +160,9 @@ fun ProfileScreen(
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .profileContentWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = HomeTheme.horizontalPadding)
+                    .padding(horizontal = if (isLargeScreen()) 40.dp else HomeTheme.horizontalPadding)
                     .padding(top = 12.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -277,22 +293,28 @@ private fun JourneySections(
 }
 
 @Composable
-private fun ProfileTopBar(onBackClick: () -> Unit) {
+internal fun ProfileTopBar(onBackClick: () -> Unit) {
     val interaction = rememberPressInteraction()
+    val backDescription = stringResource(R.string.cd_back)
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier =
                 Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .background(
                         brush =
                             Brush.verticalGradient(
                                 colors = listOf(HomeTheme.barDeepTop, HomeTheme.barDeepBottom),
                             ),
                         shape = CircleShape,
-                    )
-                    .pressScale(interaction)
-                    .clickable(interactionSource = interaction, indication = null, onClick = onBackClick),
+                    ).pressScale(interaction)
+                    .clickable(interactionSource = interaction, indication = null, onClick = onBackClick)
+                    .semantics {
+                        // The chevron is a canvas drawing, so TalkBack needs an
+                        // explicit name on the node that owns the click.
+                        contentDescription = backDescription
+                        role = Role.Button
+                    },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(20.dp)) {
@@ -332,21 +354,29 @@ private fun IdentityCard(authState: AuthState) {
         }
     val subtitle =
         when (authState) {
-            is AuthState.Google ->
+            is AuthState.Google -> {
                 if (authState.displayName != null) {
                     authState.email
                 } else {
                     null
                 } ?: stringResource(R.string.settings_desc_signed_in)
-            else -> stringResource(R.string.settings_desc_guest)
+            }
+
+            else -> {
+                stringResource(R.string.settings_desc_guest)
+            }
         }
     val badge = if (authState is AuthState.Google) "GOOGLE" else "GUEST"
     val badgeTint = if (authState is AuthState.Google) HomeTheme.meterText else HomeTheme.textSecondary
     val initial =
         when (authState) {
-            is AuthState.Google ->
+            is AuthState.Google -> {
                 (authState.displayName ?: authState.email)?.firstOrNull()?.uppercase() ?: "G"
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
     val photoUrl = (authState as? AuthState.Google)?.photoUrl
 
@@ -432,7 +462,11 @@ private fun IdentityCard(authState: AuthState) {
 }
 
 @Composable
-private fun AccountCard(authState: AuthState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+private fun AccountCard(
+    authState: AuthState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
         color = Color.White.copy(alpha = 0.92f),
@@ -474,7 +508,12 @@ private fun AccountCard(authState: AuthState, onSignIn: () -> Unit, onSignOut: (
 
 /** Settings-style account row: person bubble, title + description, pill action. */
 @Composable
-private fun AccountRow(title: String, description: String, actionLabel: String, onClick: () -> Unit) {
+private fun AccountRow(
+    title: String,
+    description: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+) {
     val interaction = rememberPressInteraction()
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -518,7 +557,10 @@ private fun AccountRow(title: String, description: String, actionLabel: String, 
 }
 
 @Composable
-private fun NavyPillButton(label: String, onClick: () -> Unit) {
+private fun NavyPillButton(
+    label: String,
+    onClick: () -> Unit,
+) {
     val interaction = rememberPressInteraction()
     Box(
         modifier =
@@ -529,8 +571,7 @@ private fun NavyPillButton(label: String, onClick: () -> Unit) {
                             colors = listOf(HomeTheme.barDeepTop, HomeTheme.barDeepBottom),
                         ),
                     shape = RoundedCornerShape(14.dp),
-                )
-                .pressScale(interaction, pressedScale = 0.97f)
+                ).pressScale(interaction, pressedScale = 0.97f)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -591,7 +632,12 @@ private fun AboutCard() {
 }
 
 @Composable
-private fun AboutRow(title: String, description: String, actionLabel: String? = null, onClick: (() -> Unit)? = null) {
+private fun AboutRow(
+    title: String,
+    description: String,
+    actionLabel: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -628,11 +674,14 @@ private fun ProfileDivider() {
     )
 }
 
-private const val PRIVACY_POLICY_URL = "https://priyanshup20.github.io/privacy-policies/policies/turn.html"
+private const val PRIVACY_POLICY_URL = "https://turn-b4f1c.web.app/privacy-policy.html"
 private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds"
 
 @Composable
-private fun PremiumCard(isPremium: Boolean, onUpgradeClick: () -> Unit) {
+private fun PremiumCard(
+    isPremium: Boolean,
+    onUpgradeClick: () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(HomeTheme.cardCorner),
         color = Color.White.copy(alpha = 0.92f),
@@ -709,8 +758,7 @@ private fun TierChip(isPremium: Boolean) {
                             )
                         },
                     shape = RoundedCornerShape(8.dp),
-                )
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                ).padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -739,8 +787,7 @@ private fun UpgradeMiniButton(onClick: () -> Unit) {
                             colors = listOf(HomeTheme.premiumUpgradeTop, HomeTheme.premiumUpgradeBottom),
                         ),
                     shape = RoundedCornerShape(18.dp),
-                )
-                .pressScale(interaction, pressedScale = 0.97f)
+                ).pressScale(interaction, pressedScale = 0.97f)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

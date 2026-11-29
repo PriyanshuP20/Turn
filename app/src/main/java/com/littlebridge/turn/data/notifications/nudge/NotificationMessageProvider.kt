@@ -9,7 +9,6 @@ import android.util.Log
  * when at least two valid messages are available.
  */
 class NotificationMessageProvider {
-
     companion object {
         private const val TAG = "NudgeMsgProvider"
     }
@@ -35,11 +34,12 @@ class NotificationMessageProvider {
         }
 
         // Anti-repeat: exclude the last used message from the pool
-        val pool = if (lastMessageKey != null && lastMessageKey in messages.indices) {
-            messages.indices.filter { it != lastMessageKey }
-        } else {
-            messages.indices.toList()
-        }
+        val pool =
+            if (lastMessageKey != null && lastMessageKey in messages.indices) {
+                messages.indices.filter { it != lastMessageKey }
+            } else {
+                messages.indices.toList()
+            }
 
         val selectedIndex = pool.random()
         val selectedMessage = messages[selectedIndex]

@@ -168,7 +168,10 @@ class LevelGeneratorPaletteTest {
         for (seed in 0L until 30) {
             val level = generator.generate(seed = seed, difficulty = 5) ?: continue
             val all = level.tiles.joinToString("")
-            if (all.any { it in "OISCDPM^v<>" }) { sawSpecial = true; break }
+            if (all.any { it in "OISCDPM^v<>" }) {
+                sawSpecial = true
+                break
+            }
         }
         assertTrue("no d5 seed produced a special tile", sawSpecial)
     }

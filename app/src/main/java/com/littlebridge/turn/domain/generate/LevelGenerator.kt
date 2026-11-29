@@ -1,6 +1,11 @@
 package com.littlebridge.turn.domain.generate
 
+import com.littlebridge.turn.domain.engine.PhysicsEngine
+import com.littlebridge.turn.domain.model.Ball
+import com.littlebridge.turn.domain.model.BallColor
+import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Level
+import com.littlebridge.turn.domain.model.LevelObject
 import com.littlebridge.turn.domain.validator.LevelValidator
 import java.util.Random
 import kotlin.math.min
@@ -30,7 +35,11 @@ class LevelGenerator(
         val minOptimal = MIN_OPTIMAL_BY_DIFFICULTY[clampedDifficulty] ?: 3
 
         repeat(ATTEMPTS) { attempt ->
-            val level = randomLevel(random, clampedDifficulty)
+            val generated = randomLevel(random, clampedDifficulty)
+            // A run must start gravity-settled (the validator enforces this).
+            // Settle the random placement and re-encode entities as JSON so a
+            // ball that comes to rest on a target does not erase that target.
+            val level = settledLevel(generated) ?: return@repeat
             val result = validator.validate(level.toGameState())
             val meetsTarget = result.valid && result.optimalMoves >= minOptimal
             val meetsFloor = result.valid && result.optimalMoves >= 2
@@ -48,7 +57,9 @@ class LevelGenerator(
         val size =
             when {
                 difficulty <= 2 -> 5
+
                 difficulty <= 4 -> if (random.nextBoolean()) 5 else 6
+
                 // 4 ball pairs + the full special budget don't fit a 6x6 —
                 // d5 rolls a 7x7 half the time so the big palette is real.
                 else -> if (random.nextBoolean()) 6 else 7
@@ -134,11 +145,12 @@ class LevelGenerator(
         // Holes never share a row or column with a ball, so no ball is born
         // staring into an abyss it cannot avoid.
         val safeForHoles =
-            openCells.filter { (row, column) ->
-                pairCells.filterIndexed { index, _ -> index % 2 == 0 }.none { (ballRow, ballColumn) ->
-                    row == ballRow || column == ballColumn
-                }
-            }.toMutableList()
+            openCells
+                .filter { (row, column) ->
+                    pairCells.filterIndexed { index, _ -> index % 2 == 0 }.none { (ballRow, ballColumn) ->
+                        row == ballRow || column == ballColumn
+                    }
+                }.toMutableList()
         repeat(min(holeCount, safeForHoles.size)) {
             val (row, column) = safeForHoles.removeAt(random.nextInt(safeForHoles.size))
             grid[row][column] = 'O'
@@ -190,6 +202,56 @@ class LevelGenerator(
             columns = size,
             tiles = tiles,
         )
+    }
+
+    private fun settledLevel(level: Level): Level? {
+        val state = level.toGameState()
+        val settled = PhysicsEngine().settle(state.copy(status = GameStatus.SIMULATING))
+        if (settled.status == GameStatus.FAILED) return null
+        val finalBalls = settled.objects.filterIsInstance<Ball>().associateBy { it.id }
+        val ballGlyph =
+            mapOf(
+                BallColor.RED to 'R',
+                BallColor.BLUE to 'B',
+                BallColor.GREEN to 'G',
+                BallColor.YELLOW to 'Y',
+                BallColor.NEUTRAL to 'N',
+            )
+        val grid = level.tiles.map { it.toCharArray() }.toMutableList()
+        // Clear original ball glyphs; targets stay put as the source of truth.
+        grid.forEach { row ->
+            row.indices.forEach { column ->
+                if (row[column] in "RBGYN") row[column] = '.'
+            }
+        }
+        val jsonBalls = mutableListOf<LevelObject>()
+        val claimed = mutableSetOf<Pair<Int, Int>>()
+        state.objects.filterIsInstance<Ball>().forEach { ball ->
+            val final = finalBalls.getValue(ball.id)
+            val row = final.position.row
+            val column = final.position.column
+            if (grid[row][column] in "rbgyn") {
+                // A ball resting on a target starts the level already solved;
+                // the validator rejects ball/target overlap, so retry this seed.
+                return null
+            }
+            if (grid[row][column] != '.' || (row to column) in claimed) {
+                // A ball resting on a special tile cannot be encoded as one
+                // glyph: keep the tile and carry the ball in the JSON array.
+                jsonBalls +=
+                    LevelObject(
+                        id = ball.id,
+                        type = "ball",
+                        color = ball.color.name.lowercase(),
+                        row = row,
+                        column = column,
+                    )
+            } else {
+                grid[row][column] = ballGlyph.getValue(ball.color)
+                claimed += row to column
+            }
+        }
+        return level.copy(tiles = grid.map { String(it) }, objects = jsonBalls)
     }
 
     private companion object {

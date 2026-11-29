@@ -1,9 +1,18 @@
 package com.littlebridge.turn.presentation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.LevelParser
 import com.littlebridge.turn.presentation.game.components.PuzzleBoard
+import com.littlebridge.turn.presentation.home.HomeSections
+import com.littlebridge.turn.presentation.home.HomeStageFlags
+import com.littlebridge.turn.presentation.home.HomeUiState
+import com.littlebridge.turn.presentation.home.homeLayout
 import com.littlebridge.turn.ui.theme.TurnTheme
 import org.junit.Rule
 import org.junit.Test
@@ -195,7 +204,11 @@ class ScreenshotTest {
                     rotation = BoardRotation.DEG_0,
                     predictedGhosts =
                         if (ball != null) {
-                            listOf(ball.id to com.littlebridge.turn.domain.model.Position(4, 5))
+                            listOf(
+                                ball.id to
+                                    com.littlebridge.turn.domain.model
+                                        .Position(4, 5),
+                            )
                         } else {
                             emptyList()
                         },
@@ -239,6 +252,45 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `home default renders`() {
+        renderAndVerify {
+            TurnTheme {
+                Box(Modifier.size(width = 360.dp, height = 800.dp)) {
+                    HomeSections(
+                        state = HomeUiState(),
+                        layout = homeLayout(800.dp),
+                        flags =
+                            HomeStageFlags(
+                                onPhoto = true,
+                            ),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `home reduced motion renders`() {
+        renderAndVerify {
+            TurnTheme {
+                Box(Modifier.size(width = 360.dp, height = 600.dp)) {
+                    HomeSections(
+                        state = HomeUiState(),
+                        layout = homeLayout(600.dp),
+                        flags =
+                            HomeStageFlags(
+                                onPhoto = true,
+                                reducedMotion = true,
+                            ),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun `puzzleBoard with bounce paths renders`() {
         val state = simpleBoard()
         val ball = state.objects.firstOrNull { it is com.littlebridge.turn.domain.model.Ball }
@@ -254,9 +306,12 @@ class ScreenshotTest {
                             mapOf(
                                 ball.id to
                                     listOf(
-                                        com.littlebridge.turn.domain.model.Position(1, 1),
-                                        com.littlebridge.turn.domain.model.Position(3, 1),
-                                        com.littlebridge.turn.domain.model.Position(3, 5),
+                                        com.littlebridge.turn.domain.model
+                                            .Position(1, 1),
+                                        com.littlebridge.turn.domain.model
+                                            .Position(3, 1),
+                                        com.littlebridge.turn.domain.model
+                                            .Position(3, 5),
                                     ),
                             )
                         } else {

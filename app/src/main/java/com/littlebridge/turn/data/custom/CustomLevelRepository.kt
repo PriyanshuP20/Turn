@@ -10,7 +10,9 @@ import java.io.File
  * Stored as JSON files locally; shareable as text so puzzles can travel
  * between players without a server.
  */
-class CustomLevelRepository(context: Context) {
+class CustomLevelRepository(
+    context: Context,
+) {
     private val dir: File = File(context.filesDir, "custom_levels").apply { mkdirs() }
 
     private val json =
@@ -21,23 +23,28 @@ class CustomLevelRepository(context: Context) {
         }
 
     fun list(): List<Level> =
-        dir.listFiles { file -> file.extension == "json" }
+        dir
+            .listFiles { file -> file.extension == "json" }
             ?.mapNotNull { file ->
-                runCatching { json.decodeFromString<Level>(file.readText()) }.getOrNull()
-            }
-            ?.sortedByDescending { it.id }
+                runCatching { json.decodeFromString<Level>(file.readText()) }
+                    .getOrNull()
+                    ?.takeIf { level -> runCatching { level.toGameState() }.isSuccess }
+            }?.sortedByDescending { it.id }
             ?: emptyList()
 
     /**
      * Ids become filenames — keep them strictly path-safe so a hostile or
      * malformed id can never traverse out of the level directory.
      */
-    private fun fileFor(id: String): File? =
-        if (id.matches(ID_SAFE)) File(dir, "$id.json") else null
+    private fun fileFor(id: String): File? = if (id.matches(ID_SAFE)) File(dir, "$id.json") else null
 
     fun load(id: String): Level? =
         fileFor(id)?.takeIf { it.exists() }?.let { file ->
-            runCatching { json.decodeFromString<Level>(file.readText()) }.getOrNull()
+            runCatching {
+                val level = json.decodeFromString<Level>(file.readText())
+                level.toGameState()
+                level
+            }.getOrNull()
         }
 
     fun save(level: Level): Level {
@@ -60,8 +67,10 @@ class CustomLevelRepository(context: Context) {
             require(level.id.startsWith("custom_") || level.id.isBlank()) { "Not a TURN custom level" }
             // Reject boards that can't be played — an unsolvable or
             // malformed payload shouldn't land in the collection.
-            val validation = com.littlebridge.turn.domain.validator.LevelValidator()
-                .validate(level.copy(id = "x").toGameState())
+            val validation =
+                com.littlebridge.turn.domain.validator
+                    .LevelValidator()
+                    .validate(level.copy(id = "x").toGameState())
             require(validation.valid) {
                 "Invalid level: ${validation.errors.firstOrNull() ?: "unsolvable"}"
             }
