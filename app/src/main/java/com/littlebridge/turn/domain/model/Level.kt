@@ -16,6 +16,7 @@ data class Level(
 ) {
     fun toGameState(): GameState {
         val parsed = LevelParser.parse(tiles)
+        validateDeclaredSize(parsed.board)
         validateEntityIds()
         // The JSON `objects`/`targets` arrays are honored when present —
         // silently dropping them would load a level missing entities.
@@ -52,6 +53,16 @@ data class Level(
             allowUndo = rules?.allowUndo ?: true,
             declaredMaxMoves = rules?.maxMoves ?: -1,
         )
+    }
+
+    /** Declared dimensions are authoritative when present; 0 means "unsized" (legacy/editor). */
+    private fun validateDeclaredSize(board: Board) {
+        if (rows > 0 && rows != board.rows) {
+            throw LevelParseException("Declared rows $rows do not match parsed board rows ${board.rows}")
+        }
+        if (columns > 0 && columns != board.columns) {
+            throw LevelParseException("Declared columns $columns do not match parsed board columns ${board.columns}")
+        }
     }
 
     private fun validateEntityIds() {

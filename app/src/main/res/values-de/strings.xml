@@ -375,7 +375,7 @@
     <!-- Modifikator-Beschreibungen (Info-Popup) -->
     <string name="modifier_desc_fog">Nur der Raum um deine Bälle ist erhellt. Der Rest ist Dunkelheit — plane aus dem Gedächtnis.</string>
     <string name="modifier_desc_blind">Das Brett versteckt sich, während die Bälle rollen. Schau genau hin, bevor du drehst.</string>
-    <string name="modifier_desc_mirror">Die ganze Welt kippt nach jeder Drehung horizontal. Links wird zu rechts.</string>
+    <string name="modifier_desc_mirror">Nach jeder Drehung werden die Bälle horizontal gespiegelt — das Brett und seine Wände bleiben an Ort und Stelle.</string>
     <string name="modifier_desc_memory">Du bekommst 2 Sekunden Vorschau, dann versteckt sich das Brett bis die Bälle ruhen.</string>
     <string name="modifier_desc_hidden_walls">Wände sind unsichtbar — sie zeigen sich nur, wenn ein Ball daran vorbeigleitet.</string>
     <string name="modifier_desc_no_undo">Kein Zurück. Jede Drehung ist endgültig. Denk nach, bevor du drehst.</string>
@@ -553,7 +553,7 @@
     <string name="challenge_blind_rotation_label">BLINDE DREHUNG</string>
     <string name="challenge_blind_rotation_description">Das Brett versteckt sich nach jeder Drehung</string>
     <string name="challenge_mirror_label">SPIEGEL</string>
-    <string name="challenge_mirror_description">🪞 Die Welt spiegelt sich nach jeder Drehung</string>
+    <string name="challenge_mirror_description">🪞 Die Bälle werden nach jeder Drehung horizontal gespiegelt</string>
     <string name="challenge_hidden_walls_label">VERSTECKTE WÄNDE</string>
     <string name="challenge_hidden_walls_description">Wände zeigen sich nur seitwärts</string>
     <string name="challenge_fog_of_war_label">NEBEL DES KRIEGES</string>
@@ -814,7 +814,7 @@
     <string name="element_name_hole">Loch</string>
     <string name="element_desc_hole">Eine dunkle Leere. Bälle, die in ein Loch rollen, fallen vom Brett und sind verloren.</string>
     <string name="element_name_ice">Eis</string>
-    <string name="element_desc_ice">Eine glatte Oberfläche. Bälle rutschen über Eis, bis sie auf eine Wand oder einen festen Stein treffen.</string>
+    <string name="element_desc_ice">Eine glatte Oberfläche. Ein Ball, der auf Eis landet, dreht sich einmal um 90° und rutscht dann in die neue Richtung.</string>
     <string name="element_name_switch">Schalter</string>
     <string name="element_desc_switch">Eine Druckplatte. Wenn ein Ball darüber rollt, öffnen sich verbundene Türen.</string>
     <string name="element_name_door">Tür</string>
@@ -822,9 +822,9 @@
     <string name="element_name_coin">Münze</string>
     <string name="element_desc_coin">Ein glänzender Sammelgegenstand. Bälle rollen hindurch — sammle alle Münzen für eine perfekte Runde.</string>
     <string name="element_name_portal">Portal</string>
-    <string name="element_desc_portal">Ein wirbelndes Tor. Ein Ball, der ein Portal betritt, teleportiert zum zugehörigen Ausgang.</string>
+    <string name="element_desc_portal">Ein wirbelndes Tor. Ein Ball, der ein Portal betritt, landet am zugehörigen Ausgang und beendet dort seinen Weg für diese Runde.</string>
     <string name="element_name_magnet">Magnet</string>
-    <string name="element_desc_magnet">Zieht den nächsten Ball vor der Schwerkraft jeder Runde um ein Feld zu sich heran.</string>
+    <string name="element_desc_magnet">Jeder Ball wird vor der Schwerkraft eine Zelle zu seinem nächsten Magneten gezogen.</string>
     <string name="element_name_wind">Wind</string>
     <string name="element_desc_wind">Eine gerichtete Strömung, die Bälle vor der Schwerkraft eine Zelle in ihre Richtung schiebt.</string>
 

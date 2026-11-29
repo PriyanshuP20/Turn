@@ -377,7 +377,7 @@
     <!-- Modifier descriptions (shown in the info popup) -->
     <string name="modifier_desc_fog">Only the space around your balls is lit. The rest is darkness — plan from memory.</string>
     <string name="modifier_desc_blind">The board hides itself while balls are settling. Watch carefully before you rotate.</string>
-    <string name="modifier_desc_mirror">The entire world flips horizontally after every rotation. Left becomes right.</string>
+    <string name="modifier_desc_mirror">After every rotation, the balls flip horizontally. The board and its walls stay put.</string>
     <string name="modifier_desc_memory">You get a 2-second preview, then the board hides until the balls settle.</string>
     <string name="modifier_desc_hidden_walls">Walls are invisible — they only reveal themselves when a ball slides past them.</string>
     <string name="modifier_desc_no_undo">No take-backs. Every rotation is final. Think before you turn.</string>
@@ -555,7 +555,7 @@
     <string name="challenge_blind_rotation_label">BLIND ROTATION</string>
     <string name="challenge_blind_rotation_description">The board hides itself after every turn</string>
     <string name="challenge_mirror_label">MIRROR</string>
-    <string name="challenge_mirror_description">🪞 The world reflects after every rotation</string>
+    <string name="challenge_mirror_description">🪞 The balls flip horizontally after every rotation</string>
     <string name="challenge_hidden_walls_label">HIDDEN WALLS</string>
     <string name="challenge_hidden_walls_description">Walls reveal themselves only sideways</string>
     <string name="challenge_fog_of_war_label">FOG OF WAR</string>
@@ -825,7 +825,7 @@
     <string name="element_name_hole">Hole</string>
     <string name="element_desc_hole">A dark void. Balls that roll into a hole fall off the board and are lost.</string>
     <string name="element_name_ice">Ice</string>
-    <string name="element_desc_ice">A slippery surface. Balls slide across ice without stopping until they hit a wall or solid tile.</string>
+    <string name="element_desc_ice">A slippery surface. A ball landing on ice turns 90° once, then slides in the new direction.</string>
     <string name="element_name_switch">Switch</string>
     <string name="element_desc_switch">A pressure plate. When a ball rolls over it, linked doors open.</string>
     <string name="element_name_door">Door</string>
@@ -833,9 +833,9 @@
     <string name="element_name_coin">Coin</string>
     <string name="element_desc_coin">A shiny collectible. Balls pass through — collect all coins for a perfect run.</string>
     <string name="element_name_portal">Portal</string>
-    <string name="element_desc_portal">A swirling gateway. A ball entering one portal teleports to the matching portal exit.</string>
+    <string name="element_desc_portal">A swirling gateway. A ball entering a portal lands at the matching exit — the exit ends its path for that turn.</string>
     <string name="element_name_magnet">Magnet</string>
-    <string name="element_desc_magnet">Pulls the nearest ball one cell toward it before gravity acts each turn.</string>
+    <string name="element_desc_magnet">Every ball is pulled one cell toward its nearest magnet before gravity acts.</string>
     <string name="element_name_wind">Wind</string>
     <string name="element_desc_wind">A directional current that pushes balls one cell in its direction before gravity acts.</string>
 

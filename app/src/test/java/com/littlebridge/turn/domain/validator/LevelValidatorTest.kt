@@ -1,7 +1,9 @@
 package com.littlebridge.turn.domain.validator
 
 import com.littlebridge.turn.domain.model.BallColor
+import com.littlebridge.turn.domain.model.Level
 import com.littlebridge.turn.domain.model.LevelParser
+import com.littlebridge.turn.domain.model.LevelRules
 import com.littlebridge.turn.domain.model.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -267,9 +269,10 @@ class LevelValidatorTest {
                 "sealed_coin",
                 listOf(
                     "#######",
-                    "#r#C#.#",
-                    "#####.#",
-                    "#R....#",
+                    "#r....#",
+                    "#.###.#",
+                    "#R###.#",
+                    "###C#.#",
                     "#######",
                 ),
             )
@@ -278,5 +281,65 @@ class LevelValidatorTest {
 
         assertFalse(result.valid)
         assertTrue(result.errors.any { it.contains("Unreachable COIN") })
+    }
+
+    private fun gatedLevel(tiles: List<String>) =
+        Level(
+            id = "door_fixture",
+            name = "Door fixture",
+            rows = tiles.size,
+            columns = tiles.maxOf { it.length },
+            tiles = tiles,
+            rules = LevelRules(maxMoves = 9),
+        ).toGameState()
+
+    @Test
+    fun `decorative door fails validation`() {
+        // Pre-fix L071: the door is reachable by flood fill (a switch exists
+        // nearby) but no winning path ever crosses it.
+        val state =
+            gatedLevel(
+                listOf(
+                    "########",
+                    "#r.S...#",
+                    "#.S....#",
+                    "#...#.D#",
+                    "#..#.#.#",
+                    "#r.....#",
+                    "#.R.R.##",
+                    "########",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(
+            result.errors.toString(),
+            result.errors.any { it.contains("Unreachable DOOR") },
+        )
+    }
+
+    @Test
+    fun `gating door passes validation`() {
+        // The door at (1,2) is crossed on the winning path only while a ball
+        // sits on the switch at (1,6); blocking it makes the target unreachable.
+        val state =
+            gatedLevel(
+                listOf(
+                    "########",
+                    "#rDS..S#",
+                    "#.S....#",
+                    "#...#.D#",
+                    "#..#.#.#",
+                    "#r.....#",
+                    "#.R.R.##",
+                    "########",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertTrue(result.errors.toString(), result.valid)
     }
 }

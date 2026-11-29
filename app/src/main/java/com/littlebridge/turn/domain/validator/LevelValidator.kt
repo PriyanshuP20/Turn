@@ -32,7 +32,6 @@ class LevelValidator(
         errors += colorErrors(state)
         errors += idErrors(state)
         errors += portalErrors(state)
-        errors += reachabilityErrors(state)
 
         if (errors.isNotEmpty()) {
             return ValidationResult(valid = false, errors = errors)
@@ -40,6 +39,7 @@ class LevelValidator(
 
         val solution = solver.solve(state)
         errors += solutionErrors(state, solution)
+        if (solution.solvable) errors += specialTileUsageErrors(state)
         return ValidationResult(
             valid = errors.isEmpty(),
             errors = errors,
@@ -165,63 +165,32 @@ class LevelValidator(
         }
     }
 
-    // Cheap static flood fill from every ball. A special tile walled off from
-    // all ball starts can never be reached by any rotation, so it is dead
-    // content. Doors are passable when a switch exists, holes are traversable
-    // (albeit fatal), and portals are ignored because they can bridge sealed
-    // regions — none of those produce a false positive.
-    private fun reachabilityErrors(state: GameState): List<String> {
-        val reachable = floodFill(state, traversableTypes(state))
-        return state.board.tiles
-            .filter { it.type in SPECIAL_TYPES && it.position !in reachable }
-            .map { "Unreachable ${it.type} at (${it.position.row},${it.position.column})" }
-    }
-
-    private fun traversableTypes(state: GameState): Set<TileType> {
-        val doorsOpen = state.board.tiles.any { it.type == TileType.SWITCH }
-        return BASE_TRAVERSABLE + if (doorsOpen) setOf(TileType.DOOR) else emptySet()
-    }
-
-    private fun floodFill(
-        state: GameState,
-        traversable: Set<TileType>,
-    ): Set<Position> {
-        val reachable = mutableSetOf<Position>()
-        val pending = ArrayDeque<Position>()
-        state.objects.filterIsInstance<Ball>().forEach { ball ->
-            if (reachable.add(ball.position)) pending.add(ball.position)
-        }
-        while (pending.isNotEmpty()) {
-            val current = pending.removeFirst()
-            for (next in neighbours(current)) {
-                if (canEnter(state, traversable, reachable, next)) {
-                    reachable.add(next)
-                    pending.add(next)
-                }
+    /**
+     * A special tile is content only if some winning path actually uses it —
+     * being adjacent to a ball start is not enough. Doors in particular are
+     * decorative unless a ball crosses them (with a switch held at the step
+     * start). PORTAL/MAGNET/WIND are experimental: they are checked only for
+     * campaign-style states that declare a move budget.
+     */
+    private fun specialTileUsageErrors(state: GameState): List<String> {
+        val campaignRules = state.declaredMaxMoves > 0
+        val required =
+            state.board.tiles.filter { tile ->
+                tile.type in CAMPAIGN_SPECIAL_TYPES ||
+                    (campaignRules && tile.type in EXPERIMENTAL_SPECIAL_TYPES)
             }
-        }
-        return reachable
-    }
+        if (required.isEmpty()) return emptyList()
 
-    private fun canEnter(
-        state: GameState,
-        traversable: Set<TileType>,
-        reachable: Set<Position>,
-        next: Position,
-    ): Boolean {
-        if (!state.board.isInBounds(next)) return false
-        if (next in reachable) return false
-        val type = state.board.tileAt(next)?.type ?: return false
-        return type in traversable
+        val used =
+            solver.coveredCellsOnWinningPaths(
+                state,
+                maxDepth = if (campaignRules) state.declaredMaxMoves else DEFAULT_SEARCH_DEPTH,
+                targets = required.map { it.position }.toSet(),
+            )
+        return required
+            .filterNot { it.position in used }
+            .map { "Unreachable ${it.type} at (${it.position.row},${it.position.column}): no winning path traverses it" }
     }
-
-    private fun neighbours(position: Position): List<Position> =
-        listOf(
-            Position(position.row - 1, position.column),
-            Position(position.row + 1, position.column),
-            Position(position.row, position.column - 1),
-            Position(position.row, position.column + 1),
-        )
 
     private fun solutionErrors(
         state: GameState,
@@ -242,30 +211,26 @@ class LevelValidator(
 
     companion object {
         private const val MIN_OPTIMAL_MOVES = 2
+        private const val DEFAULT_SEARCH_DEPTH = 50
 
-        private val BASE_TRAVERSABLE =
+        // Holes are fatal and cannot lie on a winning path; ice is a movement
+        // modifier, not content that must be consumed (LevelAssetsTest already
+        // gates coin collection separately).
+        private val CAMPAIGN_SPECIAL_TYPES =
             setOf(
-                TileType.EMPTY,
-                TileType.TARGET,
-                TileType.HOLE,
-                TileType.SWITCH,
-                TileType.ICE,
                 TileType.COIN,
+                TileType.SWITCH,
+                TileType.DOOR,
+            )
+
+        private val EXPERIMENTAL_SPECIAL_TYPES =
+            setOf(
                 TileType.PORTAL,
                 TileType.MAGNET,
                 TileType.WIND_UP,
                 TileType.WIND_DOWN,
                 TileType.WIND_LEFT,
                 TileType.WIND_RIGHT,
-            )
-
-        private val SPECIAL_TYPES =
-            setOf(
-                TileType.COIN,
-                TileType.HOLE,
-                TileType.ICE,
-                TileType.SWITCH,
-                TileType.DOOR,
             )
     }
 }

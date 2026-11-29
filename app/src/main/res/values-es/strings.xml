@@ -375,7 +375,7 @@
     <!-- Descripciones de modificadores (popup de info) -->
     <string name="modifier_desc_fog">Solo el espacio alrededor de tus bolas está iluminado. El resto es oscuridad — planifica de memoria.</string>
     <string name="modifier_desc_blind">El tablero se oculta mientras las bolas se asientan. Observa con cuidado antes de rotar.</string>
-    <string name="modifier_desc_mirror">El mundo entero se voltea horizontalmente después de cada rotación. La izquierda se vuelve derecha.</string>
+    <string name="modifier_desc_mirror">Después de cada rotación, las bolas se voltean horizontalmente; el tablero y sus paredes no se mueven.</string>
     <string name="modifier_desc_memory">Tienes 2 segundos de vista previa, luego el tablero se oculta hasta que las bolas se asientan.</string>
     <string name="modifier_desc_hidden_walls">Las paredes son invisibles — solo se revelan cuando una bola pasa junto a ellas.</string>
     <string name="modifier_desc_no_undo">No hay marcha atrás. Cada rotación es definitiva. Piensa antes de girar.</string>
@@ -553,7 +553,7 @@
     <string name="challenge_blind_rotation_label">GIRO A CIEGAS</string>
     <string name="challenge_blind_rotation_description">El tablero se oculta después de cada giro</string>
     <string name="challenge_mirror_label">ESPEJO</string>
-    <string name="challenge_mirror_description">🪞 El mundo se refleja después de cada rotación</string>
+    <string name="challenge_mirror_description">🪞 Las bolas se voltean horizontalmente tras cada rotación</string>
     <string name="challenge_hidden_walls_label">PAREDES OCULTAS</string>
     <string name="challenge_hidden_walls_description">Las paredes solo se revelan de lado</string>
     <string name="challenge_fog_of_war_label">NIEBLA DE GUERRA</string>
@@ -814,7 +814,7 @@
     <string name="element_name_hole">Agujero</string>
     <string name="element_desc_hole">Un vacío oscuro. Las bolas que caen en un agujero salen del tablero y se pierden.</string>
     <string name="element_name_ice">Hielo</string>
-    <string name="element_desc_ice">Una superficie resbaladiza. Las bolas se deslizan por el hielo hasta chocar con una pared o una casilla sólida.</string>
+    <string name="element_desc_ice">Una superficie resbaladiza. Una bola que cae en el hielo gira 90° una vez y luego se desliza en la nueva dirección.</string>
     <string name="element_name_switch">Interruptor</string>
     <string name="element_desc_switch">Una placa de presión. Cuando una bola pasa por encima, se abren las puertas conectadas.</string>
     <string name="element_name_door">Puerta</string>
@@ -822,9 +822,9 @@
     <string name="element_name_coin">Moneda</string>
     <string name="element_desc_coin">Un objeto brillante para coleccionar. Las bolas pasan por él: reúne todas las monedas para una partida perfecta.</string>
     <string name="element_name_portal">Portal</string>
-    <string name="element_desc_portal">Una puerta giratoria. Una bola que entra en un portal se teletransporta a la salida correspondiente.</string>
+    <string name="element_desc_portal">Una puerta giratoria. Una bola que entra en un portal llega a la salida correspondiente y termina ahí su recorrido de ese turno.</string>
     <string name="element_name_magnet">Imán</string>
-    <string name="element_desc_magnet">Atrae a la bola más cercana una casilla antes de que actúe la gravedad en cada turno.</string>
+    <string name="element_desc_magnet">Cada bola es atraída una casilla hacia su imán más cercano antes de que actúe la gravedad.</string>
     <string name="element_name_wind">Viento</string>
     <string name="element_desc_wind">Una corriente direccional que empuja a las bolas una casilla en su dirección antes de que actúe la gravedad.</string>
 

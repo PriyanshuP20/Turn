@@ -153,4 +153,32 @@ class LevelToGameStateTest {
         assertEquals(false, state.allowUndo)
         assertEquals(PhysicsMode.BOUNCE, state.physicsMode)
     }
+
+    @Test
+    fun `matching declared dimensions are accepted`() {
+        val l = level(listOf("####", "#..#", "####")).copy(rows = 3, columns = 4)
+        val state = l.toGameState()
+        assertEquals(3, state.board.rows)
+        assertEquals(4, state.board.columns)
+    }
+
+    @Test
+    fun `mismatched declared rows throw`() {
+        val l = level(listOf("####", "#..#", "####")).copy(rows = 4, columns = 4)
+        assertThrows(LevelParseException::class.java) { l.toGameState() }
+    }
+
+    @Test
+    fun `mismatched declared columns throw`() {
+        val l = level(listOf("####", "#..#", "####")).copy(rows = 3, columns = 5)
+        assertThrows(LevelParseException::class.java) { l.toGameState() }
+    }
+
+    @Test
+    fun `zero dimensions keep legacy payloads loading`() {
+        val l = level(listOf("####", "#..#", "####")).copy(rows = 0, columns = 0)
+        val state = l.toGameState()
+        assertEquals(3, state.board.rows)
+        assertEquals(4, state.board.columns)
+    }
 }

@@ -116,6 +116,43 @@ class LevelAssetsTest {
     }
 
     @Test
+    fun `doorsGateWinningPath`() {
+        val solver = LevelSolver()
+        val engine = GameEngine()
+
+        for (file in levelFiles()) {
+            val level = decode(file)
+            val doors =
+                level
+                    .toGameState()
+                    .board.tiles
+                    .filter { it.type == TileType.DOOR }
+                    .map { it.position }
+            if (doors.isEmpty()) continue
+
+            val context = "${level.id} [${level.name}]"
+            val state = level.toGameState()
+            val result = solver.solve(state, maxDepth = level.rules?.maxMoves ?: 60)
+            assertTrue("$context: unsolvable within maxMoves", result.solvable)
+
+            val traversed = state.objects.map { it.position }.toMutableSet()
+            var current = state
+            for (move in result.solution) {
+                engine.previewFullPaths(current, move).forEach { (_, path) -> traversed.addAll(path) }
+                current = engine.rotate(current, move).state
+                traversed.addAll(current.objects.map { it.position })
+            }
+            assertEquals("$context: replaying the solver solution must win", GameStatus.WON, current.status)
+
+            val crossed = doors.intersect(traversed)
+            assertTrue(
+                "$context: winning path never crosses a door (doors=$doors, par=${level.rules?.maxMoves})",
+                crossed.isNotEmpty(),
+            )
+        }
+    }
+
+    @Test
     fun `every coin is collectable on a winning run within the perfect-run budget`() {
         val solver = LevelSolver()
 
