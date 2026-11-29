@@ -28,7 +28,9 @@ import kotlinx.coroutines.launch
  *
  * Inject this into TurnApplication and access throughout the app.
  */
-class MonetizationManager(context: Context) {
+class MonetizationManager(
+    context: Context,
+) {
     companion object {
         private const val TAG = "MonetizationManager"
     }

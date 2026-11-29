@@ -52,7 +52,10 @@ class AdPreloader(
                 cache.put(placement, result.adObject, provider.providerId)
                 true
             }
-            else -> false
+
+            else -> {
+                false
+            }
         }
     }
 }

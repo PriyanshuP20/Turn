@@ -70,6 +70,9 @@ import com.littlebridge.turn.ui.theme.PremiumTheme
 private val PremiumCompactHeight = 560.dp
 private val PremiumFullHeight = 880.dp
 
+/** Figure interpolated into the localized yearly-plan subtitle (FX-85). */
+private const val YEARLY_SAVINGS_PERCENT = 41
+
 private class PremiumLayout(
     val closeSize: Dp,
     val orbSize: Dp,
@@ -368,8 +371,7 @@ private fun PremiumFeatureCard(layout: PremiumLayout) {
                     shape = shape,
                     ambientColor = PremiumTheme.violet.copy(alpha = 0.45f),
                     spotColor = PremiumTheme.violet.copy(alpha = 0.5f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(PremiumTheme.jewelBrush)
                 .border(2.dp, PremiumTheme.jewelBorderBrush, shape),
     ) {
@@ -521,7 +523,10 @@ private fun PremiumPlans(
     layout: PremiumLayout,
 ) {
     when {
-        productDetails.isEmpty() -> PremiumPlansPending(layout)
+        productDetails.isEmpty() -> {
+            PremiumPlansPending(layout)
+        }
+
         layout.plansInline -> {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -538,6 +543,7 @@ private fun PremiumPlans(
                 }
             }
         }
+
         else -> {
             Column(verticalArrangement = Arrangement.spacedBy(layout.planGap)) {
                 productDetails.forEach { product ->
@@ -566,8 +572,7 @@ private fun PremiumPlansPending(layout: PremiumLayout) {
                     shape,
                     ambientColor = PremiumTheme.gold.copy(alpha = 0.35f),
                     spotColor = PremiumTheme.gold.copy(alpha = 0.4f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(Brush.verticalGradient(listOf(PremiumTheme.giftTop, PremiumTheme.giftBottom)))
                 .border(1.dp, PremiumTheme.giftBorder, shape)
                 .padding(horizontal = 16.dp, vertical = layout.planVPad),
@@ -813,8 +818,7 @@ private fun PremiumContinueButton(
                                         translationX = shimmer * (maxWidth.toPx() + bandWidth.toPx()) - bandWidth.toPx()
                                         rotationZ = 18f
                                         scaleY = 1.6f
-                                    }
-                                    .background(
+                                    }.background(
                                         Brush.verticalGradient(
                                             listOf(
                                                 Color.Transparent,
@@ -881,20 +885,37 @@ private fun PremiumLegalText(
     )
 }
 
+/** Plan labels come from strings_premium.xml (FX-85); product IDs are unchanged. */
+@Composable
 private fun planTitle(productId: String): String =
     when (productId) {
-        BillingProducts.PREMIUM_MONTHLY -> "Monthly"
-        BillingProducts.PREMIUM_YEARLY -> "Yearly"
-        BillingProducts.PREMIUM_LIFETIME -> "Lifetime"
-        BillingProducts.REMOVE_ADS -> "Remove Ads"
-        else -> "Premium"
+        BillingProducts.PREMIUM_MONTHLY -> stringResource(R.string.premium_plan_monthly)
+        BillingProducts.PREMIUM_YEARLY -> stringResource(R.string.premium_plan_yearly)
+        BillingProducts.PREMIUM_LIFETIME -> stringResource(R.string.premium_plan_lifetime)
+        BillingProducts.REMOVE_ADS -> stringResource(R.string.premium_plan_remove_ads)
+        else -> stringResource(R.string.premium_plan_premium)
     }
 
+@Composable
 private fun planSubtitle(productId: String): String =
     when (productId) {
-        BillingProducts.PREMIUM_MONTHLY -> "Cancel anytime"
-        BillingProducts.PREMIUM_YEARLY -> "Save ~41% vs monthly"
-        BillingProducts.PREMIUM_LIFETIME -> "Pay once, forever"
-        BillingProducts.REMOVE_ADS -> "Ads removed only"
-        else -> ""
+        BillingProducts.PREMIUM_MONTHLY -> {
+            stringResource(R.string.premium_plan_monthly_sub)
+        }
+
+        BillingProducts.PREMIUM_YEARLY -> {
+            stringResource(R.string.premium_plan_yearly_sub, YEARLY_SAVINGS_PERCENT)
+        }
+
+        BillingProducts.PREMIUM_LIFETIME -> {
+            stringResource(R.string.premium_plan_lifetime_sub)
+        }
+
+        BillingProducts.REMOVE_ADS -> {
+            stringResource(R.string.premium_plan_remove_ads_sub)
+        }
+
+        else -> {
+            ""
+        }
     }

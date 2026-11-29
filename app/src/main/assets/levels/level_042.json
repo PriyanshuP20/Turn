@@ -1,7 +1,7 @@
 {
   "id": "level_042",
   "version": 1,
-  "name": "Level 042",
+  "name": "Void Step",
   "rows": 7,
   "columns": 7,
   "tiles": [
@@ -10,7 +10,7 @@
     "#.O#.##",
     "#r.#..#",
     "##..O.#",
-    "#.CR..#",
+    "#..RC.#",
     "#######"
   ],
   "objects": [],

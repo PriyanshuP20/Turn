@@ -6,7 +6,9 @@ import com.littlebridge.turn.data.analytics.AnalyticsEvents
 /**
  * Analytics events for the local notification nudging system (PRD §30).
  */
-class NotificationAnalytics(private val analytics: Analytics) {
+class NotificationAnalytics(
+    private val analytics: Analytics,
+) {
     fun logConfigLoaded(
         enabled: Boolean,
         intervalMinutes: Long,

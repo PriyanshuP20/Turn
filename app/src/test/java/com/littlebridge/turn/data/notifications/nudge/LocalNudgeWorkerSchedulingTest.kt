@@ -56,7 +56,9 @@ class LocalNudgeWorkerSchedulingTest {
         intervalMinutes: Long = 30L,
         message: String? = "Keep going!",
     ) {
-        context.getSharedPreferences("nudge_config_cache", Context.MODE_PRIVATE).edit()
+        context
+            .getSharedPreferences("nudge_config_cache", Context.MODE_PRIVATE)
+            .edit()
             .putBoolean("cached_nudge_enabled", enabled)
             .putLong("cached_nudge_interval", intervalMinutes)
             .putString("cached_nudge_noti_0", message)
@@ -117,7 +119,8 @@ class LocalNudgeWorkerSchedulingTest {
     }
 
     private fun scheduledWork(): List<WorkInfo> =
-        WorkManager.getInstance(context)
+        WorkManager
+            .getInstance(context)
             .getWorkInfosForUniqueWork(LocalNudgeWorker.WORK_NAME)
             .get()
 

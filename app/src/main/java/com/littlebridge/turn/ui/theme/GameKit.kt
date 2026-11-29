@@ -92,7 +92,8 @@ fun GameButton(
     val faceOffset by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (pressed) depth * 0.55f else 0.dp,
         animationSpec =
-            androidx.compose.animation.core.tween(GameMotion.IMPACT_MS, easing = androidx.compose.animation.core.LinearEasing),
+            androidx.compose.animation.core
+                .tween(GameMotion.IMPACT_MS, easing = androidx.compose.animation.core.LinearEasing),
         label = "gameButtonFace",
     )
     val edgeColor = gradient.bottom.darken(0.42f)

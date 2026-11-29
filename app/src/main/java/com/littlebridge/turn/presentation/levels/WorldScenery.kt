@@ -50,7 +50,11 @@ internal class WorldScenery(
     val foliagePaths: List<Pair<Path, Color>>,
 ) {
     /** The world's sun — big, cream, low over the horizon. */
-    internal data class Sun(val cx: Float, val cy: Float, val r: Float)
+    internal data class Sun(
+        val cx: Float,
+        val cy: Float,
+        val r: Float,
+    )
 
     /** A flat rounded cloud drifting horizontally; [phase] offsets its loop. */
     internal data class Cloud(

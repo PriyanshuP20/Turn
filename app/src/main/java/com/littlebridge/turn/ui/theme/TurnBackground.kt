@@ -124,11 +124,10 @@ fun TurnBackground(
     val glowBBitmap by produceState<ImageBitmap?>(null, canvasWidth, glowB) {
         value = withContext(Dispatchers.Default) { buildGlowBitmap(canvasWidth, glowB)?.asImageBitmap() }
     }
-    // Static star field — drawn once into a bitmap, composited every frame
-    // for free. Gives every screen a night-sky texture instead of flat color.
-    val starsBitmap by produceState<ImageBitmap?>(null, canvasWidth, canvasHeight) {
-        value = withContext(Dispatchers.Default) { buildStarsBitmap(canvasWidth, canvasHeight)?.asImageBitmap() }
-    }
+    // Star field: a deterministic list of points drawn directly into the
+    // background Canvas. No full-screen bitmap allocation (FX-04) and no
+    // extra compositor layer; the static Canvas already draws the gradient.
+    val stars = remember(canvasWidth, canvasHeight) { buildStars(canvasWidth, canvasHeight) }
 
     // Pre-compute glow display sizes in dp for the Image composables.
     val glowASizeDp =
@@ -153,17 +152,17 @@ fun TurnBackground(
                     },
         ) {
             drawRect(brush = backgroundBrush)
-        }
-
-        // Star field — static bitmap, no per-frame cost. Fades out on
-        // bright screens (cream) where stars would read as dirt.
-        val stars = starsBitmap
-        if (stars != null && canvasWidth > 0 && canvasHeight > 0 && !hills) {
-            Image(
-                bitmap = stars,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-            )
+            // Sparse stars are part of the same static draw pass. Bright
+            // (cream/hills) screens skip them so they don't read as dirt.
+            if (!hills) {
+                stars.forEach { star ->
+                    drawCircle(
+                        color = Color.White.copy(alpha = star.alpha),
+                        radius = star.radius,
+                        center = Offset(star.x, star.y),
+                    )
+                }
+            }
         }
 
         // Layered green hills — the bottom of the screen becomes a
@@ -308,36 +307,35 @@ private fun buildGlowBitmap(
     return bitmap
 }
 
+/** One pre-computed star point in pixel coordinates of the background. */
+private data class Star(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val alpha: Float,
+)
+
 /**
- * Pre-render a sparse star field across the full canvas — tiny white dots
- * with varied size and alpha, denser toward the top. Drawn once; the
- * bitmap is composited for free every frame afterwards.
+ * Deterministic sparse star points across the canvas — tiny white dots with
+ * varied size and alpha, denser toward the top. Kept as plain data so the
+ * static background Canvas draws them with zero bitmap allocation (FX-04).
  */
-private fun buildStarsBitmap(
+private fun buildStars(
     widthPx: Int,
     heightPx: Int,
-): android.graphics.Bitmap? {
-    if (widthPx <= 0 || heightPx <= 0) return null
-    val bitmap =
-        android.graphics.Bitmap.createBitmap(
-            widthPx,
-            heightPx,
-            android.graphics.Bitmap.Config.ARGB_8888,
-        )
-    val canvas = android.graphics.Canvas(bitmap)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+): List<Star> {
+    if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val random = java.util.Random(widthPx * 31L + heightPx)
     val count = (widthPx / 26f).toInt().coerceIn(24, 90)
-    repeat(count) {
-        val x = random.nextFloat() * widthPx
-        // Denser near the top of the screen.
-        val y = random.nextFloat() * random.nextFloat() * heightPx * 0.9f
-        val radius = 1f + random.nextFloat() * 2.2f
-        paint.color = android.graphics.Color.WHITE
-        paint.alpha = (40f + random.nextFloat() * 90f).toInt().coerceAtMost(255)
-        canvas.drawCircle(x, y, radius, paint)
+    return List(count) {
+        Star(
+            x = random.nextFloat() * widthPx,
+            // Denser near the top of the screen.
+            y = random.nextFloat() * random.nextFloat() * heightPx * 0.9f,
+            radius = 1f + random.nextFloat() * 2.2f,
+            alpha = ((40f + random.nextFloat() * 90f) / 255f).coerceAtMost(1f),
+        )
     }
-    return bitmap
 }
 
 /**

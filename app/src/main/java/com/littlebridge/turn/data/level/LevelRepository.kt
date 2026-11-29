@@ -5,7 +5,9 @@ import android.util.Log
 import com.littlebridge.turn.domain.model.Level
 import kotlinx.serialization.json.Json
 
-class LevelRepository(private val context: Context) {
+class LevelRepository(
+    private val context: Context,
+) {
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -28,7 +30,11 @@ class LevelRepository(private val context: Context) {
         val levels = mutableListOf<Level>()
         for (filename in filenames) {
             try {
-                val content = context.assets.open("levels/$filename").bufferedReader().readText()
+                val content =
+                    context.assets
+                        .open("levels/$filename")
+                        .bufferedReader()
+                        .readText()
                 levels.add(json.decodeFromString<Level>(content))
             } catch (e: Exception) {
                 // A malformed level is a shipped defect — log it instead of
@@ -41,9 +47,7 @@ class LevelRepository(private val context: Context) {
         return levels
     }
 
-    fun getLevelById(id: String): Level? {
-        return getAllLevels().find { it.id == id }
-    }
+    fun getLevelById(id: String): Level? = getAllLevels().find { it.id == id }
 
     /**
      * Loads a single level asset without scanning all files — for
@@ -54,7 +58,11 @@ class LevelRepository(private val context: Context) {
         cachedLevels?.find { it.id == "level_%03d".format(number) }?.let { return it }
         return try {
             val filename = "level_%03d.json".format(number)
-            val content = context.assets.open("levels/$filename").bufferedReader().readText()
+            val content =
+                context.assets
+                    .open("levels/$filename")
+                    .bufferedReader()
+                    .readText()
             json.decodeFromString<Level>(content)
         } catch (e: Exception) {
             Log.w(TAG, "Level asset level_%03d missing/malformed".format(number), e)
@@ -71,8 +79,7 @@ class LevelRepository(private val context: Context) {
                     level.id.removePrefix("level_").toIntOrNull()
                         ?: (getAllLevels().indexOf(level) + 1)
                 ((number - 1) / LEVELS_PER_CHAPTER) + 1
-            }
-            .toSortedMap()
+            }.toSortedMap()
     }
 
     private companion object {

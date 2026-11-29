@@ -15,9 +15,18 @@ class CharacterCatalogTest {
         assertEquals(14, CharacterId.entries.size)
         val newRoster =
             setOf(
-                CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
-                CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
-                CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
+                CharacterId.WISP,
+                CharacterId.SPROUT,
+                CharacterId.BOUNCE,
+                CharacterId.MAGMA,
+                CharacterId.FROST,
+                CharacterId.GLOOP,
+                CharacterId.NOVA,
+                CharacterId.UMBRA,
+                CharacterId.BIT,
+                CharacterId.BUMBLE,
+                CharacterId.BUBBLES,
+                CharacterId.ASTRA,
             )
         assertEquals(12, newRoster.size)
         assertTrue(CharacterId.entries.containsAll(newRoster))
@@ -37,9 +46,18 @@ class CharacterCatalogTest {
         // Remaining 12 are ad-locked (unlock via rewarded ad for 3 hours)
         val adLocked =
             setOf(
-                CharacterId.WISP, CharacterId.SPROUT, CharacterId.BOUNCE, CharacterId.MAGMA,
-                CharacterId.FROST, CharacterId.GLOOP, CharacterId.NOVA, CharacterId.UMBRA,
-                CharacterId.BIT, CharacterId.BUMBLE, CharacterId.BUBBLES, CharacterId.ASTRA,
+                CharacterId.WISP,
+                CharacterId.SPROUT,
+                CharacterId.BOUNCE,
+                CharacterId.MAGMA,
+                CharacterId.FROST,
+                CharacterId.GLOOP,
+                CharacterId.NOVA,
+                CharacterId.UMBRA,
+                CharacterId.BIT,
+                CharacterId.BUMBLE,
+                CharacterId.BUBBLES,
+                CharacterId.ASTRA,
             )
         adLocked.forEach { id ->
             assertTrue("${id.name} should be ad-locked by default", !id.unlocked)

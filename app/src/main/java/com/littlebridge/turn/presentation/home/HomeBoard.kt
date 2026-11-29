@@ -46,7 +46,9 @@ import com.littlebridge.turn.ui.theme.LocalReducedMotion
 import com.littlebridge.turn.ui.theme.pressScale
 import com.littlebridge.turn.ui.theme.rememberAppResumed
 import com.littlebridge.turn.ui.theme.rememberPressInteraction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 // ═══════════════════════════════════════════════════════════════════
@@ -115,12 +117,18 @@ fun HomeBoard(
 ) {
     val context = LocalContext.current
 
-    // Single asset read — never the 100-file scan.
-    val initialState =
-        remember(context) {
-            LevelRepository(context).getLevelByNumber(HOME_LEVEL_NUMBER)?.toGameState()
-                ?: LevelParser.parseToGameState("home_demo", DEMO_TILES)
-        }
+    // FX-05: the level asset read is disk I/O; doing it in `remember` blocked
+    // the main thread on first composition. Show the tiny, pure-CPU fallback
+    // grid immediately and swap in the real campaign level once loaded.
+    val fallbackState = remember { LevelParser.parseToGameState("home_demo", DEMO_TILES) }
+    var initialState by remember(context) { mutableStateOf(fallbackState) }
+    LaunchedEffect(context) {
+        val loaded =
+            withContext(Dispatchers.IO) {
+                LevelRepository(context).getLevelByNumber(HOME_LEVEL_NUMBER)?.toGameState()
+            }
+        if (loaded != null) initialState = loaded
+    }
 
     HomeBoardPreview(
         initialState = initialState,
@@ -169,6 +177,12 @@ internal fun HomeBoardPreview(
         }
     var manualPaused by remember { mutableStateOf(false) }
 
+    // FX-83: the delayed beat must advance the *latest* demo, not the value
+    // captured at effect start. Tapping Learn during the 2.8s idle beat used
+    // to be overwritten by the stale `tipIndex`; `rememberUpdatedState` keeps
+    // the new tip while the phase/game transition still follows the beat.
+    val latestDemo = rememberUpdatedState(demo)
+
     LaunchedEffect(demo) { observers.onDemoState(demo) }
     LaunchedEffect(manualPaused) { observers.onManualPauseChanged(manualPaused) }
 
@@ -181,7 +195,7 @@ internal fun HomeBoardPreview(
             delay(wait)
             if (!resumed || manualPaused) return@LaunchedEffect
         }
-        demo = nextDemoState(demo, physics, initialState)
+        demo = nextDemoState(latestDemo.value, physics, initialState)
     }
 
     LaunchedEffect(manualPaused, resumed) {
@@ -215,8 +229,7 @@ internal fun HomeBoardPreview(
                     },
                     onDragCancel = { travel = 0f },
                 ) { _, amount -> travel += amount.x + amount.y }
-            }
-            .clearAndSetSemantics {
+            }.clearAndSetSemantics {
                 contentDescription = previewDescription
                 role = Role.Button
                 onClick {

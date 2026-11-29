@@ -27,7 +27,11 @@ class LevelSolverStatusTest {
                     "#####",
                 ),
             )
-        val ballId = start.objects.filterIsInstance<Ball>().single().id
+        val ballId =
+            start.objects
+                .filterIsInstance<Ball>()
+                .single()
+                .id
         val state =
             start.copy(
                 fragileMode = true,

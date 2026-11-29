@@ -1,6 +1,8 @@
 package com.littlebridge.turn.domain.validator
 
+import com.littlebridge.turn.domain.model.BallColor
 import com.littlebridge.turn.domain.model.LevelParser
+import com.littlebridge.turn.domain.model.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,27 +52,30 @@ class LevelValidatorTest {
     fun `ball inside wall fails`() {
         val parsed = LevelParser.parse(listOf("#####", "#r#.#", "#####"))
         val state =
-            parsed.copy(
-                balls =
-                    listOf(
-                        com.littlebridge.turn.domain.model.Ball(
-                            id = "wall_ball",
-                            position = com.littlebridge.turn.domain.model.Position(1, 2),
-                            color = com.littlebridge.turn.domain.model.BallColor.RED,
+            parsed
+                .copy(
+                    balls =
+                        listOf(
+                            com.littlebridge.turn.domain.model.Ball(
+                                id = "wall_ball",
+                                position =
+                                    com.littlebridge.turn.domain.model
+                                        .Position(1, 2),
+                                color = com.littlebridge.turn.domain.model.BallColor.RED,
+                            ),
                         ),
-                    ),
-            ).let {
-                com.littlebridge.turn.domain.model.GameState(
-                    levelId = "wall_level",
-                    board = it.board,
-                    objects = it.balls,
-                    targets = it.targets,
-                    rotation = com.littlebridge.turn.domain.model.BoardRotation.DEG_0,
-                    moveCount = 0,
-                    status = com.littlebridge.turn.domain.model.GameStatus.PLAYING,
-                    history = emptyList(),
-                )
-            }
+                ).let {
+                    com.littlebridge.turn.domain.model.GameState(
+                        levelId = "wall_level",
+                        board = it.board,
+                        objects = it.balls,
+                        targets = it.targets,
+                        rotation = com.littlebridge.turn.domain.model.BoardRotation.DEG_0,
+                        moveCount = 0,
+                        status = com.littlebridge.turn.domain.model.GameStatus.PLAYING,
+                        history = emptyList(),
+                    )
+                }
 
         val result = validator.validate(state)
 
@@ -134,5 +139,144 @@ class LevelValidatorTest {
         val result = validator.validate(state)
 
         assertTrue(result.errors.none { it.contains("Portals") })
+    }
+
+    @Test
+    fun `target on a hole fails`() {
+        val state =
+            LevelParser
+                .parseToGameState(
+                    "target_hole",
+                    listOf(
+                        "#####",
+                        "#..O#",
+                        "#R.r#",
+                        "#####",
+                    ),
+                ).copy(
+                    targets =
+                        listOf(
+                            com.littlebridge.turn.domain.model.Target(
+                                id = "hole_target",
+                                position = Position(1, 3),
+                                color = BallColor.RED,
+                            ),
+                        ),
+                )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("inside a hole") })
+    }
+
+    @Test
+    fun `floating start fails the settled check`() {
+        val state =
+            LevelParser.parseToGameState(
+                "unsettled",
+                listOf(
+                    "#####",
+                    "#R..#",
+                    "#...#",
+                    "#r..#",
+                    "#####",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("not gravity-settled") })
+    }
+
+    @Test
+    fun `color mismatch with no compatible target fails`() {
+        val state =
+            LevelParser.parseToGameState(
+                "color_mismatch",
+                listOf(
+                    "#####",
+                    "#b..#",
+                    "#...#",
+                    "#R..#",
+                    "#####",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("no compatible target") })
+    }
+
+    @Test
+    fun `optimal above declared par fails`() {
+        val state =
+            LevelParser
+                .parseToGameState(
+                    "tight_par",
+                    listOf(
+                        "####",
+                        "#r #",
+                        "# R#",
+                        "####",
+                    ),
+                ).copy(declaredMaxMoves = 1)
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("exceeds maxMoves") })
+    }
+
+    @Test
+    fun `duplicate ball ids fail`() {
+        val parsed =
+            LevelParser.parse(
+                listOf(
+                    "######",
+                    "#r..R#",
+                    "#r..R#",
+                    "######",
+                ),
+            )
+        val balls = parsed.balls.map { it.copy(id = "duplicate") }
+        val state =
+            com.littlebridge.turn.domain.model.GameState(
+                levelId = "duplicate_ids",
+                board = parsed.board,
+                objects = balls,
+                targets = parsed.targets,
+                rotation = com.littlebridge.turn.domain.model.BoardRotation.DEG_0,
+                moveCount = 0,
+                status = com.littlebridge.turn.domain.model.GameStatus.PLAYING,
+                history = emptyList(),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("share the same id") })
+    }
+
+    @Test
+    fun `sealed coin is unreachable`() {
+        val state =
+            LevelParser.parseToGameState(
+                "sealed_coin",
+                listOf(
+                    "#######",
+                    "#r#C#.#",
+                    "#####.#",
+                    "#R....#",
+                    "#######",
+                ),
+            )
+
+        val result = validator.validate(state)
+
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("Unreachable COIN") })
     }
 }

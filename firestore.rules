@@ -7,6 +7,11 @@ rules_version = '2';
 // Clients may still author their own data, but the invariants that protect
 // shared/aggregate state are enforced here. Trusted replay validation and
 // aggregate Cloud Functions are follow-up runbook items.
+//
+// NOTE (FX-64): these rules bind the daily score to the *server* clock and
+// validate its shape. They cannot replay a rotation log to prove the score was
+// earned — that needs a trusted Cloud Function plus App Check, both of which
+// are external (see docs/EXTERNAL_ACTION_RUNBOOK.md). Nothing is invented here.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -30,19 +35,48 @@ service cloud.firestore {
 
     // Daily leaderboard (task 5.5): daily_scores/{day}/scores/{uid}
     // Readable by any authenticated player; writable only by the owner
-    // of that uid. Scores are range-checked so a tampered client can't
-    // post moves=0 to top the board; the doc is bound to the {day} in
-    // its path, pinned to the server clock, and can only ever improve.
+    // of that uid. The score shape is closed (no extra fields), the day is
+    // bound to the server clock with a 15-minute rollover grace, and an
+    // existing score can only ever improve.
     match /daily_scores/{day}/scores/{uid} {
+      function scoreFields() {
+        return ['uid', 'displayName', 'anonymous', 'moves', 'stars', 'epochDay', 'submittedAt'];
+      }
+
+      function serverEpochDay() {
+        return request.time.toMillis() / 86400000;
+      }
+
+      // Today is always valid. Yesterday is accepted for the first 15 minutes
+      // after UTC midnight so a late submission is not lost; any other past or
+      // future day is rejected. int(day) is also checked against epochDay.
+      function validDay() {
+        return request.resource.data.epochDay == int(day)
+          && (
+            int(day) == serverEpochDay()
+            || (int(day) == serverEpochDay() - 1
+                && request.time.toMillis() % 86400000 <= 900000)
+          );
+      }
+
       function validScore() {
-        return request.resource.data.uid == request.auth.uid
+        return signedIn()
+          && request.resource.data.keys().hasAll(scoreFields())
+          && request.resource.data.keys().hasOnly(scoreFields())
+          && request.resource.data.uid == request.auth.uid
           && request.resource.data.moves is int
           && request.resource.data.moves >= 1
           && request.resource.data.moves <= 200
           && request.resource.data.stars is int
           && request.resource.data.stars >= 1
           && request.resource.data.stars <= 3
-          && request.resource.data.epochDay == int(day)
+          && request.resource.data.anonymous is bool
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 40
+          && (request.resource.data.anonymous == true
+              ? request.resource.data.displayName == ''
+              : request.resource.data.displayName.size() >= 1)
+          && validDay()
           // Written with FieldValue.serverTimestamp() by the client; a
           // client-clock value is rejected rather than trusted for ties.
           && request.resource.data.submittedAt == request.time;
@@ -67,6 +101,11 @@ service cloud.firestore {
     // through the matching like/rating subcollection write in the same
     // transaction, so a tampered client cannot set them directly.
     match /community_levels/{levelId} {
+      function levelFields() {
+        return ['id', 'name', 'authorName', 'authorUid', 'levelJson',
+                'likes', 'difficulty', 'ratingSum', 'ratingCount', 'uploadedAt'];
+      }
+
       function levelPath() {
         return /databases/$(database)/documents/community_levels/$(levelId);
       }
@@ -85,13 +124,27 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 80;
       }
 
+      function validAuthorName() {
+        return request.resource.data.authorName is string
+          && request.resource.data.authorName.size() >= 1
+          && request.resource.data.authorName.size() <= 40;
+      }
+
+      function validLevelJson() {
+        return request.resource.data.levelJson is string
+          && request.resource.data.levelJson.size() >= 2
+          && request.resource.data.levelJson.size() <= 64000;
+      }
+
       // The author may edit content, but never the shared counters.
       function authorContentEdit() {
         return resource.data.authorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['name', 'authorName', 'levelJson'])
+          && request.resource.data.keys().hasOnly(levelFields())
           && validName()
-          && request.resource.data.levelJson is string;
+          && validAuthorName()
+          && validLevelJson();
       }
 
       // A like count may move by exactly one, and only when the caller's
@@ -156,10 +209,13 @@ service cloud.firestore {
 
       allow read: if signedIn();
       allow create: if signedIn()
+        && request.resource.data.keys().hasAll(levelFields())
+        && request.resource.data.keys().hasOnly(levelFields())
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.id == levelId
         && validName()
-        && request.resource.data.levelJson is string
+        && validAuthorName()
+        && validLevelJson()
         && request.resource.data.likes == 0
         && request.resource.data.difficulty == 0
         && request.resource.data.ratingSum == 0
@@ -218,8 +274,26 @@ service cloud.firestore {
           );
       }
       match /reports/{reportId} {
-        allow create: if signedIn();
-        allow read: if false;
+        function reportFields() {
+          return ['levelId', 'reporterUid', 'reason', 'createdAt'];
+        }
+
+        // FX-87: reports are no longer write-only. The reporter can read their
+        // own report; a moderator custom claim (`moderator: true`) can read
+        // all reports. Setting that claim requires the Admin SDK / console and
+        // is an external action, not app code.
+        allow create: if signedIn()
+          && request.resource.data.keys().hasAll(reportFields())
+          && request.resource.data.keys().hasOnly(reportFields())
+          && request.resource.data.reporterUid == request.auth.uid
+          && request.resource.data.levelId is string
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow read: if signedIn()
+          && (resource.data.reporterUid == request.auth.uid
+              || request.auth.token.moderator == true);
+        allow update, delete: if false;
       }
     }
 

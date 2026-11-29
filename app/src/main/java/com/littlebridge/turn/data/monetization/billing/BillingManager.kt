@@ -44,14 +44,15 @@ class BillingManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val billingClient: BillingClient =
-        BillingClient.newBuilder(appContext)
+        BillingClient
+            .newBuilder(appContext)
             .setListener(this)
             .enablePendingPurchases(
-                com.android.billingclient.api.PendingPurchasesParams.newBuilder()
+                com.android.billingclient.api.PendingPurchasesParams
+                    .newBuilder()
                     .enableOneTimeProducts()
                     .build(),
-            )
-            .build()
+            ).build()
 
     private val _connectionState = MutableStateFlow(BillingConnectionState.DISCONNECTED)
     val connectionState: StateFlow<BillingConnectionState> = _connectionState.asStateFlow()
@@ -101,16 +102,17 @@ class BillingManager(
             }
 
         val params =
-            QueryProductDetailsParams.newBuilder()
+            QueryProductDetailsParams
+                .newBuilder()
                 .setProductList(
                     productIds.map { productId ->
-                        QueryProductDetailsParams.Product.newBuilder()
+                        QueryProductDetailsParams.Product
+                            .newBuilder()
                             .setProductId(productId)
                             .setProductType(billingType)
                             .build()
                     },
-                )
-                .build()
+                ).build()
 
         return suspendCancellableCoroutine { cont ->
             billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsResult ->
@@ -142,7 +144,8 @@ class BillingManager(
             }
 
         val params =
-            QueryPurchasesParams.newBuilder()
+            QueryPurchasesParams
+                .newBuilder()
                 .setProductType(billingType)
                 .build()
 
@@ -171,7 +174,8 @@ class BillingManager(
         }
 
         val productDetailsParamsBuilder =
-            BillingFlowParams.ProductDetailsParams.newBuilder()
+            BillingFlowParams.ProductDetailsParams
+                .newBuilder()
                 .setProductDetails(productDetails)
 
         if (offerToken != null) {
@@ -179,7 +183,8 @@ class BillingManager(
         }
 
         val params =
-            BillingFlowParams.newBuilder()
+            BillingFlowParams
+                .newBuilder()
                 .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
                 .build()
 
@@ -198,7 +203,8 @@ class BillingManager(
         if (purchase.isAcknowledged) return true
 
         val params =
-            com.android.billingclient.api.AcknowledgePurchaseParams.newBuilder()
+            com.android.billingclient.api.AcknowledgePurchaseParams
+                .newBuilder()
                 .setPurchaseToken(purchase.purchaseToken)
                 .build()
 
@@ -224,10 +230,12 @@ class BillingManager(
                 Log.d(TAG, "Purchases updated: ${purchases?.size ?: 0} items")
                 onPurchasesUpdated(purchases ?: emptyList())
             }
+
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 Log.d(TAG, "User cancelled purchase")
                 onPurchasesUpdated(emptyList())
             }
+
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 // The user already owns this product — `purchases` arrives
                 // empty, which would look like a cancel and never grant.
@@ -240,6 +248,7 @@ class BillingManager(
                     onPurchasesUpdated(subs + oneTime)
                 }
             }
+
             else -> {
                 Log.w(TAG, "Purchase update error: ${billingResult.responseCode} — ${billingResult.debugMessage}")
                 onPurchasesUpdated(emptyList())

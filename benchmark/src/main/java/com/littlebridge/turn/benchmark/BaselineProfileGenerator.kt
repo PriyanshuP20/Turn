@@ -15,12 +15,14 @@ import org.junit.runner.RunWith
  * The improvement is **unmeasured** until a Macrobenchmark A/B run with and
  * without the packaged profile has been performed on a target device.
  *
- * Generate and package on a connected device (API 33+ or rooted):
- *   ./gradlew :app:generateBaselineProfile
+ * Generation is an EXTERNAL, device-backed action (API 33+ or rooted):
+ *   ./gradlew :app:generateBaselineProfile -Pturn.measurementSigning=true
  *
- * The Baseline Profile Gradle plugin writes the result into
- * `app/src/main/generated/baselineProfiles/baseline-prof.txt`, which AGP
- * packages into every build automatically.
+ * FX-72: the generator no longer writes into `src`. The plugin outputs to
+ * `app/build/` only (`saveInSrc = false`). A real profile must be reviewed
+ * and committed as `app/src/main/baseline-prof.txt` before AGP packages AOT
+ * hot-path hints into release builds. No fabricated profile is committed;
+ * SM-X115 currently rejects BaselineProfileRule's pm dump-profiles output.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {

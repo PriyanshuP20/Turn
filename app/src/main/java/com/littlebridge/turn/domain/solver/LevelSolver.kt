@@ -82,7 +82,8 @@ class LevelSolver(
         val hits =
             if (state.fragileMode) {
                 "|" +
-                    state.wallHits.entries.sortedBy { it.key }
+                    state.wallHits.entries
+                        .sortedBy { it.key }
                         .joinToString(",") { "${it.key}=${it.value}" }
             } else {
                 ""

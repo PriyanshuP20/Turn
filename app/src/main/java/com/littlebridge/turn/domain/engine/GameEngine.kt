@@ -91,7 +91,10 @@ class GameEngine(
 
         val finalState =
             when (movedState.status) {
-                GameStatus.FAILED -> movedState
+                GameStatus.FAILED -> {
+                    movedState
+                }
+
                 else -> {
                     // settle() leaves SIMULATING; isSolved only accepts a live
                     // (PLAYING/WON) anchor, so check the board against a live

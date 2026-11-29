@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      FX-85: player-facing monetization copy. Kept in its own table so the
+      premium surface can be localized without touching shared strings.xml.
+      Billing product IDs are unchanged; these are labels only.
+    -->
+    <string name="premium_plan_monthly">Monthly</string>
+    <string name="premium_plan_monthly_sub">Cancel anytime</string>
+    <string name="premium_plan_yearly">Yearly</string>
+    <string name="premium_plan_yearly_sub">Save ~%1$d%% vs monthly</string>
+    <string name="premium_plan_lifetime">Lifetime</string>
+    <string name="premium_plan_lifetime_sub">Pay once, forever</string>
+    <string name="premium_plan_remove_ads">Remove Ads</string>
+    <string name="premium_plan_remove_ads_sub">Ads removed only</string>
+    <string name="premium_plan_premium">Premium</string>
+
+    <!-- Share-image footer. TURN is the brand mark and stays untranslated. -->
+    <string name="share_tagline">rotate the world</string>
+</resources>

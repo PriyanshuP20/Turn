@@ -55,8 +55,7 @@ fun PuzzleStyleCard(
                     shape,
                     ambientColor = JourneyTheme.violet.copy(alpha = 0.18f),
                     spotColor = JourneyTheme.violet.copy(alpha = 0.24f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(Brush.verticalGradient(listOf(JourneyTheme.styleSurface, Color.White)))
                 .border(1.dp, JourneyTheme.styleBorder, shape),
     ) {
@@ -73,12 +72,12 @@ fun PuzzleStyleCard(
                 SectionHeader(title = stringResource(R.string.stats_puzzle_style), tint = JourneyTheme.violet)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${state.style.emoji}  ${state.style.title}",
+                    text = "${state.style.emoji}  ${stringResource(state.style.titleRes)}",
                     style = JourneyTheme.rankTitle,
                     color = JourneyTheme.royalPurple,
                 )
                 Text(
-                    text = state.style.subtitle,
+                    text = stringResource(state.style.subtitleRes),
                     style = JourneyTheme.body,
                     color = JourneyTheme.textSecondary,
                 )
@@ -105,8 +104,7 @@ fun TrophyCaseCard(
                     shape,
                     ambientColor = JourneyTheme.gold.copy(alpha = 0.20f),
                     spotColor = JourneyTheme.gold.copy(alpha = 0.26f),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(Brush.verticalGradient(listOf(Color.White, JourneyTheme.cardBottom)))
                 .border(1.dp, JourneyTheme.cardBorder, shape),
     ) {
@@ -191,8 +189,7 @@ private fun TrophyBadge(
                         } else {
                             it
                         }
-                    }
-                    .clip(HexShape)
+                    }.clip(HexShape)
                     .background(
                         if (unlocked) {
                             JourneyTheme.goldBrush
@@ -231,9 +228,14 @@ fun SeedOfWeekCard(modifier: Modifier = Modifier) {
             Column(modifier = Modifier.weight(1f)) {
                 SectionHeader(title = stringResource(R.string.stats_seed_of_week), tint = JourneyTheme.emerald)
                 Spacer(modifier = Modifier.height(4.dp))
-                val weekSeed = java.time.LocalDate.now().let { it.toEpochDay() / 7 * 7 }
+                val weekSeed =
+                    java.time.LocalDate
+                        .now()
+                        .let { it.toEpochDay() / 7 * 7 }
                 Text(
-                    text = com.littlebridge.turn.domain.generate.SeedCodec.encode(weekSeed),
+                    text =
+                        com.littlebridge.turn.domain.generate.SeedCodec
+                            .encode(weekSeed),
                     style = JourneyTheme.seedCode,
                     color = JourneyTheme.seedGreen,
                 )

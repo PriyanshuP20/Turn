@@ -1,8 +1,16 @@
-# TURN — Playtest Solutions (Device-Verified)
+# TURN — Historical Playtest Solutions (Device Snapshot)
+
+> **HISTORICAL — do not use as current level data.** This is a device-verified
+> snapshot from **2026-09-02**. Level layouts, pars and mechanics have changed
+> since then; several grids and solutions below no longer match the shipped
+> assets. Current solver-verified per-level specs are generated in
+> `docs/levels/world_01.md` … `world_10.md`. The current fix list is
+> `docs/superpowers/specs/2026-11-29-level-review-remediation-plan.md`.
 
 **Device:** Samsung SM-X115
-**Date:** 2026-09-02 23:20
+**Snapshot date:** 2026-09-02 23:20
 **Method:** Each level played on device via ADB, solver solution replayed, UI state recorded after each move.
+**Current status (2026-11-29):** historical reference only.
 
 ---
 

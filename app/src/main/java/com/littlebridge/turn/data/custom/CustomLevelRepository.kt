@@ -10,7 +10,9 @@ import java.io.File
  * Stored as JSON files locally; shareable as text so puzzles can travel
  * between players without a server.
  */
-class CustomLevelRepository(context: Context) {
+class CustomLevelRepository(
+    context: Context,
+) {
     private val dir: File = File(context.filesDir, "custom_levels").apply { mkdirs() }
 
     private val json =
@@ -21,11 +23,11 @@ class CustomLevelRepository(context: Context) {
         }
 
     fun list(): List<Level> =
-        dir.listFiles { file -> file.extension == "json" }
+        dir
+            .listFiles { file -> file.extension == "json" }
             ?.mapNotNull { file ->
                 runCatching { json.decodeFromString<Level>(file.readText()) }.getOrNull()
-            }
-            ?.sortedByDescending { it.id }
+            }?.sortedByDescending { it.id }
             ?: emptyList()
 
     /**
@@ -60,7 +62,8 @@ class CustomLevelRepository(context: Context) {
             // Reject boards that can't be played — an unsolvable or
             // malformed payload shouldn't land in the collection.
             val validation =
-                com.littlebridge.turn.domain.validator.LevelValidator()
+                com.littlebridge.turn.domain.validator
+                    .LevelValidator()
                     .validate(level.copy(id = "x").toGameState())
             require(validation.valid) {
                 "Invalid level: ${validation.errors.firstOrNull() ?: "unsolvable"}"

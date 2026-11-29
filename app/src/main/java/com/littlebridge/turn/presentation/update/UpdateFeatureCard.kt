@@ -91,8 +91,7 @@ private fun UpdateFeatureRow(item: UpdateFeatureItem) {
                                 item.accentBottom.copy(alpha = 0.18f),
                             ),
                         ),
-                    )
-                    .border(1.dp, item.accentTop.copy(alpha = 0.28f), RoundedCornerShape(13.dp)),
+                    ).border(1.dp, item.accentTop.copy(alpha = 0.28f), RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center,
         ) {
             UpdateFeatureGlyph(
@@ -169,7 +168,7 @@ private fun UpdateFeatureGlyph(
     modifier: Modifier = Modifier,
 ) {
     when (icon) {
-        UpdateFeatureIcon.STAR ->
+        UpdateFeatureIcon.STAR -> {
             Canvas(modifier = modifier) {
                 drawFourPointStar(
                     c = Offset(size.width / 2f, size.height / 2f),
@@ -178,7 +177,9 @@ private fun UpdateFeatureGlyph(
                     color = Snow,
                 )
             }
-        UpdateFeatureIcon.SPEED ->
+        }
+
+        UpdateFeatureIcon.SPEED -> {
             Canvas(modifier = modifier) {
                 val inset = size.minDimension * 0.10f
                 val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
@@ -200,7 +201,9 @@ private fun UpdateFeatureGlyph(
                 )
                 drawCircle(accent, size.width * 0.08f, Offset(size.width * 0.5f, size.height * 0.55f))
             }
-        UpdateFeatureIcon.SHIELD ->
+        }
+
+        UpdateFeatureIcon.SHIELD -> {
             Canvas(modifier = modifier) {
                 val w = size.width
                 val h = size.height
@@ -226,6 +229,7 @@ private fun UpdateFeatureGlyph(
                     style = Stroke(w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
+        }
     }
 }
 

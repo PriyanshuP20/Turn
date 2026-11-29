@@ -10,10 +10,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.littlebridge.turn.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /** Canonical event names — mirrored to Firebase Analytics. */
 object AnalyticsEvents {
@@ -166,11 +168,16 @@ private val Context.analyticsStore: DataStore<Preferences> by preferencesDataSto
  *  2. Persisted to DataStore as a bounded ring buffer (capped at 100).
  *  3. Mirrored to Firebase Analytics for production insights.
  *
- * Crash reporting is handled by Firebase Crashlytics, which is enabled
- * automatically via the Crashlytics Gradle plugin. Non-fatal exceptions
- * can be recorded via [recordException].
+ * Crash reporting is handled by Firebase Crashlytics. Both Firebase sinks are
+ * gated behind [setMeasurementEnabled]: collection stays off until UMP consent
+ * is known, so no measurement data leaves the device before a decision. Local
+ * logging and the on-device ring buffer are unaffected by the gate and are
+ * always available for debugging. Non-fatal exceptions can be recorded via
+ * [recordException].
  */
-class Analytics(context: Context) {
+class Analytics(
+    context: Context,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val applicationContext = context.applicationContext
 
@@ -180,6 +187,41 @@ class Analytics(context: Context) {
 
     private val crashlytics: FirebaseCrashlytics? by lazy {
         runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
+    }
+
+    /**
+     * Fail-closed measurement gate. Defaults to false: the app boot path can
+     * log events before UMP has answered, and those must never reach Firebase.
+     */
+    @Volatile
+    private var measurementEnabled = false
+
+    /** Crashlytics stays disabled in debug builds, even after consent. */
+    private val crashlyticsAllowed: Boolean get() = measurementEnabled && !BuildConfig.DEBUG
+
+    /** Keys set before consent are replayed once collection is enabled. */
+    private val cachedCrashlyticsKeys = ConcurrentHashMap<String, String>()
+
+    @Volatile
+    private var cachedCrashlyticsUserId: String? = null
+
+    /**
+     * Enable or disable Firebase Analytics / Crashlytics collection.
+     * Call whenever the UMP consent state changes; disabling also stops the
+     * SDKs at source, not just this facade.
+     */
+    fun setMeasurementEnabled(enabled: Boolean) {
+        measurementEnabled = enabled
+        runCatching {
+            firebaseAnalytics?.setAnalyticsCollectionEnabled(enabled)
+            crashlytics?.setCrashlyticsCollectionEnabled(crashlyticsAllowed)
+        }
+        if (crashlyticsAllowed) {
+            cachedCrashlyticsKeys.forEach { (key, value) ->
+                runCatching { crashlytics?.setCustomKey(key, value) }
+            }
+            cachedCrashlyticsUserId?.let { id -> runCatching { crashlytics?.setUserId(id) } }
+        }
     }
 
     private object Keys {
@@ -193,29 +235,48 @@ class Analytics(context: Context) {
         event: String,
         params: Map<String, Any> = emptyMap(),
     ) {
-        val detail =
-            params.entries.joinToString(prefix = "[", postfix = "]") { (k, v) ->
-                "$k=$v"
-            }
-        Log.d(TAG, "$event $detail")
+        Log.d(TAG, "$event ${formatParams(params)}")
+        logToFirebase(event, params)
+        persistEvent(event, params)
+    }
 
-        // Mirror to Firebase Analytics.
-        firebaseAnalytics?.let { fa ->
-            val bundle = Bundle()
-            params.forEach { (key, value) ->
-                when (value) {
-                    is String -> bundle.putString(key, value)
-                    is Int -> bundle.putInt(key, value)
-                    is Long -> bundle.putLong(key, value)
-                    is Double -> bundle.putDouble(key, value)
-                    is Float -> bundle.putFloat(key, value)
-                    is Boolean -> bundle.putBoolean(key, value)
-                }
-            }
-            fa.logEvent(event, bundle)
+    /** Logcat detail line — identical rendering to the previous inline version. */
+    private fun formatParams(params: Map<String, Any>): String =
+        params.entries.joinToString(prefix = "[", postfix = "]") { (k, v) ->
+            "$k=$v"
         }
 
-        // Persist to local ring buffer.
+    /** Mirror to Firebase only after consent; never initializes the SDK early. */
+    private fun logToFirebase(
+        event: String,
+        params: Map<String, Any>,
+    ) {
+        if (!measurementEnabled) return
+        val fa = firebaseAnalytics ?: return
+        fa.logEvent(event, eventBundle(params))
+    }
+
+    /** Convert supported event params into a Firebase bundle. */
+    private fun eventBundle(params: Map<String, Any>): Bundle {
+        val bundle = Bundle()
+        params.forEach { (key, value) ->
+            when (value) {
+                is String -> bundle.putString(key, value)
+                is Int -> bundle.putInt(key, value)
+                is Long -> bundle.putLong(key, value)
+                is Double -> bundle.putDouble(key, value)
+                is Float -> bundle.putFloat(key, value)
+                is Boolean -> bundle.putBoolean(key, value)
+            }
+        }
+        return bundle
+    }
+
+    /** Persist to the bounded on-device ring buffer (unaffected by consent). */
+    private fun persistEvent(
+        event: String,
+        params: Map<String, Any>,
+    ) {
         scope.launch {
             val line = mapOf("t" to System.currentTimeMillis(), "e" to event) + params
             applicationContext.analyticsStore.edit { prefs ->
@@ -238,21 +299,24 @@ class Analytics(context: Context) {
         }
     }
 
-    /** Record a non-fatal exception to Crashlytics. */
+    /** Record a non-fatal exception to Crashlytics (consent-gated). */
     fun recordException(
         throwable: Throwable,
         key: String? = null,
     ) {
-        crashlytics?.recordException(throwable)
-        if (key != null) {
-            crashlytics?.setCustomKey("context", key)
+        if (crashlyticsAllowed) {
+            crashlytics?.recordException(throwable)
+            if (key != null) {
+                crashlytics?.setCustomKey("context", key)
+            }
         }
         Log.e(TAG, "Non-fatal exception: ${throwable.message}", throwable)
     }
 
     /** Set a user identifier in Crashlytics for debugging (not PII). */
     fun setCrashlyticsUserId(userId: String) {
-        crashlytics?.setUserId(userId)
+        cachedCrashlyticsUserId = userId
+        if (crashlyticsAllowed) crashlytics?.setUserId(userId)
     }
 
     /**
@@ -263,17 +327,9 @@ class Analytics(context: Context) {
         key: String,
         value: Any?,
     ) {
-        val crash = crashlytics ?: return
-        when (value) {
-            null -> crash.setCustomKey(key, "")
-            is String -> crash.setCustomKey(key, value)
-            is Boolean -> crash.setCustomKey(key, value)
-            is Int -> crash.setCustomKey(key, value)
-            is Long -> crash.setCustomKey(key, value)
-            is Float -> crash.setCustomKey(key, value)
-            is Double -> crash.setCustomKey(key, value)
-            else -> crash.setCustomKey(key, value.toString())
-        }
+        cachedCrashlyticsKeys[key] = value?.toString() ?: ""
+        if (!crashlyticsAllowed) return
+        crashlytics?.setCustomKey(key, cachedCrashlyticsKeys.getValue(key))
     }
 
     /**

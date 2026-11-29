@@ -9,6 +9,7 @@ import com.littlebridge.turn.app.PersistedGameSnapshot
 import com.littlebridge.turn.app.PersistedGameState
 import com.littlebridge.turn.app.PersistedObject
 import com.littlebridge.turn.app.PersistedPosition
+import com.littlebridge.turn.app.RunIdentity
 import com.littlebridge.turn.domain.model.BoardRotation
 import com.littlebridge.turn.domain.model.GameStatus
 import com.littlebridge.turn.domain.model.Level
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -391,6 +393,66 @@ class PendingGameStoreProcessDeathTest {
             // The owning session's own dispose still clears its payload.
             store.clear(newSession)
             assertNull(store.restore().first())
+        }
+
+    @Test
+    fun `run identity and rules survive data store round trip`() =
+        runTest {
+            val identity = RunIdentity.new("SEED9")
+            store.save(
+                PendingGameSnapshot(
+                    level = sampleLevel(),
+                    challenge = Challenge.MAX_TURNS,
+                    endlessDifficulty = 3,
+                    seedCode = "SEED9",
+                    sandbox = false,
+                    runIdentity = identity,
+                    endlessSolvedThisRun = 5,
+                    mirror = true,
+                    fragile = true,
+                    allowUndo = false,
+                    maxTurns = 7,
+                    restoredMaxTurns = 7,
+                ),
+            )
+
+            val restored = store.restore().first()!!
+            assertEquals(identity, restored.runIdentity)
+            assertEquals(5, restored.endlessSolvedThisRun)
+            assertTrue(restored.mirror)
+            assertTrue(restored.fragile)
+            assertFalse(restored.allowUndo)
+            assertEquals(7, restored.maxTurns)
+            assertEquals(7, restored.restoredMaxTurns)
+        }
+
+    @Test
+    fun `stale run identity cannot match a fresh launch`() =
+        runTest {
+            val old = RunIdentity.new("OLD")
+            val saved =
+                PersistedGameState(
+                    levelId = "daily",
+                    objects = emptyList(),
+                    rotation = "DEG_0",
+                    moveCount = 4,
+                    status = "PLAYING",
+                    history = emptyList(),
+                    physicsMode = "SLIDE",
+                    allowUndo = true,
+                    declaredMaxMoves = 5,
+                    fragileMode = false,
+                    mirrorMode = false,
+                    wallHits = emptyMap(),
+                    collectedCoins = emptyList(),
+                    runIdentity = old,
+                )
+            PendingGame.reset()
+            PendingGame.runIdentity = old
+            assertTrue(PendingGame.isCurrentRun(saved, "daily"))
+
+            PendingGame.startRun("FRESH")
+            assertFalse(PendingGame.isCurrentRun(saved, "daily"))
         }
 
     @Test

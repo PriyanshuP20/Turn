@@ -41,23 +41,24 @@ class PhysicsEngineTest {
     @Test
     fun `ball stops at boundary when there is no outer wall`() {
         val state =
-            LevelParser.parse(
-                listOf(
-                    "..R..",
-                    ".....",
-                ),
-            ).let { parsed ->
-                GameState(
-                    levelId = "test",
-                    board = parsed.board,
-                    objects = parsed.balls,
-                    targets = parsed.targets,
-                    rotation = BoardRotation.DEG_90,
-                    moveCount = 0,
-                    status = GameStatus.PLAYING,
-                    history = emptyList(),
-                )
-            }
+            LevelParser
+                .parse(
+                    listOf(
+                        "..R..",
+                        ".....",
+                    ),
+                ).let { parsed ->
+                    GameState(
+                        levelId = "test",
+                        board = parsed.board,
+                        objects = parsed.balls,
+                        targets = parsed.targets,
+                        rotation = BoardRotation.DEG_90,
+                        moveCount = 0,
+                        status = GameStatus.PLAYING,
+                        history = emptyList(),
+                    )
+                }
 
         val settled = engine.settle(state)
 
@@ -68,26 +69,27 @@ class PhysicsEngineTest {
     @Test
     fun `stacked balls fall together and keep order`() {
         val state =
-            LevelParser.parse(
-                listOf(
-                    "#####",
-                    "#R  #",
-                    "#R  #",
-                    "#   #",
-                    "#####",
-                ),
-            ).let { parsed ->
-                GameState(
-                    levelId = "test",
-                    board = parsed.board,
-                    objects = parsed.balls,
-                    targets = emptyList(),
-                    rotation = BoardRotation.DEG_0,
-                    moveCount = 0,
-                    status = GameStatus.PLAYING,
-                    history = emptyList(),
-                )
-            }
+            LevelParser
+                .parse(
+                    listOf(
+                        "#####",
+                        "#R  #",
+                        "#R  #",
+                        "#   #",
+                        "#####",
+                    ),
+                ).let { parsed ->
+                    GameState(
+                        levelId = "test",
+                        board = parsed.board,
+                        objects = parsed.balls,
+                        targets = emptyList(),
+                        rotation = BoardRotation.DEG_0,
+                        moveCount = 0,
+                        status = GameStatus.PLAYING,
+                        history = emptyList(),
+                    )
+                }
 
         val settled = engine.settle(state)
         val positions = settled.objects.map { it.position }.sortedBy { it.row }
@@ -600,7 +602,12 @@ class GameEngineTest {
 
         assertEquals(GameStatus.WON, result.state.status)
         assertEquals(1, result.state.moveCount)
-        assertEquals(Position(2, 2), result.state.objects.single().position)
+        assertEquals(
+            Position(2, 2),
+            result.state.objects
+                .single()
+                .position,
+        )
     }
 
     @Test
@@ -682,16 +689,17 @@ class GameEngineTest {
         // State starts at rotation DEG_90 so a CCW rotation makes gravity
         // DOWN: the ball slides through the coin at (2,2) to (3,2).
         val initial =
-            LevelParser.parseToGameState(
-                "coins",
-                listOf(
-                    "#####",
-                    "#.Rr#",
-                    "#.C.#",
-                    "#...#",
-                    "#####",
-                ),
-            ).copy(rotation = BoardRotation.DEG_90)
+            LevelParser
+                .parseToGameState(
+                    "coins",
+                    listOf(
+                        "#####",
+                        "#.Rr#",
+                        "#.C.#",
+                        "#...#",
+                        "#####",
+                    ),
+                ).copy(rotation = BoardRotation.DEG_90)
 
         val afterCollect = engine.rotate(initial, Rotation.COUNTER_CLOCKWISE).state
         assertEquals(setOf(Position(2, 2)), afterCollect.collectedCoins)
@@ -718,16 +726,17 @@ class GameEngineTest {
         // Corridor: one ball, walls on both ends.  Each horizontal slide
         // ends on a wall — the second hit shatters the run.
         val initial =
-            LevelParser.parseToGameState(
-                "fragile",
-                listOf(
-                    "#####",
-                    "#R..#",
-                    "#...#",
-                    "#.r.#",
-                    "#####",
-                ),
-            ).copy(fragileMode = true)
+            LevelParser
+                .parseToGameState(
+                    "fragile",
+                    listOf(
+                        "#####",
+                        "#R..#",
+                        "#...#",
+                        "#.r.#",
+                        "#####",
+                    ),
+                ).copy(fragileMode = true)
 
         // Turn 1 — CW: ball slides right to (1,3), wall hit at (1,4).
         val after1 = engine.rotate(initial, Rotation.CLOCKWISE).state
@@ -745,17 +754,18 @@ class GameEngineTest {
         // moves one cell, and is stopped by parked ball B — a soft stop.
         // The phase-1 wall hit must survive the ice turn.
         val initial =
-            LevelParser.parseToGameState(
-                "fragile-ice",
-                listOf(
-                    "#######",
-                    "#.....#",
-                    "#R...I#",
-                    "#.....#",
-                    "#.r..B#",
-                    "#######",
-                ),
-            ).copy(fragileMode = true)
+            LevelParser
+                .parseToGameState(
+                    "fragile-ice",
+                    listOf(
+                        "#######",
+                        "#.....#",
+                        "#R...I#",
+                        "#.....#",
+                        "#.r..B#",
+                        "#######",
+                    ),
+                ).copy(fragileMode = true)
 
         val after = engine.rotate(initial, Rotation.CLOCKWISE).state
         assertEquals(GameStatus.PLAYING, after.status)
@@ -774,17 +784,18 @@ class GameEngineTest {
         // "a hit was recorded" flag suppressed A's FRAGILE contact because
         // B moved first. Hits must be tracked per ball.
         val initial =
-            LevelParser.parseToGameState(
-                "fragile-mixed",
-                listOf(
-                    "#####",
-                    "#...#",
-                    "#..B#",
-                    "#...#",
-                    "#R..#",
-                    "#####",
-                ),
-            ).copy(fragileMode = true)
+            LevelParser
+                .parseToGameState(
+                    "fragile-mixed",
+                    listOf(
+                        "#####",
+                        "#...#",
+                        "#..B#",
+                        "#...#",
+                        "#R..#",
+                        "#####",
+                    ),
+                ).copy(fragileMode = true)
 
         val settled = PhysicsEngine().settle(initial)
 
@@ -797,16 +808,17 @@ class GameEngineTest {
     @Test
     fun `fragile hit counter survives undo`() {
         val initial =
-            LevelParser.parseToGameState(
-                "fragile",
-                listOf(
-                    "#####",
-                    "#R..#",
-                    "#...#",
-                    "#.r.#",
-                    "#####",
-                ),
-            ).copy(fragileMode = true)
+            LevelParser
+                .parseToGameState(
+                    "fragile",
+                    listOf(
+                        "#####",
+                        "#R..#",
+                        "#...#",
+                        "#.r.#",
+                        "#####",
+                    ),
+                ).copy(fragileMode = true)
 
         val after1 = engine.rotate(initial, Rotation.CLOCKWISE).state
         assertEquals(1, after1.wallHits.values.single())
@@ -854,16 +866,17 @@ class MirrorModeTest {
         // Re-settle under RIGHT: R vacates (1,2) first (slides to the
         // now-empty (1,3)); B follows it one cell to (1,2).
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "#####",
-                    "#R.B#",
-                    "#...#",
-                    "#...#",
-                    "#####",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "#####",
+                        "#R.B#",
+                        "#...#",
+                        "#...#",
+                        "#####",
+                    ),
+                ).copy(mirrorMode = true)
 
         val after = engine.rotate(state, Rotation.CLOCKWISE).state
         val byId = after.objects.filterIsInstance<Ball>().associateBy { it.color }
@@ -879,16 +892,17 @@ class MirrorModeTest {
         // hole at (1,2).  Mirror-ONTO a hole wouldn't kill it (it stands on
         // the hole, then slides off) — the hole must be in the path.
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "#####",
-                    "#.OR#",
-                    "#...#",
-                    "#.r.#",
-                    "#####",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "#####",
+                        "#.OR#",
+                        "#...#",
+                        "#.r.#",
+                        "#####",
+                    ),
+                ).copy(mirrorMode = true)
 
         val after = engine.rotate(state, Rotation.CLOCKWISE).state
         assertEquals(GameStatus.FAILED, after.status)
@@ -900,18 +914,22 @@ class MirrorModeTest {
         // If the solver explored un-mirrored states its plan would not
         // solve the board the player sees.  Replay the returned solution.
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "#####",
-                    "#R..#",
-                    "#...#",
-                    "#..r#",
-                    "#####",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "#####",
+                        "#R..#",
+                        "#...#",
+                        "#..r#",
+                        "#####",
+                    ),
+                ).copy(mirrorMode = true)
 
-        val result = com.littlebridge.turn.domain.solver.LevelSolver(engine).solve(state)
+        val result =
+            com.littlebridge.turn.domain.solver
+                .LevelSolver(engine)
+                .solve(state)
         assertTrue("mirror level must be solvable", result.solvable)
 
         var s = state
@@ -926,35 +944,44 @@ class MirrorModeTest {
         // Ball stops against the wall pre-mirror at (1,3); the preview must
         // report the post-mirror endpoint, not the pre-mirror one.
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "#####",
-                    "#R.B#",
-                    "#...#",
-                    "#...#",
-                    "#####",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "#####",
+                        "#R.B#",
+                        "#...#",
+                        "#...#",
+                        "#####",
+                    ),
+                ).copy(mirrorMode = true)
 
         val preview = engine.previewFullPaths(state, Rotation.CLOCKWISE)
-        val redPath = preview.single { it.first == state.objects.filterIsInstance<Ball>().first { b -> b.color == BallColor.RED }.id }
+        val redPath =
+            preview.single {
+                it.first ==
+                    state.objects
+                        .filterIsInstance<Ball>()
+                        .first { b -> b.color == BallColor.RED }
+                        .id
+            }
         assertEquals(Position(1, 3), redPath.second.last())
     }
 
     @Test
     fun `undo restores pre-mirror positions`() {
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "#####",
-                    "#R.B#",
-                    "#...#",
-                    "#...#",
-                    "#####",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "#####",
+                        "#R.B#",
+                        "#...#",
+                        "#...#",
+                        "#####",
+                    ),
+                ).copy(mirrorMode = true)
 
         val after = engine.rotate(state, Rotation.CLOCKWISE).state
         val undone = engine.undo(after)
@@ -967,16 +994,17 @@ class MirrorModeTest {
         // Ball (1,1) pocketed by a wall directly under it — gravity DOWN
         // can't move it, but the mirror flips it to (1,3) which is open.
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "#####",
-                    "#R..#",
-                    "##..#",
-                    "#.r.#",
-                    "#####",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "#####",
+                        "#R..#",
+                        "##..#",
+                        "#.r.#",
+                        "#####",
+                    ),
+                ).copy(mirrorMode = true)
 
         assertFalse(engine.let { PhysicsEngine() }.isStuck(state))
     }
@@ -984,14 +1012,15 @@ class MirrorModeTest {
     @Test
     fun `boxed symmetric ball stays stuck under mirror`() {
         val state =
-            LevelParser.parseToGameState(
-                "mirror",
-                listOf(
-                    "###",
-                    "#R#",
-                    "###",
-                ),
-            ).copy(mirrorMode = true)
+            LevelParser
+                .parseToGameState(
+                    "mirror",
+                    listOf(
+                        "###",
+                        "#R#",
+                        "###",
+                    ),
+                ).copy(mirrorMode = true)
 
         assertTrue(PhysicsEngine().isStuck(state))
     }

@@ -25,10 +25,11 @@ class FrameTimeMonitorStatsTest {
         // a sustained regression must exceed the threshold at P95.
         assertFalse(janky.isRegression)
         assertTrue(
-            FrameTimeMonitor.Stats(
-                totalFrames = 100,
-                frameTimesMs = List(94) { 12L } + List(6) { 45L },
-            ).isRegression,
+            FrameTimeMonitor
+                .Stats(
+                    totalFrames = 100,
+                    frameTimesMs = List(94) { 12L } + List(6) { 45L },
+                ).isRegression,
         )
         assertEquals(30L, FrameTimeMonitor.Stats.REGRESSION_THRESHOLD_MS)
     }

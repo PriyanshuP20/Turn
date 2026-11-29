@@ -7,7 +7,9 @@ import com.littlebridge.turn.data.analytics.AnalyticsEvents
  * Monetization analytics events (PREMIUM_USER_FLOW_SPEC §11).
  * Uses the existing Analytics infrastructure.
  */
-class MonetizationAnalytics(private val analytics: Analytics) {
+class MonetizationAnalytics(
+    private val analytics: Analytics,
+) {
     fun logPremiumScreenViewed(currentState: String) {
         analytics.log(AnalyticsEvents.PREMIUM_SCREEN_VIEWED, mapOf("current_state" to currentState))
     }

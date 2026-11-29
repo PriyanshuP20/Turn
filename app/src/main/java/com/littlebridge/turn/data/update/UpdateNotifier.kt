@@ -22,7 +22,9 @@ import com.littlebridge.turn.R
  * low-importance channel — the in-app banner/snackbar stays the primary
  * UI; this keeps the state visible if the user leaves the app mid-download.
  */
-class UpdateNotifier(private val context: Context) {
+class UpdateNotifier(
+    private val context: Context,
+) {
     companion object {
         private const val TAG = "UpdateNotifier"
         private const val CHANNEL_ID = "turn_app_update"
@@ -37,7 +39,8 @@ class UpdateNotifier(private val context: Context) {
                     context.getString(R.string.update_notification_channel),
                     NotificationManager.IMPORTANCE_LOW,
                 )
-            context.getSystemService(NotificationManager::class.java)
+            context
+                .getSystemService(NotificationManager::class.java)
                 ?.createNotificationChannel(channel)
         }
     }
@@ -76,7 +79,8 @@ class UpdateNotifier(private val context: Context) {
     }
 
     private fun baseBuilder(): NotificationCompat.Builder =
-        NotificationCompat.Builder(context, CHANNEL_ID)
+        NotificationCompat
+            .Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openAppIntent())

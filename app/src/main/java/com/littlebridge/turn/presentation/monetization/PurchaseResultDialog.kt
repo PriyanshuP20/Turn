@@ -42,7 +42,9 @@ fun PurchaseResultDialog(
                 confirmButton = {
                     Surface(
                         onClick = onDismiss,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        shape =
+                            androidx.compose.foundation.shape
+                                .RoundedCornerShape(10.dp),
                         color = Mint,
                     ) {
                         Text(
@@ -55,6 +57,7 @@ fun PurchaseResultDialog(
                 },
             )
         }
+
         PurchaseState.FAILED -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
@@ -74,6 +77,7 @@ fun PurchaseResultDialog(
                 },
             )
         }
+
         PurchaseState.PENDING -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
@@ -93,9 +97,11 @@ fun PurchaseResultDialog(
                 },
             )
         }
+
         PurchaseState.CANCELLED -> {
             // Don't show a dialog for cancellations — just dismiss
         }
+
         else -> { /* IDLE, IN_PROGRESS, VERIFYING — no dialog */ }
     }
 }

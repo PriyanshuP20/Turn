@@ -9,6 +9,19 @@ import com.littlebridge.turn.domain.model.Position
 import com.littlebridge.turn.domain.model.Rotation
 import com.littlebridge.turn.domain.model.Target
 
+/**
+ * One-shot terminal event for a *real* run only (FX-66/FX-67/FX-79).
+ *
+ * The id is monotonic and never emitted for sandbox / start-solved /
+ * experimental / replay wins or for a state merely restored from disk. The
+ * screen keys win bookkeeping and terminal SFX on this id, so replaying a
+ * solution or restoring a process cannot re-record progress or buzz twice.
+ */
+data class GameResultEvent(
+    val id: Long,
+    val won: Boolean,
+)
+
 data class GameUiState(
     val board: Board? = null,
     val objects: List<GameObject> = emptyList(),
@@ -73,6 +86,10 @@ data class GameUiState(
     val coinsDoubled: Boolean = false,
     /** Coins display count (may differ from collectedCoins.size if doubled). */
     val coinsDisplay: Int = 0,
+    /** True while a non-recording replay/playback is driving the board. */
+    val playback: Boolean = false,
+    /** One-shot win/fail signal; null until a real terminal transition. */
+    val resultEvent: GameResultEvent? = null,
 ) {
     val isWon: Boolean get() = status == GameStatus.WON
     val isFailed: Boolean get() = status == GameStatus.FAILED

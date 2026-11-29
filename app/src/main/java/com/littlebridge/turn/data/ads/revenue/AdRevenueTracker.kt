@@ -10,7 +10,9 @@ import com.littlebridge.turn.data.ads.core.AdPlacement
  * (e.g. AdMob's onPaidEvent). Values are in USD.
  */
 class AdRevenueTracker {
-    private val totalRevenue = java.util.concurrent.atomic.AtomicReference(0.0)
+    private val totalRevenue =
+        java.util.concurrent.atomic
+            .AtomicReference(0.0)
     private val revenueByPlacement = java.util.concurrent.ConcurrentHashMap<AdPlacement, Double>()
 
     /**

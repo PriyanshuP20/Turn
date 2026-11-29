@@ -281,8 +281,7 @@ private fun RotationRing(
                 .graphicsLayer {
                     scaleX = pulse.value
                     scaleY = pulse.value
-                }
-                .clip(CircleShape)
+                }.clip(CircleShape)
                 .clickable(onClick = onRingTap)
                 .semantics {
                     role = Role.Button

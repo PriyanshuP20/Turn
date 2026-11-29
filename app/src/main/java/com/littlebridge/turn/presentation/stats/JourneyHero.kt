@@ -37,6 +37,23 @@ import com.littlebridge.turn.ui.theme.JourneyTheme
 import kotlin.math.cos
 import kotlin.math.sin
 
+/**
+ * Resolves a pure [JourneyInsight] into the current locale's sentence.
+ * `stringResource` takes a vararg, so argument arity is dispatched explicitly
+ * rather than spreading an array. Journey insights use at most one value.
+ */
+@Composable
+internal fun localizedInsight(insight: JourneyInsight): String {
+    val args = insight.args
+    return when (args.size) {
+        0 -> stringResource(insight.textRes)
+        1 -> stringResource(insight.textRes, args[0])
+        2 -> stringResource(insight.textRes, args[0], args[1])
+        3 -> stringResource(insight.textRes, args[0], args[1], args[2])
+        else -> error("Journey insight ${insight.textRes} has ${args.size} args; at most 3 are supported")
+    }
+}
+
 /** HERO — level medallion, rank title, star tally, progress bar, portal art. */
 @Composable
 fun ExplorerProgressCard(state: StatsUiState) {
@@ -47,12 +64,12 @@ fun ExplorerProgressCard(state: StatsUiState) {
             // (EXPLORER, PATHFINDER, …) can never mid-word-wrap on narrow
             // screens, in any locale.
             Text(
-                text = "${state.rank.emoji}  ${state.rank.title}",
+                text = "${state.rank.emoji}  ${stringResource(state.rank.titleRes)}",
                 style = JourneyTheme.rankTitle,
                 color = JourneyTheme.royalPurple,
             )
             Text(
-                text = state.rank.subtitle,
+                text = stringResource(state.rank.subtitleRes),
                 style = JourneyTheme.body,
                 color = JourneyTheme.textSecondary,
             )
@@ -80,8 +97,9 @@ fun ExplorerProgressCard(state: StatsUiState) {
                         Text(text = "●", style = JourneyTheme.statNumber, color = JourneyTheme.starGold, fontSize = 14.sp)
                         Spacer(modifier = Modifier.width(4.dp))
                         CountUpText(target = state.totalCoins, style = JourneyTheme.statNumber, color = JourneyTheme.textPrimary)
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = " coins collected",
+                            text = stringResource(R.string.journey_stats_coins_collected),
                             style = JourneyTheme.label,
                             color = JourneyTheme.textSecondary,
                         )
@@ -94,7 +112,7 @@ fun ExplorerProgressCard(state: StatsUiState) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.stats_insight, state.insight),
+                        text = stringResource(R.string.stats_insight, localizedInsight(state.insight)),
                         style = JourneyTheme.label,
                         color = JourneyTheme.textSecondary,
                     )
@@ -225,8 +243,7 @@ internal fun PortalArt(
                     shape,
                     ambientColor = JourneyTheme.royalPurple.copy(alpha = 0.25f),
                     spotColor = JourneyTheme.violet.copy(alpha = 0.3f),
-                )
-                .border(1.5.dp, Color.White.copy(alpha = 0.9f), shape)
+                ).border(1.5.dp, Color.White.copy(alpha = 0.9f), shape)
                 .clip(shape),
     ) {
         Image(

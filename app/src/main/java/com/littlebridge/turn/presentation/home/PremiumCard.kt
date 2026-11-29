@@ -116,8 +116,7 @@ private fun UpgradePill(compact: Boolean = false) {
                             listOf(HomeTheme.premiumCrownTop, HomeTheme.premiumCrownBottom),
                         ),
                     shape = RoundedCornerShape(18.dp),
-                )
-                .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp),
+                ).padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

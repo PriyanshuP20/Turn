@@ -12,8 +12,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,10 +44,15 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import com.littlebridge.turn.R
 import com.littlebridge.turn.domain.model.Ball
 import com.littlebridge.turn.domain.model.BallColor
@@ -58,18 +65,13 @@ import com.littlebridge.turn.domain.model.Tile
 import com.littlebridge.turn.domain.model.TileType
 import com.littlebridge.turn.ui.character.CharacterId
 import com.littlebridge.turn.ui.character.drawCharacterCreature
-import com.littlebridge.turn.ui.theme.BlueBall
 import com.littlebridge.turn.ui.theme.BoardCell
 import com.littlebridge.turn.ui.theme.BoardSurface
 import com.littlebridge.turn.ui.theme.GameMotion
 import com.littlebridge.turn.ui.theme.Gold
-import com.littlebridge.turn.ui.theme.GreenBall
 import com.littlebridge.turn.ui.theme.LocalHighContrast
 import com.littlebridge.turn.ui.theme.LocalReducedMotion
-import com.littlebridge.turn.ui.theme.NeutralBall
-import com.littlebridge.turn.ui.theme.RedBall
 import com.littlebridge.turn.ui.theme.Snow
-import com.littlebridge.turn.ui.theme.YellowBall
 import com.littlebridge.turn.ui.theme.motionMillis
 import com.littlebridge.turn.ui.theme.rememberAmbientTransition
 import kotlinx.coroutines.delay
@@ -82,6 +84,9 @@ private val cellFill = BoardCell
 private val sideDepthFill = Color(0xFF161A2E)
 private val contactShadow = Color.Black.copy(alpha = 0.55f)
 
+/** Test anchor for the TalkBack board summary (FX-71). */
+private const val BOARD_SEMANTICS_TAG = "puzzle_board"
+
 // Premium fantasy treatment (visual redesign): jewel tiles, gold frame and
 // colorful edge accents. Presentation only — geometry and logic untouched.
 private val frameAccentCyan = Color(0xFF3EC8F0)
@@ -89,14 +94,65 @@ private val frameAccentPink = Color(0xFFFF6AC8)
 private val slabTopColor = Color(0xFF332A5E)
 private val slabBottomColor = Color(0xFF1B1440)
 
-fun ballColor(color: BallColor): Color =
-    when (color) {
-        BallColor.RED -> RedBall
-        BallColor.BLUE -> BlueBall
-        BallColor.GREEN -> GreenBall
-        BallColor.YELLOW -> YellowBall
-        BallColor.NEUTRAL -> NeutralBall
+// Colour mapping, shape cues, interpolation and colour maths live in
+// PuzzleBoardDrawHelpers.kt (same package) to keep this composable file small.
+
+/**
+ * FX-81 helper for screens that own a win/fail overlay (currently GameScreen).
+ *
+ * Wrapping the screen content and the overlay in this host makes the result
+ * modal to TalkBack: while [modal] is true the app behind the result is hidden
+ * from accessibility and the result pane is the first traversal stop. The
+ * companion [ConsumeInputScrim] stops pointer events reaching the board.
+ */
+@Composable
+fun GameResultOverlayHost(
+    modal: Boolean,
+    content: @Composable () -> Unit,
+    overlay: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics { if (modal) hideFromAccessibility() },
+        ) {
+            content()
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = -1f
+                },
+        ) {
+            overlay()
+        }
     }
+}
+
+/** A full-screen scrim that consumes every pointer event (FX-81). */
+@Composable
+fun ConsumeInputScrim(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit = {},
+) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
+        content()
+    }
+}
 
 /** One-shot world reaction attached to a cell: hole fall, absorb, win ripple. */
 private enum class FxKind { SHRINK_HOLE, ABSORB, WIN_RIPPLE, SPARKLE }
@@ -108,15 +164,7 @@ private data class BoardFx(
     val cell: Offset,
 )
 
-/** A single idle dust mote drifting inside the slab (doc: "Living World"). */
-private data class DustMote(
-    val startX: Float,
-    val startY: Float,
-    val driftY: Float,
-    val driftX: Float,
-    val phase: Float,
-    val size: Float,
-)
+// `DustMote` and its deterministic generator live in PuzzleBoardDrawHelpers.kt.
 
 /**
  * The hero element: a small physical artifact sitting in the player's hand
@@ -203,6 +251,12 @@ fun PuzzleBoard(
     val reducedMotion = LocalReducedMotion.current
     val highContrast = LocalHighContrast.current
 
+    // FX-72: `filterIsInstance<Ball>()` used to run inside the Canvas draw
+    // lambda — once per animation frame. It only changes when `objects`
+    // changes, so resolve it once here and share the same list with the
+    // effects and the renderer (no gameplay state is derived from it).
+    val balls = remember(objects) { objects.filterIsInstance<Ball>() }
+
     val angle = remember { Animatable(rotation.degrees.toFloat()) }
     val squash = remember { Animatable(1f) }
     val lift = remember { Animatable(0f) }
@@ -224,7 +278,11 @@ fun PuzzleBoard(
     // at draw time (which causes jitter from pixel-level noise), we chase it
     // with a critically-damped spring.  This gives the board a tiny bit of
     // inertia that filters out hand tremor without feeling laggy.
-    val smoothDrag = remember { androidx.compose.animation.core.Animatable(0f) }
+    val smoothDrag =
+        remember {
+            androidx.compose.animation.core
+                .Animatable(0f)
+        }
     // While grabbed, chase the raw finger value with a fast spring —
     // smooths jitter but stays responsive (no perceptible lag).
     // snapshotFlow only emits when the provider's value actually changes,
@@ -461,7 +519,6 @@ fun PuzzleBoard(
     val shadowPaints = remember(board) { ShadowPaintCache(BoardTileIndex(board)) }
 
     LaunchedEffect(objects) {
-        val balls = objects.filterIsInstance<Ball>()
         val newEnds =
             objects.associate { obj ->
                 obj.id to Offset(obj.position.column.toFloat(), obj.position.row.toFloat())
@@ -558,12 +615,19 @@ fun PuzzleBoard(
         if (effects.isNotEmpty()) {
             effects.forEach { effect ->
                 when (effect.kind) {
-                    FxKind.SHRINK_HOLE -> onBallLost()
-                    FxKind.ABSORB ->
+                    FxKind.SHRINK_HOLE -> {
+                        onBallLost()
+                    }
+
+                    FxKind.ABSORB -> {
                         onBallAbsorbed(
                             effect.cell.x / board.columns.coerceAtLeast(1) * 2f - 1f,
                         )
-                    FxKind.WIN_RIPPLE, FxKind.SPARKLE -> Unit
+                    }
+
+                    FxKind.WIN_RIPPLE, FxKind.SPARKLE -> {
+                        Unit
+                    }
                 }
             }
             pendingFx = effects
@@ -705,12 +769,13 @@ fun PuzzleBoard(
                 // No bounce waypoints: use the original visual overshoot
                 // (doc: "fall → bounce → roll → stop").
                 bounceDirs =
-                    endPositions.mapValues { (id, end) ->
-                        val s = startPositions[id] ?: end
-                        val d = end - s
-                        val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
-                        if (len < 0.5f) Offset.Zero else d / len
-                    }.filterValues { it != Offset.Zero }
+                    endPositions
+                        .mapValues { (id, end) ->
+                            val s = startPositions[id] ?: end
+                            val d = end - s
+                            val len = kotlin.math.max(kotlin.math.abs(d.x), kotlin.math.abs(d.y))
+                            if (len < 0.5f) Offset.Zero else d / len
+                        }.filterValues { it != Offset.Zero }
                 if (bounceDirs.isNotEmpty()) {
                     bounceT.snapTo(1f)
                     bounceT.animateTo(
@@ -744,7 +809,6 @@ fun PuzzleBoard(
                 tween(durationMillis = GameMotion.CAMERA_EASE_MS + 60),
             )
         }
-        val balls = objects.filterIsInstance<Ball>()
         val matched =
             targets.filter { target ->
                 balls.any { it.color == target.color && it.position == target.position }
@@ -808,18 +872,23 @@ fun PuzzleBoard(
             label = "grabScale",
         ).value
 
-    // Board state for TalkBack (task 3.4): the drag/rotate gesture is visual,
-    // so the alternative is rotate buttons plus this always-current description.
-    // Resolved outside `semantics` because its receiver is not composable.
-    val ballsLeft = objects.count { it is Ball }
+    // FX-71: the drag/rotate gesture is visual, so TalkBack gets a structured,
+    // always-current summary instead of a bare ball count. Every field is
+    // resolved outside `semantics` because that receiver is not composable.
     val boardDescription =
-        pluralStringResource(R.plurals.balls_remaining, ballsLeft, ballsLeft) + " " +
-            stringResource(R.string.puzzle_board_cd_rotate)
+        boardAccessibilityDescription(
+            board = board,
+            balls = balls,
+            targets = targets,
+            gravity = rotation.toGravity(),
+            celebrate = celebrate,
+        )
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
+                .testTag(BOARD_SEMANTICS_TAG)
                 .semantics { contentDescription = boardDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -873,7 +942,7 @@ fun PuzzleBoard(
                 drawWorld(
                     board = board,
                     targets = targets,
-                    balls = objects.filterIsInstance<Ball>(),
+                    balls = balls,
                     ballStarts = startPositions,
                     ballEnds = endPositions,
                     slideEnds = slideEndPositions,
@@ -929,59 +998,36 @@ fun PuzzleBoard(
     }
 }
 
-private fun shortestAngleDelta(
-    from: Float,
-    to: Float,
-): Float {
-    val raw = (to - from) % 360f
-    return when {
-        raw > 180f -> raw - 360f
-        raw < -180f -> raw + 360f
-        else -> raw
-    }
-}
-
 /**
- * Interpolate along a multi-point path (task 6.2: "continuous gravity
- * during drag").  [path] is an ordered list of grid positions (start,
- * waypoints, final).  [t] is 0–1 progress along the ENTIRE path.
- * Each segment gets equal time share so bounces are visible.
+ * FX-71 — one TalkBack sentence describing everything the Canvas hides.
+ *
+ * Colour is always paired with a shape word ("red, triangle mark") so a
+ * colour-blind player or a screen reader gets the same identity. Positions
+ * use 1-based row/column numbers to match how levels are authored.
  */
-private fun interpolatePath(
-    path: List<Offset>,
-    t: Float,
-): Offset {
-    if (path.size < 2) return path.firstOrNull() ?: Offset.Zero
-    val segments = path.size - 1
-    val scaled = t * segments
-    val seg = scaled.toInt().coerceIn(0, segments - 1)
-    val localT = (scaled - seg).coerceIn(0f, 1f)
-    val a = path[seg]
-    val b = path[seg + 1]
-    return Offset(
-        a.x + (b.x - a.x) * localT,
-        a.y + (b.y - a.y) * localT,
-    )
-}
-
-/** Deterministic pseudo-random dust layout — no allocation at draw time. */
-private fun buildDustMotes(count: Int): List<DustMote> {
-    var seed = 0x51A7
-
-    fun next(): Float {
-        seed = seed * 1103515245 + 12345
-        return ((seed shr 16) and 0x7FFF).toFloat() / 0x7FFF.toFloat()
-    }
-    return List(count) {
-        DustMote(
-            startX = 0.08f + next() * 0.84f,
-            startY = 0.12f + next() * 0.76f,
-            driftY = -(0.05f + next() * 0.10f),
-            driftX = (next() - 0.5f) * 0.05f,
-            phase = next(),
-            size = 0.008f + next() * 0.010f,
+@Composable
+private fun boardAccessibilityDescription(
+    board: Board,
+    balls: List<Ball>,
+    targets: List<Target>,
+    gravity: Direction,
+    celebrate: Boolean,
+): String {
+    val matched = matchedTargetCount(balls, targets)
+    val summary =
+        stringResource(
+            R.string.board_cd_summary,
+            pluralStringResource(R.plurals.board_cd_balls, balls.size, balls.size),
+            pluralStringResource(R.plurals.board_cd_targets, targets.size, targets.size),
+            boardGravityWord(gravity),
+            stringResource(R.string.board_cd_result, matched, targets.size),
+            boardOutcomeWord(celebrate, matched, targets.size),
         )
-    }
+    return summary +
+        " " + boardBallPhrases(balls) +
+        " " + boardTargetPhrases(balls, targets) +
+        " " + boardObstacleWord(board) +
+        " " + stringResource(R.string.board_cd_rotate)
 }
 
 /**
@@ -989,7 +1035,9 @@ private fun buildDustMotes(count: Int): List<DustMote> {
  * (audit P1-8). The board is immutable for its lifetime, so the index is
  * computed with `remember(board)` in the composable.
  */
-private class BoardTileIndex(board: Board) {
+private class BoardTileIndex(
+    board: Board,
+) {
     val empty: List<Tile> = board.tiles.filter { it.type == TileType.EMPTY }
     val hole: List<Tile> = board.tiles.filter { it.type == TileType.HOLE }
     val wall: List<Tile> = board.tiles.filter { it.type == TileType.WALL }
@@ -1017,6 +1065,25 @@ private class BoardDrawCache {
 
     private var key: Key? = null
     private var slotGradients: List<Brush> = emptyList()
+
+    /**
+     * FX-72: the ornamental frame paints the same gradients on every frame.
+     * Brushes are immutable once built, so keep them keyed by a stable name
+     * and rebuild only when the canvas geometry changes (`update` clears).
+     */
+    private val frameBrushes = HashMap<String, Brush>()
+    private val cachedPaths = HashMap<String, Path>()
+
+    fun frameBrush(
+        key: String,
+        build: () -> Brush,
+    ): Brush = frameBrushes.getOrPut(key, build)
+
+    fun cachedPath(
+        key: String,
+        build: () -> Path,
+    ): Path = cachedPaths.getOrPut(key, build)
+
     lateinit var slabGradient: Brush
         private set
     lateinit var bloomBrush: Brush
@@ -1041,6 +1108,9 @@ private class BoardDrawCache {
             )
         if (key == newKey) return
         key = newKey
+        // Geometry changed: every cached frame brush/path belongs to the old size.
+        frameBrushes.clear()
+        cachedPaths.clear()
         val center = slabRect.center
         slabGradient = Brush.verticalGradient(listOf(slabTopColor, slabBottomColor))
         bloomBrush =
@@ -1090,6 +1160,10 @@ private class ShadowPaintCache(
     val ambient = android.graphics.Paint().apply { isAntiAlias = true }
     val contact = android.graphics.Paint().apply { isAntiAlias = true }
 
+    /** FX-71: unit-space shape cues, built once per board instead of per ball per frame. */
+    val cuePaths: Map<BallColor, Path> =
+        BallColor.values().associateWith { color -> colorCuePath(color) }
+
     private var ambientRadiusPx = Float.NaN
     private var contactRadiusPx = Float.NaN
 
@@ -1108,7 +1182,9 @@ private class ShadowPaintCache(
         ambient.color =
             android.graphics.Color.argb(
                 ((0.42f - lift * 0.10f).coerceIn(0f, 1f) * 255f).toInt(),
-                0, 0, 0,
+                0,
+                0,
+                0,
             )
         val ambientRadius = quantize(cell * (0.45f + lift * 0.10f))
         if (ambientRadius != ambientRadiusPx) {
@@ -1190,6 +1266,7 @@ private fun DrawScope.drawWorld(
 ) {
     val tileIndex = shadowPaints.tileIndex
     val drawCache = shadowPaints.drawCache
+    val cuePaths = shadowPaints.cuePaths
     // Room for the ornamental frame + breathing gap around the play field.
     val frameZone = size.width * 0.038f
     val fieldW = size.width - frameZone * 2
@@ -1400,7 +1477,7 @@ private fun DrawScope.drawWorld(
             // Targets under balls.
             if (!contentsHidden) {
                 for (target in targets) {
-                    drawTarget(target, cell, pulsePhase, pulseGain, highContrast)
+                    drawTarget(target, cell, pulsePhase, pulseGain, highContrast, cuePaths)
                 }
             }
 
@@ -1415,7 +1492,7 @@ private fun DrawScope.drawWorld(
                 }
             }
             for (tile in tileIndex.wall) {
-                drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast)
+                drawWallBlock(tile.position.column * cell, tile.position.row * cell, cell, highContrast, drawCache)
             }
             if (wallAlpha < 1f) {
                 drawIntoCanvas { it.restore() }
@@ -2239,11 +2316,13 @@ private fun DrawScope.drawWorld(
                     // it as it approaches — the ball is being "swallowed."
                     val headingToHole =
                         dragTarget != null && dragProgress > 0.01f &&
-                            board.tileAt(
-                                com.littlebridge.turn.domain.model.Position(
-                                    dragTarget.y.toInt(), dragTarget.x.toInt(),
-                                ),
-                            )?.type == TileType.HOLE
+                            board
+                                .tileAt(
+                                    com.littlebridge.turn.domain.model.Position(
+                                        dragTarget.y.toInt(),
+                                        dragTarget.x.toInt(),
+                                    ),
+                                )?.type == TileType.HOLE
                     val dragAppear =
                         if (headingToHole) {
                             appear * (1f - dragProgress * 0.65f)
@@ -2259,8 +2338,14 @@ private fun DrawScope.drawWorld(
                         val moveDir = bounceDirs[ball.id] ?: Offset.Zero
                         val look =
                             when {
-                                onTarget -> Offset.Zero
-                                moveDir != Offset.Zero -> moveDir
+                                onTarget -> {
+                                    Offset.Zero
+                                }
+
+                                moveDir != Offset.Zero -> {
+                                    moveDir
+                                }
+
                                 match != null -> {
                                     val d =
                                         Offset(
@@ -2270,7 +2355,10 @@ private fun DrawScope.drawWorld(
                                     val len = d.getDistance()
                                     if (len > 0.01f) d / len else Offset.Zero
                                 }
-                                else -> Offset.Zero
+
+                                else -> {
+                                    Offset.Zero
+                                }
                             }
                         // Occasional idle blink (~every 4.5s, offset per ball).
                         val blink = ((dustPhase * 2f + (ball.id.hashCode() and 7) * 0.125f) % 1f) < 0.05f
@@ -2303,7 +2391,10 @@ private fun DrawScope.drawWorld(
                         val moveDir = bounceDirs[ball.id] ?: Offset.Zero
                         val look =
                             when {
-                                moveDir != Offset.Zero -> moveDir
+                                moveDir != Offset.Zero -> {
+                                    moveDir
+                                }
+
                                 match != null -> {
                                     val d =
                                         Offset(
@@ -2313,7 +2404,10 @@ private fun DrawScope.drawWorld(
                                     val len = d.getDistance()
                                     if (len > 0.01f) d / len else Offset.Zero
                                 }
-                                else -> Offset.Zero
+
+                                else -> {
+                                    Offset.Zero
+                                }
                             }
                         val moving =
                             start != slideEnd ||
@@ -2341,6 +2435,18 @@ private fun DrawScope.drawWorld(
                             dragAppear,
                             highContrast,
                             ballSquash,
+                            cuePaths,
+                        )
+                    }
+                    // FX-71: the character skin replaces the orb body, so the
+                    // identity cue is drawn above every renderer variant.
+                    if (character != CharacterId.CLASSIC_BALL) {
+                        drawColorCue(
+                            pos + bounce * bouncePx,
+                            cell * 0.22f * (0.6f + 0.4f * dragAppear),
+                            ball.color,
+                            cuePaths,
+                            highContrast,
                         )
                     }
                 }
@@ -2431,7 +2537,7 @@ private fun DrawScope.drawWorld(
 
         // The ornamental frame draws after the clip so its full band and gems
         // extend past the slab edge.
-        drawOrnamentalFrame(slabRect, slabRadius, cell)
+        drawOrnamentalFrame(slabRect, slabRadius, cell, drawCache)
     }
 }
 
@@ -2444,6 +2550,7 @@ private fun DrawScope.drawOrnamentalFrame(
     slabRect: Rect,
     slabRadius: CornerRadius,
     cell: Float,
+    cache: BoardDrawCache,
 ) {
     val expand = cell * 0.10f
     val frameTopLeft = Offset(slabRect.left - expand, slabRect.top - expand)
@@ -2452,10 +2559,10 @@ private fun DrawScope.drawOrnamentalFrame(
     val band = cell * 0.15f
     val frameCenter = Offset(frameTopLeft.x + frameSize.width / 2f, frameTopLeft.y + frameSize.height / 2f)
 
-    drawFrameShadowAndAura(frameTopLeft, frameSize, frameRadius, band)
-    drawFrameMetal(frameTopLeft, frameSize, frameRadius, band, frameCenter)
-    drawFrameInnerBevel(slabRect, slabRadius, cell)
-    drawEdgeAccents(slabRect, slabRadius)
+    drawFrameShadowAndAura(frameTopLeft, frameSize, frameRadius, band, cache)
+    drawFrameMetal(frameTopLeft, frameSize, frameRadius, band, frameCenter, cache)
+    drawFrameInnerBevel(slabRect, slabRadius, cell, cache)
+    drawEdgeAccents(slabRect, slabRadius, cache)
 
     // ── Corner armor: gold plates binding the frame joints. ─────────
     val cornerCenters =
@@ -2469,10 +2576,12 @@ private fun DrawScope.drawOrnamentalFrame(
     listOf(180f, 270f, 0f, 90f).forEachIndexed { i, start ->
         drawArc(
             brush =
-                Brush.sweepGradient(
-                    listOf(Color(0xFFFFE08A), Color(0xFFC77E12), Color(0xFFFFE08A)),
-                    center = cornerCenters[i],
-                ),
+                cache.frameBrush("corner_arc_$i") {
+                    Brush.sweepGradient(
+                        listOf(Color(0xFFFFE08A), Color(0xFFC77E12), Color(0xFFFFE08A)),
+                        center = cornerCenters[i],
+                    )
+                },
             startAngle = start,
             sweepAngle = 90f,
             useCenter = false,
@@ -2499,14 +2608,14 @@ private fun DrawScope.drawOrnamentalFrame(
     val midLeft = Offset(frameTopLeft.x, frameCenter.y)
     val midRight = Offset(frameTopLeft.x + frameSize.width, frameCenter.y)
     // Top center — the prominent keystone with metallic extensions.
-    drawFrameExtension(midTop, band, horizontal = true)
-    drawFrameJewel(midTop, cell * 0.26f, prominent = true)
+    drawFrameExtension(midTop, band, horizontal = true, cache)
+    drawFrameJewel(midTop, cell * 0.26f, prominent = true, key = "jewel_top", cache = cache)
     // Bottom center — slightly smaller mirror.
-    drawFrameExtension(midBottom, band * 0.85f, horizontal = true)
-    drawFrameJewel(midBottom, cell * 0.21f, prominent = false)
+    drawFrameExtension(midBottom, band * 0.85f, horizontal = true, cache)
+    drawFrameJewel(midBottom, cell * 0.21f, prominent = false, key = "jewel_bottom", cache = cache)
     // Side locks.
-    drawFrameJewel(midLeft, cell * 0.19f, prominent = false)
-    drawFrameJewel(midRight, cell * 0.19f, prominent = false)
+    drawFrameJewel(midLeft, cell * 0.19f, prominent = false, key = "jewel_left", cache = cache)
+    drawFrameJewel(midRight, cell * 0.19f, prominent = false, key = "jewel_right", cache = cache)
     // Corner gems.
     val cornerInset = frameRadius.x * 0.30f
     listOf(
@@ -2514,7 +2623,7 @@ private fun DrawScope.drawOrnamentalFrame(
         Offset(frameTopLeft.x + frameSize.width - cornerInset, frameTopLeft.y + cornerInset),
         Offset(frameTopLeft.x + cornerInset, frameTopLeft.y + frameSize.height - cornerInset),
         Offset(frameTopLeft.x + frameSize.width - cornerInset, frameTopLeft.y + frameSize.height - cornerInset),
-    ).forEach { drawGem(it, cell * 0.17f) }
+    ).forEachIndexed { i, center -> drawGem(center, cell * 0.17f, "gem_$i", cache) }
 }
 
 /** Layer 1+2 — floating shadow and the multicolor energy aura. */
@@ -2523,6 +2632,7 @@ private fun DrawScope.drawFrameShadowAndAura(
     frameSize: Size,
     frameRadius: CornerRadius,
     band: Float,
+    cache: BoardDrawCache,
 ) {
     drawRoundRect(
         color = Color(0xFF0A0620).copy(alpha = 0.55f),
@@ -2552,20 +2662,24 @@ private fun DrawScope.drawFrameShadowAndAura(
         Offset(frameTopLeft.x + frameSize.width, frameTopLeft.y),
         Offset(frameTopLeft.x, frameTopLeft.y + frameSize.height),
         Offset(frameTopLeft.x + frameSize.width, frameTopLeft.y + frameSize.height),
-    ).forEach { corner ->
+    ).forEachIndexed { i, corner ->
         drawCircle(
             brush =
-                Brush.radialGradient(
-                    listOf(Color(0xFFFF6AC8).copy(alpha = 0.30f), Color(0xFF8A5CF6).copy(alpha = 0.12f), Color.Transparent),
-                    center = corner,
-                ),
+                cache.frameBrush("aura_corner_$i") {
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFFFF6AC8).copy(alpha = 0.30f),
+                            Color(0xFF8A5CF6).copy(alpha = 0.12f),
+                            Color.Transparent,
+                        ),
+                        center = corner,
+                    )
+                },
             radius = band * 3.2f,
             center = corner,
         )
     }
 }
-
-private fun cellShadowPad(band: Float): Float = band * 0.6f
 
 private data class AuraStep(
     val scale: Float,
@@ -2580,6 +2694,7 @@ private fun DrawScope.drawFrameMetal(
     frameRadius: CornerRadius,
     band: Float,
     frameCenter: Offset,
+    cache: BoardDrawCache,
 ) {
     drawRoundRect(
         color = Color(0xFF140B2E),
@@ -2590,18 +2705,20 @@ private fun DrawScope.drawFrameMetal(
     )
     drawRoundRect(
         brush =
-            Brush.sweepGradient(
-                0.00f to Color(0xFF3EC8F0),
-                0.12f to Color(0xFF7FD8F0),
-                0.25f to Color(0xFFFF8A5E),
-                0.38f to Color(0xFFFFC24B),
-                0.50f to Color(0xFF8A5CF6),
-                0.62f to Color(0xFFB14BF4),
-                0.75f to Color(0xFFFFD9EC),
-                0.88f to Color(0xFFFFC24B),
-                1.00f to Color(0xFF3EC8F0),
-                center = frameCenter,
-            ),
+            cache.frameBrush("frame_metal_sweep") {
+                Brush.sweepGradient(
+                    0.00f to Color(0xFF3EC8F0),
+                    0.12f to Color(0xFF7FD8F0),
+                    0.25f to Color(0xFFFF8A5E),
+                    0.38f to Color(0xFFFFC24B),
+                    0.50f to Color(0xFF8A5CF6),
+                    0.62f to Color(0xFFB14BF4),
+                    0.75f to Color(0xFFFFD9EC),
+                    0.88f to Color(0xFFFFC24B),
+                    1.00f to Color(0xFF3EC8F0),
+                    center = frameCenter,
+                )
+            },
         topLeft = frameTopLeft,
         size = frameSize,
         cornerRadius = frameRadius,
@@ -2609,11 +2726,13 @@ private fun DrawScope.drawFrameMetal(
     )
     drawRoundRect(
         brush =
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.10f)),
-                startY = frameTopLeft.y,
-                endY = frameTopLeft.y + frameSize.height,
-            ),
+            cache.frameBrush("frame_metal_bevel") {
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.10f)),
+                    startY = frameTopLeft.y,
+                    endY = frameTopLeft.y + frameSize.height,
+                )
+            },
         topLeft = Offset(frameTopLeft.x + band * 0.28f, frameTopLeft.y + band * 0.28f),
         size = Size(frameSize.width - band * 0.56f, frameSize.height - band * 0.56f),
         cornerRadius = CornerRadius(frameRadius.x - band * 0.28f),
@@ -2633,6 +2752,7 @@ private fun DrawScope.drawFrameInnerBevel(
     slabRect: Rect,
     slabRadius: CornerRadius,
     cell: Float,
+    cache: BoardDrawCache,
 ) {
     drawRoundRect(
         color = Color(0xFFC9AEFA).copy(alpha = 0.65f),
@@ -2643,11 +2763,13 @@ private fun DrawScope.drawFrameInnerBevel(
     )
     drawRoundRect(
         brush =
-            Brush.verticalGradient(
-                listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.15f)),
-                startY = slabRect.top,
-                endY = slabRect.top + slabRect.height,
-            ),
+            cache.frameBrush("frame_inner_bevel") {
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.15f)),
+                    startY = slabRect.top,
+                    endY = slabRect.top + slabRect.height,
+                )
+            },
         topLeft = Offset(slabRect.left + cell * 0.012f, slabRect.top + cell * 0.012f),
         size = Size(slabRect.width - cell * 0.024f, slabRect.height - cell * 0.024f),
         cornerRadius = CornerRadius(slabRadius.x - cell * 0.012f),
@@ -2765,6 +2887,7 @@ private fun DrawScope.drawFrameExtension(
     center: Offset,
     band: Float,
     horizontal: Boolean,
+    cache: BoardDrawCache,
 ) {
     val length = band * 2.6f
     val thickness = band * 0.42f
@@ -2776,7 +2899,9 @@ private fun DrawScope.drawFrameExtension(
         }
     drawRoundRect(
         brush =
-            Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12))),
+            cache.frameBrush("frame_extension") {
+                Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFC77E12)))
+            },
         topLeft = Offset(center.x - size.width / 2f, center.y - size.height / 2f),
         size = size,
         cornerRadius = CornerRadius(thickness * 0.5f),
@@ -2794,14 +2919,21 @@ private fun DrawScope.drawFrameJewel(
     center: Offset,
     radius: Float,
     prominent: Boolean,
+    key: String,
+    cache: BoardDrawCache,
 ) {
     // Outer glow.
     drawCircle(
         brush =
-            Brush.radialGradient(
-                listOf(Color(0xFFFFC24B).copy(alpha = if (prominent) 0.50f else 0.35f), Color.Transparent),
-                center = center,
-            ),
+            cache.frameBrush("$key-glow") {
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFFFFC24B).copy(alpha = if (prominent) 0.50f else 0.35f),
+                        Color.Transparent,
+                    ),
+                    center = center,
+                )
+            },
         radius = radius * (if (prominent) 2.6f else 2.1f),
         center = center,
     )
@@ -2809,11 +2941,13 @@ private fun DrawScope.drawFrameJewel(
         // Gold diamond frame.
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius),
-                ),
+                cache.frameBrush("$key-gold") {
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
+                        start = Offset(center.x - radius, center.y - radius),
+                        end = Offset(center.x + radius, center.y + radius),
+                    )
+                },
             topLeft = Offset(center.x - radius, center.y - radius),
             size = Size(radius * 2f, radius * 2f),
             cornerRadius = CornerRadius(radius * 0.34f),
@@ -2821,11 +2955,13 @@ private fun DrawScope.drawFrameJewel(
         // Purple inner diamond.
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color(0xFFC9AEFA), Color(0xFF7C3FC0), Color(0xFF4A2DB8)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius),
-                ),
+                cache.frameBrush("$key-core") {
+                    Brush.linearGradient(
+                        listOf(Color(0xFFC9AEFA), Color(0xFF7C3FC0), Color(0xFF4A2DB8)),
+                        start = Offset(center.x - radius, center.y - radius),
+                        end = Offset(center.x + radius, center.y + radius),
+                    )
+                },
             topLeft = Offset(center.x - radius * 0.62f, center.y - radius * 0.62f),
             size = Size(radius * 1.24f, radius * 1.24f),
             cornerRadius = CornerRadius(radius * 0.22f),
@@ -2833,11 +2969,13 @@ private fun DrawScope.drawFrameJewel(
         // Top facet highlight.
         drawRoundRect(
             brush =
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
-                    startY = center.y - radius,
-                    endY = center.y,
-                ),
+                cache.frameBrush("$key-facet") {
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        startY = center.y - radius,
+                        endY = center.y,
+                    )
+                },
             topLeft = Offset(center.x - radius, center.y - radius),
             size = Size(radius * 2f, radius),
             cornerRadius = CornerRadius(radius * 0.34f),
@@ -2854,17 +2992,20 @@ private fun DrawScope.drawFrameJewel(
 private fun DrawScope.drawEdgeAccents(
     slabRect: Rect,
     slabRadius: CornerRadius,
+    cache: BoardDrawCache,
 ) {
-    clipPath(
-        Path().apply { addRoundRect(RoundRect(slabRect, slabRadius)) },
-    ) {
+    // FX-72: reuse the clip path and gradient objects cached by drawWorld for
+    // this exact slab geometry instead of allocating three per frame.
+    clipPath(cache.clipPath) {
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(frameAccentCyan.copy(alpha = 0.55f), Color.Transparent),
-                    start = Offset(slabRect.left, slabRect.top),
-                    end = Offset(slabRect.left + slabRect.width * 0.6f, slabRect.top + slabRect.height * 0.4f),
-                ),
+                cache.frameBrush("edge_cyan") {
+                    Brush.linearGradient(
+                        listOf(frameAccentCyan.copy(alpha = 0.55f), Color.Transparent),
+                        start = Offset(slabRect.left, slabRect.top),
+                        end = Offset(slabRect.left + slabRect.width * 0.6f, slabRect.top + slabRect.height * 0.4f),
+                    )
+                },
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
@@ -2872,11 +3013,13 @@ private fun DrawScope.drawEdgeAccents(
         )
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color.Transparent, frameAccentPink.copy(alpha = 0.45f)),
-                    start = Offset(slabRect.left, slabRect.top),
-                    end = Offset(slabRect.left + slabRect.width * 0.7f, slabRect.top + slabRect.height),
-                ),
+                cache.frameBrush("edge_pink") {
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, frameAccentPink.copy(alpha = 0.45f)),
+                        start = Offset(slabRect.left, slabRect.top),
+                        end = Offset(slabRect.left + slabRect.width * 0.7f, slabRect.top + slabRect.height),
+                    )
+                },
             topLeft = slabRect.topLeft,
             size = slabRect.size,
             cornerRadius = slabRadius,
@@ -2885,20 +3028,22 @@ private fun DrawScope.drawEdgeAccents(
     }
 }
 
-private fun cellAccentWidth(slabRect: Rect): Float = slabRect.width * 0.011f
-
 /** One polished diamond gem: glow, faceted body, dark seat and speculars. */
 private fun DrawScope.drawGem(
     center: Offset,
     radius: Float,
+    key: String,
+    cache: BoardDrawCache,
 ) {
     // Glow.
     drawCircle(
         brush =
-            Brush.radialGradient(
-                listOf(Color(0xFFFFC24B).copy(alpha = 0.30f), Color.Transparent),
-                center = center,
-            ),
+            cache.frameBrush("$key-glow") {
+                Brush.radialGradient(
+                    listOf(Color(0xFFFFC24B).copy(alpha = 0.30f), Color.Transparent),
+                    center = center,
+                )
+            },
         radius = radius * 1.8f,
         center = center,
     )
@@ -2913,11 +3058,13 @@ private fun DrawScope.drawGem(
         // Faceted body — light top-left falling into deep gold.
         drawRoundRect(
             brush =
-                Brush.linearGradient(
-                    listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius),
-                ),
+                cache.frameBrush("$key-body") {
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFFF3C4), Color(0xFFFFC24B), Color(0xFFC77E12)),
+                        start = Offset(center.x - radius, center.y - radius),
+                        end = Offset(center.x + radius, center.y + radius),
+                    )
+                },
             topLeft = Offset(center.x - radius * 0.8f, center.y - radius * 0.8f),
             size = Size(radius * 1.6f, radius * 1.6f),
             cornerRadius = CornerRadius(radius * 0.3f),
@@ -2925,11 +3072,13 @@ private fun DrawScope.drawGem(
         // Top facet highlight.
         drawRoundRect(
             brush =
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
-                    startY = center.y - radius * 0.8f,
-                    endY = center.y,
-                ),
+                cache.frameBrush("$key-facet") {
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
+                        startY = center.y - radius * 0.8f,
+                        endY = center.y,
+                    )
+                },
             topLeft = Offset(center.x - radius * 0.8f, center.y - radius * 0.8f),
             size = Size(radius * 1.6f, radius * 0.8f),
             cornerRadius = CornerRadius(radius * 0.3f),
@@ -3017,6 +3166,7 @@ private fun DrawScope.drawTarget(
     pulsePhase: Float,
     pulseGain: Float,
     highContrast: Boolean,
+    cuePaths: Map<BallColor, Path>,
 ) {
     val center =
         Offset(
@@ -3071,6 +3221,8 @@ private fun DrawScope.drawTarget(
     // Inner dot with a hot center.
     drawCircle(color = color.copy(alpha = if (highContrast) 1f else 0.85f), radius = cell * 0.12f, center = center)
     drawCircle(color = color.lighten(1.5f).copy(alpha = 0.9f), radius = cell * 0.05f, center = center)
+    // FX-71: shape cue — the socket's family is readable without colour.
+    drawColorCue(center, cell * 0.19f, target.color, cuePaths, highContrast)
 }
 
 private fun DrawScope.drawWallBlock(
@@ -3078,23 +3230,27 @@ private fun DrawScope.drawWallBlock(
     y: Float,
     cell: Float,
     highContrast: Boolean,
+    cache: BoardDrawCache,
 ) {
     val inset = cell * 0.045f
     val rectTopLeft = Offset(x + inset, y + inset)
     val rectSize = Size(cell - inset * 2, cell - inset * 2)
     val radius = CornerRadius(cell * 0.17f)
+    // FX-72: one clip path per tile geometry, reused across animation frames.
     val tilePath =
-        Path().apply {
-            addRoundRect(
-                RoundRect(
-                    rectTopLeft.x,
-                    rectTopLeft.y,
-                    rectTopLeft.x + rectSize.width,
-                    rectTopLeft.y + rectSize.height,
-                    radius.x,
-                    radius.y,
-                ),
-            )
+        cache.cachedPath("wall_${x.toBits()}_${y.toBits()}_${cell.toBits()}") {
+            Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        rectTopLeft.x,
+                        rectTopLeft.y,
+                        rectTopLeft.x + rectSize.width,
+                        rectTopLeft.y + rectSize.height,
+                        radius.x,
+                        radius.y,
+                    ),
+                )
+            }
         }
 
     // 1. Drop shadow — soft, offset down; lifts the tile off the slab.
@@ -3108,11 +3264,13 @@ private fun DrawScope.drawWallBlock(
     // 2. Body — saturated violet with lavender light at the top.
     drawRoundRect(
         brush =
-            Brush.verticalGradient(
-                listOf(Color(0xFF7C52E0), Color(0xFF5430B8), Color(0xFF2E1A66)),
-                startY = rectTopLeft.y,
-                endY = rectTopLeft.y + rectSize.height,
-            ),
+            cache.frameBrush("wall_body_${rectTopLeft.y.toBits()}_${rectSize.height.toBits()}") {
+                Brush.verticalGradient(
+                    listOf(Color(0xFF7C52E0), Color(0xFF5430B8), Color(0xFF2E1A66)),
+                    startY = rectTopLeft.y,
+                    endY = rectTopLeft.y + rectSize.height,
+                )
+            },
         topLeft = rectTopLeft,
         size = rectSize,
         cornerRadius = radius,
@@ -3229,6 +3387,7 @@ private fun DrawScope.drawBall(
     appear: Float,
     highContrast: Boolean,
     squash: Float = 1f,
+    cuePaths: Map<BallColor, Path> = emptyMap(),
 ) {
     val cx = cellPos.x * cell + cell / 2
     val cy = cellPos.y * cell + cell / 2
@@ -3290,6 +3449,8 @@ private fun DrawScope.drawBall(
         radius = radius * 0.13f,
         center = Offset(cx - radius * 0.34f, cy - radius * 0.40f),
     )
+    // FX-71: colour-blind-safe identity marker.
+    drawColorCue(center, radius * 0.52f, color, cuePaths, highContrast)
 }
 
 /** Floor energy ring + bloom halos — the orb lights its surroundings. */
@@ -3554,51 +3715,4 @@ private fun DrawScope.drawGravityHint(
     }
 }
 
-private data class WindColors(
-    val arrow: Color,
-    val glow: Color,
-    val stream: Color,
-    val dark: Color,
-)
-
-private fun Direction.colors(): WindColors =
-    when (this) {
-        Direction.UP ->
-            WindColors(
-                arrow = Color(0xFF00E060),
-                glow = Color(0xFF00E060),
-                stream = Color(0xFF80FFA0),
-                dark = Color(0xFF008030),
-            )
-        Direction.DOWN ->
-            WindColors(
-                arrow = Color(0xFF00D0FF),
-                glow = Color(0xFF00D0FF),
-                stream = Color(0xFF80E0FF),
-                dark = Color(0xFF0060A0),
-            )
-        Direction.LEFT ->
-            WindColors(
-                arrow = Color(0xFFB060FF),
-                glow = Color(0xFFB060FF),
-                stream = Color(0xFFD0A0FF),
-                dark = Color(0xFF6020A0),
-            )
-        Direction.RIGHT ->
-            WindColors(
-                arrow = Color(0xFFFFC020),
-                glow = Color(0xFFFFC020),
-                stream = Color(0xFFFFE080),
-                dark = Color(0xFFA07010),
-            )
-    }
-
-private fun Color.lighten(factor: Float): Color =
-    Color(
-        red = (red * factor).coerceAtMost(1f),
-        green = (green * factor).coerceAtMost(1f),
-        blue = (blue * factor).coerceAtMost(1f),
-        alpha = alpha,
-    )
-
-private fun Color.darken(factor: Float): Color = Color(red * factor, green * factor, blue * factor, alpha)
+// `Direction.colors()` and WindColors live in PuzzleBoardDrawHelpers.kt.

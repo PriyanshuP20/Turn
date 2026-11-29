@@ -1,7 +1,7 @@
 {
   "id": "level_050",
   "version": 1,
-  "name": "Level 050",
+  "name": "Abyss Capstone",
   "rows": 7,
   "columns": 7,
   "tiles": [
@@ -16,7 +16,7 @@
   "objects": [],
   "targets": [],
   "rules": {
-    "maxMoves": 7,
+    "maxMoves": 5,
     "allowUndo": true,
     "bounce": false
   }

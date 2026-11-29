@@ -32,7 +32,8 @@ class DailyReminderSchedulerProductionInitTest {
     }
 
     private fun queuedDailyReminders(): List<WorkInfo> =
-        WorkManager.getInstance(context)
+        WorkManager
+            .getInstance(context)
             .getWorkInfosForUniqueWork("turn_daily_reminder")
             .get()
 }

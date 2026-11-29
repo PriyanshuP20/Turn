@@ -34,7 +34,9 @@ class UpdateManagerTest {
     private fun manager(currentCode: Long): UpdateManager {
         // Seed the same cache the repository reads on construction, so the
         // manager decides from a real (offline) cached config.
-        context.getSharedPreferences("update_config_cache", Context.MODE_PRIVATE).edit()
+        context
+            .getSharedPreferences("update_config_cache", Context.MODE_PRIVATE)
+            .edit()
             .putLong("cached_force_update_version", 9L)
             .putLong("cached_soft_update_version", 10L)
             .putLong("cached_config_fetched_at", System.currentTimeMillis())

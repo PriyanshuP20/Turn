@@ -12,13 +12,17 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Call validation API
         env:
           TURN_API_URL: ${{ secrets.TURN_API_URL }}
           VALIDATION_API_KEY: ${{ secrets.VALIDATION_API_KEY }}
         run: |
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
+          set -euo pipefail
+          # FX-07: never let a hung endpoint occupy a runner indefinitely.
+          RESPONSE=$(curl -sS --connect-timeout 10 --max-time 60 \
+            -w "\n%{http_code}" -X POST \
             "$TURN_API_URL/api/cron/validate-community-levels" \
             -H "X-API-Key: $VALIDATION_API_KEY" \
             -H "Content-Type: application/json")

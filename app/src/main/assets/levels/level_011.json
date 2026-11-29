@@ -1,14 +1,14 @@
 {
   "id": "level_011",
   "version": 1,
-  "name": "Level 011",
+  "name": "Stone Passage",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
     "#rC##",
     "##C##",
-    "##RC#",
+    "##R.#",
     "#####"
   ],
   "objects": [],

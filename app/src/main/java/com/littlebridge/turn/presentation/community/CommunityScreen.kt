@@ -136,8 +136,7 @@ fun CommunityScreen(
                                     .clickable(interactionSource = tabInteraction, indication = null) {
                                         soundManager.tap()
                                         sortMode = sort
-                                    }
-                                    .padding(vertical = 8.dp),
+                                    }.padding(vertical = 8.dp),
                         )
                     }
                 }

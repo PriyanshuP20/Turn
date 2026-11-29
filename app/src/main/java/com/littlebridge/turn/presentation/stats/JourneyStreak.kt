@@ -47,11 +47,9 @@ fun StreakCard(state: StatsUiState) {
                     shape = shape,
                     ambientColor = JourneyTheme.flameOrange.copy(alpha = 0.20f),
                     spotColor = JourneyTheme.flameOrange.copy(alpha = 0.26f),
-                )
-                .background(
+                ).background(
                     brush = Brush.verticalGradient(listOf(JourneyTheme.streakTop, JourneyTheme.streakBottom)),
-                )
-                .border(1.dp, JourneyTheme.streakBorder, shape),
+                ).border(1.dp, JourneyTheme.streakBorder, shape),
     ) {
         CardGlowBackdrop(
             accentA = JourneyTheme.flameOrange,
@@ -110,8 +108,7 @@ private fun WeekDot(
                         done -> Brush.verticalGradient(listOf(JourneyTheme.flameYellow, JourneyTheme.flameOrange))
                         else -> Brush.verticalGradient(listOf(Color.White, Color.White))
                     },
-                )
-                .border(
+                ).border(
                     width = if (isToday && !done) 2.dp else 1.dp,
                     color =
                         when {

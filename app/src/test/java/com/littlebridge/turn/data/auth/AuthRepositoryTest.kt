@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.auth.FirebaseAuthException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,11 +23,17 @@ import org.robolectric.annotation.Config
 class AuthRepositoryTest {
     private class FakeGateway : GoogleAuthGateway {
         var current: AuthUserSnapshot? = null
+        var anonymousUser: AuthUserSnapshot? = null
         var linkError: Throwable? = null
         var signedIn: AuthUserSnapshot = account()
         val events = mutableListOf<String>()
 
         override fun currentUser(): AuthUserSnapshot? = current
+
+        override suspend fun signInAnonymously(): AuthUserSnapshot? {
+            events += "anonymous"
+            return anonymousUser
+        }
 
         override suspend fun linkGoogleCredential(idToken: String): AuthUserSnapshot {
             events += "link"
@@ -59,6 +66,20 @@ class AuthRepositoryTest {
             calls += oldUid to newUid
             onMigrate?.invoke()
             return result
+        }
+    }
+
+    private class FakeLocalDataOwnerStore : LocalDataOwnerStore {
+        var tainted: String? = null
+
+        override fun taintedOwner(): String? = tainted
+
+        override fun markTainted(ownerUid: String) {
+            tainted = ownerUid
+        }
+
+        override fun clearTaint() {
+            tainted = null
         }
     }
 
@@ -96,13 +117,17 @@ class AuthRepositoryTest {
     private fun repository(
         gateway: GoogleAuthGateway,
         migration: GuestMigration,
+        initialState: AuthState = AuthState.Anonymous("guest-uid"),
+        dataOwner: LocalDataOwnerStore = FakeLocalDataOwnerStore(),
     ): AuthRepository {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return AuthRepository(
             context = context,
-            initialState = AuthState.Anonymous("guest-uid"),
+            initialState = initialState,
             authGateway = gateway,
             migrationProvider = { migration },
+            dataOwner = dataOwner,
+            clearCredentialState = {},
         )
     }
 
@@ -219,5 +244,98 @@ class AuthRepositoryTest {
             assertEquals(AuthState.Anonymous("guest-uid"), repo.state.value)
             assertTrue(migration.calls.isEmpty())
             assertEquals(listOf("link"), gateway.events)
+        }
+
+    // ── FX-91: sign-out must not leak the previous account's local data ──
+
+    @Test
+    fun signOutBlocksAutomaticImportIntoAnotherAccount() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest("new-guest")
+                    anonymousUser = guest("new-guest")
+                    linkError = FirebaseAuthException("ERROR_CREDENTIAL_ALREADY_IN_USE", "collision")
+                    signedIn = account("account-b")
+                }
+            val migration = FakeMigration()
+            val dataOwner = FakeLocalDataOwnerStore()
+            val repo =
+                repository(
+                    gateway,
+                    migration,
+                    initialState = AuthState.Google("account-a", "A", null, null),
+                    dataOwner = dataOwner,
+                )
+
+            repo.signOut()
+
+            assertEquals(AuthState.Anonymous("new-guest"), repo.state.value)
+            assertEquals("account-a", dataOwner.taintedOwner())
+            assertTrue(repo.hasUnclaimedLocalData())
+
+            val result = repo.signInWithGoogleIdentity(identity)
+
+            assertTrue(result is GoogleSignInResult.Success)
+            assertTrue("previous account data must not be imported", migration.calls.isEmpty())
+            assertTrue(repo.hasUnclaimedLocalData())
+        }
+
+    @Test
+    fun explicitKeepConsentReenablesGuestImportAfterSignOut() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest("new-guest")
+                    anonymousUser = guest("new-guest")
+                    linkError = FirebaseAuthException("ERROR_CREDENTIAL_ALREADY_IN_USE", "collision")
+                    signedIn = account("account-b")
+                }
+            val migration = FakeMigration()
+            val dataOwner = FakeLocalDataOwnerStore()
+            val repo =
+                repository(
+                    gateway,
+                    migration,
+                    initialState = AuthState.Google("account-a", "A", null, null),
+                    dataOwner = dataOwner,
+                )
+
+            repo.signOut()
+            repo.acknowledgeLocalDataKeep()
+            assertFalse(repo.hasUnclaimedLocalData())
+
+            assertTrue(repo.signInWithGoogleIdentity(identity) is GoogleSignInResult.Success)
+
+            assertEquals(listOf("new-guest" to "account-b"), migration.calls)
+        }
+
+    @Test
+    fun returningToSameAccountClearsTaintAfterSignOut() =
+        runTest {
+            val gateway =
+                FakeGateway().apply {
+                    current = guest("new-guest")
+                    anonymousUser = guest("new-guest")
+                    linkError = FirebaseAuthException("ERROR_CREDENTIAL_ALREADY_IN_USE", "collision")
+                    signedIn = account("account-a")
+                }
+            val migration = FakeMigration()
+            val dataOwner = FakeLocalDataOwnerStore()
+            val repo =
+                repository(
+                    gateway,
+                    migration,
+                    initialState = AuthState.Google("account-a", "A", null, null),
+                    dataOwner = dataOwner,
+                )
+
+            repo.signOut()
+            assertTrue(repo.hasUnclaimedLocalData())
+            assertTrue(repo.signInWithGoogleIdentity(identity) is GoogleSignInResult.Success)
+
+            // It is the same account, so importing its own local data is safe.
+            assertEquals(listOf("new-guest" to "account-a"), migration.calls)
+            assertFalse(repo.hasUnclaimedLocalData())
         }
 }

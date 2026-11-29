@@ -132,12 +132,16 @@ fun ProfileScreen(
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "success"))
                     Toast.makeText(context, context.getString(R.string.toast_sign_in_success), Toast.LENGTH_SHORT).show()
                 }
-                GoogleSignInResult.Cancelled ->
+
+                GoogleSignInResult.Cancelled -> {
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "cancelled"))
+                }
+
                 GoogleSignInResult.BackendNotConfigured -> {
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "backend_not_configured"))
                     Toast.makeText(context, context.getString(R.string.toast_cloud_not_configured), Toast.LENGTH_SHORT).show()
                 }
+
                 is GoogleSignInResult.Error -> {
                     app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "error", "message" to result.message))
                     Toast.makeText(context, context.getString(R.string.toast_sign_in_failed, result.message), Toast.LENGTH_SHORT).show()
@@ -303,8 +307,7 @@ internal fun ProfileTopBar(onBackClick: () -> Unit) {
                                 colors = listOf(HomeTheme.barDeepTop, HomeTheme.barDeepBottom),
                             ),
                         shape = CircleShape,
-                    )
-                    .pressScale(interaction)
+                    ).pressScale(interaction)
                     .clickable(interactionSource = interaction, indication = null, onClick = onBackClick)
                     .semantics {
                         // The chevron is a canvas drawing, so TalkBack needs an
@@ -351,21 +354,29 @@ private fun IdentityCard(authState: AuthState) {
         }
     val subtitle =
         when (authState) {
-            is AuthState.Google ->
+            is AuthState.Google -> {
                 if (authState.displayName != null) {
                     authState.email
                 } else {
                     null
                 } ?: stringResource(R.string.settings_desc_signed_in)
-            else -> stringResource(R.string.settings_desc_guest)
+            }
+
+            else -> {
+                stringResource(R.string.settings_desc_guest)
+            }
         }
     val badge = if (authState is AuthState.Google) "GOOGLE" else "GUEST"
     val badgeTint = if (authState is AuthState.Google) HomeTheme.meterText else HomeTheme.textSecondary
     val initial =
         when (authState) {
-            is AuthState.Google ->
+            is AuthState.Google -> {
                 (authState.displayName ?: authState.email)?.firstOrNull()?.uppercase() ?: "G"
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
     val photoUrl = (authState as? AuthState.Google)?.photoUrl
 
@@ -560,8 +571,7 @@ private fun NavyPillButton(
                             colors = listOf(HomeTheme.barDeepTop, HomeTheme.barDeepBottom),
                         ),
                     shape = RoundedCornerShape(14.dp),
-                )
-                .pressScale(interaction, pressedScale = 0.97f)
+                ).pressScale(interaction, pressedScale = 0.97f)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -664,7 +674,7 @@ private fun ProfileDivider() {
     )
 }
 
-private const val PRIVACY_POLICY_URL = "https://priyanshup20.github.io/privacy-policies/policies/turn.html"
+private const val PRIVACY_POLICY_URL = "https://turn-b4f1c.web.app/privacy-policy.html"
 private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds"
 
 @Composable
@@ -748,8 +758,7 @@ private fun TierChip(isPremium: Boolean) {
                             )
                         },
                     shape = RoundedCornerShape(8.dp),
-                )
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                ).padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -778,8 +787,7 @@ private fun UpgradeMiniButton(onClick: () -> Unit) {
                             colors = listOf(HomeTheme.premiumUpgradeTop, HomeTheme.premiumUpgradeBottom),
                         ),
                     shape = RoundedCornerShape(18.dp),
-                )
-                .pressScale(interaction, pressedScale = 0.97f)
+                ).pressScale(interaction, pressedScale = 0.97f)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

@@ -18,6 +18,11 @@ confirmed by code reading.
 > Remaining unremediated items are tracked in `docs/IMPROVEMENT_TASKS.md` and
 > the external actions in `docs/EXTERNAL_ACTION_RUNBOOK.md`.
 
+> **Doc review 2026-11-29:** entries marked FIXED match the current code. The
+> MIRROR/FRAGILE solvability counts and the 280-test note are September-snapshot
+> history, not current measurements. Open items are collected in
+> `docs/2026-11-29-todo.md`.
+
 ---
 
 ## Severity: High
@@ -922,7 +927,7 @@ All 45 documented issues were addressed. Per-issue resolution:
 - **#26** `rules.maxMoves`/`rules.allowUndo`/`rules.bounce` mapped into `GameState` (`declaredMaxMoves`, `allowUndo`, `physicsMode`) and consumed by UI/challenge logic.
 - **#27** `doubleReward` persists earned coins.
 - **#28** `MergeEngine` merges `total_coins_collected` (maxInt) and tolerates non-numeric keys.
-- **#29** Community stays intentionally hidden for 1.0.1 (rules comment); the backend bugs are fixed for when it ships — counter-only like/rating updates allowed by rules, rating aggregation writes `difficulty`.
+- **#29** Community stays intentionally hidden as of 1.0.7 (rules comment); the backend bugs are fixed for when it ships — counter-only like/rating updates allowed by rules, rating aggregation writes `difficulty`.
 - **#30** Endless retry reuses the generation seed for `SeedCodec.encode`.
 - **#31** Leaderboard rules validate ranges + bind epochDay + monotonic improvement; submit is transactional; deterministic tie-break by `submittedAt`.
 - **#32** `showWithFallback` checks the preload cache first, wraps show callbacks in a 60 s timeout, and never calls `onFailed` itself (return value is the single failure signal).
@@ -959,7 +964,7 @@ All 45 documented issues were addressed. Per-issue resolution:
 - **`rules.maxMoves` unconditional enforcement**: it feeds the MAX_TURNS
   challenge; enforcing it always would make shipped levels stricter than
   their tuned difficulty.
-- **Community route**: intentionally hidden until 1.0.2 per backend plan.
+- **Community route**: intentionally hidden as of 1.0.7; the launch/moderation decision is open (TODO-43).
 - **N+1 like lookups in `browse()`** and **editor no-update-path**: cosmetic
   scale/UX items, acceptable at current scope.
 
@@ -968,7 +973,7 @@ All 45 documented issues were addressed. Per-issue resolution:
 Smoke-tested on hardware after the fix pass: home → level map → campaign
 level → rotate via buttons + swipe → undo → solve → win overlay →
 experiment mode → next level → back → endless generated run (seed
-`MU8F6H80` displayed). All 280 unit tests pass.
+`MU8F6H80` displayed). All 280 unit tests passed at that snapshot; see the header for the current suite size.
 
 - **Caught on device:** the #40 free-rotation fix initially left
   `awaitingSettle = true` after no-op turns (the unblock effect keys on

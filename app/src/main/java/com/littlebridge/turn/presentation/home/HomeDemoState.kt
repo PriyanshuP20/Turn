@@ -50,11 +50,20 @@ internal fun nextDemoState(
                     },
             )
         }
+
         // The caller waits out the visual reveal delay before advancing this
         // beat — the caption must never lead the ball on screen.
-        HomeDemoPhase.SETTLING -> current.copy(phase = HomeDemoPhase.SOLVED)
-        HomeDemoPhase.SOLVED -> current.copy(game = initial, phase = HomeDemoPhase.RESET)
-        HomeDemoPhase.RESET -> current.copy(game = initial, phase = HomeDemoPhase.PLAYING)
+        HomeDemoPhase.SETTLING -> {
+            current.copy(phase = HomeDemoPhase.SOLVED)
+        }
+
+        HomeDemoPhase.SOLVED -> {
+            current.copy(game = initial, phase = HomeDemoPhase.RESET)
+        }
+
+        HomeDemoPhase.RESET -> {
+            current.copy(game = initial, phase = HomeDemoPhase.PLAYING)
+        }
     }
 
 /**

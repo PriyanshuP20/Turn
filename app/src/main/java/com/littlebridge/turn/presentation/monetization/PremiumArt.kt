@@ -222,7 +222,9 @@ private fun DrawScope.drawCrown(
         brush = gold,
         topLeft = Offset(cx - crown * 1.02f, cy + crown * 0.42f),
         size = Size(crown * 2.04f, crown * 0.34f),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(crown * 0.12f),
+        cornerRadius =
+            androidx.compose.ui.geometry
+                .CornerRadius(crown * 0.12f),
     )
     // Tip balls.
     listOf(-0.95f, 0f, 0.95f).forEach { dx ->
@@ -263,14 +265,18 @@ fun DrawScope.drawGiftBox(size: Size) {
         brush = Brush.verticalGradient(listOf(Color(0xFFB14BF4), Color(0xFF7C3FC0))),
         topLeft = Offset(cx - w, cy),
         size = Size(w * 2f, w * 1.5f),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.16f),
+        cornerRadius =
+            androidx.compose.ui.geometry
+                .CornerRadius(w * 0.16f),
     )
     // Lid.
     drawRoundRect(
         brush = Brush.verticalGradient(listOf(Color(0xFFC97BF7), Color(0xFF9D5BE8))),
         topLeft = Offset(cx - w * 1.12f, cy - w * 0.52f),
         size = Size(w * 2.24f, w * 0.56f),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.14f),
+        cornerRadius =
+            androidx.compose.ui.geometry
+                .CornerRadius(w * 0.14f),
     )
     // Ribbon.
     drawRect(PremiumTheme.gold, topLeft = Offset(cx - w * 0.16f, cy), size = Size(w * 0.32f, w * 1.5f))

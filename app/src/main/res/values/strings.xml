@@ -239,6 +239,11 @@
     <!-- Settings: account -->
     <string name="settings_title_signed_in">Signed in as %1$s</string>
     <string name="settings_desc_signed_in">Progress is saved to your account</string>
+    <string name="sign_out_dialog_title">Sign out</string>
+    <string name="sign_out_dialog_body">Your progress stays on this device. Choose Keep to keep syncing it after you sign in again, or Erase to clear this device’s local data.</string>
+    <string name="sign_out_dialog_keep">Keep my data</string>
+    <string name="sign_out_dialog_erase">Erase local data</string>
+    <string name="sign_out_dialog_cancel">Cancel</string>
     <string name="settings_action_sign_out">SIGN OUT</string>
     <string name="settings_title_restore">Restore from cloud</string>
     <string name="settings_desc_restore">Merge saved progress into this device — never loses a best</string>
@@ -253,11 +258,11 @@
     <string name="settings_title_delete_account">Delete account</string>
     <string name="settings_desc_delete_account">Request removal of your cloud data and account</string>
     <string name="delete_account_dialog_title">Delete account</string>
-    <string name="delete_account_dialog_body">Deleting your account removes your cloud save and leaderboard entries. This opens a pre-filled email to our support inbox — send it and we\'ll process the deletion within 30 days. You can continue playing as a guest afterwards.</string>
+    <string name="delete_account_dialog_body">Deleting your account removes your cloud save and leaderboard entries from every signed-in device. This opens a pre-filled email to our support inbox — send it from the account you use in the app. There is no self-serve deletion endpoint yet, so support must process the request manually. You can keep playing as a guest afterwards.</string>
     <string name="delete_account_dialog_email">Open email request</string>
     <string name="delete_account_dialog_cancel">Cancel</string>
     <string name="delete_account_email_subject">Turn — Account deletion request</string>
-    <string name="delete_account_email_body">Please delete my Turn account and all associated cloud data.\n\nUser ID: %1$s\nEmail: %2$s\n\nI understand this will remove my cloud save and leaderboard entries within 30 days.</string>
+    <string name="delete_account_email_body">Please delete my Turn account and all associated cloud data (cloud save and leaderboard entries). I am sending this request from the account I use in the app. I understand support processes this deletion manually.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Progress is stored on this device.</string>
@@ -278,7 +283,7 @@
     <string name="settings_data_summary">%1$d levels solved · ★ %2$d · 🎟 %3$d</string>
     <string name="settings_data_turns">%1$d turns taken · stored on this device only</string>
     <string name="settings_title_reset_progress">Reset progress</string>
-    <string name="settings_desc_reset_progress">Erase levels, stars, stats, streaks and achievements</string>
+    <string name="settings_desc_reset_progress">Erase levels, stars, stats and achievements here and in the cloud (all signed-in devices)</string>
     <string name="toast_tutorial_reset">Gesture tutorial will replay on your next level</string>
     <string name="toast_progress_erased">All progress erased — a fresh world awaits</string>
 
@@ -288,12 +293,15 @@
     <string name="settings_title_privacy">Privacy policy</string>
     <string name="settings_desc_privacy">View our privacy policy</string>
     <string name="settings_action_view">VIEW</string>
+    <string name="settings_action_manage">MANAGE</string>
+    <string name="settings_desc_privacy_choices">Review or withdraw consent for ads and measurement</string>
+    <string name="privacy_choices_unavailable">Privacy choices are not available right now</string>
     <string name="settings_title_sound_credits">Sound credits</string>
     <string name="settings_desc_sound_credits">Interface sounds by Kenney (CC0)</string>
 
     <!-- Settings: reset dialog -->
     <string name="reset_dialog_title">RESET PROGRESS?</string>
-    <string name="reset_dialog_body">This erases %1$d solved %2$s, ★ %3$d, your stats, daily streaks, achievements and the secret world. Your own created levels and settings stay. There is no undo.</string>
+    <string name="reset_dialog_body">This erases %1$d solved %2$s, ★ %3$d, your stats, daily streaks, achievements and the secret world on this device AND from your cloud save. Other devices signed in to the same account will lose the same progress at their next sync. Your created levels and settings stay. There is no undo.</string>
     <string name="reset_dialog_erase">ERASE EVERYTHING</string>
     <string name="reset_dialog_keep">KEEP MY PROGRESS</string>
 
@@ -774,6 +782,10 @@
     <string name="premium_plans_pending_body">Please check back soon!</string>
     <!-- Paywall -->
     <string name="paywall_title">Unlock with Premium</string>
+    <string name="paywall_msg_undo_limit">You\'ve used your free undo for this level. Upgrade to Premium for unlimited undo.</string>
+    <string name="paywall_msg_hint_locked">More hints are available with Premium. Unlock all hint levels to solve any puzzle.</string>
+    <string name="paywall_msg_character_locked">All characters are permanently unlocked with Premium. No more ad-locked characters.</string>
+    <string name="paywall_msg_default">Unlock the full LittleBridge experience with Premium.</string>
     <string name="paywall_upgrade">Go Premium →</string>
     <!-- Purchase result -->
     <string name="purchase_success_title">Premium Activated!</string>

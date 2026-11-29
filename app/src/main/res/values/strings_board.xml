@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ═══════════════════════════════════════════════════════════════
+         Puzzle board accessibility (FX-71)
+
+         Canvas-only board state is exposed to TalkBack as one structured
+         sentence. Colour is never the only cue: every ball/target family
+         carries a shape name in speech and a shape glyph on the board.
+         ═══════════════════════════════════════════════════════════════ -->
+    <plurals name="board_cd_balls">
+        <item quantity="one">%1$d ball</item>
+        <item quantity="other">%1$d balls</item>
+    </plurals>
+    <plurals name="board_cd_targets">
+        <item quantity="one">%1$d target</item>
+        <item quantity="other">%1$d targets</item>
+    </plurals>
+    <plurals name="board_cd_obstacles">
+        <item quantity="one">%1$d obstacle</item>
+        <item quantity="other">%1$d obstacles</item>
+    </plurals>
+    <string name="board_cd_summary">Puzzle board. %1$s, %2$s. Gravity pulls %3$s. %4$s. %5$s</string>
+    <string name="board_cd_gravity_down">down</string>
+    <string name="board_cd_gravity_up">up</string>
+    <string name="board_cd_gravity_left">left</string>
+    <string name="board_cd_gravity_right">right</string>
+    <string name="board_cd_ball">Ball at row %1$d column %2$d, %3$s, %4$s mark</string>
+    <string name="board_cd_target">Target at row %1$d column %2$d, %3$s, %4$s mark, %5$s</string>
+    <string name="board_cd_target_filled">filled</string>
+    <string name="board_cd_target_empty">empty</string>
+    <string name="board_cd_result">%1$d of %2$d targets filled</string>
+    <string name="board_cd_solved">Board solved</string>
+    <string name="board_cd_rotate">Use the rotate buttons below the board to turn the world.</string>
+
+    <!-- Colour words and their non-colour shape cues (kept in sync by tests). -->
+    <string name="board_color_red">red</string>
+    <string name="board_color_blue">blue</string>
+    <string name="board_color_green">green</string>
+    <string name="board_color_yellow">yellow</string>
+    <string name="board_color_neutral">neutral</string>
+    <string name="board_cue_red">triangle</string>
+    <string name="board_cue_blue">circle</string>
+    <string name="board_cue_green">square</string>
+    <string name="board_cue_yellow">star</string>
+    <string name="board_cue_neutral">diamond</string>
+
+    <!-- FX-85: localised copy + real plurals owned by this workstream. -->
+    <string name="daily_result_turns_format">%1$d TURNS</string>
+    <plurals name="streak_days_format">
+        <item quantity="one">🔥 %1$d DAY STREAK</item>
+        <item quantity="other">🔥 %1$d DAY STREAK</item>
+    </plurals>
+    <plurals name="streak_subtitle_format">
+        <item quantity="one">%1$d DAY STREAK</item>
+        <item quantity="other">%1$d DAY STREAK</item>
+    </plurals>
+</resources>

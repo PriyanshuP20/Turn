@@ -8,7 +8,12 @@
 
 **Tech Stack:** Kotlin 2.4.21, Compose BOM 2025.08.01, `PhysicsEngine`, `PuzzleBoard`, Robolectric 4.16.1, JUnit 4, adb screenshots.
 
-**Spec:** `docs/superpowers/specs/2026-11-28-home-revamp-design.md` (APPROVED). Reference images: `build/ui-verification/references/home-background-reference.png` and `home-mockup-reference.png`. Baseline: `build/ui-verification/home/20261128-home-revamp-baseline/baseline.png`.
+**Spec:** `docs/superpowers/specs/2026-11-28-home-revamp-design.md` (APPROVED).
+
+> **Status 2026-11-29:** implemented and device-verified. All step checkboxes
+> below are marked complete; artifacts are under
+> `build/ui-verification/home/20261128-task3-final/`.
+ Reference images: `build/ui-verification/references/home-background-reference.png` and `home-mockup-reference.png`. Baseline: `build/ui-verification/home/20261128-home-revamp-baseline/baseline.png`.
 
 ## Global Constraints
 
@@ -42,28 +47,28 @@
 
 Constants (verbatim): `HOME_IDLE_TURN_MS = 2800L`, `SOLVED_HOLD_MS = 1200L`, `MANUAL_PAUSE_MS = 6000L`.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 `HomeBoardLoopTest`: `selfSolvingLoopReachesSolvedAndResets` (advance time with a fake/test dispatcher; assert `phase` becomes SOLVED at least once, then RESET and `game == initial`), `precedenceRules` (drag during SOLVED shortens beat; background freezes timers; reduced motion keeps phase static), `reducedMotionStaticPreview`. `HomeBoardGestureTest`: `tapInvokesOnClick`, `dragRotatesWithoutOnClick`.
 
-- [ ] **Step 2: Run targeted tests**
+- [x] **Step 2: Run targeted tests**
 
 Run: `./gradlew :app:testDebugUnitTest --tests '*HomeBoardLoopTest*' --tests '*HomeBoardGestureTest*' --no-daemon`
 Expected: FAIL (types/seams absent).
 
-- [ ] **Step 3: Implement state machine and gesture layer**
+- [x] **Step 3: Implement state machine and gesture layer**
 
 Add `HomeDemoState.kt` with the exact names above. In `HomeBoard.kt`, replace the current `turns % 4` loop with `nextDemoState`: PLAYING rotates via real `PhysicsEngine` every 2.8s, transitions to SOLVED when the real engine reports the ball on its matching target, holds 1.2s, then RESET to `initial`. Add drag detection that pauses auto-loop for 6s without invoking `onClick`; tap still invokes `onClick`. Keep background pause and reduced-motion static preview. Add `Learn` chip that cycles `tipIndex` through `HOME_LEARN_TIPS` locally; no `GameViewModel` hint system, no `FeatureAccess` gating.
 
-- [ ] **Step 4: Verify tests**
+- [x] **Step 4: Verify tests**
 
 Run the Step 2 command. Expected: PASS. Then run `./gradlew :app:testDebugUnitTest :app:ktlintCheck --no-daemon` → exit 0.
 
-- [ ] **Step 5: Add localized strings**
+- [x] **Step 5: Add localized strings**
 
 Add exactly five keys to all three locale files: `home_learn_chip`, `home_learn_gravity`, `home_learn_rotation`, `home_learn_target`, `home_solved_caption`. Implementer authors de/es text and lists them for native review in the report. No format args unless required identically in all locales.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 `git add app/src/main app/src/test && git commit -m "feat: add self-solving Home board preview and Learn tips"`
 
@@ -78,25 +83,25 @@ Add exactly five keys to all three locale files: `home_learn_chip`, `home_learn_
 - Consumes: Task 1's `HomeDemoState`/`HOME_LEARN_TIPS`, existing `ic_home_*` vectors, theme tokens (`PlayTop`, `PlayGlow`, `Mist`), `HomeLayout`/`homeLayout(availableHeight)`.
 - Produces: `internal fun HomePedestal(size: Dp, reducedMotion: Boolean, modifier: Modifier = Modifier)` — cached/static pedestal + glow ring + ornate corner diamonds.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 `HomeLayoutTest.compactHeightKeepsCaptionAndNoScroll`: assert at the smallest supported height the Learn caption/chip and CTA are visible, scroll container is absent, and board size shrinks before cards. Add `ScreenshotTest` Home renders for default and reduced motion (render-only, no pixel assertions).
 
-- [ ] **Step 2: Run targeted tests**
+- [x] **Step 2: Run targeted tests**
 
 Run: `./gradlew :app:testDebugUnitTest --tests '*HomeLayoutTest*' --no-daemon`
 Expected: FAIL (pedestal seam absent / layout assertions unmet).
 
-- [ ] **Step 3: Implement materials**
+- [x] **Step 3: Implement materials**
 
 Add `HomePedestal.kt` drawing the stone slab, warm glow ring and gold corner diamonds into a cached bitmap keyed by size and reduced-motion state; no new brush/path per frame. In `HomeScreen.kt`: logo orbit ring + diamond divider (static, gated by reduced motion), gradient RESUME with play/chevron, segmented progress bar, illustrated mode cards with chevrons, translucent bottom bar with existing icons and 48dp targets. Compact-height policy: hide orbit/divider first, then shrink board, then cards; never hide caption/Learn chip.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run `./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt :app:lintRelease assembleDebug --no-daemon`
 Expected: exit 0; no baseline/threshold edits; no hardcoded literals.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `git add app/src && git commit -m "feat: revamp Home materials and compact-height layout"`
 
@@ -104,22 +109,22 @@ Expected: exit 0; no baseline/threshold edits; no hardcoded literals.
 
 **Files:** no product source expected; artifacts under `build/ui-verification/home/<run-id>/`
 
-- [ ] **Step 1: Run all five gates**
+- [x] **Step 1: Run all five gates**
 
 `./gradlew :app:ktlintCheck :app:detekt assembleDebug testDebugUnitTest :app:lintRelease --no-daemon` → exit 0; record test count and lint errors.
 
-- [ ] **Step 2: Capture device screens**
+- [x] **Step 2: Capture device screens**
 
 Discover id with `adb devices -l`; `adb -s <id> install -r` fresh debug APK; capture Home idle, SOLVED beat, after drag, reduced-motion state (via Settings toggle if reachable), and de/es variants. Store under `build/ui-verification/home/<run-id>/`.
 
-- [ ] **Step 3: Independent visual review**
+- [x] **Step 3: Independent visual review**
 
 Dispatch a read-only reviewer with baseline, both reference images and new screenshots. Ask specifically: board/pedestal/frame, CTA, cards, bottom bar, learning caption, spacing/overflow, and whether the auto-loop visibly solves. Correct meaningful differences in at most five bounded cycles; each cycle re-captures and re-reviews.
 
-- [ ] **Step 4: Interaction / accessibility / performance checks**
+- [x] **Step 4: Interaction / accessibility / performance checks**
 
 Verify tap opens game, drag rotates without opening, CTA and all six navigation targets work, TalkBack labels present, dark theme only, portrait lock intact. Measure frame P95 before/after on SM-X115 and report the delta; do not change the 30ms gate.
 
-- [ ] **Step 5: Independent code review and report**
+- [x] **Step 5: Independent code review and report**
 
 Whole-branch review over the plan base; fix or park findings. Final report: each gate PASS / FAIL / UNVERIFIED / NOT APPLICABLE with artifact paths, plus native-review note for authored de/es strings.

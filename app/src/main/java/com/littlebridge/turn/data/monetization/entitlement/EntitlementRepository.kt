@@ -26,7 +26,9 @@ private val Context.entitlementStore: DataStore<Preferences> by preferencesDataS
  * app launch. The timestamp bounds offline grace to 24 hours;
  * a cache with no timestamp is treated as unverified.
  */
-class EntitlementRepository internal constructor(private val store: DataStore<Preferences>) {
+class EntitlementRepository internal constructor(
+    private val store: DataStore<Preferences>,
+) {
     constructor(context: Context) : this(context.applicationContext.entitlementStore)
 
     companion object {

@@ -114,7 +114,8 @@ class AdConsentManager(
                 }
 
         val params =
-            ConsentRequestParameters.Builder()
+            ConsentRequestParameters
+                .Builder()
                 .setTagForUnderAgeOfConsent(configProvider().tagForUnderAgeOfConsent)
                 .build()
 

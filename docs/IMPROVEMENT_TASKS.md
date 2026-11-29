@@ -1,5 +1,10 @@
 # TURN — Premium Experience Improvement Tracker
 
+> **Doc review 2026-11-29:** Phases 1–6 are code-complete as described. Open
+> items are verification/external only and are collected in
+> `docs/2026-11-29-todo.md`. The 60→100 / 8-world note in 6.3 and the `W` wind
+> character note in 6.7 were stale and are corrected below.
+
 Master task list from the full project audit (Aug 2026). Check items off as
 they land. Each task lists the files involved, what "done" looks like, and a
 rough effort estimate.
@@ -222,14 +227,14 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
 
 - [x] **6.1 — Verify ICE & SWITCH tile usage in generator** ✅ FIXED 🟡 `S`
   - Generator now places ICE (diff 3+), SWITCH+DOOR pairs (diff 4+), COIN (diff 2+); 7 new tests verify appearance + solvability.
-  - Physics wired in commit `699883c`; confirm generator uses them across worlds 2+.
+  - Physics is wired and covered; the old “confirm generator uses them across worlds 2+” follow-up is complete.
 
-- [x] **6.2 — Continuous gravity during drag ("make the drag true")** ✅ FIXED 🟠 `XL`
+- [x] **6.2 — Continuous gravity during drag ("make the drag true")** ✅ FIXED (preview) 🟠 `XL`
   - Balls follow predicted physics paths during drag (including bounces/ice turns); commit on release; fog clears along the same path.
-  - Partial (commit `cb0efa9`): balls preview during tilt. Finish: balls creep in real time while tilting, commit on release. **Highest-leverage gameplay change** — makes the existing physicality the input, not decoration.
+  - Still not shipped: balls creeping in real time while holding. That remaining analog-gravity bet is tracked as TODO-81.
 
 - [x] **6.3 — Campaign content expansion** ✅ FIXED 🟡 `L`
-  - 60→100 levels across 8 themed worlds (Frost, Crystal, Shadow, Inferno, Void, Prism, Echo, Nexus). 39 new level assets (level_062–100). LevelRepository loads 1..100. All validated: settled, solvable, par-matched.
+  - 60→100 levels across 10 themed worlds (FIRST LIGHT, STONEWORKS, THE CROSSING, CROWD, THE ABYSS, CONVERGENCE, FROST, THE GATE, SPRING, SPECTRUM). 39 new level assets (level_062–100). LevelRepository loads 1..100. All validated: settled, solvable, par-matched.
 
 - [x] **6.4 — Endless mode depth** ✅ FIXED 🟡 `L`
   - `PendingGame.stackedChallenges` for true modifier stacking (FOG, BLIND, MIRROR, HIDDEN_WALLS, MEMORY accumulate at levels 3/6/9/12/15). PendingGameStore persists stacked list. EndlessScreen shows all active modifiers. GameScreen win-flow wires stacking.
@@ -242,7 +247,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Lean into "tiny world on a desk" identity (idle/ambient mode already exists).
 
 - [x] **6.7 — Deferred physics (portals, magnets, wind)** ✅ FIXED ⚪ `XL`
-  - `TileType.PORTAL/MAGNET/WIND` + `LevelParser` support (`P`/`M`/`W` characters). PhysicsEngine: portal teleport to matching exit, magnet pull one cell toward nearest magnet before gravity. `Position.distanceTo()` helper. Parser test added.
+  - `TileType.PORTAL/MAGNET/WIND_*` + `LevelParser` support (`P`, `M`, and `^`/`v`/`<`/`>` characters). PhysicsEngine: portal teleport to matching exit, magnet pull one cell toward nearest magnet before gravity. `Position.distanceTo()` helper. Parser test added.
   - Remaining deferred physics (liquid, fire, reverse mode) not implemented.
 
 - [x] **6.8 — Stats "Your Journey" premium gamified revamp** ✅ FIXED 🟡 `M`
@@ -250,7 +255,7 @@ Effort: `S` = <1 day · `M` = 1–3 days · `L` = 3–7 days · `XL` = 1–2+ we
   - Screen: animated journey ring + count-ups (reduced-motion aware), rank badge, 7-day daily streak strip, per-world progress bars with star tallies, signature stat tiles (turns, endless best, perfect rate, avg turns), rotation-balance bar, achievement medal strip → trophy case, seed-of-week card.
 
 - [x] **6.9 — Character roster: 12 new characters with animation + physics** ✅ FIXED 🟡 `M`
-  - Full 14-character roster (Wisp + Sprout promoted from locked placeholders, +10 new: Bo, Magma, Frost, Gloop, Nova, Umbra, Bit, Bumble, Bubbles, Astra) — all unlocked, cosmetics-only.
+  - Full 14-character roster (2 default: Classic Ball + Milo; 12 unlockable via ad/premium: Wisp, Sprout, Bo/Bounce, Magma, Frost, Gloop, Nova, Umbra, Bit, Bumble, Bubbles, Astra) — cosmetics-only.
   - `ui/character/CharacterRenderer.kt`: persona registry (body shape, face style, accessory, trail, identity color) + one parameterized creature renderer consuming shared motion signals — impact squash with personality gain + volume preservation, idle jelly wobble, idle float bob for ghosts/bubbles, per-persona blink clocks, movement trails (embers/sparkle/smoke/glitter/bubbles), target-aware pupil tracking, happy mouth on match.
   - Signatures: Wisp translucent teardrop + smoke tail; Sprout wind-swayed leaf; Bo spring squash ×1.4; Magma pulsing cracks + ember trail; Frost facet lines + crown + glitter; Gloop jelly wobble + drip; Nova crown + sparkle trail + count-up twinkle; Umbra smoke + dark body; Bit rounded-square + pixel face; Bumble fluttering wings; Bubbles soap film + bubble trail; Astra orbiting moon.
   - Characters screen: 2×7 collection grid with live portraits through the same renderer. In-game ball-color coding always wins so target matching stays readable. 8 catalog unit tests (roster size, distinct colors/physics, unlock state, fallback).

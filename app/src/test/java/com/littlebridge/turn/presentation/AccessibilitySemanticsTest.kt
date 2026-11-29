@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.littlebridge.turn.presentation.game.HintButton
+import com.littlebridge.turn.presentation.game.components.GameResultOverlayHost
 import com.littlebridge.turn.presentation.levels.MapBackButton
 import com.littlebridge.turn.presentation.levels.MapNodeState
 import com.littlebridge.turn.presentation.levels.MapNodeTouchTarget
@@ -157,6 +158,28 @@ class AccessibilitySemanticsTest {
         composeRule.onNode(hiddenNav).assertDoesNotExist()
         composeRule.onNodeWithText("Nav destination").assertIsDisplayed()
         composeRule.onNodeWithText("Update required").assertIsDisplayed()
+    }
+
+    /** 4b. FX-81 helper: a result overlay is a modal traversal stop. */
+    @Test
+    fun resultOverlayHostHidesBackgroundAndPrioritisesResultPane() {
+        var modal by mutableStateOf(true)
+        composeRule.setContent {
+            GameResultOverlayHost(
+                modal = modal,
+                content = { Text("Board behind") },
+                overlay = { Text("Solved result") },
+            )
+        }
+
+        val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+        composeRule.onNode(hidden).assertExists()
+        composeRule.onNodeWithText("Solved result").assertExists()
+
+        composeRule.runOnIdle { modal = false }
+        composeRule.onNode(hidden).assertDoesNotExist()
+        composeRule.onNodeWithText("Board behind").assertIsDisplayed()
+        composeRule.onNodeWithText("Solved result").assertIsDisplayed()
     }
 
     /** 5. The two muted tokens clear WCAG AA small-text contrast on dark HUDs. */

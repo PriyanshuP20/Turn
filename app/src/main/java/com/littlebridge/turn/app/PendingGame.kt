@@ -1,6 +1,8 @@
 package com.littlebridge.turn.app
 
 import com.littlebridge.turn.domain.model.Level
+import kotlinx.serialization.Serializable
+import java.util.UUID
 
 /** Challenge modifiers (docs: "Challenge Mode" + experimental ideas). */
 enum class Challenge(
@@ -16,6 +18,55 @@ enum class Challenge(
     MEMORY("MEMORY", "🧠 The board shows itself only while settling"),
     FRAGILE("FRAGILE", "🔮 A ball that hits a wall twice shatters the run"),
 }
+
+/**
+ * Identity of one generated run (FX-65). Generated levels reuse constant ids
+ * (`daily`, `endless`, `sandbox`), so `levelId` alone cannot distinguish a
+ * fresh puzzle from a snapshot saved by an earlier session. The seed, the
+ * game-screen session and the wall-clock start time together make every run
+ * unique; a saved state is only applied when all three still match.
+ */
+@Serializable
+data class RunIdentity(
+    val seed: String? = null,
+    val session: String = "",
+    val startedAt: Long = 0L,
+) {
+    /** Stable string form for persistence and equality checks. */
+    val key: String get() = "$seed|$session|$startedAt"
+
+    companion object {
+        fun new(seed: String? = null): RunIdentity =
+            RunIdentity(seed = seed, session = UUID.randomUUID().toString(), startedAt = System.currentTimeMillis())
+    }
+}
+
+/**
+ * The single immutable source of truth for a run's rules (FX-68).
+ *
+ * The ViewModel receives this once from `loadLevel`; it is never mutated by
+ * composition. `maxTurnsEnabled` marks the MAX_TURNS challenge so the cap can
+ * be armed from the real solver optimum instead of the declared par.
+ */
+data class RunRules(
+    val mirror: Boolean = false,
+    val fragile: Boolean = false,
+    val allowUndo: Boolean = true,
+    val maxTurns: Int = -1,
+    val maxTurnsEnabled: Boolean = false,
+    val sandbox: Boolean = false,
+    val challenges: List<Challenge> = emptyList(),
+)
+
+/** Everything a game screen needs to load one run, captured at launch time. */
+data class GameLaunch(
+    val level: Level?,
+    val runIdentity: RunIdentity,
+    val rules: RunRules,
+    val seedCode: String?,
+    val endlessDifficulty: Int,
+    val endlessSolvedThisRun: Int,
+)
 
 /**
  * Carries generated levels (daily / endless / custom) and challenge
@@ -61,6 +112,89 @@ object PendingGame {
      */
     var restoredMaxTurns: Int = -1
 
+    /** FX-65: unique identity of the run currently in flight. */
+    var runIdentity: RunIdentity? = null
+
+    /** FX-74: the endless run counter must survive process death. */
+    var endlessSolvedThisRun: Int = 0
+
+    /**
+     * Give the current generated puzzle a new identity. Launching screens
+     * reset this singleton, so every fresh launch gets a fresh run id and a
+     * stale DataStore snapshot can never be overlaid onto it.
+     */
+    fun startRun(seed: String? = seedCode) {
+        runIdentity = RunIdentity.new(seed)
+    }
+
+    /**
+     * Prepare rules for a newly launched level in one place. Assignments are
+     * idempotent — repeated composition/emission cannot erode `allowUndo`.
+     */
+    fun prepareRules(
+        challenges: Collection<Challenge>,
+        levelAllowUndo: Boolean,
+        sandboxEnabled: Boolean,
+    ) {
+        mirror = Challenge.MIRROR in challenges
+        fragile = Challenge.FRAGILE in challenges
+        allowUndo = levelAllowUndo && Challenge.NO_UNDO !in challenges
+        sandbox = sandboxEnabled
+        maxTurns = -1
+        restoredMaxTurns = -1
+    }
+
+    /** Rules restored from a saved run remain authoritative for that run. */
+    fun applyRestoredRules(
+        saved: PersistedGameState,
+        levelAllowUndo: Boolean,
+    ) {
+        mirror = saved.mirrorMode
+        fragile = saved.fragileMode
+        allowUndo = saved.allowUndo && levelAllowUndo
+        maxTurns = saved.maxTurns
+        restoredMaxTurns = saved.maxTurns
+        sandbox = saved.sandbox
+    }
+
+    /** Immutable rule set for the current launch. */
+    fun rules(): RunRules {
+        val active = activeChallenges()
+        return RunRules(
+            mirror = mirror,
+            fragile = fragile,
+            allowUndo = allowUndo,
+            maxTurns = maxTurns,
+            maxTurnsEnabled = Challenge.MAX_TURNS in active,
+            sandbox = sandbox,
+            challenges = active,
+        )
+    }
+
+    /** FX-65: whether a persisted run belongs to the current launch. */
+    fun isCurrentRun(
+        state: PersistedGameState,
+        levelId: String,
+    ): Boolean =
+        state.levelId == levelId &&
+            state.runIdentity != null &&
+            state.runIdentity == runIdentity
+
+    /**
+     * Consume the challenge when advancing to the next campaign level: a
+     * modifier validated for one board must not silently leak into another.
+     */
+    fun consumeChallenge() {
+        challenge = null
+        stackedChallenges = emptyList()
+        mirror = false
+        fragile = false
+        allowUndo = true
+        maxTurns = -1
+        restoredMaxTurns = -1
+        sandbox = false
+    }
+
     fun snapshot(): PendingGameSnapshot =
         PendingGameSnapshot(
             level = level,
@@ -75,6 +209,8 @@ object PendingGame {
             allowUndo = allowUndo,
             maxTurns = maxTurns,
             restoredMaxTurns = restoredMaxTurns,
+            runIdentity = runIdentity,
+            endlessSolvedThisRun = endlessSolvedThisRun,
         )
 
     /** Re-apply a persisted payload after process death. */
@@ -85,14 +221,23 @@ object PendingGame {
         seedCode = snapshot.seedCode
         sandbox = snapshot.sandbox
         stackedChallenges = snapshot.stackedChallenges
-        gameState = snapshot.gameState
-        // A saved run is authoritative: a restored challenge must keep the
-        // exact rules it was started with, even if the launch payload changed.
-        mirror = snapshot.gameState?.mirrorMode ?: snapshot.mirror
-        fragile = snapshot.gameState?.fragileMode ?: snapshot.fragile
-        allowUndo = snapshot.gameState?.allowUndo ?: snapshot.allowUndo
-        maxTurns = snapshot.gameState?.maxTurns?.takeIf { it > 0 } ?: snapshot.maxTurns
-        restoredMaxTurns = snapshot.gameState?.maxTurns?.takeIf { it > 0 } ?: snapshot.restoredMaxTurns
+        runIdentity = snapshot.runIdentity
+        endlessSolvedThisRun = snapshot.endlessSolvedThisRun
+        // A saved run is authoritative only when its identity still matches
+        // the payload. A stale snapshot is dropped instead of being applied
+        // to a freshly generated board (FX-65).
+        val saved =
+            snapshot.gameState?.takeIf { state ->
+                state.runIdentity == null ||
+                    snapshot.runIdentity == null ||
+                    state.runIdentity == snapshot.runIdentity
+            }
+        gameState = saved
+        mirror = saved?.mirrorMode ?: snapshot.mirror
+        fragile = saved?.fragileMode ?: snapshot.fragile
+        allowUndo = saved?.allowUndo ?: snapshot.allowUndo
+        maxTurns = saved?.maxTurns?.takeIf { it > 0 } ?: snapshot.maxTurns
+        restoredMaxTurns = saved?.maxTurns?.takeIf { it > 0 } ?: snapshot.restoredMaxTurns
     }
 
     /**
@@ -113,10 +258,13 @@ object PendingGame {
         allowUndo = true
         maxTurns = -1
         restoredMaxTurns = -1
+        runIdentity = null
+        endlessSolvedThisRun = 0
     }
 }
 
 /** Immutable copy of the [PendingGame] payload, persistable to DataStore. */
+@Suppress("LongParameterList")
 data class PendingGameSnapshot(
     val level: Level?,
     val challenge: Challenge?,
@@ -132,4 +280,8 @@ data class PendingGameSnapshot(
     val allowUndo: Boolean = true,
     val maxTurns: Int = -1,
     val restoredMaxTurns: Int = -1,
+    /** FX-65: identity of this exact generated run. */
+    val runIdentity: RunIdentity? = null,
+    /** FX-74: endless difficulty stack position, persisted across death. */
+    val endlessSolvedThisRun: Int = 0,
 )

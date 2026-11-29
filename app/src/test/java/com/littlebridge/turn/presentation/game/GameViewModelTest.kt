@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -225,7 +226,10 @@ class GameViewModelTest {
         loadLevel(vm, rows)
         vm.setMirror(true)
 
-        val ballBefore = vm.uiState.value.objects.filterIsInstance<Ball>().first()
+        val ballBefore =
+            vm.uiState.value.objects
+                .filterIsInstance<Ball>()
+                .first()
         vm.onAction(GameAction.RotateClockwise)
 
         // After mirror rotation, the ball should have flipped horizontally
@@ -458,20 +462,22 @@ class GameViewModelTest {
                 }
             }
             if (vm.uiState.value.isWon) {
-                // Undo the last move, then redo with CCW + CW to create changes.
-                vm.onAction(GameAction.Undo)
-                vm.onAction(GameAction.RotateCounterClockwise)
-                // Now we need to get back to solved — rotate CW until solved.
-                repeat(4) {
-                    if (vm.uiState.value.status == GameStatus.PLAYING) {
-                        vm.onAction(GameAction.RotateClockwise)
-                    }
-                }
-
-                if (vm.uiState.value.isWon) {
-                    // History has CW... CW, CCW, CW... → at least 2 direction changes → 1 star.
-                    assertEquals(1, vm.uiState.value.eleganceStars)
-                }
+                // Elegance uses only counted rotations (moveHistory keeps all
+                // applied rotations for replay), so assert the unified rating
+                // policy directly (FX-69): two direction changes cost both
+                // elegance stars.
+                val (_, mixed) =
+                    winRating(
+                        moves = 5,
+                        optimal = 3,
+                        history =
+                            listOf(
+                                com.littlebridge.turn.domain.model.Rotation.CLOCKWISE,
+                                com.littlebridge.turn.domain.model.Rotation.COUNTER_CLOCKWISE,
+                                com.littlebridge.turn.domain.model.Rotation.CLOCKWISE,
+                            ),
+                    )
+                assertEquals(1, mixed)
             }
         }
     }
@@ -533,7 +539,10 @@ class GameViewModelTest {
         vm.onHint()
         assertEquals(4, vm.uiState.value.hintLevel)
         // Full solution should be populated at level 4.
-        assertTrue(vm.uiState.value.hintSolution.isNotEmpty())
+        assertTrue(
+            vm.uiState.value.hintSolution
+                .isNotEmpty(),
+        )
     }
 
     @Test
@@ -660,9 +669,13 @@ class GameViewModelFixTest {
         assertEquals(GameStatus.PLAYING, ui.status)
 
         // Engine state is PLAYING again — an experiment rotation lands.
-        val ballBefore = vm.uiState.value.objects.first()
+        val ballBefore =
+            vm.uiState.value.objects
+                .first()
         vm.onAction(GameAction.RotateClockwise)
-        val ballAfter = vm.uiState.value.objects.first()
+        val ballAfter =
+            vm.uiState.value.objects
+                .first()
         assertTrue(ballBefore.position != ballAfter.position || solvedMoves != vm.uiState.value.moveCount)
     }
 
@@ -684,8 +697,116 @@ class GameViewModelFixTest {
     }
 
     @Test
+    fun `start solved load does not emit a result event`() {
+        val vm = viewModel()
+        val parsed = LevelParser.parseToGameState("level_001", listOf("###", "#r#", "#R#", "###"))
+        val ball = parsed.objects.filterIsInstance<Ball>().single()
+        val target = parsed.targets.single()
+        val solved = parsed.copy(objects = listOf(ball.copy(position = target.position)))
+
+        vm.loadLevel(1, solved)
+
+        assertEquals(GameStatus.WON, vm.uiState.value.status)
+        assertNull(vm.uiState.value.resultEvent)
+    }
+
+    @Test
+    fun `sandbox start solved stays playing`() {
+        val vm = viewModel()
+        val parsed = LevelParser.parseToGameState("sandbox", listOf("###", "#r#", "#R#", "###"))
+        val ball = parsed.objects.filterIsInstance<Ball>().single()
+        val target = parsed.targets.single()
+        val solved = parsed.copy(objects = listOf(ball.copy(position = target.position)))
+        vm.setSandbox(true)
+
+        vm.loadLevel(0, solved)
+
+        assertEquals(GameStatus.PLAYING, vm.uiState.value.status)
+        assertNull(vm.uiState.value.resultEvent)
+    }
+
+    @Test
+    fun `restart uses pristine start not restored resume state`() {
+        val vm = viewModel()
+        val start = LevelParser.parseToGameState("endless", twoMoveLevel)
+        val midRun =
+            start.copy(
+                objects =
+                    start.objects.map { obj ->
+                        when (obj) {
+                            is Ball -> {
+                                obj.copy(
+                                    position =
+                                        com.littlebridge.turn.domain.model
+                                            .Position(3, 3),
+                                )
+                            }
+
+                            else -> {
+                                obj
+                            }
+                        }
+                    },
+                moveCount = 5,
+                rotation = com.littlebridge.turn.domain.model.BoardRotation.DEG_180,
+            )
+
+        vm.loadLevel(0, midRun, startState = start)
+
+        assertEquals(5, vm.uiState.value.moveCount)
+        // A restored run is not a fresh win — no bookkeeping event (FX-79).
+        assertNull(vm.uiState.value.resultEvent)
+        vm.onAction(GameAction.Restart)
+        assertEquals(0, vm.uiState.value.moveCount)
+        assertEquals(start.objects, vm.currentGameState()!!.objects)
+    }
+
+    @Test
+    fun `playback win emits no result event`() {
+        val vm = viewModel()
+        vm.loadLevel(1, LevelParser.parseToGameState("level_001", twoMoveLevel))
+
+        vm.onAction(GameAction.StartPlayback)
+        vm.onAction(GameAction.Restart)
+        repeat(4) {
+            if (vm.uiState.value.status == GameStatus.PLAYING) {
+                vm.onAction(GameAction.PlaybackRotation(clockwise = true))
+            }
+        }
+        assertTrue(vm.uiState.value.isWon)
+        assertNull(vm.uiState.value.resultEvent)
+        assertTrue(vm.uiState.value.playback)
+
+        vm.onAction(GameAction.EndPlayback)
+        assertFalse(vm.uiState.value.playback)
+        assertNull(vm.uiState.value.resultEvent)
+    }
+
+    @Test
+    fun `end experiment does not emit a second result event`() {
+        val vm = viewModel()
+        vm.loadLevel(1, LevelParser.parseToGameState("level_001", twoMoveLevel))
+        vm.onAction(GameAction.RotateClockwise)
+        vm.onAction(GameAction.RotateClockwise)
+        val originalEvent = vm.uiState.value.resultEvent
+        assertNotNull(originalEvent)
+        val originalMoves = vm.uiState.value.moveCount
+
+        vm.beginExperiment()
+        vm.onAction(GameAction.RotateClockwise)
+        vm.endExperiment()
+
+        assertEquals(originalEvent, vm.uiState.value.resultEvent)
+        assertEquals(originalMoves, vm.uiState.value.moveCount)
+        assertFalse(vm.uiState.value.experimental)
+    }
+
+    @Test
     fun `compressTrajectory keeps corners and drops straight runs`() {
-        val p = { r: Int, c: Int -> com.littlebridge.turn.domain.model.Position(r, c) }
+        val p = { r: Int, c: Int ->
+            com.littlebridge.turn.domain.model
+                .Position(r, c)
+        }
         // Straight slide — start and end only.
         assertEquals(
             listOf(p(1, 3)),

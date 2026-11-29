@@ -24,6 +24,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,7 +80,12 @@ class ChallengeWiringTest {
         assertTrue(vm.currentGameState()!!.mirrorMode)
         vm.onAction(GameAction.RotateClockwise)
 
-        val ball = vm.currentGameState()!!.objects.filterIsInstance<Ball>().single()
+        val ball =
+            vm
+                .currentGameState()!!
+                .objects
+                .filterIsInstance<Ball>()
+                .single()
         assertEquals(Position(4, 4), ball.position)
     }
 
@@ -145,15 +152,16 @@ class ChallengeWiringTest {
                     solverDispatcher = dispatcher,
                 )
             val state =
-                LevelParser.parseToGameState(
-                    "capped",
-                    listOf(
-                        "####",
-                        "#r #",
-                        "# R#",
-                        "####",
-                    ),
-                ).copy(declaredMaxMoves = 9)
+                LevelParser
+                    .parseToGameState(
+                        "capped",
+                        listOf(
+                            "####",
+                            "#r #",
+                            "# R#",
+                            "####",
+                        ),
+                    ).copy(declaredMaxMoves = 9)
             vm.loadLevel(1, state)
 
             assertEquals(9, vm.uiState.value.optimalMoves)
@@ -181,15 +189,16 @@ class ChallengeWiringTest {
                     solverDispatcher = dispatcher,
                 )
             val state =
-                LevelParser.parseToGameState(
-                    "capped",
-                    listOf(
-                        "####",
-                        "#r #",
-                        "# R#",
-                        "####",
-                    ),
-                ).copy(declaredMaxMoves = 9)
+                LevelParser
+                    .parseToGameState(
+                        "capped",
+                        listOf(
+                            "####",
+                            "#r #",
+                            "# R#",
+                            "####",
+                        ),
+                    ).copy(declaredMaxMoves = 9)
             vm.loadLevel(1, state)
 
             // Effect before the solver lands: par-only frame arms no cap.
@@ -227,15 +236,16 @@ class ChallengeWiringTest {
                 )
             vm.loadLevel(
                 1,
-                LevelParser.parseToGameState(
-                    "capped",
-                    listOf(
-                        "####",
-                        "#r #",
-                        "# R#",
-                        "####",
-                    ),
-                ).copy(declaredMaxMoves = 9),
+                LevelParser
+                    .parseToGameState(
+                        "capped",
+                        listOf(
+                            "####",
+                            "#r #",
+                            "# R#",
+                            "####",
+                        ),
+                    ).copy(declaredMaxMoves = 9),
             )
             runCurrent()
             assertTrue(vm.uiState.value.solverCompleted)
@@ -259,16 +269,17 @@ class ChallengeWiringTest {
     fun undoBlockedWhenLevelDisallowsIt() {
         val vm = viewModel()
         val state =
-            LevelParser.parseToGameState(
-                "no_undo",
-                listOf(
-                    "#####",
-                    "#R  #",
-                    "#   #",
-                    "#  r#",
-                    "#####",
-                ),
-            ).copy(allowUndo = false)
+            LevelParser
+                .parseToGameState(
+                    "no_undo",
+                    listOf(
+                        "#####",
+                        "#R  #",
+                        "#   #",
+                        "#  r#",
+                        "#####",
+                    ),
+                ).copy(allowUndo = false)
         vm.loadLevel(1, state)
 
         vm.onAction(GameAction.RotateClockwise)
@@ -281,6 +292,82 @@ class ChallengeWiringTest {
         assertEquals(afterRotate.moveCount, vm.uiState.value.moveCount)
         assertEquals(afterRotate.history.size, vm.uiState.value.moveHistory.size)
         assertFalse(vm.uiState.value.usedUndo)
+    }
+
+    @Test
+    fun sandboxStartSolvedStaysPlaying() {
+        val vm = viewModel()
+        val parsed =
+            LevelParser.parseToGameState(
+                "sandbox",
+                listOf("###", "#r#", "#R#", "###"),
+            )
+        val ball = parsed.objects.filterIsInstance<Ball>().single()
+        val target = parsed.targets.single()
+        vm.setSandbox(true)
+        vm.loadLevel(0, parsed.copy(objects = listOf(ball.copy(position = target.position))))
+
+        assertEquals(GameStatus.PLAYING, vm.uiState.value.status)
+        assertNull(vm.uiState.value.resultEvent)
+    }
+
+    @Test
+    fun playbackWinDoesNotRecordCampaignProgress() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            val repo = ProgressRepository(context)
+            val vm = viewModel(repo)
+            val state =
+                LevelParser.parseToGameState(
+                    "level_001",
+                    listOf(
+                        "#####",
+                        "#  r#",
+                        "#   #",
+                        "#R  #",
+                        "#####",
+                    ),
+                )
+            vm.loadLevel(1, state)
+
+            vm.onAction(GameAction.StartPlayback)
+            vm.onAction(GameAction.Restart)
+            repeat(4) {
+                if (vm.uiState.value.status == GameStatus.PLAYING) {
+                    vm.onAction(GameAction.PlaybackRotation(clockwise = true))
+                }
+            }
+            assertTrue(vm.uiState.value.isWon)
+            assertNull(vm.uiState.value.resultEvent)
+            assertEquals(Int.MAX_VALUE, repo.getLevelProgress("level_001").first().bestMoves)
+
+            vm.onAction(GameAction.EndPlayback)
+            assertNull(vm.uiState.value.resultEvent)
+        }
+
+    @Test
+    fun realWinEmitsOneResultEvent() {
+        val vm = viewModel()
+        vm.loadLevel(
+            1,
+            LevelParser.parseToGameState(
+                "level_001",
+                listOf(
+                    "#####",
+                    "#  r#",
+                    "#   #",
+                    "#R  #",
+                    "#####",
+                ),
+            ),
+        )
+        vm.onAction(GameAction.RotateClockwise)
+        vm.onAction(GameAction.RotateClockwise)
+        val event = vm.uiState.value.resultEvent
+        assertNotNull(event)
+        assertTrue(event!!.won)
+        vm.endExperiment() // no-op when not experimenting — must not duplicate
+        assertEquals(event, vm.uiState.value.resultEvent)
     }
 
     @Test

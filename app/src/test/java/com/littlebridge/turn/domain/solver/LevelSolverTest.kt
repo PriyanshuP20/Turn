@@ -81,7 +81,11 @@ class LevelSolverTest {
                 board = parsed.board,
                 objects =
                     parsed.balls.map {
-                        it.copy(position = com.littlebridge.turn.domain.model.Position(1, 1))
+                        it.copy(
+                            position =
+                                com.littlebridge.turn.domain.model
+                                    .Position(1, 1),
+                        )
                     },
                 targets = parsed.targets,
                 rotation = com.littlebridge.turn.domain.model.BoardRotation.DEG_0,
@@ -113,7 +117,9 @@ class LevelSolverTest {
         val result = solver.solve(state)
         assertTrue(result.solvable)
 
-        val engine = com.littlebridge.turn.domain.engine.GameEngine()
+        val engine =
+            com.littlebridge.turn.domain.engine
+                .GameEngine()
         var current = state
         for (move in result.solution) {
             current = engine.rotate(current, move).state

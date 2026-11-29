@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.littlebridge.turn.app.Challenge
 import com.littlebridge.turn.app.PendingGameSnapshot
 import com.littlebridge.turn.app.PersistedGameState
+import com.littlebridge.turn.app.RunIdentity
 import com.littlebridge.turn.domain.model.Level
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -31,7 +32,9 @@ private val Context.pendingStore: DataStore<Preferences> by preferencesDataStore
  * game screen is disposed normally (process death never dispatches dispose,
  * so the payload survives exactly when it needs to).
  */
-class PendingGameStore(private val context: Context) {
+class PendingGameStore(
+    private val context: Context,
+) {
     private object Keys {
         val levelJson = stringPreferencesKey("level_json")
         val challenge = stringPreferencesKey("challenge")
@@ -40,6 +43,15 @@ class PendingGameStore(private val context: Context) {
         val sandbox = booleanPreferencesKey("sandbox")
         val stackedChallenges = stringPreferencesKey("stacked_challenges")
         val gameStateJson = stringPreferencesKey("game_state_json")
+        val runIdentity = stringPreferencesKey("run_identity")
+        val endlessSolvedThisRun = intPreferencesKey("endless_solved_this_run")
+
+        /** Resolved rule source (FX-68) — persisted alongside the payload. */
+        val mirror = booleanPreferencesKey("rules_mirror")
+        val fragile = booleanPreferencesKey("rules_fragile")
+        val allowUndo = booleanPreferencesKey("rules_allow_undo")
+        val maxTurns = intPreferencesKey("rules_max_turns")
+        val restoredMaxTurns = intPreferencesKey("rules_restored_max_turns")
 
         /** Reset generation the payload belongs to (Task 7 epoch semantics). */
         val resetEpoch = longPreferencesKey("reset_epoch")
@@ -55,7 +67,10 @@ class PendingGameStore(private val context: Context) {
         const val LEGACY_SESSION = "legacy"
 
         /** Each game-screen composition gets its own token. */
-        fun newSession(): String = java.util.UUID.randomUUID().toString()
+        fun newSession(): String =
+            java.util.UUID
+                .randomUUID()
+                .toString()
     }
 
     private val progressRepo by lazy { ProgressRepository(context) }
@@ -81,7 +96,8 @@ class PendingGameStore(private val context: Context) {
                 seedCode = prefs[Keys.seedCode],
                 sandbox = prefs[Keys.sandbox] ?: false,
                 stackedChallenges =
-                    prefs[Keys.stackedChallenges]?.split(",")
+                    prefs[Keys.stackedChallenges]
+                        ?.split(",")
                         ?.mapNotNull { name ->
                             Challenge.entries.firstOrNull { it.name == name }
                         }
@@ -92,6 +108,16 @@ class PendingGameStore(private val context: Context) {
                             json.decodeFromString(PersistedGameState.serializer(), encoded)
                         }.getOrNull()
                     },
+                runIdentity =
+                    prefs[Keys.runIdentity]?.let { encoded ->
+                        runCatching { json.decodeFromString(RunIdentity.serializer(), encoded) }.getOrNull()
+                    },
+                endlessSolvedThisRun = prefs[Keys.endlessSolvedThisRun] ?: 0,
+                mirror = prefs[Keys.mirror] ?: false,
+                fragile = prefs[Keys.fragile] ?: false,
+                allowUndo = prefs[Keys.allowUndo] ?: true,
+                maxTurns = prefs[Keys.maxTurns] ?: -1,
+                restoredMaxTurns = prefs[Keys.restoredMaxTurns] ?: -1,
             )
         }
 
@@ -149,6 +175,17 @@ class PendingGameStore(private val context: Context) {
                     prefs[Keys.gameStateJson] = encoded
                 }
             }
+            if (snapshot.runIdentity == null) {
+                prefs.remove(Keys.runIdentity)
+            } else {
+                prefs[Keys.runIdentity] = json.encodeToString(RunIdentity.serializer(), snapshot.runIdentity)
+            }
+            prefs[Keys.endlessSolvedThisRun] = snapshot.endlessSolvedThisRun
+            prefs[Keys.mirror] = snapshot.mirror
+            prefs[Keys.fragile] = snapshot.fragile
+            prefs[Keys.allowUndo] = snapshot.allowUndo
+            prefs[Keys.maxTurns] = snapshot.maxTurns
+            prefs[Keys.restoredMaxTurns] = snapshot.restoredMaxTurns
         }
     }
 

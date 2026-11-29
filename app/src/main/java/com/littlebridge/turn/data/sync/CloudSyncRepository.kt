@@ -16,6 +16,7 @@ import com.littlebridge.turn.data.progress.ProgressRepository
 import com.littlebridge.turn.data.progress.SettingsRepository
 import com.littlebridge.turn.data.progress.StatsRepository
 import com.littlebridge.turn.data.secret.SecretRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 
 /** Cloud-sync state surfaced in Settings (BACKEND_TRACKER §7 C.4). */
 sealed interface SyncStatus {
@@ -34,12 +36,16 @@ sealed interface SyncStatus {
 
     data object Syncing : SyncStatus
 
-    data class Synced(val atEpochMs: Long) : SyncStatus
+    data class Synced(
+        val atEpochMs: Long,
+    ) : SyncStatus
 
     /** No usable session / backend not configured — sync is a no-op. */
     data object Offline : SyncStatus
 
-    data class Error(val message: String) : SyncStatus
+    data class Error(
+        val message: String,
+    ) : SyncStatus
 }
 
 /** Firestore side of sync — injectable so ordering can be tested deterministically. */
@@ -82,6 +88,12 @@ internal interface SyncLocalStore {
  * and a push can never interleave and overwrite each other with a stale
  * snapshot. Merge policy lives in [MergeEngine] (pure, unit-tested): a restore
  * never loses a best, except that a higher reset epoch tombstones old data.
+ *
+ * FX-63: an equal-epoch push merges the local and cloud snapshots instead of
+ * overwriting the cloud doc (two devices can hold disjoint keys), restores are
+ * staged (fetch + merge every store before touching a single local store) and
+ * apply the reset epoch last, and every entry point is wrapped in an exception
+ * boundary that publishes [SyncStatus.Error] instead of escaping the app scope.
  */
 class CloudSyncRepository internal constructor(
     private val session: SyncSession,
@@ -122,11 +134,20 @@ class CloudSyncRepository internal constructor(
         // The flag is written only after this suspend call completes AND
         // succeeded (P0-6) — never before the restore has actually landed.
         scope.launch {
-            session.state.collect { state ->
-                if (state !is AuthState.Google) return@collect
-                if (syncedUid.cloudSyncedUid.first() == state.uid) return@collect
-                if (restoreFromCloud(thenPush = true)) {
-                    syncedUid.setCloudSyncedUid(state.uid)
+            runCatching {
+                session.state.collect { state ->
+                    if (state !is AuthState.Google) return@collect
+                    if (syncedUid.cloudSyncedUid.first() == state.uid) return@collect
+                    if (restoreFromCloud(thenPush = true)) {
+                        syncedUid.setCloudSyncedUid(state.uid)
+                    }
+                }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                Log.e(TAG, "auth observer failed", error)
+                record(error, "auth_observer")
+                if (_status.value !is SyncStatus.Error) {
+                    _status.value = SyncStatus.Error(error.message ?: "Sync observer failed")
                 }
             }
         }
@@ -147,6 +168,13 @@ class CloudSyncRepository internal constructor(
         newUid: String,
     ): Boolean {
         if (oldUid == newUid) return true
+        // FX-91 defensive gate: AuthRepository suppresses this call for a
+        // guest created by signOut(). Refuse again here so no future caller
+        // can import a previous account's local data by accident.
+        if (session.hasUnclaimedLocalData()) {
+            Log.w(TAG, "migrateGuestToAccount: refusing import of unclaimed local data")
+            return false
+        }
         return syncMutex.withLock {
             runCatching {
                 for (store in MergeEngine.SYNCED_STORES) {
@@ -189,8 +217,13 @@ class CloudSyncRepository internal constructor(
         postWinJob?.cancel()
         postWinJob =
             scope.launch {
-                delay(POST_WIN_DEBOUNCE_MS)
-                pushAllStores()
+                // FX-63: this runs in the app scope with no CoroutineExceptionHandler.
+                // Nothing may escape — an offline Firestore error must not crash
+                // the process after a win.
+                runCatching {
+                    delay(POST_WIN_DEBOUNCE_MS)
+                    pushAllStores()
+                }.onFailure { reportFailure("syncAfterWin", it) }
             }
     }
 
@@ -203,8 +236,10 @@ class CloudSyncRepository internal constructor(
         repeat(retryDelays.size) { attempt ->
             if (attempt > 0) delay(retryDelays[attempt - 1])
             val result = runCatching { restoreOnce(thenPush) }
+            val thrown = result.exceptionOrNull()
+            if (thrown is CancellationException) throw thrown
             if (result.getOrDefault(false)) return true
-            failure = result.exceptionOrNull() ?: failure
+            failure = thrown ?: failure
         }
         Log.e(TAG, "restoreFromCloud: FAILED after ${retryDelays.size} attempt(s)", failure)
         failure?.let { record(it, "restoreFromCloud") }
@@ -218,7 +253,23 @@ class CloudSyncRepository internal constructor(
         return false
     }
 
-    /** One full restore pass, guarded by the global sync mutex. */
+    /** A fully fetched + merged store, ready to be applied in the staging pass. */
+    private data class StagedStore(
+        val store: String,
+        val merged: Map<String, SyncEntry>,
+        val replaceAll: Boolean,
+        val epoch: Long,
+    )
+
+    /**
+     * One full restore pass, guarded by the global sync mutex.
+     *
+     * FX-63 staging: phase 1 fetches and merges *every* store without touching
+     * local data (a failure there leaves the device untouched and lets the
+     * retry start clean); phase 2 applies all merged snapshots; phase 3 applies
+     * the reset epoch last, so a mid-pass failure can never leave the device
+     * claiming a newer epoch with only part of its data restored.
+     */
     private suspend fun restoreOnce(thenPush: Boolean): Boolean =
         syncMutex.withLock {
             val uid =
@@ -233,23 +284,46 @@ class CloudSyncRepository internal constructor(
             }
             Log.i(TAG, "restoreFromCloud: uid=$uid, stores=${MergeEngine.SYNCED_STORES.toList()}")
             _status.value = SyncStatus.Syncing
-            var totalEntries = 0
+            // FX-91: a restored snapshot may be read locally, but never pushed
+            // back while the data left by a previous account is still unclaimed.
+            val shouldPush = thenPush && !session.hasUnclaimedLocalData()
+            if (thenPush && !shouldPush) {
+                Log.i(TAG, "restoreFromCloud: push suppressed — local data is unclaimed")
+            }
+
+            val staged = mutableListOf<StagedStore>()
             for (store in MergeEngine.SYNCED_STORES) {
-                val cloudEntries = cloud.fetch(uid, store) ?: continue
+                val cloudEntries = cloud.fetch(uid, store)
+                if (cloudEntries.isNullOrEmpty()) continue
                 val localEntries = local.snapshot(store)
                 val merged = MergeEngine.merge(store, localEntries, cloudEntries)
                 // A newer epoch means the incoming snapshot is the whole truth:
                 // keys absent from it are tombstones and must be removed locally.
                 val replaceAll = epochOf(cloudEntries) > epochOf(localEntries)
-                local.apply(store, merged.withoutEpochFor(store), replaceAll)
-                if (thenPush) pushLocked(uid, store, merged)
-                totalEntries += merged.size
+                staged += StagedStore(store, merged, replaceAll, epochOf(merged))
             }
+
+            for (stage in staged) {
+                local.apply(stage.store, stage.merged.withoutEpoch(), stage.replaceAll)
+            }
+            val epochStage = staged.firstOrNull { it.store == MergeEngine.STORE_PROGRESS && it.epoch > 0L }
+            if (epochStage != null) {
+                local.apply(
+                    MergeEngine.STORE_PROGRESS,
+                    mapOf(MergeEngine.RESET_EPOCH to SyncEntry.ofLong(epochStage.epoch)),
+                    replaceAll = false,
+                )
+            }
+            if (shouldPush) {
+                for (stage in staged) pushLocked(uid, stage.store, stage.merged)
+            }
+
+            val totalEntries = staged.sumOf { it.merged.size }
             _status.value = SyncStatus.Synced(System.currentTimeMillis())
             Log.i(TAG, "restoreFromCloud: done — Synced ($totalEntries entries)")
             log(
                 AnalyticsEvents.CLOUD_SYNC_RESTORE,
-                mapOf("result" to "success", "entries" to totalEntries, "then_push" to thenPush),
+                mapOf("result" to "success", "entries" to totalEntries, "then_push" to shouldPush),
             )
             true
         }
@@ -265,36 +339,19 @@ class CloudSyncRepository internal constructor(
         NewerCloudEpoch,
     }
 
+    /**
+     * FX-63: a single exception boundary for both the background observer and
+     * the post-win job. Firestore/DataStore failures become [SyncStatus.Error]
+     * instead of escaping into an app-scoped coroutine with no handler.
+     */
     private suspend fun pushAllStores() {
-        val outcome =
-            syncMutex.withLock {
-                val uid =
-                    session.currentUid()
-                        ?: run {
-                            offline("push", "no_uid")
-                            return@withLock PushOutcome(0, false)
-                        }
-                if (!sessionMatches(uid)) {
-                    offline("push", "session_mismatch")
-                    return@withLock PushOutcome(0, false)
-                }
-                _status.value = SyncStatus.Syncing
-                var count = 0
-                var newerCloudEpoch = false
-                for (store in MergeEngine.SYNCED_STORES) {
-                    val snapshot = local.snapshot(store)
-                    if (snapshot.isEmpty()) continue
-                    when (pushLocked(uid, store, snapshot)) {
-                        PushResult.Pushed -> count++
-                        PushResult.NewerCloudEpoch -> newerCloudEpoch = true
-                        PushResult.Unchanged -> Unit
-                    }
-                }
-                // Never report success when at least one store was protected
-                // from overwriting a newer cloud epoch.
-                if (!newerCloudEpoch) _status.value = SyncStatus.Synced(System.currentTimeMillis())
-                PushOutcome(count, newerCloudEpoch)
-            }
+        val result = runCatching { pushAllStoresOnce() }
+        val failure = result.exceptionOrNull()
+        if (failure != null) {
+            reportFailure("pushAllStores", failure)
+            return
+        }
+        val outcome = result.getOrElse { PushOutcome(0, false) }
         if (outcome.newerCloudEpoch) {
             // Another device reset after this device last synced. Adopt its
             // epoch locally (without re-pushing stale data) before any later
@@ -306,10 +363,51 @@ class CloudSyncRepository internal constructor(
         }
     }
 
+    private suspend fun pushAllStoresOnce(): PushOutcome =
+        syncMutex.withLock {
+            val uid =
+                session.currentUid()
+                    ?: run {
+                        offline("push", "no_uid")
+                        return@withLock PushOutcome(0, false)
+                    }
+            if (!sessionMatches(uid)) {
+                offline("push", "session_mismatch")
+                return@withLock PushOutcome(0, false)
+            }
+            if (session.hasUnclaimedLocalData()) {
+                // FX-91: never carry a previous account's local data into the
+                // cloud under a different account after sign-out.
+                offline("push", "unclaimed_local_data")
+                return@withLock PushOutcome(0, false)
+            }
+            _status.value = SyncStatus.Syncing
+            var count = 0
+            var newerCloudEpoch = false
+            for (store in MergeEngine.SYNCED_STORES) {
+                val snapshot = local.snapshot(store)
+                if (snapshot.isEmpty()) continue
+                when (pushLocked(uid, store, snapshot)) {
+                    PushResult.Pushed -> count++
+                    PushResult.NewerCloudEpoch -> newerCloudEpoch = true
+                    PushResult.Unchanged -> Unit
+                }
+            }
+            // Never report success when at least one store was protected
+            // from overwriting a newer cloud epoch.
+            if (!newerCloudEpoch) _status.value = SyncStatus.Synced(System.currentTimeMillis())
+            PushOutcome(count, newerCloudEpoch)
+        }
+
     /**
      * Push only when the uid-scoped canonical fingerprint changed AND the
      * cloud document is not from a newer epoch. A stale device must never
      * overwrite a reset performed elsewhere with its own lower-epoch snapshot.
+     *
+     * FX-63: at an equal epoch the snapshot sent to Firestore is the *merge* of
+     * local and cloud. A device that never restored must not erase keys the
+     * other device added. When the local epoch is higher (a local reset), the
+     * merge returns the local snapshot wholesale, which is still correct.
      */
     private suspend fun pushLocked(
         uid: String,
@@ -325,9 +423,21 @@ class CloudSyncRepository internal constructor(
             log(AnalyticsEvents.CLOUD_SYNC_PUSH, mapOf("result" to "newer_cloud_epoch", "store" to store))
             return PushResult.NewerCloudEpoch
         }
-        cloud.push(uid, store, entries)
+        val toPush = if (cloudEntries.isNullOrEmpty()) entries else MergeEngine.merge(store, entries, cloudEntries)
+        cloud.push(uid, store, toPush)
         fingerprints.set(uid, store, fingerprint)
         return PushResult.Pushed
+    }
+
+    /** Maps any sync failure to Error status; cancellation is never swallowed. */
+    private fun reportFailure(
+        operation: String,
+        throwable: Throwable,
+    ) {
+        if (throwable is CancellationException) throw throwable
+        Log.e(TAG, "$operation: FAILED", throwable)
+        record(throwable, operation)
+        _status.value = SyncStatus.Error(throwable.message ?: "$operation failed")
     }
 
     /**
@@ -367,9 +477,23 @@ class CloudSyncRepository internal constructor(
     private fun epochOf(entries: Map<String, SyncEntry>): Long =
         entries[MergeEngine.RESET_EPOCH]?.let { (it.value as? Number)?.toLong() } ?: 0L
 
-    /** The epoch lives only in the progress store; other docs carry it for merging only. */
-    private fun Map<String, SyncEntry>.withoutEpochFor(store: String): Map<String, SyncEntry> =
-        if (store == MergeEngine.STORE_PROGRESS) this else filterKeys { it != MergeEngine.RESET_EPOCH }
+    /**
+     * Strips the epoch from every staged snapshot. The restore applies it in a
+     * final pass so no store can observe a newer epoch with partial data.
+     */
+    private fun Map<String, SyncEntry>.withoutEpoch(): Map<String, SyncEntry> = filterKeys { it != MergeEngine.RESET_EPOCH }
+
+    /**
+     * FX-91 "erase" hook for Settings: clears all local syncable stores. There
+     * is no UI caller in this change — Settings is owned by another workstream.
+     * Cloud docs are intentionally untouched; only this device is erased.
+     */
+    suspend fun eraseLocalProgress() =
+        syncMutex.withLock {
+            for (store in MergeEngine.SYNCED_STORES) {
+                local.apply(store, emptyMap(), replaceAll = true)
+            }
+        }
 
     /** Production Firestore adapter: validates `(t,v)` pairs on the way in and out. */
     private class FirestoreSyncCloudStore : SyncCloudStore {
@@ -382,18 +506,27 @@ class CloudSyncRepository internal constructor(
             store: String,
         ): Map<String, SyncEntry>? {
             val db = firestore ?: error("Firestore unavailable")
+            // A stalled network call must not pin the app-scope sync job forever.
             val doc =
-                db.collection(USERS).document(uid)
-                    .collection(STORES).document(store).get().await()
-            val data = doc.data ?: return null
-            return data.mapNotNull { (name, raw) ->
-                (raw as? Map<*, *>)?.let { m ->
-                    val type = m["t"] as? String ?: return@mapNotNull null
-                    val value = m["v"] ?: return@mapNotNull null
-                    val entry = SyncEntry(type, value)
-                    if (entry.isValidSyncEntry()) name to entry else null
+                withTimeout(CLOUD_TIMEOUT_MS) {
+                    db
+                        .collection(USERS)
+                        .document(uid)
+                        .collection(STORES)
+                        .document(store)
+                        .get()
+                        .await()
                 }
-            }.toMap()
+            val data = doc.data ?: return null
+            return data
+                .mapNotNull { (name, raw) ->
+                    (raw as? Map<*, *>)?.let { m ->
+                        val type = m["t"] as? String ?: return@mapNotNull null
+                        val value = m["v"] ?: return@mapNotNull null
+                        val entry = SyncEntry(type, value)
+                        if (entry.isValidSyncEntry()) name to entry else null
+                    }
+                }.toMap()
         }
 
         override suspend fun push(
@@ -406,12 +539,18 @@ class CloudSyncRepository internal constructor(
                 entries.filterValues { it.isValidSyncEntry() }.mapValues { (_, e) ->
                     mapOf("t" to e.type, "v" to firestoreSafe(e.value))
                 }
-            // Full-snapshot overwrite — NOT merge: merge() would resurrect keys
-            // deleted locally (e.g. "Reset progress" would come back on the
-            // next restore). Every push already carries the complete store.
-            db.collection(USERS).document(uid)
-                .collection(STORES).document(store)
-                .set(encoded).await()
+            // Full-snapshot write: the caller ([pushLocked]) has already merged
+            // equal-epoch snapshots, but a local reset must still tombstone keys
+            // absent from the pushed snapshot instead of resurrecting them here.
+            withTimeout(CLOUD_TIMEOUT_MS) {
+                db
+                    .collection(USERS)
+                    .document(uid)
+                    .collection(STORES)
+                    .document(store)
+                    .set(encoded)
+                    .await()
+            }
         }
 
         /** Firestore stores Int as Long, Float as Double, Set as List. */
@@ -475,6 +614,9 @@ class CloudSyncRepository internal constructor(
         const val USERS = "users"
         const val STORES = "stores"
         const val POST_WIN_DEBOUNCE_MS = 30_000L
+
+        /** Bound on each Firestore round-trip so sync cannot hang indefinitely. */
+        const val CLOUD_TIMEOUT_MS = 15_000L
 
         /** Bounded retry: 3 attempts, 300 ms then 900 ms backoff. */
         val DEFAULT_RETRY_DELAYS = listOf(0L, 300L, 900L)

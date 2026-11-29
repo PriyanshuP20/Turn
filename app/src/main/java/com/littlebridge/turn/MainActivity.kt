@@ -82,13 +82,19 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_RESUME -> turnApp.currentAdActivity = this
+                    Lifecycle.Event.ON_RESUME -> {
+                        turnApp.currentAdActivity = this
+                    }
+
                     Lifecycle.Event.ON_PAUSE -> {
                         if (turnApp.currentAdActivity === this) {
                             turnApp.currentAdActivity = null
                         }
                     }
-                    else -> Unit
+
+                    else -> {
+                        Unit
+                    }
                 }
             },
         )
@@ -132,7 +138,10 @@ class MainActivity : ComponentActivity() {
                             turnApp.adsManager.consentManager().retryConsentIfNeeded(this@MainActivity)
                         }
                     }
-                    else -> Unit
+
+                    else -> {
+                        Unit
+                    }
                 }
             },
         )
@@ -217,6 +226,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                 }
+
                                 is UpdateUiState.SoftUpdate -> {
                                     if (!softUpdateDismissed) {
                                         SoftUpdateDialog(
@@ -233,9 +243,11 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 }
+
                                 is UpdateUiState.Downloading -> {
                                     UpdateDownloadBanner(progress = state.progress)
                                 }
+
                                 is UpdateUiState.Downloaded -> {
                                     if (!installSnackbarDismissed) {
                                         UpdateReadySnackbar(
@@ -244,7 +256,10 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 }
-                                else -> Unit
+
+                                else -> {
+                                    Unit
+                                }
                             }
                         },
                     )
@@ -255,6 +270,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // FX-77: reconcile entitlement/expiry after returning from Play.
+        turnApp.onMainActivityResumed()
         // Re-evaluate update status after returning from Play Store (PRD §11, §12)
         if (::updateManager.isInitialized) {
             updateManager.recheck()

@@ -27,7 +27,9 @@ data class DailyEntry(
  * "daily history"). Keyed by epochDay so any device date change stays
  * deterministic. Streak rewards consistency and never punishes.
  */
-class DailyRepository(private val context: Context) {
+class DailyRepository(
+    private val context: Context,
+) {
     private fun doneKey(epochDay: Long) = intPreferencesKey("daily_${epochDay}_done")
 
     private fun movesKey(epochDay: Long) = intPreferencesKey("daily_${epochDay}_moves")
@@ -98,11 +100,16 @@ class DailyRepository(private val context: Context) {
     val bestStreak: Flow<Int> =
         context.dailyStore.data.map { prefs ->
             val days =
-                prefs.asMap()
+                prefs
+                    .asMap()
                     .filter { it.key.name.endsWith("_done") && it.value == 1 }
                     .keys
-                    .mapNotNull { it.name.removePrefix("daily_").removeSuffix("_done").toLongOrNull() }
-                    .sorted()
+                    .mapNotNull {
+                        it.name
+                            .removePrefix("daily_")
+                            .removeSuffix("_done")
+                            .toLongOrNull()
+                    }.sorted()
             var best = 0
             var run = 0
             var previous = Long.MIN_VALUE

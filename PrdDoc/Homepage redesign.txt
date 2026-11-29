@@ -1,3 +1,13 @@
+STATUS (2026-11-29)
+This is the reference design prompt used for the Home-screen revamp. The revamp is
+implemented; the current implementation and its design/plan documents are the
+source of truth:
+  - docs/superpowers/specs/2026-11-28-home-revamp-design.md
+  - docs/superpowers/plans/2026-11-28-home-revamp.md
+This file is a historical design input, not a current TODO list.
+
+---
+
 Absolutely. The home screen has the same issue as the level map: **the underlying concept is good, but the presentation currently feels like a prototype**. The giant text menu especially makes it look like a minimalist utility app rather than a premium puzzle game.
 
 I would redesign it around **one strong central "TURN" identity + a visually meaningful play CTA + a proper game navigation system**.

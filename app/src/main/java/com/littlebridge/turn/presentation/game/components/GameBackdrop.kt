@@ -37,7 +37,9 @@ fun GameBackdrop(
     Box(modifier = modifier.fillMaxSize()) {
         if (artId != 0) {
             Image(
-                painter = androidx.compose.ui.res.painterResource(artId),
+                painter =
+                    androidx.compose.ui.res
+                        .painterResource(artId),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

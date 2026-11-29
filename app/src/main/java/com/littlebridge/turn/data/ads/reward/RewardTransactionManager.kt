@@ -23,9 +23,7 @@ class RewardTransactionManager {
      * Returns true if this is the first time (reward should be granted),
      * false if already processed (duplicate callback — ignore).
      */
-    fun tryGrantReward(rewardId: String): Boolean {
-        return processedRewards.putIfAbsent(rewardId, true) == null
-    }
+    fun tryGrantReward(rewardId: String): Boolean = processedRewards.putIfAbsent(rewardId, true) == null
 
     /** Whether a reward has already been granted for this rewardId. */
     fun isRewardGranted(rewardId: String): Boolean = processedRewards.containsKey(rewardId)

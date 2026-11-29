@@ -31,7 +31,9 @@ class WeeklyRecapWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val settings = com.littlebridge.turn.data.progress.SettingsRepository(applicationContext)
+        val settings =
+            com.littlebridge.turn.data.progress
+                .SettingsRepository(applicationContext)
         if (!settings.dailyRemindersEnabled.first()) return Result.success()
 
         val dailyRepo = DailyRepository(applicationContext)

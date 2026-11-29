@@ -90,14 +90,19 @@ fun ForceUpdateBottomSheet(
                             )
                         }
                     }
-                    ForceSheetState.LOADING -> LoadingContent()
-                    ForceSheetState.ERROR ->
+
+                    ForceSheetState.LOADING -> {
+                        LoadingContent()
+                    }
+
+                    ForceSheetState.ERROR -> {
                         ErrorContent(
                             onTryAgain = {
                                 sheetState = ForceSheetState.LOADING
                                 onUpdateClick()
                             },
                         )
+                    }
                 }
             }
         }

@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "turn_settings")
 
-class SettingsRepository(private val context: Context) : SyncedUidStore {
+class SettingsRepository(
+    private val context: Context,
+) : SyncedUidStore {
     private object Keys {
         val soundEnabled = booleanPreferencesKey("sound_enabled")
         val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
@@ -88,7 +90,9 @@ class SettingsRepository(private val context: Context) : SyncedUidStore {
             val raw = prefs[Keys.selectedCharacter] ?: "CLASSIC_BALL"
             val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
             val now = System.currentTimeMillis()
-            val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
+            val character =
+                com.littlebridge.turn.ui.character.CharacterId
+                    .from(raw)
             val isAdUnlocked =
                 adUnlocked.any { entry ->
                     entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
@@ -139,7 +143,9 @@ class SettingsRepository(private val context: Context) : SyncedUidStore {
             val raw = prefs[Keys.selectedCharacter] ?: return@edit
             val adUnlocked = prefs[Keys.adUnlockedCharacters] ?: emptySet()
             val now = System.currentTimeMillis()
-            val character = com.littlebridge.turn.ui.character.CharacterId.from(raw)
+            val character =
+                com.littlebridge.turn.ui.character.CharacterId
+                    .from(raw)
             val isAdUnlocked =
                 adUnlocked.any { entry ->
                     entry.startsWith("$raw:") && (entry.substringAfter(':', "0").toLongOrNull() ?: 0L) > now
@@ -189,8 +195,7 @@ class SettingsRepository(private val context: Context) : SyncedUidStore {
                     val name = entry.substringBefore(':')
                     val expiry = entry.substringAfter(':', "0").toLongOrNull() ?: 0L
                     if (expiry > now) name to expiry else null
-                }
-                .toMap()
+                }.toMap()
         }
 
     suspend fun unlockCharacterAd(
@@ -222,7 +227,10 @@ class SettingsRepository(private val context: Context) : SyncedUidStore {
 
     /** Full snapshot for cloud sync (BACKEND_TRACKER §7 C.1), device-local keys excluded. */
     suspend fun syncSnapshot(): Map<String, SyncEntry> =
-        context.settingsStore.data.first().asMap().entries
+        context.settingsStore.data
+            .first()
+            .asMap()
+            .entries
             .filter { (key, _) -> key.name !in DEVICE_LOCAL_SETTINGS_KEYS }
             .associate { (key, value) -> key.name to value.toSyncEntry() }
 

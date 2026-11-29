@@ -91,9 +91,10 @@ enum class ElementInfo(
          */
         fun elementsInBoard(board: Board): Set<ElementInfo> {
             val presentTypes = board.tiles.map { it.type }.toSet()
-            return ALL.filter { info ->
-                info.tileTypes.any { it in presentTypes }
-            }.toSet()
+            return ALL
+                .filter { info ->
+                    info.tileTypes.any { it in presentTypes }
+                }.toSet()
         }
 
         /**

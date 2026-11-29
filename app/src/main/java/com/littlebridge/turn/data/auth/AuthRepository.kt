@@ -1,6 +1,7 @@
 package com.littlebridge.turn.data.auth
 
 import android.content.Context
+import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -26,7 +27,9 @@ sealed interface AuthState {
     data object SignedOut : AuthState
 
     /** Guest session created automatically at first launch. */
-    data class Anonymous(val uid: String) : AuthState
+    data class Anonymous(
+        val uid: String,
+    ) : AuthState
 
     /** Permanent session: guest progress was linked to this Google account. */
     data class Google(
@@ -39,18 +42,24 @@ sealed interface AuthState {
 
 /** Outcome of the Google Sign-In flow, surfaced to Settings / the prompt. */
 sealed interface GoogleSignInResult {
-    data class Success(val displayName: String?) : GoogleSignInResult
+    data class Success(
+        val displayName: String?,
+    ) : GoogleSignInResult
 
     data object Cancelled : GoogleSignInResult
 
     /** No OAuth client configured yet — real `google-services.json` missing. */
     data object BackendNotConfigured : GoogleSignInResult
 
-    data class Error(val message: String) : GoogleSignInResult
+    data class Error(
+        val message: String,
+    ) : GoogleSignInResult
 }
 
 /** Firebase Auth's code for a credential already bound to another account. */
 private const val CREDENTIAL_ALREADY_IN_USE = "ERROR_CREDENTIAL_ALREADY_IN_USE"
+
+private const val TAG = "AuthRepository"
 
 /** The Google credential fields needed for Firebase sign-in and profile display. */
 internal data class GoogleIdentity(
@@ -71,9 +80,12 @@ internal data class AuthUserSnapshot(
     val providerDisplayNames: List<String>,
 )
 
-/** Firebase Auth operations used by Google sign-in — injectable for unit tests. */
+/** Firebase Auth operations used by sign-in — injectable for unit tests. */
 internal interface GoogleAuthGateway {
     fun currentUser(): AuthUserSnapshot?
+
+    /** Best-effort fresh guest session; null when the backend is unavailable. */
+    suspend fun signInAnonymously(): AuthUserSnapshot?
 
     suspend fun linkGoogleCredential(idToken: String): AuthUserSnapshot
 
@@ -97,6 +109,48 @@ internal interface SyncSession {
      * the guest — sync must not issue writes keyed to the guest in that window.
      */
     fun currentFirebaseUid(): String?
+
+    /**
+     * FX-91: true while the local stores still hold data left behind by a
+     * previously signed-out account. Cloud pushes and guest→account imports
+     * must be blocked until the player explicitly chooses keep/erase.
+     */
+    fun hasUnclaimedLocalData(): Boolean
+}
+
+/**
+ * FX-91: persisted provenance of the data in the local stores. A sign-out
+ * marks the departing uid so a *new* guest cannot import its leftover data
+ * into a different account. Persisted (not just in memory) so process death
+ * cannot bypass the gate.
+ */
+internal interface LocalDataOwnerStore {
+    fun taintedOwner(): String?
+
+    fun markTainted(ownerUid: String)
+
+    fun clearTaint()
+}
+
+/** SharedPreferences-backed provenance; no Firebase/DataStore dependency. */
+internal class SharedPrefsLocalDataOwnerStore(
+    context: Context,
+) : LocalDataOwnerStore {
+    private val prefs = context.applicationContext.getSharedPreferences("turn_local_data_owner", Context.MODE_PRIVATE)
+
+    override fun taintedOwner(): String? = prefs.getString(KEY_TAINTED_OWNER, null)
+
+    override fun markTainted(ownerUid: String) {
+        prefs.edit().putString(KEY_TAINTED_OWNER, ownerUid).apply()
+    }
+
+    override fun clearTaint() {
+        prefs.edit().remove(KEY_TAINTED_OWNER).apply()
+    }
+
+    private companion object {
+        const val KEY_TAINTED_OWNER = "tainted_owner"
+    }
 }
 
 /** Guest-progress migration, implemented by the cloud-sync repository. */
@@ -120,6 +174,16 @@ private fun FirebaseUser.snapshot(): AuthUserSnapshot =
 /** Production [GoogleAuthGateway]: every call goes to the live FirebaseAuth session. */
 internal class FirebaseGoogleAuthGateway : GoogleAuthGateway {
     override fun currentUser(): AuthUserSnapshot? = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()?.snapshot()
+
+    override suspend fun signInAnonymously(): AuthUserSnapshot? =
+        runCatching {
+            FirebaseAuth
+                .getInstance()
+                .signInAnonymously()
+                .await()
+                .user
+                ?.snapshot()
+        }.getOrNull()
 
     override suspend fun linkGoogleCredential(idToken: String): AuthUserSnapshot {
         val user =
@@ -173,6 +237,13 @@ class AuthRepository internal constructor(
     private val context: Context,
     private val authGateway: GoogleAuthGateway = FirebaseGoogleAuthGateway(),
     private val migrationProvider: () -> GuestMigration?,
+    private val dataOwner: LocalDataOwnerStore = SharedPrefsLocalDataOwnerStore(context),
+    /** Test seam: clearing Credential Manager state never completes under
+     * Robolectric, so sign-out tests inject a no-op. Production uses the real
+     * Credential Manager. */
+    private val clearCredentialState: suspend () -> Unit = {
+        CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+    },
 ) : SyncSession {
     private val _state = MutableStateFlow<AuthState>(initialState())
     override val state: StateFlow<AuthState> = _state.asStateFlow()
@@ -183,7 +254,11 @@ class AuthRepository internal constructor(
         initialState: AuthState,
         authGateway: GoogleAuthGateway,
         migrationProvider: () -> GuestMigration?,
-    ) : this(context, authGateway, migrationProvider) {
+        dataOwner: LocalDataOwnerStore = SharedPrefsLocalDataOwnerStore(context),
+        clearCredentialState: suspend () -> Unit = {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        },
+    ) : this(context, authGateway, migrationProvider, dataOwner, clearCredentialState) {
         _state.value = initialState
     }
 
@@ -222,11 +297,8 @@ class AuthRepository internal constructor(
     /** Best-effort guest session at app start; never throws, offline-safe. */
     suspend fun signInAnonymously() {
         if (_state.value !is AuthState.SignedOut) return
-        val result =
-            runCatching {
-                FirebaseAuth.getInstance().signInAnonymously().await().user
-            }.getOrNull() ?: return
-        if (result != null && _state.value is AuthState.SignedOut) {
+        val result = runCatching { authGateway.signInAnonymously() }.getOrNull() ?: return
+        if (_state.value is AuthState.SignedOut) {
             _state.value = AuthState.Anonymous(result.uid)
         }
     }
@@ -242,12 +314,14 @@ class AuthRepository internal constructor(
                 ?: return GoogleSignInResult.BackendNotConfigured
 
         val googleIdOption =
-            GetGoogleIdOption.Builder()
+            GetGoogleIdOption
+                .Builder()
                 .setServerClientId(serverClientId)
                 .setFilterByAuthorizedAccounts(false)
                 .build()
         val request =
-            GetCredentialRequest.Builder()
+            GetCredentialRequest
+                .Builder()
                 .addCredentialOption(googleIdOption)
                 .build()
 
@@ -266,14 +340,21 @@ class AuthRepository internal constructor(
         // directly or a CustomCredential wrapping the same data — handle both.
         val googleCredential: GoogleIdTokenCredential =
             when (credential) {
-                is GoogleIdTokenCredential -> credential
-                is CustomCredential ->
+                is GoogleIdTokenCredential -> {
+                    credential
+                }
+
+                is CustomCredential -> {
                     runCatching {
                         GoogleIdTokenCredential.createFrom(credential.data)
                     }.getOrElse {
                         return GoogleSignInResult.Error("Unexpected credential type")
                     }
-                else -> return GoogleSignInResult.Error("Unexpected credential type")
+                }
+
+                else -> {
+                    return GoogleSignInResult.Error("Unexpected credential type")
+                }
             }
         runCatching { FirebaseAuth.getInstance() }.getOrNull()
             ?: return GoogleSignInResult.BackendNotConfigured
@@ -326,12 +407,22 @@ class AuthRepository internal constructor(
             runCatching { authGateway.signInWithGoogleCredential(identity.idToken) }.getOrNull()
                 ?: return GoogleSignInResult.Error("Sign-in failed after account collision")
         val oldUid = currentUser?.takeIf { it.isAnonymous }?.uid
+        val tainted = runCatching { dataOwner.taintedOwner() }.getOrNull()
         if (oldUid != null && oldUid != signedIn.uid) {
-            val migrated =
-                runCatching {
-                    migrationProvider()?.migrateGuestToAccount(oldUid, signedIn.uid) ?: false
-                }.getOrDefault(false)
-            if (!migrated) return GoogleSignInResult.Error("Guest progress migration failed")
+            if (tainted != null && tainted != signedIn.uid) {
+                // FX-91: this guest was created by signOut() and still holds
+                // the previous account's local data. Sign-in proceeds, but
+                // the automatic guest→account import is suppressed — the
+                // player must choose keep/erase first (see acknowledgeLocalDataKeep).
+                Log.i(TAG, "Sign-in: skipping guest import; local data belongs to a previous account")
+            } else {
+                val migrated =
+                    runCatching {
+                        migrationProvider()?.migrateGuestToAccount(oldUid, signedIn.uid) ?: false
+                    }.getOrDefault(false)
+                if (!migrated) return GoogleSignInResult.Error("Guest progress migration failed")
+                if (tainted == signedIn.uid) dataOwner.clearTaint()
+            }
         }
         return applySignedInUser(signedIn, identity)
     }
@@ -350,6 +441,10 @@ class AuthRepository internal constructor(
         if (user.displayName.nonBlank() == null && displayName != null) {
             runCatching { authGateway.updateProfile(displayName, photoUrl) }
         }
+        // Returning to the account that owns the local data makes it claimed again.
+        if (runCatching { dataOwner.taintedOwner() }.getOrNull() == user.uid) {
+            dataOwner.clearTaint()
+        }
         _state.value =
             AuthState.Google(
                 uid = user.uid,
@@ -360,19 +455,44 @@ class AuthRepository internal constructor(
         return GoogleSignInResult.Success(displayName)
     }
 
-    /** Clears the Firebase session and the Credential Manager state. */
+    /**
+     * Clears the Firebase session and the Credential Manager state.
+     *
+     * FX-91: the local stores are deliberately *not* wiped here (device data
+     * survives sign-out by design), but they are marked as belonging to the
+     * departing account. Until the player explicitly opts in, a fresh guest
+     * must not import that data into another account and cloud pushes are
+     * blocked (see [SyncSession.hasUnclaimedLocalData]). The keep/erase choice
+     * itself is a Settings/UI concern; [acknowledgeLocalDataKeep] and
+     * `CloudSyncRepository.eraseLocalProgress` are the data-side hooks.
+     */
     suspend fun signOut() {
+        val departingUid = currentUid()
         runCatching { FirebaseAuth.getInstance().signOut() }
-        runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+        runCatching { clearCredentialState() }
         _state.value = AuthState.SignedOut
+        if (departingUid != null) {
+            dataOwner.markTainted(departingUid)
+        }
         // Anonymous-first: sign-out falls straight back to a fresh guest
         // session — otherwise uid stays null and leaderboard/community/sync
         // silently no-op for the rest of the session.
         signInAnonymously()
     }
 
+    /**
+     * FX-91 explicit "keep my local data" consent. Call from Settings only
+     * after the player has chosen to keep the current guest's data; from then
+     * on guest→account import and cloud pushes are allowed again.
+     */
+    fun acknowledgeLocalDataKeep() {
+        dataOwner.clearTaint()
+    }
+
     /** The uid Firebase Auth itself is signed into (may differ after a failed link). */
     override fun currentFirebaseUid(): String? = runCatching { authGateway.currentUser()?.uid }.getOrNull()
+
+    override fun hasUnclaimedLocalData(): Boolean = runCatching { dataOwner.taintedOwner() != null }.getOrDefault(false)
 
     /** Current uid when a session (guest or Google) exists, else null. */
     override fun currentUid(): String? =

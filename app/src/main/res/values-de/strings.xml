@@ -239,6 +239,11 @@
     <!-- Settings: account -->
     <string name="settings_title_signed_in">Angemeldet als %1$s</string>
     <string name="settings_desc_signed_in">Fortschritt ist auf deinem Konto gespeichert</string>
+    <string name="sign_out_dialog_title">Abmelden</string>
+    <string name="sign_out_dialog_body">Dein Fortschritt bleibt auf diesem Gerät. Wähle „Behalten“, um ihn nach der erneuten Anmeldung weiter zu synchronisieren, oder „Löschen“, um die lokalen Daten hier zu entfernen.</string>
+    <string name="sign_out_dialog_keep">Meine Daten behalten</string>
+    <string name="sign_out_dialog_erase">Lokale Daten löschen</string>
+    <string name="sign_out_dialog_cancel">Abbrechen</string>
     <string name="settings_action_sign_out">ABMELDEN</string>
     <string name="settings_title_restore">Aus der Cloud wiederherstellen</string>
     <string name="settings_desc_restore">Gespeicherten Fortschritt auf dieses Gerät zusammenführen — verliert nie einen Bestwert</string>
@@ -253,11 +258,11 @@
     <string name="settings_title_delete_account">Konto löschen</string>
     <string name="settings_desc_delete_account">Entfernung deiner Cloud-Daten und deines Kontos anfordern</string>
     <string name="delete_account_dialog_title">Konto löschen</string>
-    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher und deine Bestenlisteneinträge. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie ab und wir bearbeiten die Löschung innerhalb von 30 Tagen. Danach kannst du als Gast weiterspielen.</string>
+    <string name="delete_account_dialog_body">Das Löschen deines Kontos entfernt deinen Cloud-Speicher und deine Bestenlisteneinträge auf allen angemeldeten Geräten. Dies öffnet eine vorausgefüllte E-Mail an unseren Support — sende sie von dem Konto ab, das du in der App verwendest. Eine Selbstbedienungslösung gibt es noch nicht, daher muss der Support die Anfrage manuell bearbeiten. Danach kannst du als Gast weiterspielen.</string>
     <string name="delete_account_dialog_email">E-Mail-Anfrage öffnen</string>
     <string name="delete_account_dialog_cancel">Abbrechen</string>
     <string name="delete_account_email_subject">Turn — Antrag auf Kontolöschung</string>
-    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten.\n\nBenutzer-ID: %1$s\nE-Mail: %2$s\n\nIch verstehe, dass dies meinen Cloud-Speicher und meine Bestenlisteneinträge innerhalb von 30 Tagen entfernt.</string>
+    <string name="delete_account_email_body">Bitte löscht mein Turn-Konto und alle zugehörigen Cloud-Daten (Cloud-Speicher und Bestenliste). Ich sende diese Anfrage von dem Konto, das ich in der App verwende. Ich verstehe, dass der Support diese Löschung manuell bearbeitet.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">Fortschritt ist auf diesem Gerät gespeichert.</string>
@@ -278,7 +283,7 @@
     <string name="settings_data_summary">%1$d Level gelöst · ★ %2$d · 🎟 %3$d</string>
     <string name="settings_data_turns">%1$d Drehungen gemacht · nur auf diesem Gerät gespeichert</string>
     <string name="settings_title_reset_progress">Fortschritt zurücksetzen</string>
-    <string name="settings_desc_reset_progress">Löscht Level, Sterne, Statistiken, Serien und Erfolge</string>
+    <string name="settings_desc_reset_progress">Löscht Level, Sterne, Statistiken und Erfolge hier und in der Cloud (alle angemeldeten Geräte)</string>
     <string name="toast_tutorial_reset">Gesten-Tutorial wird beim nächsten Level wiederholt</string>
     <string name="toast_progress_erased">Allen Fortschritt gelöscht — eine neue Welt wartet</string>
 
@@ -288,12 +293,15 @@
     <string name="settings_title_privacy">Datenschutzrichtlinie</string>
     <string name="settings_desc_privacy">Unsere Datenschutzerklärung ansehen</string>
     <string name="settings_action_view">ANZEIGEN</string>
+    <string name="settings_action_manage">VERWALTEN</string>
+    <string name="settings_desc_privacy_choices">Einwilligung für Werbung und Messung prüfen oder widerrufen</string>
+    <string name="privacy_choices_unavailable">Datenschutzoptionen sind gerade nicht verfügbar</string>
     <string name="settings_title_sound_credits">Ton-Credits</string>
     <string name="settings_desc_sound_credits">Interface-Sounds von Kenney (CC0)</string>
 
     <!-- Settings: reset dialog -->
     <string name="reset_dialog_title">FORTSCHRITT ZURÜCKSETZEN?</string>
-    <string name="reset_dialog_body">Dies löscht %1$d gelöste %2$s, ★ %3$d, deine Statistiken, täglichen Serien, Erfolge und die geheime Welt. Deine eigenen Level und Einstellungen bleiben. Es gibt kein Rückgängig.</string>
+    <string name="reset_dialog_body">Dies löscht %1$d gelöste %2$s, ★ %3$d, deine Statistiken, täglichen Serien, Erfolge und die geheime Welt auf diesem Gerät UND aus deinem Cloud-Speicher. Andere Geräte mit demselben Konto verlieren bei der nächsten Synchronisierung denselben Fortschritt. Deine eigenen Level und Einstellungen bleiben. Es gibt kein Rückgängig.</string>
     <string name="reset_dialog_erase">ALLES LÖSCHEN</string>
     <string name="reset_dialog_keep">MEINEN FORTSCHRITT BEHALTEN</string>
 
@@ -762,6 +770,10 @@
     <string name="premium_plans_pending_title">Die Pläne werden eingerichtet.</string>
     <string name="premium_plans_pending_body">Schau bald wieder vorbei!</string>
     <string name="paywall_title">Mit Premium freischalten</string>
+    <string name="paywall_msg_undo_limit">Du hast dein kostenloses Rückgängig für dieses Level genutzt. Mit Premium kannst du beliebig oft rückgängig machen.</string>
+    <string name="paywall_msg_hint_locked">Mit Premium sind mehr Hinweise verfügbar. Schalte alle Hinweislevel frei, um jedes Rätsel zu lösen.</string>
+    <string name="paywall_msg_character_locked">Mit Premium werden alle Charaktere dauerhaft freigeschaltet. Keine durch Werbung gesperrten Charaktere mehr.</string>
+    <string name="paywall_msg_default">Erschließe das volle LittleBridge-Erlebnis mit Premium.</string>
     <string name="paywall_upgrade">Premium holen →</string>
     <string name="purchase_success_title">Premium aktiviert!</string>
     <string name="purchase_success_message">Willkommen bei Premium! Alle Funktionen sind freigeschaltet.</string>

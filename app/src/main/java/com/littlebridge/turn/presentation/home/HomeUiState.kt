@@ -119,12 +119,11 @@ class HomeViewModelFactory(
     private val dailyRepository: DailyRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return HomeViewModel(
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        HomeViewModel(
             progressRepository,
             levelRepository,
             settingsRepository,
             dailyRepository,
         ) as T
-    }
 }

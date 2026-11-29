@@ -1,13 +1,13 @@
 {
   "id": "level_007",
   "version": 1,
-  "name": "Level 007",
+  "name": "Silver Lining",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#.#C#",
-    "##.r#",
+    "#.#.#",
+    "##Cr#",
     "##R.#",
     "#####"
   ],

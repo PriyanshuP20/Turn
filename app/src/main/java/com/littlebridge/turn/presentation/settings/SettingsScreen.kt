@@ -88,9 +88,12 @@ import com.littlebridge.turn.ui.theme.rememberPressInteraction
 import com.littlebridge.turn.ui.theme.worldThemeColors
 import kotlinx.coroutines.launch
 
-/** Privacy policy shipped with the repo (GitHub Pages / repo blob). */
-private const val PRIVACY_POLICY_URL =
-    "https://priyanshup20.github.io/privacy-policies/policies/turn.html"
+/**
+ * Deployed privacy policy on Firebase Hosting. The repo copies of the policy
+ * must be published to this host by an authorized human; no HTML is edited
+ * here. ProfileScreen has its own copy of this URL and must be repointed too.
+ */
+private const val PRIVACY_POLICY_URL = "https://turn-b4f1c.web.app/privacy-policy.html"
 
 /** Inbox monitored for account-deletion requests (Play policy: apps with
  *  sign-in must offer account deletion; this build routes requests here). */
@@ -103,14 +106,28 @@ private const val SOUND_CREDITS_URL = "https://kenney.nl/assets/interface-sounds
 @Composable
 private fun syncLine(status: SyncStatus): String =
     when (status) {
-        SyncStatus.Idle -> stringResource(R.string.sync_status_idle)
-        SyncStatus.Syncing -> stringResource(R.string.sync_status_syncing)
-        is SyncStatus.Synced ->
+        SyncStatus.Idle -> {
+            stringResource(R.string.sync_status_idle)
+        }
+
+        SyncStatus.Syncing -> {
+            stringResource(R.string.sync_status_syncing)
+        }
+
+        is SyncStatus.Synced -> {
             stringResource(R.string.sync_status_backed_up_prefix) +
-                java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault())
+                java.text
+                    .SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault())
                     .format(java.util.Date(status.atEpochMs))
-        SyncStatus.Offline -> stringResource(R.string.sync_status_offline)
-        is SyncStatus.Error -> stringResource(R.string.sync_status_error, status.message)
+        }
+
+        SyncStatus.Offline -> {
+            stringResource(R.string.sync_status_offline)
+        }
+
+        is SyncStatus.Error -> {
+            stringResource(R.string.sync_status_error, status.message)
+        }
     }
 
 /**
@@ -143,25 +160,10 @@ fun SettingsScreen(
     val adsManager = remember { app.adsManager }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showResetDialog by remember { mutableStateOf(false) }
-    var showNotificationDisclosure by remember { mutableStateOf(false) }
 
-    // Runtime POST_NOTIFICATIONS request (Android 13+). Launched only after
-    // the in-app disclosure dialog is accepted, per Play policy.
-    val notificationPermissionLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-        ) { granted ->
-            if (granted) {
-                dailyReminderToggleWriter(context, viewModel).enable()
-            } else {
-                viewModel.setDailyReminders(false)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.notification_blocked),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
+    // Consent withdrawal / privacy choices (FX-92). UMP owns the form; the
+    // manager's flows update ads and measurement gating on completion.
+    val onPrivacyChoicesClick = rememberPrivacyChoicesClick(adsManager)
 
     SettingsEventToasts(viewModel)
 
@@ -187,15 +189,19 @@ fun SettingsScreen(
                     viewModel = viewModel,
                     soundManager = soundManager,
                     adsManager = adsManager,
-                    onCharactersClick = {
-                        soundManager.toggle()
-                        onCharactersClick()
-                    },
-                    onPremiumClick = {
-                        soundManager.toggle()
-                        onPremiumClick()
-                    },
-                    onResetClick = { showResetDialog = true },
+                    actions =
+                        SettingsActions(
+                            onCharactersClick = {
+                                soundManager.toggle()
+                                onCharactersClick()
+                            },
+                            onPremiumClick = {
+                                soundManager.toggle()
+                                onPremiumClick()
+                            },
+                            onResetClick = { showResetDialog = true },
+                            onPrivacyChoicesClick = onPrivacyChoicesClick,
+                        ),
                 )
                 SettingsAdBanner(adsManager)
             }
@@ -234,6 +240,15 @@ private fun rememberSettingsViewModelFactory(): SettingsViewModelFactory {
     }
 }
 
+/** Navigation/reset/consent callbacks for [SettingsSections], bundled to keep
+ *  the section list readable and within the parameter-count limit. */
+private data class SettingsActions(
+    val onCharactersClick: () -> Unit,
+    val onPremiumClick: () -> Unit,
+    val onResetClick: () -> Unit,
+    val onPrivacyChoicesClick: () -> Unit,
+)
+
 /** Every settings section, in reference order, with the ad slots. */
 @Composable
 private fun SettingsSections(
@@ -241,9 +256,7 @@ private fun SettingsSections(
     viewModel: SettingsViewModel,
     soundManager: com.littlebridge.turn.ui.audio.SoundManager,
     adsManager: AdsManager,
-    onCharactersClick: () -> Unit,
-    onPremiumClick: () -> Unit,
-    onResetClick: () -> Unit,
+    actions: SettingsActions,
 ) {
     Column(modifier = Modifier.padding(horizontal = SettingsTheme.screenPadding)) {
         Spacer(modifier = Modifier.height(6.dp))
@@ -259,7 +272,7 @@ private fun SettingsSections(
             viewModel = viewModel,
             onCharactersClick = {
                 soundManager.toggle()
-                onCharactersClick()
+                actions.onCharactersClick()
             },
         )
 
@@ -294,17 +307,17 @@ private fun SettingsSections(
         Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
 
         // ── DATA ────────────────────────────────────────
-        DataSection(state = state, onResetClick = onResetClick)
+        DataSection(state = state, onResetClick = actions.onResetClick)
 
         Spacer(modifier = Modifier.height(SettingsTheme.sectionSpacing))
 
         // ── ABOUT ───────────────────────────────────────
-        AboutSection()
+        AboutSection(onPrivacyChoicesClick = actions.onPrivacyChoicesClick)
 
         // ── PREMIUM ─────────────────────────────────────
         PremiumGate(onPremiumClick = {
             soundManager.toggle()
-            onPremiumClick()
+            actions.onPremiumClick()
         })
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -334,11 +347,12 @@ private fun FeedbackSection(
                 dailyReminderToggleWriter(context, viewModel).enable()
             } else {
                 viewModel.setDailyReminders(false)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.notification_blocked),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Toast
+                    .makeText(
+                        context,
+                        context.getString(R.string.notification_blocked),
+                        Toast.LENGTH_SHORT,
+                    ).show()
             }
         }
 
@@ -407,11 +421,12 @@ private fun dailyReminderToggleWriter(
     context = context,
     onPersist = { enabled -> viewModel.setDailyReminders(enabled) },
     onScheduleFailed = {
-        Toast.makeText(
-            context,
-            context.getString(R.string.notification_schedule_failed),
-            Toast.LENGTH_SHORT,
-        ).show()
+        Toast
+            .makeText(
+                context,
+                context.getString(R.string.notification_schedule_failed),
+                Toast.LENGTH_SHORT,
+            ).show()
     },
 )
 
@@ -537,8 +552,10 @@ private fun LanguageSection() {
         val currentLanguageTag =
             remember {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.getSystemService(LocaleManager::class.java)
-                        .applicationLocales.toLanguageTags()
+                    context
+                        .getSystemService(LocaleManager::class.java)
+                        .applicationLocales
+                        .toLanguageTags()
                 } else {
                     AppCompatDelegate.getApplicationLocales().toLanguageTags()
                 }
@@ -597,14 +614,14 @@ private fun AccountSection() {
         val authState by app.authRepository.state.collectAsStateWithLifecycle()
         val syncStatus by app.cloudSyncRepository.status.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
+        var showSignOutDialog by remember { mutableStateOf(false) }
         when (val current = authState) {
-            is AuthState.Google ->
+            is AuthState.Google -> {
                 SignedInAccountContent(
                     current = current,
                     onSignOut = {
                         app.soundManager.toggle()
-                        app.analytics.log(AnalyticsEvents.SIGN_OUT)
-                        scope.launch { app.authRepository.signOut() }
+                        showSignOutDialog = true
                     },
                     onRestore = {
                         app.soundManager.toggle()
@@ -612,7 +629,9 @@ private fun AccountSection() {
                     },
                     onDeleteRequested = { app.soundManager.toggle() },
                 )
-            else ->
+            }
+
+            else -> {
                 GuestSignInRow(onClick = {
                     app.soundManager.toggle()
                     scope.launch {
@@ -621,12 +640,16 @@ private fun AccountSection() {
                                 app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "success"))
                                 toast(context, context.getString(R.string.toast_sign_in_success))
                             }
-                            GoogleSignInResult.Cancelled ->
+
+                            GoogleSignInResult.Cancelled -> {
                                 app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "cancelled"))
+                            }
+
                             GoogleSignInResult.BackendNotConfigured -> {
                                 app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "backend_not_configured"))
                                 toast(context, context.getString(R.string.toast_cloud_not_configured))
                             }
+
                             is GoogleSignInResult.Error -> {
                                 app.analytics.log(AnalyticsEvents.GOOGLE_SIGN_IN, mapOf("result" to "error", "message" to (result.message)))
                                 toast(context, context.getString(R.string.toast_sign_in_failed, result.message))
@@ -634,6 +657,7 @@ private fun AccountSection() {
                         }
                     }
                 })
+            }
         }
         SettingDivider()
         Text(
@@ -642,6 +666,30 @@ private fun AccountSection() {
             color = SettingsTheme.textSecondary,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         )
+        if (showSignOutDialog) {
+            SignOutDialog(
+                onKeep = {
+                    showSignOutDialog = false
+                    scope.launch {
+                        app.analytics.log(AnalyticsEvents.SIGN_OUT)
+                        app.authRepository.signOut()
+                        // Explicit "keep": clear the taint so cloud sync is not
+                        // permanently blocked for the rest of this install.
+                        app.authRepository.acknowledgeLocalDataKeep()
+                    }
+                },
+                onErase = {
+                    showSignOutDialog = false
+                    scope.launch {
+                        app.analytics.log(AnalyticsEvents.SIGN_OUT)
+                        app.cloudSyncRepository.eraseLocalProgress()
+                        app.authRepository.signOut()
+                        app.authRepository.acknowledgeLocalDataKeep()
+                    }
+                },
+                onCancel = { showSignOutDialog = false },
+            )
+        }
     }
 }
 
@@ -684,8 +732,6 @@ private fun SignedInAccountContent(
     )
     if (showDeleteAccountDialog) {
         DeleteAccountDialog(
-            uid = current.uid,
-            email = current.email ?: "",
             onDismiss = { showDeleteAccountDialog = false },
         )
     }
@@ -760,11 +806,17 @@ private fun WorldThemeSection(
             Text(
                 text =
                     when {
-                        state.completedWorlds < 1 ->
+                        state.completedWorlds < 1 -> {
                             stringResource(R.string.theme_unlock_hint_0)
-                        state.completedWorlds < 3 ->
+                        }
+
+                        state.completedWorlds < 3 -> {
                             stringResource(R.string.theme_unlock_hint_sunset, 3 - state.completedWorlds)
-                        else -> stringResource(R.string.theme_unlocked_all)
+                        }
+
+                        else -> {
+                            stringResource(R.string.theme_unlocked_all)
+                        }
                     },
                 style = SettingsTheme.metadata,
                 color = SettingsTheme.textSecondary,
@@ -802,7 +854,7 @@ private fun DataSection(
 }
 
 @Composable
-private fun AboutSection() {
+private fun AboutSection(onPrivacyChoicesClick: () -> Unit) {
     val context = LocalContext.current
 
     fun openUrl(url: String) {
@@ -824,6 +876,14 @@ private fun AboutSection() {
             description = stringResource(R.string.settings_desc_privacy),
             actionLabel = stringResource(R.string.settings_action_view),
             onClick = { openUrl(PRIVACY_POLICY_URL) },
+        )
+        SettingDivider()
+        SettingActionRow(
+            icon = SettingIconKind.SHIELD,
+            title = stringResource(R.string.ad_privacy_choices),
+            description = stringResource(R.string.settings_desc_privacy_choices),
+            actionLabel = stringResource(R.string.settings_action_manage),
+            onClick = onPrivacyChoicesClick,
         )
         SettingDivider()
         SettingActionRow(
@@ -895,8 +955,7 @@ private fun SettingsBackButton(onBack: () -> Unit) {
                     // Custom-drawn chevron — give the action a name (task 3.4).
                     contentDescription = backCd
                     role = Role.Button
-                }
-                .pressScale(interaction, pressedScale = 0.9f),
+                }.pressScale(interaction, pressedScale = 0.9f),
     ) {
         Box(
             modifier =
@@ -979,8 +1038,7 @@ private fun SettingDivider() {
                 .padding(
                     start = SettingsTheme.dividerIndent,
                     end = SettingsTheme.rowPaddingHorizontal,
-                )
-                .height(1.dp)
+                ).height(1.dp)
                 .background(SettingsTheme.cardBorder.copy(alpha = 0.7f)),
     )
 }
@@ -1019,8 +1077,7 @@ private fun SettingToggleRow(
                     interactionSource = rememberPressInteraction(),
                     indication = null,
                     onClick = { onCheckedChange(!checked) },
-                )
-                .padding(
+                ).padding(
                     horizontal = SettingsTheme.rowPaddingHorizontal,
                     vertical = SettingsTheme.rowPaddingVertical,
                 ),
@@ -1076,8 +1133,7 @@ private fun SettingActionRow(
                     interactionSource = interaction,
                     indication = null,
                     onClick = onClick,
-                )
-                .padding(
+                ).padding(
                     horizontal = SettingsTheme.rowPaddingHorizontal,
                     vertical = SettingsTheme.rowPaddingVertical,
                 ),
@@ -1207,8 +1263,7 @@ private fun ThemeChip(
                         indication = null,
                         enabled = !locked,
                         onClick = onClick,
-                    )
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                    ).padding(vertical = 10.dp, horizontal = 4.dp),
         ) {
             Box(
                 modifier =

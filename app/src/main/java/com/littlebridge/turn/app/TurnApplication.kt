@@ -49,7 +49,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class TurnApplication : Application(), Configuration.Provider {
+class TurnApplication :
+    Application(),
+    Configuration.Provider {
     companion object {
         /** Factory access to app-scoped services where no Context is available. */
         lateinit var instance: TurnApplication
@@ -57,11 +59,14 @@ class TurnApplication : Application(), Configuration.Provider {
 
         /** One second after foreground — enough for the first frame to land. */
         const val DEFERRED_INIT_DELAY_MS = 1_000L
+
+        private const val TAG = "TurnApplication"
     }
 
     /** Single source of WorkManager configuration for this process. */
     override val workManagerConfiguration: Configuration by lazy {
-        Configuration.Builder()
+        Configuration
+            .Builder()
             .setMinimumLoggingLevel(Log.INFO)
             .build()
     }
@@ -77,10 +82,27 @@ class TurnApplication : Application(), Configuration.Provider {
     val progressRepository: ProgressRepository by lazy { ProgressRepository(this) }
 
     /** Guest/Google identity (BACKEND_TRACKER §7 Phase B). */
-    val authRepository: AuthRepository by lazy { AuthRepository(this) { cloudSyncRepository } }
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(context = this, migrationProvider = { cloudSyncRepository })
+    }
 
-    /** Firebase Analytics + Crashlytics sink. */
+    /** Firebase Analytics + Crashlytics sink (collection starts gated off). */
     val analytics: Analytics by lazy { Analytics(this) }
+
+    /**
+     * Ads Remote Config is owned once here so both the ads stack and the
+     * consent manager read the same fetched values.
+     */
+    private val adRemoteConfig: AdRemoteConfig by lazy { AdRemoteConfig(this) }
+
+    /**
+     * App-scoped UMP manager. Ads and measurement both derive their consent
+     * state from this single instance; changing a choice in Settings updates
+     * every consumer through its flows.
+     */
+    val adConsentManager: AdConsentManager by lazy {
+        AdConsentManager(context = this, configProvider = { adRemoteConfig.config.value })
+    }
 
     /** Locale-aware text access for non-UI layers (Task 10). */
     val stringResolver: StringResolver by lazy { stringResolver(this) }
@@ -97,7 +119,8 @@ class TurnApplication : Application(), Configuration.Provider {
 
     /** Community levels: upload, browse, like (task 5.7). */
     val communityRepository: com.littlebridge.turn.data.community.CommunityRepository by lazy {
-        com.littlebridge.turn.data.community.CommunityRepository(authRepository, analytics)
+        com.littlebridge.turn.data.community
+            .CommunityRepository(authRepository, analytics)
     }
 
     /** Tracks whether [soundManager] was ever created, so teardown skips
@@ -136,12 +159,8 @@ class TurnApplication : Application(), Configuration.Provider {
         get() = field?.let { if (!it.isFinishing && !it.isDestroyed) it else null }
 
     val adsManager: AdsManager by lazy {
-        val remoteConfig = AdRemoteConfig(this)
-        val consentManager =
-            AdConsentManager(
-                context = this,
-                configProvider = { remoteConfig.config.value },
-            )
+        val remoteConfig = adRemoteConfig
+        val consentManager = adConsentManager
         val entitlementRepository = EntitlementRepository()
         val sessionTracker = AdSessionTracker()
         val frequencyTracker = AdFrequencyTracker()
@@ -201,7 +220,8 @@ class TurnApplication : Application(), Configuration.Provider {
         @Suppress("DEPRECATION")
         val refreshRate =
             (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
-                .defaultDisplay?.refreshRate ?: 60f
+                .defaultDisplay
+                ?.refreshRate ?: 60f
         val isLowEnd =
             (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
         GameMotion.configureForDevice(refreshRate = refreshRate, isLowEnd = isLowEnd)
@@ -228,13 +248,15 @@ class TurnApplication : Application(), Configuration.Provider {
         // GameScreen, so restore never ran until a game was opened.
         cloudSyncRepository
 
-        // Disable Crashlytics collection in debug builds — guarded: without
-        // a Firebase config (unit tests, CI, dev devices w/o google-services)
-        // getInstance() throws and takes the whole app down at boot.
-        if (BuildConfig.DEBUG) {
-            runCatching {
-                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
-                    .setCrashlyticsCollectionEnabled(false)
+        // Privacy gate: no Firebase Analytics or Crashlytics collection until
+        // UMP has a decision. Analytics keeps local logging and its on-device
+        // ring buffer available while the gate is closed, and replays queued
+        // Crashlytics keys once collection is allowed. Analytics handles
+        // missing Firebase config and the debug-build Crashlytics opt-out.
+        analytics.setMeasurementEnabled(false)
+        applicationScope.launch {
+            adConsentManager.canRequestAdsFlow.collect { allowed ->
+                analytics.setMeasurementEnabled(allowed)
             }
         }
 
@@ -276,7 +298,22 @@ class TurnApplication : Application(), Configuration.Provider {
         )
 
         // App-open ad lifecycle (disabled by default, PRD §14 / B.10)
-        com.littlebridge.turn.data.ads.core.AppOpenAdObserver(this).register()
+        com.littlebridge.turn.data.ads.core
+            .AppOpenAdObserver(this)
+            .register()
+    }
+
+    /**
+     * Re-validate Play entitlements whenever MainActivity resumes (expiry,
+     * revocation, purchases completed in Play Store). MainActivity owns the
+     * lifecycle callback and must call this from `onResume()`; keeping the
+     * coroutine here avoids booking a second app-scoped scope in the Activity.
+     */
+    fun onMainActivityResumed() {
+        applicationScope.launch {
+            runCatching { monetizationManager.onResume() }
+                .onFailure { Log.w(TAG, "Monetization resume validation failed", it) }
+        }
     }
 
     /**

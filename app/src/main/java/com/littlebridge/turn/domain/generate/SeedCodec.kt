@@ -10,5 +10,11 @@ object SeedCodec {
 
     fun encode(seed: Long): String = seed.toString(36).uppercase()
 
-    fun decode(code: String): Long? = code.trim().replace(CLEAN, "").uppercase().takeIf { it.isNotEmpty() }?.toLongOrNull(36)
+    fun decode(code: String): Long? =
+        code
+            .trim()
+            .replace(CLEAN, "")
+            .uppercase()
+            .takeIf { it.isNotEmpty() }
+            ?.toLongOrNull(36)
 }

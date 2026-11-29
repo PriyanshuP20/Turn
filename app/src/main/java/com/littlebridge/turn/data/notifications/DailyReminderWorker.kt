@@ -107,7 +107,8 @@ class DailyReminderWorker(
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
             val notification =
-                NotificationCompat.Builder(context, CHANNEL_ID)
+                NotificationCompat
+                    .Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(title)
                     .setContentText(body)

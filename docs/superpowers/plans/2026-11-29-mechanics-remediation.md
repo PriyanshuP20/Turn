@@ -10,6 +10,13 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-29-mechanics-remediation-design.md` (APPROVED).
 
+> **Status 2026-11-29:** approved; implementation is in progress in the working
+> tree (uncommitted). All steps below remain open until verified and committed.
+> Level-data fixes from the review are expanded in
+> `docs/superpowers/specs/2026-11-29-level-review-remediation-plan.md` and
+> `docs/2026-11-29-todo.md`.
+
+
 ## Global Constraints
 
 - Branch `development/1.0.7`; no push/merge/tag/deploy/console action.

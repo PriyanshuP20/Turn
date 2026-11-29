@@ -32,7 +32,11 @@ class NudgeBootReceiver : BroadcastReceiver() {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             scope.launch {
                 val configRepo = NotificationConfigRepository(context)
-                val analytics = NotificationAnalytics(com.littlebridge.turn.data.analytics.Analytics(context))
+                val analytics =
+                    NotificationAnalytics(
+                        com.littlebridge.turn.data.analytics
+                            .Analytics(context),
+                    )
                 val persistence = NotificationPersistence(context)
                 val scheduler = LocalNudgeScheduler(context, configRepo, analytics, persistence)
                 scheduler.initialize()

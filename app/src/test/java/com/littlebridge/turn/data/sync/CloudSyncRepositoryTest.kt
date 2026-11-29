@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,6 +31,9 @@ class CloudSyncRepositoryTest {
         private val _state = MutableStateFlow<AuthState>(AuthState.Anonymous("guest-uid"))
         override val state: StateFlow<AuthState> = _state.asStateFlow()
         var sdkUid: String? = "guest-uid"
+        var unclaimedLocalData = false
+
+        override fun hasUnclaimedLocalData(): Boolean = unclaimedLocalData
 
         override fun currentUid(): String? =
             when (val s = _state.value) {
@@ -92,6 +96,8 @@ class CloudSyncRepositoryTest {
         val data = mutableMapOf<String, MutableMap<String, SyncEntry>>()
         var onSnapshot: (suspend () -> Unit)? = null
         var onApply: (suspend () -> Unit)? = null
+        var onApplyEntries: (suspend (String, Map<String, SyncEntry>, Boolean) -> Unit)? = null
+        val applyLog = mutableListOf<Pair<String, Map<String, SyncEntry>>>()
 
         override suspend fun snapshot(store: String): Map<String, SyncEntry> {
             onSnapshot?.invoke()
@@ -104,6 +110,8 @@ class CloudSyncRepositoryTest {
             replaceAll: Boolean,
         ) {
             onApply?.invoke()
+            onApplyEntries?.invoke(store, entries, replaceAll)
+            applyLog += store to entries
             val target = data.getOrPut(store) { mutableMapOf() }
             if (replaceAll) target.clear()
             target.putAll(entries)
@@ -117,7 +125,9 @@ class CloudSyncRepositoryTest {
         }
     }
 
-    private class FakeSyncedUid(initial: String = "") : SyncedUidStore {
+    private class FakeSyncedUid(
+        initial: String = "",
+    ) : SyncedUidStore {
         private val _flow = MutableStateFlow(initial)
         override val cloudSyncedUid: Flow<String> = _flow.asStateFlow()
         val written = mutableListOf<String>()
@@ -155,6 +165,7 @@ class CloudSyncRepositoryTest {
         fun repository(
             scope: CoroutineScope,
             retryDelays: List<Long> = listOf(0L),
+            overrideFingerprints: FakeFingerprints = fingerprints,
         ) = CloudSyncRepository(
             session = session,
             analytics = null,
@@ -162,7 +173,7 @@ class CloudSyncRepositoryTest {
             cloud = cloud,
             local = local,
             syncedUid = syncedUid,
-            fingerprints = fingerprints,
+            fingerprints = overrideFingerprints,
             retryDelays = retryDelays,
         )
     }
@@ -424,6 +435,145 @@ class CloudSyncRepositoryTest {
             assertEquals(1, pushed.third["level_001_stars"]!!.asInt())
             assertFalse(pushed.third.containsKey("level_002_stars"))
             assertTrue(f.fingerprints.values.containsKey("google-uid|${MergeEngine.STORE_PROGRESS}"))
-            assertFalse(f.fingerprints.values.keys.any { it.startsWith("guest-uid|") })
+            assertFalse(
+                f.fingerprints.values.keys
+                    .any { it.startsWith("guest-uid|") },
+            )
+        }
+
+    @Test
+    fun equalEpochPushMergesBothDevicesSnapshots() =
+        runTest {
+            val f = Fixture()
+            f.session.signIn("shared-uid")
+            f.syncedUid.setCloudSyncedUid("shared-uid")
+
+            // Device A pushes its snapshot first.
+            f.local.put(
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(1),
+                "device_a_stars" to SyncEntry.ofInt(3),
+                "shared_stars" to SyncEntry.ofInt(2),
+            )
+            f.repository(backgroundScope).syncOnBackground()
+
+            // Device B never restored: it has a disjoint key and a worse shared
+            // best. Its equal-epoch push must merge, not erase device A's data.
+            f.local.data[MergeEngine.STORE_PROGRESS]!!.clear()
+            f.local.put(
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(1),
+                "device_b_stars" to SyncEntry.ofInt(5),
+                "shared_stars" to SyncEntry.ofInt(1),
+            )
+            f.repository(backgroundScope, overrideFingerprints = FakeFingerprints()).syncOnBackground()
+
+            val cloud = f.cloud.docs["shared-uid|${MergeEngine.STORE_PROGRESS}"]!!
+            assertEquals(3, cloud["device_a_stars"]!!.asInt())
+            assertEquals(5, cloud["device_b_stars"]!!.asInt())
+            assertEquals(2, cloud["shared_stars"]!!.asInt())
+        }
+
+    @Test
+    fun throwingCloudDuringBackgroundPushBecomesError() =
+        runTest {
+            val f = Fixture()
+            f.local.put(MergeEngine.STORE_PROGRESS, "level_001_stars" to SyncEntry.ofInt(3))
+            f.session.signIn("google-uid")
+            f.syncedUid.setCloudSyncedUid("google-uid")
+            f.cloud.onFetch = { _, _ -> error("offline") }
+            val repo = f.repository(backgroundScope)
+
+            repo.syncOnBackground() // must not throw into the app scope
+
+            val status = repo.status.value
+            assertTrue(status is SyncStatus.Error)
+            assertEquals("offline", (status as SyncStatus.Error).message)
+        }
+
+    @Test
+    fun throwingCloudDuringPostWinPushBecomesError() =
+        runTest {
+            val f = Fixture()
+            f.local.put(MergeEngine.STORE_PROGRESS, "level_001_stars" to SyncEntry.ofInt(3))
+            f.session.signIn("google-uid")
+            f.syncedUid.setCloudSyncedUid("google-uid")
+            f.cloud.onFetch = { _, _ -> error("post-win offline") }
+            val repo = f.repository(backgroundScope)
+
+            repo.syncAfterWin()
+            advanceTimeBy(30_000L)
+            runCurrent()
+
+            val status = repo.status.value
+            assertTrue(status is SyncStatus.Error)
+            assertEquals("post-win offline", (status as SyncStatus.Error).message)
+        }
+
+    @Test
+    fun stagedRestoreAppliesResetEpochLast() =
+        runTest {
+            val f = Fixture()
+            f.cloud.put(
+                "google-uid",
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(2),
+                "level_002_stars" to SyncEntry.ofInt(1),
+            )
+            f.cloud.put("google-uid", MergeEngine.STORE_STATS, "total_turns" to SyncEntry.ofInt(9))
+            f.session.signIn("google-uid")
+            f.syncedUid.setCloudSyncedUid("google-uid")
+            val repo = f.repository(backgroundScope)
+
+            assertTrue(repo.restoreFromCloud())
+
+            val last = f.local.applyLog.last()
+            assertEquals(MergeEngine.STORE_PROGRESS, last.first)
+            assertEquals(setOf(MergeEngine.RESET_EPOCH), last.second.keys)
+            assertEquals(2, last.second[MergeEngine.RESET_EPOCH]!!.asInt())
+        }
+
+    @Test
+    fun stagingFailureLeavesLocalUntouched() =
+        runTest {
+            val f = Fixture()
+            f.cloud.put(
+                "google-uid",
+                MergeEngine.STORE_PROGRESS,
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(2),
+                "level_002_stars" to SyncEntry.ofInt(1),
+            )
+            f.session.signIn("google-uid")
+            f.syncedUid.setCloudSyncedUid("google-uid")
+            var fetches = 0
+            f.cloud.onFetch = { _, _ ->
+                fetches++
+                if (fetches == 2) error("mid-pass failure")
+            }
+            val repo = f.repository(backgroundScope)
+
+            assertFalse(repo.restoreFromCloud())
+
+            assertTrue(f.local.applyLog.isEmpty())
+            assertTrue(repo.status.value is SyncStatus.Error)
+        }
+
+    @Test
+    fun unclaimedLocalDataBlocksPushRestorePushAndImport() =
+        runTest {
+            val f = Fixture()
+            f.local.put(MergeEngine.STORE_PROGRESS, "level_001_stars" to SyncEntry.ofInt(3))
+            f.session.signIn("google-uid")
+            f.syncedUid.setCloudSyncedUid("google-uid")
+            f.session.unclaimedLocalData = true
+            val repo = f.repository(backgroundScope)
+
+            repo.syncOnBackground()
+            assertTrue(f.cloud.pushes.isEmpty())
+            assertFalse(repo.migrateGuestToAccount("guest-uid", "google-uid"))
+
+            f.cloud.put("google-uid", MergeEngine.STORE_PROGRESS, "level_002_stars" to SyncEntry.ofInt(1))
+            assertTrue(repo.restoreFromCloud(thenPush = true))
+            assertTrue(f.cloud.pushes.isEmpty())
         }
 }

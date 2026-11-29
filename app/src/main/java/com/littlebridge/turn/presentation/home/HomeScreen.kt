@@ -58,7 +58,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -145,7 +147,8 @@ fun HomeScreen(
     val secretAlreadyKnownToast = stringResource(R.string.secret_already_known_toast)
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val authState by context.turnApp.authRepository.state.collectAsStateWithLifecycle()
+    val authState by context.turnApp.authRepository.state
+        .collectAsStateWithLifecycle()
     val profileInitial: String? =
         remember(authState) {
             when (val s = authState) {
@@ -213,7 +216,11 @@ fun HomeScreen(
         // status bar, navigation bar, cutouts and gesture insets via
         // HomeBackdrop's safeDrawing padding — never physical-device consts.
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val layout = homeLayout(availableHeight = maxHeight)
+            val layout =
+                homeLayout(
+                    availableHeight = maxHeight,
+                    fontScale = LocalDensity.current.fontScale,
+                )
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -316,7 +323,9 @@ fun HomeScreen(
 
     LaunchedEffect(secretToast) {
         secretToast?.let { message ->
-            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast
+                .makeText(context, message, android.widget.Toast.LENGTH_LONG)
+                .show()
             secretToast = null
         }
     }
@@ -456,7 +465,8 @@ private fun HomeModeCards(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(HomeTheme.cardSpacing),
     ) {
-        GameModeCard(
+        ModeCardSlot(
+            modifier = Modifier.weight(1f),
             icon = HomeIconKind.LEVELS,
             layout = layout,
             title = stringResource(R.string.home_levels_title),
@@ -472,40 +482,28 @@ private fun HomeModeCards(
                     skyBottom = HomeTheme.levelsSkyBottom,
                     iconTint = HomeTheme.levelsIconTint,
                     scenery = ModeScenery.HILLS,
+                    alpha = alpha.modes,
                 ),
             onClick = actions.levels,
-            modifier =
-                Modifier.weight(1f).graphicsLayer {
-                    this.alpha = alpha.modes
-                    translationY = (1f - alpha.modes) * 14f
-                },
         )
-        GameModeCard(
+        ModeCardSlot(
+            modifier = Modifier.weight(1f),
             icon = HomeIconKind.DAILY,
             layout = layout,
             title = stringResource(R.string.home_daily_title),
-            subtitle =
-                when {
-                    state.dailyStreak > 0 ->
-                        stringResource(R.string.home_daily_streak_subtitle, state.dailyStreak)
-                    state.dailyCompletedToday -> stringResource(R.string.home_daily_done_today)
-                    else -> stringResource(R.string.home_daily_todays_puzzle)
-                },
+            subtitle = dailyCardSubtitle(state),
             style =
                 ModeCardStyle(
                     skyTop = HomeTheme.dailySkyTop,
                     skyBottom = HomeTheme.dailySkyBottom,
                     iconTint = if (state.dailyAvailable) HomeTheme.dailyIconTint else HomeTheme.meterFill,
                     scenery = ModeScenery.DESERT,
+                    alpha = alpha.modes,
                 ),
             onClick = actions.daily,
-            modifier =
-                Modifier.weight(1f).graphicsLayer {
-                    this.alpha = alpha.modes
-                    translationY = (1f - alpha.modes) * 14f
-                },
         )
-        GameModeCard(
+        ModeCardSlot(
+            modifier = Modifier.weight(1f),
             icon = HomeIconKind.ENDLESS,
             layout = layout,
             title = stringResource(R.string.home_endless_title),
@@ -516,16 +514,58 @@ private fun HomeModeCards(
                     skyBottom = HomeTheme.endlessSkyBottom,
                     iconTint = HomeTheme.endlessIconTint,
                     scenery = ModeScenery.SPACE,
+                    alpha = alpha.modes,
                 ),
             onClick = actions.endless,
-            modifier =
-                Modifier.weight(1f).graphicsLayer {
-                    this.alpha = alpha.modes
-                    translationY = (1f - alpha.modes) * 14f
-                },
         )
     }
 }
+
+/** Shared entry wrapper: equal width and the same entrance alpha/translation. */
+@Composable
+private fun ModeCardSlot(
+    modifier: Modifier = Modifier,
+    icon: HomeIconKind,
+    layout: HomeLayout,
+    title: String,
+    subtitle: String,
+    style: ModeCardStyle,
+    onClick: () -> Unit,
+) {
+    GameModeCard(
+        icon = icon,
+        layout = layout,
+        title = title,
+        subtitle = subtitle,
+        style = style,
+        onClick = onClick,
+        modifier =
+            modifier.graphicsLayer {
+                this.alpha = style.alpha
+                translationY = (1f - style.alpha) * 14f
+            },
+    )
+}
+
+@Composable
+private fun dailyCardSubtitle(state: HomeUiState): String =
+    when {
+        state.dailyStreak > 0 -> {
+            pluralStringResource(
+                R.plurals.streak_subtitle_format,
+                state.dailyStreak,
+                state.dailyStreak,
+            )
+        }
+
+        state.dailyCompletedToday -> {
+            stringResource(R.string.home_daily_done_today)
+        }
+
+        else -> {
+            stringResource(R.string.home_daily_todays_puzzle)
+        }
+    }
 
 /** Banner sits above the navigation bar and never takes space when hidden. */
 @Composable
@@ -677,7 +717,9 @@ private fun OrbitRing(
             sweepAngle = 140f,
             useCenter = false,
             topLeft = Offset(-size.width * 0.04f, -size.height * 0.12f),
-            size = androidx.compose.ui.geometry.Size(size.width * 1.08f, size.height * 1.24f),
+            size =
+                androidx.compose.ui.geometry
+                    .Size(size.width * 1.08f, size.height * 1.24f),
             style = Stroke(width = 2.dp.toPx()),
         )
     }
@@ -762,8 +804,7 @@ private fun CtaButton(
                     elevation = 8.dp,
                     shape = RoundedCornerShape(ctaHeight / 2),
                     ambientColor = PlayGlow.copy(alpha = 0.35f),
-                )
-                .pressScale(interaction)
+                ).pressScale(interaction)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .testTag("home_cta"),
         contentAlignment = Alignment.Center,
@@ -944,6 +985,7 @@ private data class ModeCardStyle(
     val skyBottom: Color,
     val iconTint: Color,
     val scenery: ModeScenery,
+    val alpha: Float = 1f,
 )
 
 @Composable
@@ -1166,7 +1208,9 @@ private fun DrawScope.drawSpaceScenery(
     drawOval(
         color = Color(0xFFE8D0F8).copy(alpha = 0.9f),
         topLeft = Offset(planet.x - w * 0.16f, planet.y - w * 0.035f),
-        size = androidx.compose.ui.geometry.Size(w * 0.32f, w * 0.06f),
+        size =
+            androidx.compose.ui.geometry
+                .Size(w * 0.32f, w * 0.06f),
         style = Stroke(width = w * 0.010f),
     )
 }
@@ -1208,8 +1252,7 @@ private fun SecondaryBar(
                     shape = RoundedCornerShape(28.dp),
                     ambientColor = HomeTheme.barNeonCyan.copy(alpha = 0.55f),
                     spotColor = Color.Black,
-                )
-                .background(
+                ).background(
                     brush =
                         Brush.verticalGradient(
                             colors =
@@ -1219,8 +1262,7 @@ private fun SecondaryBar(
                                 ),
                         ),
                     shape = RoundedCornerShape(28.dp),
-                )
-                .border(BorderStroke(1.5.dp, rimBrush), RoundedCornerShape(28.dp)),
+                ).border(BorderStroke(1.5.dp, rimBrush), RoundedCornerShape(28.dp)),
     ) {
         // Top gloss — a whisper of light; kept shallow so the icon +
         // label group reads vertically centered instead of top-biased.
@@ -1348,15 +1390,13 @@ private fun ProfileButton(
                     shape = CircleShape,
                     ambientColor = HomeTheme.barNeonCyan.copy(alpha = 0.5f),
                     spotColor = Color.Black,
-                )
-                .clip(CircleShape)
+                ).clip(CircleShape)
                 .background(
                     brush =
                         Brush.verticalGradient(
                             colors = listOf(HomeTheme.barDeepTop, HomeTheme.barDeepBottom),
                         ),
-                )
-                .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f)), CircleShape)
+                ).border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f)), CircleShape)
                 .pressScale(interaction)
                 .clickable(
                     interactionSource = interaction,
@@ -1452,16 +1492,23 @@ internal data class HomeLayout(
     val premiumCompact: Boolean,
 )
 
-internal fun homeLayout(availableHeight: Dp): HomeLayout {
+internal fun homeLayout(
+    availableHeight: Dp,
+    fontScale: Float = 1f,
+): HomeLayout {
     // Continuous 0 (compact) → 1 (full); no stepped breakpoints.
     val t = ((availableHeight - HomeCompactHeight) / (HomeFullHeight - HomeCompactHeight)).coerceIn(0f, 1f)
     // Cards hold their full height across every supported size; they only
     // start to compress if the window goes below the compact minimum.
     val cardT = ((availableHeight - 540.dp) / 60.dp).coerceIn(0f, 1f)
+    // FX-85: `sp` text grows with the system font scale but `dp` boxes do
+    // not. Spend extra height on fixed text containers and take it back from
+    // the board so the fixed-height, non-scrolling stage still fits at 200%.
+    val textExtra = (fontScale - 1f).coerceIn(0f, 1f)
     return HomeLayout(
         // Compression order: ornaments first, then the board, then cards.
-        ornamentVisible = availableHeight >= 720.dp,
-        boardSize = lerpDp(180.dp, 320.dp, t),
+        ornamentVisible = availableHeight >= 720.dp && textExtra < 0.5f,
+        boardSize = lerpDp(180.dp, 320.dp, t) - 44.dp * textExtra,
         topPadding = lerpDp(6.dp, 20.dp, t),
         bottomPadding = lerpDp(8.dp, 32.dp, t),
         heroGap = lerpDp(10.dp, 32.dp, t),
@@ -1478,9 +1525,9 @@ internal fun homeLayout(availableHeight: Dp): HomeLayout {
         mascotHeight = lerpDp(34.dp, 42.dp, t),
         logoMascotGap = lerpDp(8.dp, 10.dp, t),
         taglineTop = lerpDp(4.dp, 8.dp, t),
-        ctaHeight = lerpDp(48.dp, 56.dp, t),
+        ctaHeight = lerpDp(48.dp, 56.dp, t) + 12.dp * textExtra,
         progressGap = lerpDp(6.dp, 12.dp, t),
-        cardHeight = lerpDp(96.dp, 112.dp, cardT),
+        cardHeight = lerpDp(96.dp, 112.dp, cardT) + 24.dp * textExtra,
         cardBadge = lerpDp(26.dp, 32.dp, t),
         cardIcon = lerpDp(15.dp, 18.dp, t),
         cardInner = lerpDp(8.dp, 12.dp, t),

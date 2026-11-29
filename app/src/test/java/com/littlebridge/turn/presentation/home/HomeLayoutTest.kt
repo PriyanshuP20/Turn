@@ -106,6 +106,25 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun largeFontScaleKeepsFixedTextContainersAndNonScrollingBudget() {
+        val normal = homeLayout(600.dp)
+        val large = homeLayout(600.dp, fontScale = 2f)
+
+        assertTrue("CTA must never drop below 48dp", large.ctaHeight >= 48.dp)
+        assertTrue("Large text needs a taller CTA", large.ctaHeight > normal.ctaHeight)
+        assertTrue("Large text needs taller cards", large.cardHeight > normal.cardHeight)
+        assertTrue("Board yields space to large text", large.boardSize < normal.boardSize)
+        assertTrue("Ornaments are the first to go at large text", !large.ornamentVisible)
+
+        renderHome(600.dp)
+        val scrollable =
+            SemanticsMatcher("vertical scroll range") {
+                it.config.contains(SemanticsProperties.VerticalScrollAxisRange)
+            }
+        composeRule.onAllNodes(scrollable).assertCountEquals(0)
+    }
+
+    @Test
     fun fullHeightShowsOrnamentsAndLargerBoard() {
         renderHome(800.dp)
 

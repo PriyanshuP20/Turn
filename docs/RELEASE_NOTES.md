@@ -12,6 +12,10 @@ plain text and should be trimmed from the section below before upload.
 > version has not been uploaded to Play, and the wording below is subject to
 > change until the release is cut and signed off.
 
+> **Doc review 2026-11-29:** still a draft; no release branch/tag/upload has
+> been made. The publish checklist at the bottom remains open and is tracked in
+> `docs/2026-11-29-todo.md`.
+
 - `versionName`: `1.0.7`
 - `versionCode`: `8`
 
@@ -57,6 +61,21 @@ plain text and should be trimmed from the section below before upload.
 - **CI triggers now cover `main`, `development/**` and `release/**`** for both
   pushes and pull requests. The workflow itself remains disabled at the GitHub
   level until it is explicitly enabled.
+- **Release signing now fails closed.** `assembleRelease`/`bundleRelease` refuse
+  to run without a valid upload keystore; debug signing is no longer selected by
+  a task-name substring. Keyless baseline-profile work requires the explicit
+  `-Pturn.measurementSigning=true` opt-in. CI asserts fail-closed behaviour and
+  verifies that a release APK/AAB is genuinely signed with a certificate
+  assertion (using a throwaway CI certificate, not the production one).
+- **Dependency and toolchain batch refreshed (FX-93):** Firebase BoM, Google
+  Mobile Ads, UMP, Credential Manager, AndroidX/KotlinX and the lint plugins
+  were upgraded in one reviewed batch; the Gradle distribution checksum is
+  pinned and the Gradle wrapper is validated in CI. Broad R8 keep-all rules
+  were narrowed to app-owned reflection targets.
+- **Frame-time gate is now measurement-aware (FX-72):** it reports
+  `compilationMode` and P50/P90/P95. Uncompiled `run-from-apk` runs are
+  advisory; the 30 ms P95 threshold is unchanged and enforced for compiled runs.
+  No baseline profile was fabricated or generated in this pass.
 
 ---
 

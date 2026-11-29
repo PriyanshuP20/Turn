@@ -97,7 +97,10 @@ class AdMobProvider(
     override fun isAvailable(adType: AdType): Boolean =
         when (adType) {
             AdType.BANNER, AdType.INTERSTITIAL, AdType.REWARDED, AdType.APP_OPEN -> true
-            AdType.NATIVE -> true // supported but disabled by default in config
+
+            AdType.NATIVE -> true
+
+            // supported but disabled by default in config
             AdType.REWARDED_INTERSTITIAL -> false
         }
 
@@ -108,8 +111,8 @@ class AdMobProvider(
         return AdLoadResult.Loaded(BannerAdToken(request.placement))
     }
 
-    override suspend fun loadInterstitial(request: TurnAdRequest): AdLoadResult {
-        return suspendCancellableCoroutine { cont ->
+    override suspend fun loadInterstitial(request: TurnAdRequest): AdLoadResult =
+        suspendCancellableCoroutine { cont ->
             applyRequestConfiguration()
             val adRequest = buildAdRequest(consentManager.personalizedAllowed.value)
             InterstitialAd.load(
@@ -129,10 +132,9 @@ class AdMobProvider(
                 },
             )
         }
-    }
 
-    override suspend fun loadRewarded(request: TurnAdRequest): AdLoadResult {
-        return suspendCancellableCoroutine { cont ->
+    override suspend fun loadRewarded(request: TurnAdRequest): AdLoadResult =
+        suspendCancellableCoroutine { cont ->
             applyRequestConfiguration()
             val adRequest = buildAdRequest(consentManager.personalizedAllowed.value)
             RewardedAd.load(
@@ -152,7 +154,6 @@ class AdMobProvider(
                 },
             )
         }
-    }
 
     override suspend fun loadNative(request: TurnAdRequest): AdLoadResult {
         // Native ads use AdLoader — implementation deferred (native disabled by default)
@@ -167,10 +168,19 @@ class AdMobProvider(
         onFailed: (AdFailureReason) -> Unit,
     ) {
         when (adObject) {
-            is InterstitialAd -> showInterstitial(adObject, onShown, onDismissed, onFailed)
-            is RewardedAd -> showRewarded(adObject, onShown, onDismissed, onReward, onFailed)
+            is InterstitialAd -> {
+                showInterstitial(adObject, onShown, onDismissed, onFailed)
+            }
+
+            is RewardedAd -> {
+                showRewarded(adObject, onShown, onDismissed, onReward, onFailed)
+            }
+
             is BannerAdToken -> { /* Banner is shown via AdView in UI */ }
-            else -> onFailed(AdFailureReason.INVALID_STATE)
+
+            else -> {
+                onFailed(AdFailureReason.INVALID_STATE)
+            }
         }
     }
 
@@ -270,23 +280,21 @@ class AdMobProvider(
     }
 
     /** Map AdMob LoadAdError to our AdFailureReason. */
-    private fun mapLoadError(error: LoadAdError): AdFailureReason {
-        return when (error.code) {
+    private fun mapLoadError(error: LoadAdError): AdFailureReason =
+        when (error.code) {
             ERROR_CODE_NO_FILL -> AdFailureReason.NO_FILL
             ERROR_CODE_NETWORK_ERROR -> AdFailureReason.NETWORK_ERROR
             ERROR_CODE_INTERNAL_ERROR -> AdFailureReason.INTERNAL_ERROR
             else -> AdFailureReason.PROVIDER_ERROR
         }
-    }
 
     /** Map AdMob AdError (show) to our AdFailureReason. */
-    private fun mapShowError(error: AdError): AdFailureReason {
-        return when (error.code) {
+    private fun mapShowError(error: AdError): AdFailureReason =
+        when (error.code) {
             ERROR_CODE_INTERNAL_ERROR -> AdFailureReason.INTERNAL_ERROR
             ERROR_CODE_NOT_READY -> AdFailureReason.AD_NOT_LOADED
             else -> AdFailureReason.PROVIDER_ERROR
         }
-    }
 
     /** Find the current Activity — uses activityProvider first, then context traversal.
      *  Returns null if the activity is finishing or destroyed (ad.show would fail). */
@@ -308,7 +316,9 @@ class AdMobProvider(
     }
 
     /** Marker for banner ads (loaded in UI via AdView). */
-    data class BannerAdToken(val placement: AdPlacement)
+    data class BannerAdToken(
+        val placement: AdPlacement,
+    )
 
     companion object {
         // Google test ad unit IDs (always fill, safe for testing)

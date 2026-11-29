@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -78,7 +81,9 @@ internal fun generateSolvableWith(
     difficulty: Int,
 ): Pair<com.littlebridge.turn.domain.model.Level, Long>? {
     val generator = LevelGenerator()
-    val solver = com.littlebridge.turn.domain.solver.LevelSolver()
+    val solver =
+        com.littlebridge.turn.domain.solver
+            .LevelSolver()
     for (attempt in 0 until 24) {
         val usedSeed = seed + attempt
         val level = generator.generate(seed = usedSeed, difficulty = difficulty) ?: continue
@@ -97,8 +102,7 @@ internal fun generateSolvableWith(
                             mirrorMode = Challenge.MIRROR in stacked,
                             fragileMode = Challenge.FRAGILE in stacked,
                         ),
-                    )
-                    .solvable
+                    ).solvable
         if (survives) return level to usedSeed
     }
     return null
@@ -159,6 +163,8 @@ fun EndlessScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    // FX-85: large system text must never clip this screen.
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -193,7 +199,7 @@ fun EndlessScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.heightIn(min = 24.dp))
 
             Text(
                 text = stringResource(R.string.endless_subtitle),
@@ -345,7 +351,7 @@ fun EndlessScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.weight(1.2f))
+            Spacer(modifier = Modifier.heightIn(min = 32.dp))
 
             Text(
                 text = stringResource(R.string.endless_difficulty_footer),

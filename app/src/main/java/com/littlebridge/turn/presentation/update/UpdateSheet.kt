@@ -170,20 +170,17 @@ fun UpdateSheetOverlay(
                     .graphicsLayer {
                         translationY = (1f - entrance.value) * 140.dp.toPx()
                         alpha = entrance.value
-                    }
-                    .shadow(
+                    }.shadow(
                         elevation = 28.dp,
                         shape = UpdateSheetTokens.SheetShape,
                         ambientColor = PlayGlow.copy(alpha = 0.35f),
                         spotColor = PlayGlow.copy(alpha = 0.45f),
-                    )
-                    .clip(UpdateSheetTokens.SheetShape)
+                    ).clip(UpdateSheetTokens.SheetShape)
                     .background(
                         Brush.verticalGradient(
                             listOf(UpdateSheetTokens.SheetTop, UpdateSheetTokens.SheetBottom),
                         ),
-                    )
-                    .border(
+                    ).border(
                         width = 1.dp,
                         brush =
                             Brush.verticalGradient(
@@ -230,8 +227,7 @@ fun UpdateSheetOverlay(
                             val p = ((entrance.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
                             alpha = p
                             translationY = (1f - p) * 24.dp.toPx()
-                        }
-                        .padding(horizontal = UpdateSheetTokens.ContentPaddingHorizontal)
+                        }.padding(horizontal = UpdateSheetTokens.ContentPaddingHorizontal)
                         .padding(top = 18.dp, bottom = 14.dp),
             ) {
                 content()

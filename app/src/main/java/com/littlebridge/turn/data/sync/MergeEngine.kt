@@ -5,7 +5,10 @@ package com.littlebridge.turn.data.sync
  * DataStore semantics ("i" Int, "l" Long, "f" Float, "b" Boolean, "s" String,
  * "ss" Set<String>). Firestore stores the Int/Float flavors as Long/Double.
  */
-data class SyncEntry(val type: String, val value: Any) {
+data class SyncEntry(
+    val type: String,
+    val value: Any,
+) {
     fun asInt(): Int =
         when (type) {
             "i", "l" -> (value as Number).toInt()
@@ -47,6 +50,11 @@ private fun SyncEntry?.asIntOrNull(): Int? = this?.let { runCatching { it.asInt(
  * the same wins locally (stars max / moves min / unlocks OR-wins). Settings
  * are the one exception: the device in hand wins, because the player is
  * actively using it.
+ *
+ * The same function is used for the equal-epoch *push* path (FX-63): merging
+ * before `set()` prevents a device that never restored from erasing keys the
+ * other device contributed. It is symmetric for keep-best keys, so the merge
+ * result is the same on both devices.
  */
 object MergeEngine {
     /**
@@ -72,9 +80,11 @@ object MergeEngine {
         return when {
             // Newer cloud epoch: cloud is authoritative, including deletions.
             cloudEpoch > localEpoch -> safeCloud
+
             // Stale cloud epoch: discard it entirely, including consumables —
             // those take the value from the higher epoch (local, in this case).
             cloudEpoch < localEpoch -> safeLocal
+
             else -> mergeSameEpoch(store, safeLocal, safeCloud)
         }
     }
@@ -126,16 +136,23 @@ object MergeEngine {
     ): SyncEntry? =
         when {
             key.endsWith("_completed") || key.endsWith("_skipped") -> trueStringWins(local, cloud)
+
             key.endsWith("_best_moves") -> minInt(local, cloud)
+
             key in CONSUMABLE_KEYS -> maxInt(local, cloud)
+
             // Coin rewards are credited once per (level, position). A stale
             // device restoring an older ledger must not replace the cloud's
             // entries — union keeps every credit and prevents re-crediting
             // coins after a cloud merge (audit carry-over from Task 9).
             key == "coin_ledger" -> unionSets(local, cloud)
+
             key == "coin_ledger_seeded" -> trueWins(local, cloud)
+
             key.endsWith("_stars") -> maxInt(local, cloud)
+
             key.endsWith("_replay") -> local ?: cloud
+
             else -> local
         }
 
@@ -168,14 +185,22 @@ object MergeEngine {
         cloud: SyncEntry,
     ): SyncEntry? =
         when {
-            local == null -> cloud
+            local == null -> {
+                cloud
+            }
+
             else -> {
                 val l = local.asIntOrNull()
                 val c = cloud.asIntOrNull()
                 when {
-                    c == null -> local // malformed cloud — keep local
-                    l == null -> cloud // malformed local — cloud repairs it
+                    c == null -> local
+
+                    // malformed cloud — keep local
+                    l == null -> cloud
+
+                    // malformed local — cloud repairs it
                     c > l -> cloud
+
                     else -> local
                 }
             }
@@ -186,14 +211,22 @@ object MergeEngine {
         cloud: SyncEntry,
     ): SyncEntry? =
         when {
-            local == null -> cloud
+            local == null -> {
+                cloud
+            }
+
             else -> {
                 val l = local.asIntOrNull()
                 val c = cloud.asIntOrNull()
                 when {
-                    l == null -> cloud // malformed local — cloud repairs it
-                    c == null -> local // malformed cloud — keep local
+                    l == null -> cloud
+
+                    // malformed local — cloud repairs it
+                    c == null -> local
+
+                    // malformed cloud — keep local
                     c in 1 until l -> cloud
+
                     else -> local
                 }
             }
@@ -224,13 +257,20 @@ object MergeEngine {
         cloud: SyncEntry,
     ): SyncEntry? =
         when {
-            local == null -> cloud
+            local == null -> {
+                cloud
+            }
+
             else -> {
                 val l = runCatching { local.asStringSet() }.getOrNull()
                 val c = runCatching { cloud.asStringSet() }.getOrNull()
                 when {
-                    l == null -> cloud // malformed local — cloud repairs it
-                    c == null -> local // malformed cloud — keep local
+                    l == null -> cloud
+
+                    // malformed local — cloud repairs it
+                    c == null -> local
+
+                    // malformed cloud — keep local
                     else -> SyncEntry.ofStringSet(l + c)
                 }
             }

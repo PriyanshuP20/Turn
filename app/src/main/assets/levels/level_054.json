@@ -1,14 +1,14 @@
 {
   "id": "level_054",
   "version": 1,
-  "name": "Level 054",
+  "name": "Hole and Coin",
   "rows": 7,
   "columns": 7,
   "tiles": [
     "#######",
-    "#rCOr.#",
-    "#...r.#",
-    "#.##.C#",
+    "#r.Or.#",
+    "#C..r.#",
+    "#.##C.#",
     "#....##",
     "#R.RR##",
     "#######"

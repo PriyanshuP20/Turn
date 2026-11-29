@@ -222,13 +222,17 @@ interface AdEventLogger {
 }
 
 /** Firebase Analytics implementation of [AdEventLogger]. */
-class FirebaseAdEventLogger(private val context: android.content.Context) : AdEventLogger {
+class FirebaseAdEventLogger(
+    private val context: android.content.Context,
+) : AdEventLogger {
     override fun log(
         eventName: String,
         params: Map<String, Any>,
     ) {
         runCatching {
-            val firebase = com.google.firebase.analytics.FirebaseAnalytics.getInstance(context)
+            val firebase =
+                com.google.firebase.analytics.FirebaseAnalytics
+                    .getInstance(context)
             val bundle = android.os.Bundle()
             params.forEach { (key, value) ->
                 when (value) {

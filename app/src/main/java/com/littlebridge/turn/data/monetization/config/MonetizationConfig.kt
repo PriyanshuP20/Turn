@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Prices are NEVER set here — they come from Play Billing API.
  */
-class MonetizationConfig(context: Context) {
+class MonetizationConfig(
+    context: Context,
+) {
     companion object {
         private const val TAG = "MonetizationConfig"
         private const val KEY_PAYMENTS_ENABLED = "payments_enabled"
@@ -50,7 +52,8 @@ class MonetizationConfig(context: Context) {
     init {
         remoteConfig?.let { rc ->
             val settings =
-                FirebaseRemoteConfigSettings.Builder()
+                FirebaseRemoteConfigSettings
+                    .Builder()
                     .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
                     .build()
             rc.setConfigSettingsAsync(settings)

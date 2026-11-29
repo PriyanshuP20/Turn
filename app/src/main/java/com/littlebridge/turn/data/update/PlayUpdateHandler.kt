@@ -22,20 +22,21 @@ import kotlinx.coroutines.tasks.await
  * Falls back to opening the Play Store listing if the in-app update API
  * is unavailable (PRD §18).
  */
-class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
+class PlayUpdateHandler(
+    private val appUpdateManager: AppUpdateManager,
+) {
     companion object {
         private const val TAG = "PlayUpdateHandler"
     }
 
     /** Check if an update is available via Play Store. */
-    suspend fun getUpdateInfo(): AppUpdateInfo? {
-        return try {
+    suspend fun getUpdateInfo(): AppUpdateInfo? =
+        try {
             appUpdateManager.appUpdateInfo.await()
         } catch (e: Exception) {
             Log.w(TAG, "Failed to get update info: ${e.message}")
             null
         }
-    }
 
     /** Start an immediate (force) update flow. Returns true if launched successfully. */
     suspend fun startImmediateUpdate(activity: Activity): Boolean {
@@ -50,11 +51,12 @@ class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
         }
 
         return try {
-            appUpdateManager.startUpdateFlow(
-                info,
-                activity,
-                AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
-            ).await()
+            appUpdateManager
+                .startUpdateFlow(
+                    info,
+                    activity,
+                    AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
+                ).await()
             Log.d(TAG, "Immediate update flow started")
             true
         } catch (e: Exception) {
@@ -76,11 +78,12 @@ class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
         }
 
         return try {
-            appUpdateManager.startUpdateFlow(
-                info,
-                activity,
-                AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),
-            ).await()
+            appUpdateManager
+                .startUpdateFlow(
+                    info,
+                    activity,
+                    AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),
+                ).await()
             Log.d(TAG, "Flexible update flow started")
             true
         } catch (e: Exception) {
@@ -108,8 +111,7 @@ class PlayUpdateHandler(private val appUpdateManager: AppUpdateManager) {
             appUpdateManager.appUpdateInfo
                 .addOnSuccessListener { info ->
                     onResult(info.installStatus(), info.bytesDownloaded(), info.totalBytesToDownload())
-                }
-                .addOnFailureListener { e ->
+                }.addOnFailureListener { e ->
                     Log.w(TAG, "Failed to fetch install status: ${e.message}")
                 }
         } catch (e: Exception) {

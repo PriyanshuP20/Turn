@@ -27,7 +27,9 @@ data class LevelProgress(
     val stars: Int = 0,
 )
 
-class ProgressRepository(private val context: Context) {
+class ProgressRepository(
+    private val context: Context,
+) {
     private fun levelCompletedKey(levelId: String) = stringPreferencesKey("${levelId}_completed")
 
     private fun levelBestMovesKey(levelId: String) = intPreferencesKey("${levelId}_best_moves")
@@ -72,14 +74,16 @@ class ProgressRepository(private val context: Context) {
     /** Numbers of completed levels, e.g. {1, 2, 7}; powers world-completion stats. */
     val completedLevelNumbers: Flow<Set<Int>> =
         context.dataStore.data.map { prefs ->
-            prefs.asMap().mapNotNull { (key, value) ->
-                val name = key.name
-                if (name.endsWith("_completed") && value == "true") {
-                    name.removeSuffix("_completed").removePrefix("level_").toIntOrNull()
-                } else {
-                    null
-                }
-            }.toSet()
+            prefs
+                .asMap()
+                .mapNotNull { (key, value) ->
+                    val name = key.name
+                    if (name.endsWith("_completed") && value == "true") {
+                        name.removeSuffix("_completed").removePrefix("level_").toIntOrNull()
+                    } else {
+                        null
+                    }
+                }.toSet()
         }
 
     /** Levels with a 3-star best (doc: "Perfect solutions"). */
@@ -98,15 +102,14 @@ class ProgressRepository(private val context: Context) {
             }
         }
 
-    fun getLevelProgress(levelId: String): Flow<LevelProgress> {
-        return context.dataStore.data.map { prefs ->
+    fun getLevelProgress(levelId: String): Flow<LevelProgress> =
+        context.dataStore.data.map { prefs ->
             LevelProgress(
                 completed = prefs[levelCompletedKey(levelId)] == "true",
                 bestMoves = prefs[levelBestMovesKey(levelId)] ?: Int.MAX_VALUE,
                 stars = prefs[levelStarsKey(levelId)] ?: 0,
             )
         }
-    }
 
     /** Skip tokens available (doc #9: branching progression). Earned per world. */
     val skipTokens: Flow<Int> = context.dataStore.data.map { it[skipTokensKey] ?: 0 }

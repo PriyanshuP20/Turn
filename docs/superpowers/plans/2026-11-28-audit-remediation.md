@@ -8,7 +8,13 @@
 
 **Tech Stack:** Kotlin 2.4.21 (approved upgrade), AGP 8.13.2, Gradle 8.13, Compose BOM 2025.08.01, Firebase BOM 33.7.0, WorkManager, AdMob/UMP, Robolectric (API-36-capable), JUnit 4, Firestore rules, Android lint/ktlint/detekt, adb.
 
-**Spec:** `docs/superpowers/specs/2026-11-28-audit-remediation-design.md` (APPROVED). Appendix A of that spec is the authoritative issue register; this plan argues from it.
+**Spec:** `docs/superpowers/specs/2026-11-28-audit-remediation-design.md` (APPROVED).
+
+> **Status 2026-11-29:** Tasks 1–13 are implemented. Task 14's gate/device
+> steps are evidenced by `build/ui-verification/smoke/20261128-0435/`; the
+> whole-branch independent review step remains open and is tracked in
+> `docs/2026-11-29-todo.md`.
+ Appendix A of that spec is the authoritative issue register; this plan argues from it.
 
 ## Global Constraints
 
@@ -176,6 +182,6 @@
 **Interfaces:** consumes all previous tasks.
 
 - [ ] **Step 1:** Run whole-branch independent review over `ba91f3a..HEAD`; fix or park any Critical/Important finding.
-- [ ] **Step 2:** Run full gate suite once more on the final tree; expect exit 0 and 0 lint errors; record test count.
-- [ ] **Step 3:** Discover the device with `adb devices -l`, choose the explicit id, build a fresh debug APK, install with `adb -s <id> install -r`, and verify: launch, de/es journey strings, level rotation, consent/permission path, ad test banner, share flow, update/language settings. Capture screenshots and check logcat for FATAL errors.
-- [ ] **Step 4:** Report PASS/FAIL/UNVERIFIED per gate with artifact paths, including the five external runbook items and any regional-consent or signing limitations.
+- [x] **Step 2:** Run full gate suite once more on the final tree; expect exit 0 and 0 lint errors; record test count.
+- [x] **Step 3:** Discover the device with `adb devices -l`, choose the explicit id, build a fresh debug APK, install with `adb -s <id> install -r`, and verify: launch, de/es journey strings, level rotation, consent/permission path, ad test banner, share flow, update/language settings. Capture screenshots and check logcat for FATAL errors.
+- [x] **Step 4:** Report PASS/FAIL/UNVERIFIED per gate with artifact paths, including the five external runbook items and any regional-consent or signing limitations.

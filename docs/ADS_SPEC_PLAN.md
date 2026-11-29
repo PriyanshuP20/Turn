@@ -5,6 +5,13 @@ This document is the **Phase 1 (Audit) + Phase 2 (Design)** deliverable mandated
 
 > **Current status (1.0.7, November 2026):** PART A is a historical audit snapshot and PART B is the design that was subsequently implemented. The rows below that say `targetSdk 35`, `versionCode 2 / 1.0.1`, "only Remote Config is missing", "no ad SDK / no Billing", "no version catalog", or "entitlement stub" describe the **pre-implementation** tree, not the shipped app. As of 1.0.7: compile/target SDK 36, versionCode 8 / versionName 1.0.7, Firebase Remote Config + AdMob/UMP + Play Billing 8 wired, all 93 parameters in `remoteconfig.json` covered by `RemoteConfigTemplateTest`, and the ads entitlement flag is fed from `EntitlementManager` (not a stub). Server-side purchase verification is still an external action — see `docs/EXTERNAL_ACTION_RUNBOOK.md`.
 
+> **Doc review 2026-11-29:** Part B/C code is implemented in the current tree
+> (`data/ads/*`, `AdsManager`, AdMob/UMP, 93-key Remote Config template, Play
+> Billing 8 entitlement mirror). Part C is retained as implementation history;
+> the open work is external (Play Console, Cloud Functions/server verification,
+> consent/audience policy, device/network verification). See
+> `docs/2026-11-29-todo.md`.
+
 ---
 
 ## PART A — AUDIT OF THE EXISTING APPLICATION (PRD §2)
@@ -40,7 +47,7 @@ This document is the **Phase 1 (Audit) + Phase 2 (Design)** deliverable mandated
 Single-activity, Nav-Compose graph. Routes (as of 1.0.1 compliance commit):
 `HOME`, `LEVELS`, `GAME/{levelId}`, `SETTINGS`, `STATS`, `ACHIEVEMENTS`, `DAILY`, `ENDLESS`, `CUSTOM`, `EDITOR`, `CHARACTERS`.
 
-> **Note:** `COMMUNITY` route was **removed** in the 1.0.1 compliance commit (no UGC moderation yet; ships in 1.0.2). `CommunityScreen.kt` still exists on disk but is **dead code** — not wired into navigation. Do not place ads on it. When community ships in 1.0.2, ad placements for it should be designed at that time (with UGC moderation considerations).
+> **Note:** `COMMUNITY` route was **removed** in the 1.0.1 compliance commit (no UGC moderation yet) and is still **hidden as of 1.0.7**. `CommunityScreen.kt` exists on disk but is **not wired into navigation** — do not place ads on it. When community ships, ad placements for it should be designed with UGC moderation considerations; the launch decision is TODO-43.
 
 Screens (all Compose, all `presentation/<feature>/`):
 - `HomeScreen` — hero board, PLAY CTA, mode cards (Levels/Daily/Endless), secondary actions (Characters/Create/Stats/Settings). Vertical scroll column.
@@ -51,7 +58,7 @@ Screens (all Compose, all `presentation/<feature>/`):
 ### A.5 Game flow & natural ad transition points (critical for placements)
 `GameViewModel` emits `GameUiState` with `status: GameStatus { PLAYING, WON, FAILED }`. `GameScreen` reacts:
 - **WON** → `WinOverlay` (`OverlayAnimated(visible = state.isWon && !experimental && !awaitingSettle)`): shows stars, coins, perfect-run, "Next Level / Next Puzzle / Done", Replay, Experiment, Watch Replay, Share. `onNextLevel` either pops (Daily/Custom), regenerates (Endless), or navigates to next campaign level.
-- **FAILED** → `FailOverlay` (`OverlayAnimated(visible = state.isFailed && !awaitingSettle)`): currently shows only a "Try Again" pill — **no extra-life/continue button exists yet**. Endless resets the run on retry (difficulty → 1, modifiers cleared); other modes call `GameAction.Restart`. The `EXTRA_LIFE` rewarded placement requires **adding a new button** to `FailOverlay` for Endless mode (not wiring into an existing button).
+- **FAILED** → `FailOverlay` (`OverlayAnimated(visible = state.isFailed && !awaitingSettle)`): shows "Try Again" plus, in Endless, a rewarded **EXTRA_LIFE** action when `AdsManager.canShow(EXTRA_LIFE)` is true (implemented in 1.0.7; `GameScreen` wires `showRewarded` → `GameAction.Resume`). Other modes still call `GameAction.Restart`. The audit-time note “no extra-life button exists yet” is historical.
 - A settle delay (`SETTLE_DURATION_MS`) elapses between the rotation resolving and the overlay appearing — **the overlay appearance is the cleanest "natural transition" hook for an interstitial.**
 - Modes: `CAMPAIGN`, `DAILY`, `ENDLESS`, `CUSTOM`, plus sandbox/LAB. Endless is a roguelike run (one fall ends the run) — strong rewarded-ad candidate (continue/extra-life).
 
@@ -500,6 +507,11 @@ If the app is determined to target children, AdMob must use the child-directed t
 
 ## PART C — IMPLEMENTATION PLAN (single release, task-based)
 
+> **Implementation history (2026-11-29):** the tasks below are implemented in
+> the current tree. They are retained as design history, not as open TODOs.
+> Open work is external (Play Console, Remote Config publish, Cloud Functions/
+> server verification, consent/audience decisions, device/network checks).
+
 > **Ship strategy:** All ads functionality ships in **one release** (e.g. v1.1.0).
 > No phased rollout of ad features — the full system (core + provider + consent +
 > all placements + analytics + debug + tests + compliance) goes out together.
@@ -795,32 +807,37 @@ Task 22 (final audit + docs) ◄────────────────
 
 ### D.5 Implementation rules compliance checklist (PRD §58)
 **MUST:**
+
+> Doc review 2026-11-29: the code-level items below are implemented; the only
+> missing deliverable is `docs/ADS_ARCHITECTURE.md` (TODO-74), so that line
+> stays open.
+
 - [x] Inspect before modifying (Part A audit complete)
 - [x] Preserve existing architecture (`turnApp` lazy singletons, Compose-only, DataStore, manual DI)
-- [ ] Use Kotlin best practices (coroutines, Flow, sealed classes)
-- [ ] Respect Android lifecycle (ProcessLifecycleOwner, DisposableEffect)
-- [ ] Avoid memory leaks (no Activity/View/AdView leaks)
-- [ ] Avoid blocking the UI thread (all SDK calls async)
-- [ ] Isolate SDK dependencies (AdMob code stays in `providers/admob/`)
-- [ ] Centralize ad logic (single `AdsManager` facade)
-- [ ] Provide graceful fallback (never-block, B.14)
-- [ ] Provide test configurations (B.24.4 test ad unit IDs)
-- [ ] Add meaningful tests (Phase 9)
+- [x] Use Kotlin best practices (coroutines, Flow, sealed classes)
+- [x] Respect Android lifecycle (ProcessLifecycleOwner, DisposableEffect)
+- [x] Avoid memory leaks (no Activity/View/AdView leaks)
+- [x] Avoid blocking the UI thread (all SDK calls async)
+- [x] Isolate SDK dependencies (AdMob code stays in `providers/admob/`)
+- [x] Centralize ad logic (single `AdsManager` facade)
+- [x] Provide graceful fallback (never-block, B.14)
+- [x] Provide test configurations (B.24.4 test ad unit IDs)
+- [x] Add meaningful tests (Phase 9)
 - [ ] Document architectural decisions (D.4)
 
 **MUST NOT:**
-- [ ] Scatter ad SDK calls throughout the app
-- [ ] Hard-code frequency logic inside screens
-- [ ] Block navigation waiting for ads
-- [ ] Show ads during gameplay
-- [ ] Grant rewards before validated callbacks
-- [ ] Use production ad IDs in debug builds
-- [ ] Crash on provider failure
-- [ ] Assume network availability
-- [ ] Create fake mediation
-- [ ] Duplicate provider initialization
-- [ ] Create unnecessary abstractions
-- [ ] Rewrite unrelated parts of the application
+- [x] Scatter ad SDK calls throughout the app
+- [x] Hard-code frequency logic inside screens
+- [x] Block navigation waiting for ads
+- [x] Show ads during gameplay
+- [x] Grant rewards before validated callbacks
+- [x] Use production ad IDs in debug builds
+- [x] Crash on provider failure
+- [x] Assume network availability
+- [x] Create fake mediation
+- [x] Duplicate provider initialization
+- [x] Create unnecessary abstractions
+- [x] Rewrite unrelated parts of the application
 
 ### D.6 Rewarded interstitial & future formats (PRD §13)
 `AdType.REWARDED_INTERSTITIAL` is included in the `AdType` enum (B.3) for architectural forward-compatibility. It is **not placed** in v1 — the PRD says "do not implement every format just because it exists." If a future placement uses it (e.g. an unskippable rewarded ad at a natural break), it flows through the same `AdsManager.showRewarded(...)` API with a different `AdPlacement`. No architecture change needed.

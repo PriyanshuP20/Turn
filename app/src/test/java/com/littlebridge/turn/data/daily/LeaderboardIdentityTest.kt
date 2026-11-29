@@ -13,4 +13,13 @@ class LeaderboardIdentityTest {
         assertEquals("" to true, leaderboardIdentity(displayName = "Spieler", anonymous = true))
         assertEquals("Milo" to false, leaderboardIdentity(displayName = "Milo", anonymous = false))
     }
+
+    @Test
+    fun `long display names are capped to the Firestore rules limit`() {
+        val longName = "M".repeat(120)
+        val (name, anonymous) = normalizeLeaderboardName(longName, false)
+        assertEquals(40, name.length)
+        assertEquals(false, anonymous)
+        assertEquals("" to true, normalizeLeaderboardName("M".repeat(120), true))
+    }
 }

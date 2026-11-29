@@ -239,6 +239,11 @@
     <!-- Settings: account -->
     <string name="settings_title_signed_in">Sesión iniciada como %1$s</string>
     <string name="settings_desc_signed_in">El progreso está guardado en tu cuenta</string>
+    <string name="sign_out_dialog_title">Cerrar sesión</string>
+    <string name="sign_out_dialog_body">Tu progreso permanece en este dispositivo. Elige «Conservar» para seguir sincronizándolo al iniciar sesión de nuevo, o «Borrar» para eliminar los datos locales de este dispositivo.</string>
+    <string name="sign_out_dialog_keep">Conservar mis datos</string>
+    <string name="sign_out_dialog_erase">Borrar datos locales</string>
+    <string name="sign_out_dialog_cancel">Cancelar</string>
     <string name="settings_action_sign_out">CERRAR SESIÓN</string>
     <string name="settings_title_restore">Restaurar desde la nube</string>
     <string name="settings_desc_restore">Combina el progreso guardado en este dispositivo — nunca pierde un récord</string>
@@ -253,11 +258,11 @@
     <string name="settings_title_delete_account">Eliminar cuenta</string>
     <string name="settings_desc_delete_account">Solicitar la eliminación de tus datos en la nube y tu cuenta</string>
     <string name="delete_account_dialog_title">Eliminar cuenta</string>
-    <string name="delete_account_dialog_body">Eliminar tu cuenta borra tu guardado en la nube y tus entradas en la clasificación. Esto abre un correo prellenado a nuestro soporte — envíalo y procesaremos la eliminación en 30 días. Después podrás seguir jugando como invitado.</string>
+    <string name="delete_account_dialog_body">Eliminar tu cuenta borra tu guardado en la nube y tus entradas en la clasificación de todos los dispositivos conectados. Esto abre un correo prellenado a nuestro soporte — envíalo desde la cuenta que usas en la app. Todavía no hay una opción de eliminación automática, así que soporte debe procesar la solicitud manualmente. Después podrás seguir jugando como invitado.</string>
     <string name="delete_account_dialog_email">Abrir solicitud por email</string>
     <string name="delete_account_dialog_cancel">Cancelar</string>
     <string name="delete_account_email_subject">Turn — Solicitud de eliminación de cuenta</string>
-    <string name="delete_account_email_body">Por favor, eliminad mi cuenta de Turn y todos los datos asociados en la nube.\n\nID de usuario: %1$s\nEmail: %2$s\n\nEntiendo que esto eliminará mi guardado en la nube y mis entradas en la clasificación en 30 días.</string>
+    <string name="delete_account_email_body">Por favor, eliminad mi cuenta de Turn y todos los datos asociados en la nube (guardado y clasificación). Envío esta solicitud desde la cuenta que uso en la app. Entiendo que soporte procesa esta eliminación manualmente.</string>
 
     <!-- Settings: sync status -->
     <string name="sync_status_idle">El progreso se almacena en este dispositivo.</string>
@@ -278,7 +283,7 @@
     <string name="settings_data_summary">%1$d niveles resueltos · ★ %2$d · 🎟 %3$d</string>
     <string name="settings_data_turns">%1$d giros realizados · solo en este dispositivo</string>
     <string name="settings_title_reset_progress">Reiniciar progreso</string>
-    <string name="settings_desc_reset_progress">Borra niveles, estrellas, estadísticas, Rachas y logros</string>
+    <string name="settings_desc_reset_progress">Borra niveles, estrellas, estadísticas y logros aquí y en la nube (todos los dispositivos conectados)</string>
     <string name="toast_tutorial_reset">El tutorial de gestos se reproducirá en tu próximo nivel</string>
     <string name="toast_progress_erased">Todo el progreso borrado — un mundo nuevo te espera</string>
 
@@ -288,12 +293,15 @@
     <string name="settings_title_privacy">Política de privacidad</string>
     <string name="settings_desc_privacy">Ver nuestra política de privacidad</string>
     <string name="settings_action_view">VER</string>
+    <string name="settings_action_manage">GESTIONAR</string>
+    <string name="settings_desc_privacy_choices">Revisa o retira el consentimiento para anuncios y medición</string>
+    <string name="privacy_choices_unavailable">Las opciones de privacidad no están disponibles ahora</string>
     <string name="settings_title_sound_credits">Créditos de sonido</string>
     <string name="settings_desc_sound_credits">Sonidos de interfaz por Kenney (CC0)</string>
 
     <!-- Settings: reset dialog -->
     <string name="reset_dialog_title">¿REINICIAR PROGRESO?</string>
-    <string name="reset_dialog_body">Esto borra %1$d %2$s resuelto(s), ★ %3$d, tus estadísticas, Rachas diarias, logros y el mundo secreto. Tus niveles creados y ajustes se conservan. No se puede deshacer.</string>
+    <string name="reset_dialog_body">Esto borra %1$d %2$s resuelto(s), ★ %3$d, tus estadísticas, Rachas diarias, logros y el mundo secreto en este dispositivo Y de tu guardado en la nube. Los demás dispositivos conectados a la misma cuenta perderán el mismo progreso en la próxima sincronización. Tus niveles creados y ajustes se conservan. No se puede deshacer.</string>
     <string name="reset_dialog_erase">BORRAR TODO</string>
     <string name="reset_dialog_keep">CONSERVAR MI PROGRESO</string>
 
@@ -762,6 +770,10 @@
     <string name="premium_plans_pending_title">Los planes se están preparando.</string>
     <string name="premium_plans_pending_body">¡Vuelve pronto!</string>
     <string name="paywall_title">Desbloquear con Premium</string>
+    <string name="paywall_msg_undo_limit">Ya usaste tu deshacer gratuito en este nivel. Mejora a Premium para deshacer sin límites.</string>
+    <string name="paywall_msg_hint_locked">Premium ofrece más pistas. Desbloquea todos los niveles de pistas para resolver cualquier rompecabezas.</string>
+    <string name="paywall_msg_character_locked">Todos los personajes se desbloquean permanentemente con Premium. No más personajes bloqueados por anuncios.</string>
+    <string name="paywall_msg_default">Descubre toda la experiencia de LittleBridge con Premium.</string>
     <string name="paywall_upgrade">Hazte Premium →</string>
     <string name="purchase_success_title">¡Premium activado!</string>
     <string name="purchase_success_message">¡Bienvenido a Premium! Todas las funciones están desbloqueadas.</string>

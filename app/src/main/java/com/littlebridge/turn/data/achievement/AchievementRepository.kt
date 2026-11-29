@@ -51,37 +51,49 @@ object Achievements {
     /** Real names/descriptions, shown only after unlock. */
     fun reveal(id: String): Achievement? =
         when (id) {
-            "one_direction" ->
+            "one_direction" -> {
                 Achievement(
                     "one_direction",
                     R.string.achievement_one_direction_revealed_title,
                     R.string.achievement_one_direction_revealed_description,
                 )
-            "coin_collector" ->
+            }
+
+            "coin_collector" -> {
                 Achievement(
                     "coin_collector",
                     R.string.achievement_coin_collector_revealed_title,
                     R.string.achievement_coin_collector_revealed_description,
                 )
-            "all_colors" ->
+            }
+
+            "all_colors" -> {
                 Achievement(
                     "all_colors",
                     R.string.achievement_all_colors_revealed_title,
                     R.string.achievement_all_colors_revealed_description,
                 )
-            "bounce_master" ->
+            }
+
+            "bounce_master" -> {
                 Achievement(
                     "bounce_master",
                     R.string.achievement_bounce_master_revealed_title,
                     R.string.achievement_bounce_master_revealed_description,
                 )
-            "ice_walker" ->
+            }
+
+            "ice_walker" -> {
                 Achievement(
                     "ice_walker",
                     R.string.achievement_ice_walker_revealed_title,
                     R.string.achievement_ice_walker_revealed_description,
                 )
-            else -> ALL.find { it.id == id }
+            }
+
+            else -> {
+                ALL.find { it.id == id }
+            }
         }
 }
 
@@ -89,7 +101,9 @@ object Achievements {
  * Locally-unlocked achievements (doc: "Achievements"). No accounts,
  * everything offline.
  */
-class AchievementRepository(private val context: Context) {
+class AchievementRepository(
+    private val context: Context,
+) {
     private val unlockedKey = stringSetPreferencesKey("unlocked")
     private val winsWithoutUndoKey = intPreferencesKey("wins_without_undo")
     private val perfectCountKey = intPreferencesKey("perfect_count")

@@ -188,17 +188,23 @@ class LocalNudgeScheduler(
                 )
 
             val notification =
-                androidx.core.app.NotificationCompat.Builder(appContext, LocalNudgeWorker.CHANNEL_ID)
+                androidx.core.app.NotificationCompat
+                    .Builder(appContext, LocalNudgeWorker.CHANNEL_ID)
                     .setSmallIcon(com.littlebridge.turn.R.mipmap.ic_launcher)
                     .setContentTitle(appContext.getString(com.littlebridge.turn.R.string.app_name))
                     .setContentText(text)
-                    .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
-                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+                    .setStyle(
+                        androidx.core.app.NotificationCompat
+                            .BigTextStyle()
+                            .bigText(text),
+                    ).setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent)
                     .build()
 
-            androidx.core.app.NotificationManagerCompat.from(appContext).notify(notificationId, notification)
+            androidx.core.app.NotificationManagerCompat
+                .from(appContext)
+                .notify(notificationId, notification)
             persistence.recordNotification(index)
             analytics.logFired(index, "local_nudge_debug")
             Log.d(TAG, "Debug notification fired: messageIndex=$index")

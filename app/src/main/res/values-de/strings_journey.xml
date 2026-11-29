@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FX-85: Journey stats copy resolved by StatsMath via stringResource. -->
+
+    <!-- Rank ladder titles and subtitles. -->
+    <string name="journey_stats_rank_first_steps_title">ERSTE SCHRITTE</string>
+    <string name="journey_stats_rank_first_steps_subtitle">Jede Welt beginnt mit einer Drehung.</string>
+    <string name="journey_stats_rank_explorer_title">FORSCHER</string>
+    <string name="journey_stats_rank_explorer_subtitle">Du wanderst, wunderst, gewinnst.</string>
+    <string name="journey_stats_rank_pathfinder_title">WEGFINDER</string>
+    <string name="journey_stats_rank_pathfinder_subtitle">Die Karte beginnt, dir zu vertrauen.</string>
+    <string name="journey_stats_rank_world_bender_title">WELTBEUGER</string>
+    <string name="journey_stats_rank_world_bender_subtitle">Die Schwerkraft fragt dich nach dem Weg.</string>
+    <string name="journey_stats_rank_turn_machine_title">DREHMASCHINE</string>
+    <string name="journey_stats_rank_turn_machine_subtitle">Präzision ist deine Sprache der Liebe.</string>
+    <string name="journey_stats_rank_convergence_royal_title">KONVERGENZ-KÖNIG</string>
+    <string name="journey_stats_rank_convergence_royal_subtitle">Welten vollenden sich aus Respekt.</string>
+    <string name="journey_stats_rank_void_touched_title">LEERE-BERÜHRT</string>
+    <string name="journey_stats_rank_void_touched_subtitle">Der Abgrund schaut zurück. Er ist beeindruckt.</string>
+
+    <!-- Thinking-style personas. -->
+    <string name="journey_stats_style_newcomer_title">DER NEULING</string>
+    <string name="journey_stats_style_newcomer_subtitle">Jede Welt beginnt mit einer Drehung.</string>
+    <string name="journey_stats_style_planner_title">DER PLANER</string>
+    <string name="journey_stats_style_planner_subtitle">Du denkst meist mehrere Drehungen voraus.</string>
+    <string name="journey_stats_style_rebel_title">DER REBELL</string>
+    <string name="journey_stats_style_rebel_subtitle">Du nimmst den weniger gedrehten Weg.</string>
+    <string name="journey_stats_style_machine_title">DIE MASCHINE</string>
+    <string name="journey_stats_style_machine_subtitle">Uhrzeiger-Effizienz, immer.</string>
+    <string name="journey_stats_style_devoted_title">DER HINGEBUNGSVOLLE</string>
+    <string name="journey_stats_style_devoted_subtitle">Sieben Sonnenaufgänge, sieben Lösungen — und es geht weiter.</string>
+    <string name="journey_stats_style_explorer_title">DER FORSCHER</string>
+    <string name="journey_stats_style_explorer_subtitle">Du wanderst, wunderst, gewinnst.</string>
+    <string name="journey_stats_style_turner_title">DER DREHER</string>
+    <string name="journey_stats_style_turner_subtitle">Ausgeglichen, stetig, unaufhaltsam.</string>
+
+    <!-- Daily insight sentences. -->
+    <string name="journey_stats_insight_begin">Eine Drehung genügt, um zu beginnen.</string>
+    <string name="journey_stats_insight_total_turns">Du hast die Welt %1$d Mal gedreht. Schon schwindelig?</string>
+    <string name="journey_stats_insight_streak">Eine %1$d-Tage-Serie. Die Sonne geht mit dir auf.</string>
+    <string name="journey_stats_insight_perfect_rate">%1$d%% makellos — die Leere macht sich Notizen.</string>
+    <string name="journey_stats_insight_endless_best">Endlos-Marathon-Rekord: %1$d Lösungen in einem Lauf.</string>
+    <string name="journey_stats_insight_achievements">%1$d Erfolge klingen leise in deinem Trophäenschrank.</string>
+    <string name="journey_stats_insight_default">Jede Drehung lehrt die Welt etwas Neues.</string>
+
+    <!-- Hero coin tally label; the animated count is rendered separately. -->
+    <string name="journey_stats_coins_collected">gesammelte Münzen</string>
+
+    <!-- FX-85: Milo story beats (MiloStory.beatRes / beat). -->
+    <string name="journey_milo_start_chapter_0">Milo beobachtet, wie die Welt erwacht. \"Dreh sie,\" flüstern sie.</string>
+    <string name="journey_milo_start_chapter_1">\"Stein erinnert sich,\" sagt Milo. \"Finde die Risse.\"</string>
+    <string name="journey_milo_start_chapter_2">\"Zwei Wege. Eine Drehung. Denk sorgfältig nach.\"</string>
+    <string name="journey_milo_start_chapter_3">Milo zählt die Bälle. \"Alle bewegen sich zusammen.\"</string>
+    <string name="journey_milo_start_chapter_4">Milo blickt in die Leere. \"Schau nicht hinab.\"</string>
+    <string name="journey_milo_start_chapter_5">\"Du kennst die Welt. Nun nutze sie.\"</string>
+    <string name="journey_milo_start_chapter_6">\"Eis vergisst, dass du hier warst. Bleib in Bewegung.\"</string>
+    <string name="journey_milo_start_chapter_7">\"Schalter halten die Türen. Halte die Schalter.\"</string>
+    <string name="journey_milo_start_chapter_8">\"Die Welt drückt zurück. Berechne sie.\"</string>
+    <string name="journey_milo_start_chapter_9">\"Jede Farbe hat ein Zuhause. Hilf ihr, es zu finden.\"</string>
+    <string name="journey_milo_start_chapter_10">\"Frost, Tore, Federn — alles auf einmal. Atme.\"</string>
+    <string name="journey_milo_start_default">\"Es ist so weit. Zeig mir, was du kannst.\"</string>
+    <string name="journey_milo_first_turn_chapter_0">Milo nickt. \"Die Schwerkraft gehört dir jetzt.\"</string>
+    <string name="journey_milo_first_turn_default">Milo beobachtet. \"Die Welt gehorcht.\"</string>
+    <string name="journey_milo_win_chapter_0">Milo lächelt. \"Du hast die Welt gedreht.\"</string>
+    <string name="journey_milo_win_default">Milo nickt. \"Gelöst.\"</string>
+    <string name="journey_milo_perfect">Milos Augen weiten sich. \"Makellos.\"</string>
+    <string name="journey_milo_stuck">Milo neigt den Kopf. \"Hier fällt nichts. Drehe.\"</string>
+    <string name="journey_milo_failed">Milo streckt die Hand aus. \"Nochmal. Die Welt verzeiht.\"</string>
+</resources>

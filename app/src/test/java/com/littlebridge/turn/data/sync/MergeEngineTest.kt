@@ -233,6 +233,30 @@ class MergeEngineFixTest {
     }
 
     @Test
+    fun `equal epoch push merge is symmetric and keeps both devices keys`() {
+        val deviceA =
+            mapOf(
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(4),
+                "level_001_stars" to SyncEntry.ofInt(3),
+                "only_a_stars" to SyncEntry.ofInt(2),
+            )
+        val deviceB =
+            mapOf(
+                MergeEngine.RESET_EPOCH to SyncEntry.ofLong(4),
+                "level_001_stars" to SyncEntry.ofInt(1),
+                "only_b_stars" to SyncEntry.ofInt(5),
+            )
+
+        val ab = MergeEngine.merge(MergeEngine.STORE_PROGRESS, deviceA, deviceB)
+        val ba = MergeEngine.merge(MergeEngine.STORE_PROGRESS, deviceB, deviceA)
+
+        assertEquals(3, ab["level_001_stars"]!!.asInt())
+        assertEquals(2, ab["only_a_stars"]!!.asInt())
+        assertEquals(5, ab["only_b_stars"]!!.asInt())
+        assertEquals(ab, ba)
+    }
+
+    @Test
     fun `total_coins_collected merges by maximum`() {
         val local = mapOf("total_coins_collected" to SyncEntry.ofInt(40))
         val cloud = mapOf("total_coins_collected" to SyncEntry.ofInt(15))

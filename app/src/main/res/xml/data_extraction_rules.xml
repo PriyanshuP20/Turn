@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The entitlement cache is a local, unverifiable grant. Backing it up would
-    let a restored device start premium without a new Play verification, so it
-    is excluded from both cloud backup and device-to-device transfer (API 31+).
+    API 31+ cloud backup and device-to-device transfer rules. The entitlement
+    DataStore is an unverifiable grant, and SharedPreferences hold the Firebase
+    Auth session; neither may be copied to a new device. The app's two own
+    SharedPreferences files are remote-config/update caches and are refetched,
+    so excluding the whole sharedpref domain is safe.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="datastore/entitlement.preferences_pb" />
+        <exclude domain="sharedpref" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="datastore/entitlement.preferences_pb" />
+        <exclude domain="sharedpref" path="." />
     </device-transfer>
 </data-extraction-rules>

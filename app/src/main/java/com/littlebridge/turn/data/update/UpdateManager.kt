@@ -87,6 +87,7 @@ class UpdateManager(
                 Log.d(TAG, "Starting immediate update")
                 playUpdateHandler.startImmediateUpdate(activity)
             }
+
             is UpdateUiState.SoftUpdate -> {
                 Log.d(TAG, "Starting flexible update")
                 // Listener must be attached before the flow starts so no
@@ -94,7 +95,10 @@ class UpdateManager(
                 observeFlexibleInstall()
                 playUpdateHandler.startFlexibleUpdate(activity)
             }
-            else -> false
+
+            else -> {
+                false
+            }
         }
     }
 
@@ -131,22 +135,29 @@ class UpdateManager(
         // states still run so the progress notification is cleaned up.
         val forceBlocking = _state.value is UpdateUiState.ForceUpdate
         when (state.installStatus()) {
-            InstallStatus.PENDING ->
+            InstallStatus.PENDING -> {
                 if (!forceBlocking) {
                     onInstallProgress(0, state.totalBytesToDownload())
                 }
-            InstallStatus.DOWNLOADING ->
+            }
+
+            InstallStatus.DOWNLOADING -> {
                 if (!forceBlocking) {
                     onInstallProgress(state.bytesDownloaded(), state.totalBytesToDownload())
                 }
-            InstallStatus.DOWNLOADED ->
+            }
+
+            InstallStatus.DOWNLOADED -> {
                 if (!forceBlocking) {
                     onInstallDownloaded()
                 }
+            }
+
             InstallStatus.INSTALLED -> {
                 notifier.cancel()
                 if (!forceBlocking) _state.value = UpdateUiState.UpToDate
             }
+
             InstallStatus.FAILED, InstallStatus.CANCELED -> {
                 Log.w(
                     TAG,
@@ -162,7 +173,10 @@ class UpdateManager(
                     evaluate()
                 }
             }
-            else -> Log.d(TAG, "Install status: ${state.installStatus()}")
+
+            else -> {
+                Log.d(TAG, "Install status: ${state.installStatus()}")
+            }
         }
     }
 
@@ -225,6 +239,7 @@ class UpdateManager(
                     )
                     UpdateUiState.ForceUpdate(target, versionName)
                 }
+
                 UpdateRequirement.SOFT -> {
                     val target = decision.targetVersionCode ?: 0
                     analytics.log(
@@ -237,6 +252,7 @@ class UpdateManager(
                     )
                     UpdateUiState.SoftUpdate(target, versionName)
                 }
+
                 UpdateRequirement.NONE -> {
                     UpdateUiState.UpToDate
                 }

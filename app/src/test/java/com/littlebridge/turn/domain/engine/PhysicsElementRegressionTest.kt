@@ -271,7 +271,13 @@ class PhysicsElementRegressionTest {
 
         assertEquals(p(1, 1), redAfter.position)
         assertEquals(p(3, 3), blueAfter.position)
-        assertEquals(2, settled.objects.map { it.position }.distinct().size)
+        assertEquals(
+            2,
+            settled.objects
+                .map { it.position }
+                .distinct()
+                .size,
+        )
     }
 
     @Test

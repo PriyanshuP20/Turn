@@ -1,13 +1,13 @@
 {
   "id": "level_016",
   "version": 1,
-  "name": "Level 016",
+  "name": "Chiseled Route",
   "rows": 6,
   "columns": 6,
   "tiles": [
     "######",
-    "#..#C#",
-    "##C.##",
+    "#..#.#",
+    "##CC##",
     "##r..#",
     "#.#R##",
     "######"

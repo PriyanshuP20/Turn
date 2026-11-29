@@ -114,8 +114,7 @@ private fun AchievementsHeader(
                     ) {
                         soundManager.back()
                         onBackClick()
-                    }
-                    .semantics { contentDescription = backDescription },
+                    }.semantics { contentDescription = backDescription },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {

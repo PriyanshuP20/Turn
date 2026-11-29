@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * in the Firebase console — nothing is live until that approval is granted.
  * Once published, all values are tunable at runtime without an app release.
  */
-class AdRemoteConfig(context: Context) {
+class AdRemoteConfig(
+    context: Context,
+) {
     private val applicationContext = context.applicationContext
 
     private val remoteConfig: FirebaseRemoteConfig? by lazy {
@@ -32,7 +34,8 @@ class AdRemoteConfig(context: Context) {
     init {
         // Configure fetch settings — short timeout for first fetch, minimum interval for refreshes.
         remoteConfig?.setConfigSettingsAsync(
-            FirebaseRemoteConfigSettings.Builder()
+            FirebaseRemoteConfigSettings
+                .Builder()
                 .setMinimumFetchIntervalInSeconds(3600L) // 1 hour
                 .build(),
         )
@@ -97,7 +100,9 @@ internal interface AdConfigSource {
 }
 
 /** [AdConfigSource] backed by Firebase Remote Config. */
-internal class FirebaseAdConfigSource(private val rc: FirebaseRemoteConfig) : AdConfigSource {
+internal class FirebaseAdConfigSource(
+    private val rc: FirebaseRemoteConfig,
+) : AdConfigSource {
     override fun isConfigured(key: String): Boolean = rc.getValue(key).source != FirebaseRemoteConfig.VALUE_SOURCE_STATIC
 
     override fun boolean(key: String): Boolean = rc.getBoolean(key)

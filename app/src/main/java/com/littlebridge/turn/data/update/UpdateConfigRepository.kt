@@ -20,7 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * Fail-open policy (PRD §20): if remote fetch fails and no cached config exists,
  * the app continues without update enforcement.
  */
-class UpdateConfigRepository(context: Context) {
+class UpdateConfigRepository(
+    context: Context,
+) {
     companion object {
         private const val TAG = "UpdateConfigRepo"
         private const val KEY_FORCE = "force_update_version"
@@ -44,7 +46,8 @@ class UpdateConfigRepository(context: Context) {
         remoteConfig?.let { rc ->
             // Set minimum fetch interval to 1 hour in production, 0 in debug
             val settings =
-                FirebaseRemoteConfigSettings.Builder()
+                FirebaseRemoteConfigSettings
+                    .Builder()
                     .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
                     .build()
             rc.setConfigSettingsAsync(settings)
@@ -69,7 +72,8 @@ class UpdateConfigRepository(context: Context) {
 
             if (newConfig.isValid) {
                 // Cache valid config
-                prefs.edit()
+                prefs
+                    .edit()
                     .putLong(PREF_FORCE, force)
                     .putLong(PREF_SOFT, soft)
                     .putLong(PREF_FETCHED_AT, System.currentTimeMillis())

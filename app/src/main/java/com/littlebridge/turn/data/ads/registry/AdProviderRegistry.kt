@@ -47,8 +47,7 @@ class AdProviderRegistry {
             .filter { provider ->
                 val (enabled, _) = priorityMap[provider.providerId] ?: (false to Int.MAX_VALUE)
                 enabled
-            }
-            .sortedBy { provider ->
+            }.sortedBy { provider ->
                 val (_, priority) = priorityMap[provider.providerId] ?: (false to Int.MAX_VALUE)
                 priority
             }

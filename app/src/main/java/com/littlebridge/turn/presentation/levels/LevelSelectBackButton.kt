@@ -54,8 +54,7 @@ internal fun MapBackButton(
                         interactionSource = interaction,
                         indication = null,
                         onClick = onBack,
-                    )
-                    .semantics {
+                    ).semantics {
                         // The chevron is drawn on a Canvas — name the target
                         // on the very node that carries the click action.
                         contentDescription = backDescription

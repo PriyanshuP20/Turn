@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,7 +77,9 @@ fun DailyScreen(
     val today = LocalDate.now()
     val epochDay = today.toEpochDay()
     val result by dailyRepository.getResult(epochDay).collectAsState(
-        initial = com.littlebridge.turn.data.daily.DailyEntry(epochDay, false, Int.MAX_VALUE, 0),
+        initial =
+            com.littlebridge.turn.data.daily
+                .DailyEntry(epochDay, false, Int.MAX_VALUE, 0),
     )
     val streak by dailyRepository.streakEndingAt(epochDay).collectAsState(initial = 0)
 
@@ -175,7 +178,7 @@ fun DailyScreen(
             if (streak > 0) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.daily_streak, streak),
+                    text = pluralStringResource(R.plurals.streak_days_format, streak, streak),
                     style = MaterialTheme.typography.labelLarge,
                     color = Gold,
                 )
@@ -213,7 +216,7 @@ fun DailyScreen(
                     Text(
                         text =
                             "★".repeat(result.stars) + "☆".repeat(3 - result.stars) +
-                                "   ${result.bestMoves} TURNS",
+                                "   " + stringResource(R.string.daily_result_turns_format, result.bestMoves),
                         style = MaterialTheme.typography.titleMedium,
                         color = Snow,
                     )
@@ -315,8 +318,16 @@ private fun dailyChallengeName(challenge: Challenge?): String =
 @Composable
 private fun hoursUntilTomorrow(): String {
     val now = Instant.now()
-    val tomorrow = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
-    val minutes = java.time.Duration.between(now, tomorrow).toMinutes()
+    val tomorrow =
+        LocalDate
+            .now()
+            .plusDays(1)
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+    val minutes =
+        java.time.Duration
+            .between(now, tomorrow)
+            .toMinutes()
     return stringResource(R.string.countdown_format, minutes / 60, minutes % 60)
 }
 
@@ -329,7 +340,8 @@ private const val EPOCH_BASE = 19723L // 2024-01-01
 @Composable
 private fun DailyLeaderboardSection(epochDay: Long) {
     val context = LocalContext.current
-    val authState by context.turnApp.authRepository.state.collectAsStateWithLifecycle()
+    val authState by context.turnApp.authRepository.state
+        .collectAsStateWithLifecycle()
     var scores by remember { mutableStateOf<List<LeaderboardEntry>?>(null) }
     LaunchedEffect(epochDay) {
         scores =
@@ -347,22 +359,27 @@ private fun DailyLeaderboardSection(epochDay: Long) {
             modifier = Modifier.padding(bottom = 10.dp),
         )
         when {
-            scores == null ->
+            scores == null -> {
                 Text(
                     text = stringResource(R.string.leaderboard_loading),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Mist,
                 )
-            scores!!.isEmpty() ->
+            }
+
+            scores!!.isEmpty() -> {
                 Text(
                     text = stringResource(R.string.leaderboard_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Mist,
                 )
-            else ->
+            }
+
+            else -> {
                 scores!!.forEach { entry ->
                     LeaderboardRow(entry)
                 }
+            }
         }
         // Sign-in nudge: guests can view the leaderboard but can't post.
         if (authState !is AuthState.Google) {
@@ -449,8 +466,7 @@ private fun DailyPillButton(
                         indication = null,
                         enabled = enabled,
                         onClick = onClick,
-                    )
-                    .padding(vertical = 16.dp),
+                    ).padding(vertical = 16.dp),
         )
     }
 }

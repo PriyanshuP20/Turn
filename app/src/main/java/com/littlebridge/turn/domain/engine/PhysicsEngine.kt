@@ -203,11 +203,15 @@ class PhysicsEngine {
             val landing = landings.getValue(ball.id)
             val exit = portalDestination(adjusted, landing, landingContext)
             when {
-                exit == landing -> resolved[ball.id] = landing
+                exit == landing -> {
+                    resolved[ball.id] = landing
+                }
+
                 exit !in claimedExits -> {
                     resolved[ball.id] = exit
                     claimedExits[exit] = exit == adjusted.position
                 }
+
                 claimedExits.getValue(exit) -> {
                     // The exit is held by a ball that never leaves it, so
                     // only the teleport is refused; the slide still lands
@@ -215,6 +219,7 @@ class PhysicsEngine {
                     resolved[ball.id] = landing
                     claimedExits[landing] = false
                 }
+
                 else -> {
                     // Two moving balls race for one exit: the first claim
                     // wins and the loser's whole movement is cancelled.
@@ -288,8 +293,7 @@ class PhysicsEngine {
                 .mapNotNull { movement ->
                     val waypoints = movement.path.waypoints
                     if (waypoints.isEmpty()) null else movement.ball.id to waypoints
-                }
-                .toMap()
+                }.toMap()
 
         // FRAGILE: each hard impact counts, and one rotation can deliver
         // several (wall then ice leg, or multiple rebound impacts).
@@ -386,7 +390,11 @@ class PhysicsEngine {
         }
         for (ball in balls) {
             val current = occupancy.getValue(ball.id)
-            val windDir = state.board.tileAt(current)?.type?.windDirection() ?: continue
+            val windDir =
+                state.board
+                    .tileAt(current)
+                    ?.type
+                    ?.windDirection() ?: continue
             val pushed = windDir.step(current)
             if (!occupiedByOther(ball.id, pushed) && canEnter(ball.id, pushed)) {
                 occupancy[ball.id] = pushed
@@ -511,19 +519,29 @@ private fun isPassable(
     val tile = board.tileAt(next) ?: return PassableResult.BLOCKED
     val blockedByObject = objects.any { it.position == next && it.id != ballId }
     return when (tile.type) {
-        TileType.WALL -> PassableResult.BLOCKED
+        TileType.WALL -> {
+            PassableResult.BLOCKED
+        }
+
         // Doors: blocked unless a switch is pressed (doc #3 / design guide).
-        TileType.DOOR ->
+        TileType.DOOR -> {
             if (switchesActive && !blockedByObject) {
                 PassableResult.OPEN
             } else {
                 PassableResult.BLOCKED
             }
-        TileType.HOLE -> PassableResult.HOLE
+        }
+
+        TileType.HOLE -> {
+            PassableResult.HOLE
+        }
+
         // Everything else is passable terrain (empty, targets, switches,
         // ice, coins, portals, magnets, wind — doc #6, task 6.7) — but a
         // ball already resting on the cell still blocks it.
-        else -> if (blockedByObject) PassableResult.BLOCKED else PassableResult.OPEN
+        else -> {
+            if (blockedByObject) PassableResult.BLOCKED else PassableResult.OPEN
+        }
     }
 }
 
@@ -559,10 +577,12 @@ private fun slideDirection(
                 current = next
                 context.cells.add(next)
             }
+
             PassableResult.HOLE -> {
                 context.cells.add(next)
                 return SlideOutcome(next, null)
             }
+
             PassableResult.BLOCKED -> {
                 return SlideOutcome(current, blockerAt(next, context))
             }
@@ -722,11 +742,13 @@ private fun runBounceLeg(
                 pos = next
                 slide.cells.add(next)
             }
+
             PassableResult.HOLE -> {
                 pos = next
                 slide.cells.add(next)
                 return LegResult(pos, true, impacts)
             }
+
             PassableResult.BLOCKED -> {
                 // A rebound stopped by a hard blocker is another hit.
                 if (blockerAt(next, slide) != Blocker.BALL) impacts++
@@ -811,8 +833,7 @@ private fun ensureDistinctFinalCells(
                     // ball wins over a moving one, otherwise the first wins.
                     val keeper = claimants.firstOrNull { it !in byId } ?: claimants.first()
                     claimants.filterNot { it == keeper }
-                }
-                .toSet()
+                }.toSet()
         val next = if (losers.isEmpty()) accepted else accepted.filterNot { it.ball.id in losers }
         // No progress means the starting board already had overlapping balls.
         keepGoing = next.size != accepted.size

@@ -11,37 +11,57 @@ object BillingResultHandler {
     private const val TAG = "BillingResult"
 
     /** Classify a billing response code into a user-facing outcome. */
-    fun classify(responseCode: Int): BillingOutcome {
-        return when (responseCode) {
-            com.android.billingclient.api.BillingClient.BillingResponseCode.OK ->
+    fun classify(responseCode: Int): BillingOutcome =
+        when (responseCode) {
+            com.android.billingclient.api.BillingClient.BillingResponseCode.OK -> {
                 BillingOutcome.SUCCESS
-            com.android.billingclient.api.BillingClient.BillingResponseCode.USER_CANCELED ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.USER_CANCELED -> {
                 BillingOutcome.CANCELLED
-            com.android.billingclient.api.BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 BillingOutcome.ALREADY_OWNED
-            com.android.billingclient.api.BillingClient.BillingResponseCode.BILLING_UNAVAILABLE ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> {
                 BillingOutcome.BILLING_UNAVAILABLE
-            com.android.billingclient.api.BillingClient.BillingResponseCode.DEVELOPER_ERROR ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.DEVELOPER_ERROR -> {
                 BillingOutcome.DEVELOPER_ERROR
-            com.android.billingclient.api.BillingClient.BillingResponseCode.ERROR ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.ERROR -> {
                 BillingOutcome.ERROR
-            com.android.billingclient.api.BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED -> {
                 BillingOutcome.FEATURE_NOT_SUPPORTED
-            com.android.billingclient.api.BillingClient.BillingResponseCode.ITEM_UNAVAILABLE ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> {
                 BillingOutcome.ITEM_UNAVAILABLE
-            com.android.billingclient.api.BillingClient.BillingResponseCode.SERVICE_DISCONNECTED ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.SERVICE_DISCONNECTED -> {
                 BillingOutcome.SERVICE_DISCONNECTED
-            com.android.billingclient.api.BillingClient.BillingResponseCode.SERVICE_TIMEOUT ->
+            }
+
+            com.android.billingclient.api.BillingClient.BillingResponseCode.SERVICE_TIMEOUT -> {
                 BillingOutcome.SERVICE_TIMEOUT
-            else -> BillingOutcome.UNKNOWN
+            }
+
+            else -> {
+                BillingOutcome.UNKNOWN
+            }
         }
-    }
 
     /** Check if a purchase is valid and acknowledged. */
-    fun isPurchaseValid(purchase: Purchase): Boolean {
-        return purchase.purchaseState == Purchase.PurchaseState.PURCHASED &&
+    fun isPurchaseValid(purchase: Purchase): Boolean =
+        purchase.purchaseState == Purchase.PurchaseState.PURCHASED &&
             purchase.isAcknowledged
-    }
 
     /** Log a billing result for debugging. */
     fun logResult(

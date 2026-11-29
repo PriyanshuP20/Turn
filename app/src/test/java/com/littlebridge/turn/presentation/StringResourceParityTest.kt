@@ -66,7 +66,8 @@ class StringResourceParityTest {
     fun noHardcodedUiLiterals() {
         val root = sourceDir()
         val violations =
-            root.walkTopDown()
+            root
+                .walkTopDown()
                 .filter { it.isFile && it.extension == "kt" }
                 .flatMap { file ->
                     val text = file.readText()
@@ -74,8 +75,7 @@ class StringResourceParityTest {
                         val line = text.substring(0, match.range.first).count { it == '\n' } + 1
                         "${file.relativeTo(root)}:$line has a hardcoded UI literal"
                     }
-                }
-                .toList()
+                }.toList()
 
         assertTrue(
             "Hardcoded UI literals found:\n" + violations.joinToString(separator = "\n") { "  - $it" },

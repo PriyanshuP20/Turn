@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -20,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,7 @@ import com.littlebridge.turn.ui.theme.NightElevated
 import com.littlebridge.turn.ui.theme.OutlineSoft
 import com.littlebridge.turn.ui.theme.Snow
 import com.littlebridge.turn.ui.theme.Violet
+import kotlinx.coroutines.launch
 
 /**
  * Paywall modal (PREMIUM_USER_FLOW_SPEC §9).
@@ -52,9 +56,19 @@ fun Paywall(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
+    // Hide the sheet through Material's animation before removing it from
+    // composition; dropping it instantly looks like a jump at large fonts.
+    fun dismiss() {
+        scope.launch {
+            runCatching { sheetState.hide() }
+            onDismiss()
+        }
+    }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { dismiss() },
         sheetState = sheetState,
         scrimColor = Color.Black.copy(alpha = 0.6f),
         containerColor = NightElevated,
@@ -63,6 +77,7 @@ fun Paywall(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 28.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -141,7 +156,7 @@ fun Paywall(
 
             // Maybe Later
             Surface(
-                onClick = onDismiss,
+                onClick = { dismiss() },
                 color = Color.Transparent,
             ) {
                 Text(
@@ -166,11 +181,13 @@ private fun PaywallPerk(text: String) {
     }
 }
 
-private fun paywallMessage(trigger: String): String {
-    return when (trigger) {
-        "undo_limit" -> "You've used your free undo for this level. Upgrade to Premium for unlimited undo."
-        "hint_locked" -> "More hints are available with Premium. Unlock all hint levels to solve any puzzle."
-        "character_locked" -> "All characters are permanently unlocked with Premium. No more ad-locked characters."
-        else -> "Unlock the full LittleBridge experience with Premium."
-    }
-}
+@Composable
+private fun paywallMessage(trigger: String): String =
+    stringResource(
+        when (trigger) {
+            "undo_limit" -> R.string.paywall_msg_undo_limit
+            "hint_locked" -> R.string.paywall_msg_hint_locked
+            "character_locked" -> R.string.paywall_msg_character_locked
+            else -> R.string.paywall_msg_default
+        },
+    )

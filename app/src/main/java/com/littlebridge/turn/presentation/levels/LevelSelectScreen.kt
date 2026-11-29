@@ -235,7 +235,10 @@ fun LevelSelectScreen(
     fun onNodeTap(node: MapNode) {
         val nodeState = state.nodeState(node.level.id)
         when {
-            nodeState.isUnlocked -> playLevel(node)
+            nodeState.isUnlocked -> {
+                playLevel(node)
+            }
+
             state.skipTokens > 0 && state.isFrontier(node.level.id) -> {
                 // The token passes the gate on the level blocking this node
                 // — only the frontier (previous level reachable) can be
@@ -243,6 +246,7 @@ fun LevelSelectScreen(
                 soundManager.toggle()
                 skipNode = node
             }
+
             else -> {
                 soundManager.tap()
                 hapticsManager.fail()
@@ -272,7 +276,10 @@ fun LevelSelectScreen(
             val targetId = state.currentNodeId
             if (targetId == null) {
                 // Campaign complete — find the last playable level.
-                state.sections.lastOrNull { !it.comingSoon }?.nodes?.lastOrNull()
+                state.sections
+                    .lastOrNull { !it.comingSoon }
+                    ?.nodes
+                    ?.lastOrNull()
             } else {
                 // Search without allocating a flattened list.
                 for (section in state.sections) {
@@ -360,7 +367,13 @@ fun LevelSelectScreen(
                             )
                         }
                     } else {
-                        val worldLocked = !state.nodeState(section.nodes.first().level.id).isUnlocked
+                        val worldLocked =
+                            !state
+                                .nodeState(
+                                    section.nodes
+                                        .first()
+                                        .level.id,
+                                ).isUnlocked
                         if (worldLocked) {
                             item(key = "card_$index") {
                                 WorldCard(
@@ -434,15 +447,23 @@ fun LevelSelectScreen(
         ) {
             value =
                 withContext(Dispatchers.Default) {
-                    val solver = com.littlebridge.turn.domain.solver.LevelSolver()
+                    val solver =
+                        com.littlebridge.turn.domain.solver
+                            .LevelSolver()
                     val levelState = node.level.toGameState()
                     Challenge.entries.filter { challenge ->
                         when (challenge) {
-                            Challenge.MIRROR ->
+                            Challenge.MIRROR -> {
                                 solver.solve(levelState.copy(mirrorMode = true)).solvable
-                            Challenge.FRAGILE ->
+                            }
+
+                            Challenge.FRAGILE -> {
                                 solver.solve(levelState.copy(fragileMode = true)).solvable
-                            else -> true
+                            }
+
+                            else -> {
+                                true
+                            }
                         }
                     }
                 }
@@ -520,7 +541,13 @@ private fun AutoScrollToCurrentWorldEffect(
                 index += 1
                 continue
             }
-            val locked = !state.nodeState(section.nodes.first().level.id).isUnlocked
+            val locked =
+                !state
+                    .nodeState(
+                        section.nodes
+                            .first()
+                            .level.id,
+                    ).isUnlocked
             index += if (locked) 1 else 2
         }
         listState.animateScrollToItem(index)
@@ -805,25 +832,33 @@ private fun JourneyHeroCard(
                                 drawRoundRect(
                                     color = MapTheme.textPrimary,
                                     topLeft = Offset(gutter, gutter),
-                                    size = androidx.compose.ui.geometry.Size(side, side),
+                                    size =
+                                        androidx.compose.ui.geometry
+                                            .Size(side, side),
                                     cornerRadius = radius,
                                 )
                                 drawRoundRect(
                                     color = MapTheme.textPrimary,
                                     topLeft = Offset(cell + gutter, gutter),
-                                    size = androidx.compose.ui.geometry.Size(side, side),
+                                    size =
+                                        androidx.compose.ui.geometry
+                                            .Size(side, side),
                                     cornerRadius = radius,
                                 )
                                 drawRoundRect(
                                     color = MapTheme.textPrimary,
                                     topLeft = Offset(gutter, cell + gutter),
-                                    size = androidx.compose.ui.geometry.Size(side, side),
+                                    size =
+                                        androidx.compose.ui.geometry
+                                            .Size(side, side),
                                     cornerRadius = radius,
                                 )
                                 drawRoundRect(
                                     color = MapTheme.textPrimary,
                                     topLeft = Offset(cell + gutter, cell + gutter),
-                                    size = androidx.compose.ui.geometry.Size(side, side),
+                                    size =
+                                        androidx.compose.ui.geometry
+                                            .Size(side, side),
                                     cornerRadius = radius,
                                 )
                             }
@@ -1000,8 +1035,7 @@ private fun WorldCard(
                             interactionSource = interaction,
                             indication = null,
                             onClick = onClick,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Number medallion — white disc, accent numeral.
@@ -1639,16 +1673,26 @@ internal fun mapNodeDescription(
     isCurrent: Boolean,
 ): String =
     when {
-        !nodeState.isUnlocked -> stringResource(R.string.cd_level_locked, levelNumber)
-        nodeState.isCompleted ->
+        !nodeState.isUnlocked -> {
+            stringResource(R.string.cd_level_locked, levelNumber)
+        }
+
+        nodeState.isCompleted -> {
             pluralStringResource(
                 R.plurals.cd_level_completed,
                 nodeState.stars,
                 levelNumber,
                 nodeState.stars,
             )
-        isCurrent -> stringResource(R.string.cd_level_current, levelNumber)
-        else -> stringResource(R.string.cd_level_available, levelNumber)
+        }
+
+        isCurrent -> {
+            stringResource(R.string.cd_level_current, levelNumber)
+        }
+
+        else -> {
+            stringResource(R.string.cd_level_available, levelNumber)
+        }
     }
 
 /**
@@ -1679,8 +1723,7 @@ internal fun MapNodeTouchTarget(
                     onLongClickLabel = challengesLabel,
                     onClick = onTap,
                     onLongClick = onLongPress,
-                )
-                .semantics {
+                ).semantics {
                     contentDescription = description
                     role = Role.Button
                 },
@@ -1871,6 +1914,7 @@ private fun MapNodeButton(
                     }
                 }
             }
+
             nodeState.isCompleted -> {
                 Canvas(
                     modifier =

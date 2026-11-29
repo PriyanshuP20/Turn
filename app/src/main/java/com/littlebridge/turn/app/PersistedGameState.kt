@@ -80,6 +80,7 @@ data class PersistedGameSnapshot(
 }
 
 @Serializable
+@Suppress("LongParameterList")
 data class PersistedGameState(
     val levelId: String,
     val objects: List<PersistedObject>,
@@ -96,6 +97,10 @@ data class PersistedGameState(
     val collectedCoins: List<PersistedPosition>,
     /** Armed MAX_TURNS cap for this run (-1 = none); owned by the ViewModel. */
     val maxTurns: Int = -1,
+    /** FX-65: identity of the run this snapshot belongs to. */
+    val runIdentity: RunIdentity? = null,
+    /** FX-65: sandbox/LAB runs must never be restored as real wins. */
+    val sandbox: Boolean = false,
 ) {
     /**
      * Overlay the saved run onto a freshly parsed level. Board/targets come
@@ -122,6 +127,8 @@ data class PersistedGameState(
         fun from(
             state: GameState,
             maxTurns: Int = -1,
+            runIdentity: RunIdentity? = null,
+            sandbox: Boolean = false,
         ): PersistedGameState =
             PersistedGameState(
                 levelId = state.levelId,
@@ -138,6 +145,8 @@ data class PersistedGameState(
                 wallHits = state.wallHits,
                 collectedCoins = state.collectedCoins.map { PersistedPosition.from(it) },
                 maxTurns = maxTurns,
+                runIdentity = runIdentity,
+                sandbox = sandbox,
             )
     }
 }

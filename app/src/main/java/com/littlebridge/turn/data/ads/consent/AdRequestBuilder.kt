@@ -37,20 +37,19 @@ internal fun buildRequestConfiguration(
     config: AdConfig,
     testDeviceIds: List<String> = emptyList(),
 ): RequestConfiguration =
-    RequestConfiguration.Builder()
+    RequestConfiguration
+        .Builder()
         .setTagForChildDirectedTreatment(
             if (config.tagForChildDirectedTreatment) {
                 RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE
             } else {
                 RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE
             },
-        )
-        .setTagForUnderAgeOfConsent(
+        ).setTagForUnderAgeOfConsent(
             if (config.tagForUnderAgeOfConsent) {
                 RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE
             } else {
                 RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_FALSE
             },
-        )
-        .setTestDeviceIds(testDeviceIds)
+        ).setTestDeviceIds(testDeviceIds)
         .build()

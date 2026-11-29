@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accesibilidad del tablero (FX-71). El color nunca es la única pista. -->
+    <plurals name="board_cd_balls">
+        <item quantity="one">%1$d bola</item>
+        <item quantity="other">%1$d bolas</item>
+    </plurals>
+    <plurals name="board_cd_targets">
+        <item quantity="one">%1$d objetivo</item>
+        <item quantity="other">%1$d objetivos</item>
+    </plurals>
+    <plurals name="board_cd_obstacles">
+        <item quantity="one">%1$d obstáculo</item>
+        <item quantity="other">%1$d obstáculos</item>
+    </plurals>
+    <string name="board_cd_summary">Tablero. %1$s, %2$s. La gravedad tira hacia %3$s. %4$s. %5$s</string>
+    <string name="board_cd_gravity_down">abajo</string>
+    <string name="board_cd_gravity_up">arriba</string>
+    <string name="board_cd_gravity_left">la izquierda</string>
+    <string name="board_cd_gravity_right">la derecha</string>
+    <string name="board_cd_ball">Bola en fila %1$d columna %2$d, %3$s, marca de %4$s</string>
+    <string name="board_cd_target">Objetivo en fila %1$d columna %2$d, %3$s, marca de %4$s, %5$s</string>
+    <string name="board_cd_target_filled">lleno</string>
+    <string name="board_cd_target_empty">vacío</string>
+    <string name="board_cd_result">%1$d de %2$d objetivos llenos</string>
+    <string name="board_cd_solved">Tablero resuelto</string>
+    <string name="board_cd_rotate">Usa los botones de giro debajo del tablero para girar el mundo.</string>
+
+    <string name="board_color_red">roja</string>
+    <string name="board_color_blue">azul</string>
+    <string name="board_color_green">verde</string>
+    <string name="board_color_yellow">amarilla</string>
+    <string name="board_color_neutral">neutra</string>
+    <string name="board_cue_red">triángulo</string>
+    <string name="board_cue_blue">círculo</string>
+    <string name="board_cue_green">cuadrado</string>
+    <string name="board_cue_yellow">estrella</string>
+    <string name="board_cue_neutral">rombo</string>
+
+    <string name="daily_result_turns_format">%1$d TURNOS</string>
+    <plurals name="streak_days_format">
+        <item quantity="one">🔥 %1$d DÍA DE RACHA</item>
+        <item quantity="other">🔥 %1$d DÍAS DE RACHA</item>
+    </plurals>
+    <plurals name="streak_subtitle_format">
+        <item quantity="one">%1$d DÍA DE RACHA</item>
+        <item quantity="other">%1$d DÍAS DE RACHA</item>
+    </plurals>
+</resources>

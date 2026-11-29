@@ -1,12 +1,12 @@
 {
   "id": "level_095",
   "version": 1,
-  "name": "Level 095",
+  "name": "Color Abyss",
   "rows": 7,
   "columns": 7,
   "tiles": [
     "#######",
-    "#r#.#O#",
+    "#r#.#.#",
     "#.g..##",
     "#...#y#",
     "#.....#",

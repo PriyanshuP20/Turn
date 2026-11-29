@@ -13,6 +13,18 @@ import kotlinx.coroutines.tasks.await
 /** Legacy guest marker written before scores carried an explicit anonymous flag. */
 private const val LEGACY_ANONYMOUS_NAME = "Player"
 
+/** Matches the Firestore rules cap so a long profile name cannot be rejected at write time. */
+private const val MAX_DISPLAY_NAME = 40
+
+/*
+ * NOTE (FX-64): Firestore rules bind the score to the server clock and validate
+ * its shape/range, but they cannot replay a rotation log to prove that `moves`
+ * was actually achieved. Server-side replay validation requires a trusted
+ * Cloud Function (outside this repository — see the external-action runbook);
+ * no function is invented here. Until then this repository only submits the
+ * result of a real, locally completed daily run.
+ */
+
 /**
  * Normalizes stored identity to a locale-independent pair: anonymous entries
  * carry an empty name so the viewer's locale supplies the label. Only the
@@ -25,6 +37,15 @@ internal fun leaderboardIdentity(
     val stored = displayName.orEmpty()
     val isAnonymous = anonymous == true || stored.isBlank() || stored == LEGACY_ANONYMOUS_NAME
     return if (isAnonymous) "" to true else stored to false
+}
+
+/** Applies the rules' display-name cap before the document is written. */
+internal fun normalizeLeaderboardName(
+    displayName: String?,
+    anonymous: Boolean?,
+): Pair<String, Boolean> {
+    val (name, isAnonymous) = leaderboardIdentity(displayName, anonymous)
+    return name.take(MAX_DISPLAY_NAME) to isAnonymous
 }
 
 /**
@@ -72,9 +93,11 @@ class LeaderboardRepository(
     ) {
         val db = firestore ?: return
         val uid = authRepository.currentUid() ?: return
-        val (storedName, anonymousFlag) = leaderboardIdentity(displayName, anonymous)
+        if (moves !in 1..200 || stars !in 1..3) return
+        val (storedName, anonymousFlag) = normalizeLeaderboardName(displayName, anonymous)
         val scoreRef =
-            db.collection("daily_scores")
+            db
+                .collection("daily_scores")
                 .document(epochDay.toString())
                 .collection("scores")
                 .document(uid)
@@ -82,33 +105,34 @@ class LeaderboardRepository(
         // simultaneous submits can't overwrite each other with a worse score.
         val improved =
             runCatching {
-                db.runTransaction { tx ->
-                    val existing = tx.get(scoreRef)
-                    val existingMoves = existing.getLong("moves")?.toInt() ?: Int.MAX_VALUE
-                    val existingStars = existing.getLong("stars")?.toInt() ?: 0
-                    // Improvement: fewer moves, or equal moves with more stars
-                    // (the firestore rule mirrors this pair exactly).
-                    if (moves < existingMoves || (moves == existingMoves && stars > existingStars)) {
-                        tx.set(
-                            scoreRef,
-                            mapOf(
-                                "uid" to uid,
-                                "displayName" to storedName,
-                                "anonymous" to anonymousFlag,
-                                "moves" to moves,
-                                "stars" to stars,
-                                "epochDay" to epochDay,
-                                // Server clock: rules pin this to request.time,
-                                // so a tampered/rolled-back client clock can't
-                                // win tie-breaks.
-                                "submittedAt" to FieldValue.serverTimestamp(),
-                            ),
-                        )
-                        true
-                    } else {
-                        false
-                    }
-                }.await() == true
+                db
+                    .runTransaction { tx ->
+                        val existing = tx.get(scoreRef)
+                        val existingMoves = existing.getLong("moves")?.toInt() ?: Int.MAX_VALUE
+                        val existingStars = existing.getLong("stars")?.toInt() ?: 0
+                        // Improvement: fewer moves, or equal moves with more stars
+                        // (the firestore rule mirrors this pair exactly).
+                        if (moves < existingMoves || (moves == existingMoves && stars > existingStars)) {
+                            tx.set(
+                                scoreRef,
+                                mapOf(
+                                    "uid" to uid,
+                                    "displayName" to storedName,
+                                    "anonymous" to anonymousFlag,
+                                    "moves" to moves,
+                                    "stars" to stars,
+                                    "epochDay" to epochDay,
+                                    // Server clock: rules pin this to request.time,
+                                    // so a tampered/rolled-back client clock can't
+                                    // win tie-breaks.
+                                    "submittedAt" to FieldValue.serverTimestamp(),
+                                ),
+                            )
+                            true
+                        } else {
+                            false
+                        }
+                    }.await() == true
             }.getOrDefault(false)
         if (improved) {
             analytics.log(AnalyticsEvents.LEADERBOARD_SCORE, mapOf("moves" to moves, "stars" to stars, "is_best" to true))
@@ -128,7 +152,8 @@ class LeaderboardRepository(
         val db = firestore ?: return emptyList()
         val myUid = authRepository.currentUid()
         return runCatching {
-            db.collection("daily_scores")
+            db
+                .collection("daily_scores")
                 .document(epochDay.toString())
                 .collection("scores")
                 .orderBy("moves", Query.Direction.ASCENDING)

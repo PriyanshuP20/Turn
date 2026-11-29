@@ -9,7 +9,9 @@ import com.littlebridge.turn.data.monetization.billing.BillingProducts
  * allowing or blocking a feature. All feature gating goes
  * through this single class — no scattered isPremium checks.
  */
-class FeatureAccess(private val entitlementManager: EntitlementManager) {
+class FeatureAccess(
+    private val entitlementManager: EntitlementManager,
+) {
     /** True if the user has any active entitlement that removes ads. */
     fun isAdsRemoved(): Boolean {
         val type = entitlementManager.currentEntitlementType()
@@ -17,9 +19,7 @@ class FeatureAccess(private val entitlementManager: EntitlementManager) {
     }
 
     /** True if the user has full premium (all features unlocked). */
-    fun isPremium(): Boolean {
-        return entitlementManager.currentEntitlementType() == EntitlementType.PREMIUM
-    }
+    fun isPremium(): Boolean = entitlementManager.currentEntitlementType() == EntitlementType.PREMIUM
 
     /** True if all characters should be unlocked (premium only). */
     fun allCharactersUnlocked(): Boolean = isPremium()
@@ -34,14 +34,15 @@ class FeatureAccess(private val entitlementManager: EntitlementManager) {
     fun maxHintLevel(): Int = if (isPremium()) 4 else 1
 
     /** Determine entitlement type from a product ID. */
-    fun entitlementForProduct(productId: String): EntitlementType {
-        return when (productId) {
+    fun entitlementForProduct(productId: String): EntitlementType =
+        when (productId) {
             BillingProducts.PREMIUM_MONTHLY,
             BillingProducts.PREMIUM_YEARLY,
             BillingProducts.PREMIUM_LIFETIME,
             -> EntitlementType.PREMIUM
+
             BillingProducts.REMOVE_ADS -> EntitlementType.REMOVE_ADS
+
             else -> EntitlementType.NONE
         }
-    }
 }

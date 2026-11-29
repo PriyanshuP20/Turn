@@ -65,16 +65,14 @@ fun UpdateDownloadBanner(
                     .padding(
                         horizontal = UpdateSheetTokens.SheetMarginHorizontal,
                         vertical = 12.dp,
-                    )
-                    .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
+                    ).widthIn(max = UpdateSheetTokens.MaxSheetWidth)
                     .fillMaxWidth()
                     .shadow(
                         elevation = 16.dp,
                         shape = UpdateSheetTokens.CardShape,
                         ambientColor = PlayGlow.copy(alpha = 0.30f),
                         spotColor = PlayGlow.copy(alpha = 0.40f),
-                    )
-                    .clip(UpdateSheetTokens.CardShape)
+                    ).clip(UpdateSheetTokens.CardShape)
                     .background(UpdateSheetTokens.CardSurface)
                     .border(1.dp, UpdateSheetTokens.CardBorder, UpdateSheetTokens.CardShape)
                     // Consume taps on the card body so they don't fall through
@@ -173,16 +171,14 @@ fun UpdateReadySnackbar(
                     .padding(
                         horizontal = UpdateSheetTokens.SheetMarginHorizontal,
                         vertical = 12.dp,
-                    )
-                    .widthIn(max = UpdateSheetTokens.MaxSheetWidth)
+                    ).widthIn(max = UpdateSheetTokens.MaxSheetWidth)
                     .fillMaxWidth()
                     .shadow(
                         elevation = 16.dp,
                         shape = UpdateSheetTokens.CardShape,
                         ambientColor = PlayGlow.copy(alpha = 0.30f),
                         spotColor = PlayGlow.copy(alpha = 0.40f),
-                    )
-                    .clip(UpdateSheetTokens.CardShape)
+                    ).clip(UpdateSheetTokens.CardShape)
                     .background(UpdateSheetTokens.CardSurface)
                     .border(1.dp, UpdateSheetTokens.CardBorder, UpdateSheetTokens.CardShape)
                     .pointerInput(Unit) { detectTapGestures { } }
@@ -227,8 +223,7 @@ fun UpdateReadySnackbar(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = onLaterClick,
-                            )
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ).padding(horizontal = 14.dp, vertical = 8.dp),
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
@@ -242,8 +237,7 @@ fun UpdateReadySnackbar(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = onRestartClick,
-                            )
-                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                            ).padding(horizontal = 22.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

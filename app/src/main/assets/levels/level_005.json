@@ -1,13 +1,13 @@
 {
   "id": "level_005",
   "version": 1,
-  "name": "Level 005",
+  "name": "Copper Dawn",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "#.#C#",
-    "#r..#",
+    "#.#.#",
+    "#rC.#",
     "#RC##",
     "#####"
   ],

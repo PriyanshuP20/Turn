@@ -15,7 +15,5 @@ class AdPlacementResolver {
     fun resolve(
         config: AdConfig,
         placement: AdPlacement,
-    ): AdConfiguration {
-        return config.placementConfig(placement)
-    }
+    ): AdConfiguration = config.placementConfig(placement)
 }

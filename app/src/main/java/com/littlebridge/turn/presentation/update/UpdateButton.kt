@@ -101,13 +101,11 @@ private fun UpdatePrimaryCta(
                     shape = UpdateSheetTokens.PillShape,
                     ambientColor = PlayGlow.copy(alpha = 0.55f),
                     spotColor = PlayGlow.copy(alpha = 0.75f),
-                )
-                .graphicsLayer {
+                ).graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                     alpha = ctaAlpha
-                }
-                .clip(UpdateSheetTokens.PillShape)
+                }.clip(UpdateSheetTokens.PillShape)
                 .background(Brush.horizontalGradient(listOf(PlayTop, PlayBottom)))
                 .clickable(
                     interactionSource = interactionSource,

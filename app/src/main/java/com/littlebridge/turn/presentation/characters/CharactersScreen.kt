@@ -814,14 +814,19 @@ private fun CollectionCard(
                             width = 1.5.dp,
                             brush =
                                 when {
-                                    equipped ->
+                                    equipped -> {
                                         Brush.linearGradient(listOf(EquipTeal, Color(0xFF63D9F0)))
-                                    owned ->
+                                    }
+
+                                    owned -> {
                                         Brush.linearGradient(listOf(accent, EquipPink))
-                                    else ->
+                                    }
+
+                                    else -> {
                                         Brush.linearGradient(
                                             listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
                                         )
+                                    }
                                 },
                             shape = RoundedCornerShape(16.dp),
                         ),
@@ -1019,7 +1024,9 @@ fun CharacterPortrait(
             brush = Brush.verticalGradient(listOf(BoardSurface, Color(0xFF20253F))),
             topLeft = Offset(cx - r * 1.9f, cy + r * 0.9f),
             size = Size(r * 3.8f, r * 0.9f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.5f),
+            cornerRadius =
+                androidx.compose.ui.geometry
+                    .CornerRadius(r * 0.5f),
         )
 
         when (character) {
@@ -1126,7 +1133,7 @@ fun CharacterPortrait(
             // The extended roster (task: 12 new characters) renders through
             // the shared creature renderer — the collection looks exactly
             // like the in-game companions, each with its own idle life.
-            else ->
+            else -> {
                 drawCharacterPortrait(
                     id = character,
                     cx = cx,
@@ -1135,6 +1142,7 @@ fun CharacterPortrait(
                     cycle = cycle,
                     sway = sway,
                 )
+            }
         }
     }
 }

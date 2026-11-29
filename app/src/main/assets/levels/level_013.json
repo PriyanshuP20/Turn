@@ -1,12 +1,12 @@
 {
   "id": "level_013",
   "version": 1,
-  "name": "Level 013",
+  "name": "Twin Alcoves",
   "rows": 5,
   "columns": 5,
   "tiles": [
     "#####",
-    "###C#",
+    "###.#",
     "#CCr#",
     "#R###",
     "#####"

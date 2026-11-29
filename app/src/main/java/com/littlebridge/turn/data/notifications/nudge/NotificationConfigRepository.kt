@@ -20,7 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Fail-safe: if remote fetch fails, uses cached config. If no cache, returns disabled config.
  */
-class NotificationConfigRepository(context: Context) {
+class NotificationConfigRepository(
+    context: Context,
+) {
     companion object {
         private const val TAG = "NudgeConfigRepo"
         private const val KEY_ENABLED = "local_notification_enabled"
@@ -49,7 +51,8 @@ class NotificationConfigRepository(context: Context) {
     init {
         remoteConfig?.let { rc ->
             val settings =
-                FirebaseRemoteConfigSettings.Builder()
+                FirebaseRemoteConfigSettings
+                    .Builder()
                     .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else 3600L)
                     .build()
             rc.setConfigSettingsAsync(settings)
@@ -148,7 +151,6 @@ class NotificationConfigRepository(context: Context) {
     }
 
     /** Compute a config fingerprint hash for change detection (PRD §29). */
-    fun configHash(config: LocalNotificationConfig): String {
-        return "${config.enabled}|${config.intervalMinutes}|${config.messages.joinToString("|")}"
-    }
+    fun configHash(config: LocalNotificationConfig): String =
+        "${config.enabled}|${config.intervalMinutes}|${config.messages.joinToString("|")}"
 }

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FX-85: Journey stats copy resolved by StatsMath via stringResource.
+         Keys are prefixed journey_stats_ to stay distinct from the legacy
+         journey_rank_/thinking_style_/journey_insight_ entries in strings.xml. -->
+
+    <!-- Rank ladder titles and subtitles. -->
+    <string name="journey_stats_rank_first_steps_title">FIRST STEPS</string>
+    <string name="journey_stats_rank_first_steps_subtitle">Every world starts with one turn.</string>
+    <string name="journey_stats_rank_explorer_title">EXPLORER</string>
+    <string name="journey_stats_rank_explorer_subtitle">You wander, you wonder, you win.</string>
+    <string name="journey_stats_rank_pathfinder_title">PATHFINDER</string>
+    <string name="journey_stats_rank_pathfinder_subtitle">The map is starting to trust you.</string>
+    <string name="journey_stats_rank_world_bender_title">WORLD BENDER</string>
+    <string name="journey_stats_rank_world_bender_subtitle">Gravity asks you for directions.</string>
+    <string name="journey_stats_rank_turn_machine_title">TURN MACHINE</string>
+    <string name="journey_stats_rank_turn_machine_subtitle">Precision is your love language.</string>
+    <string name="journey_stats_rank_convergence_royal_title">CONVERGENCE ROYAL</string>
+    <string name="journey_stats_rank_convergence_royal_subtitle">Worlds complete themselves out of respect.</string>
+    <string name="journey_stats_rank_void_touched_title">VOID TOUCHED</string>
+    <string name="journey_stats_rank_void_touched_subtitle">The abyss watches back. It\'s impressed.</string>
+
+    <!-- Thinking-style personas. -->
+    <string name="journey_stats_style_newcomer_title">THE NEWCOMER</string>
+    <string name="journey_stats_style_newcomer_subtitle">Every world starts with one turn.</string>
+    <string name="journey_stats_style_planner_title">THE PLANNER</string>
+    <string name="journey_stats_style_planner_subtitle">You usually think several rotations ahead.</string>
+    <string name="journey_stats_style_rebel_title">THE REBEL</string>
+    <string name="journey_stats_style_rebel_subtitle">You take the road less rotated.</string>
+    <string name="journey_stats_style_machine_title">THE MACHINE</string>
+    <string name="journey_stats_style_machine_subtitle">Clockwise efficiency, always.</string>
+    <string name="journey_stats_style_devoted_title">THE DEVOTED</string>
+    <string name="journey_stats_style_devoted_subtitle">Seven sunrises, seven solves — and counting.</string>
+    <string name="journey_stats_style_explorer_title">THE EXPLORER</string>
+    <string name="journey_stats_style_explorer_subtitle">You wander, you wonder, you win.</string>
+    <string name="journey_stats_style_turner_title">THE TURNER</string>
+    <string name="journey_stats_style_turner_subtitle">Balanced, steady, unstoppable.</string>
+
+    <!-- Daily insight sentences (%% keeps a literal percent after formatting). -->
+    <string name="journey_stats_insight_begin">One turn is all it takes to begin.</string>
+    <string name="journey_stats_insight_total_turns">You\'ve spun the world %1$d times. Dizzy yet?</string>
+    <string name="journey_stats_insight_streak">A %1$d-day streak. The sun rises with you.</string>
+    <string name="journey_stats_insight_perfect_rate">%1$d%% flawless — the void is taking notes.</string>
+    <string name="journey_stats_insight_endless_best">Endless marathon record: %1$d solves in one run.</string>
+    <string name="journey_stats_insight_achievements">%1$d achievements hum quietly in your trophy case.</string>
+    <string name="journey_stats_insight_default">Every rotation teaches the world something new.</string>
+
+    <!-- Hero coin tally label; the animated count is rendered separately. -->
+    <string name="journey_stats_coins_collected">coins collected</string>
+
+    <!-- FX-85: Milo story beats (MiloStory.beatRes / beat). -->
+    <string name="journey_milo_start_chapter_0">Milo watches the world wake. \"Turn it,\" they whisper.</string>
+    <string name="journey_milo_start_chapter_1">\"Stone remembers,\" Milo says. \"Find the cracks.\"</string>
+    <string name="journey_milo_start_chapter_2">\"Two paths. One turn. Think carefully.\"</string>
+    <string name="journey_milo_start_chapter_3">Milo counts the balls. \"Everyone moves together.\"</string>
+    <string name="journey_milo_start_chapter_4">Milo peers into the void. \"Don\'t look down.\"</string>
+    <string name="journey_milo_start_chapter_5">\"You\'ve learned the world. Now use it.\"</string>
+    <string name="journey_milo_start_chapter_6">\"Ice forgets you were here. Keep moving.\"</string>
+    <string name="journey_milo_start_chapter_7">\"Switches hold the doors. Hold the switches.\"</string>
+    <string name="journey_milo_start_chapter_8">\"The world pushes back. Predict it.\"</string>
+    <string name="journey_milo_start_chapter_9">\"Every color has a home. Help them find it.\"</string>
+    <string name="journey_milo_start_chapter_10">\"Frost, gates, springs — all at once. Breathe.\"</string>
+    <string name="journey_milo_start_default">\"This is it. Show me what you know.\"</string>
+    <string name="journey_milo_first_turn_chapter_0">Milo nods. \"Gravity is yours now.\"</string>
+    <string name="journey_milo_first_turn_default">Milo watches. \"The world obeys.\"</string>
+    <string name="journey_milo_win_chapter_0">Milo smiles. \"You turned the world.\"</string>
+    <string name="journey_milo_win_default">Milo nods. \"Solved.\"</string>
+    <string name="journey_milo_perfect">Milo\'s eyes widen. \"Flawless.\"</string>
+    <string name="journey_milo_stuck">Milo tilts their head. \"Nothing falls here. Rotate.\"</string>
+    <string name="journey_milo_failed">Milo reaches out. \"Again. The world forgives.\"</string>
+</resources>

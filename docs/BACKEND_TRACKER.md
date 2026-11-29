@@ -14,6 +14,11 @@ pre-integration state and some status rows are stale.
 > verification, and Play Console listing/Data safety. See
 > `docs/EXTERNAL_ACTION_RUNBOOK.md` for the exact steps.
 
+> **Doc review 2026-11-29:** this status block is still accurate. The app-side
+> repositories/rules are present; the remaining work is external (rules/index
+> publish, App Check, Cloud Functions, Play Console/Data safety, network
+> verification). See `docs/2026-11-29-todo.md` for the collected open items.
+
 Recommended stack for all of it: **Firebase** (Auth + Firestore + Cloud
 Functions + FCM) — fastest path for a solo Android dev. Alternatives noted
 where relevant.

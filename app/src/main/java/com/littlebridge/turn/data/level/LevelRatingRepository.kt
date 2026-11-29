@@ -21,7 +21,9 @@ private val Context.levelRatingStore: DataStore<Preferences> by preferencesDataS
  * The rating UI appears on the win overlay after solving a level,
  * and on the level select screen as a community difficulty indicator.
  */
-class LevelRatingRepository(private val context: Context) {
+class LevelRatingRepository(
+    private val context: Context,
+) {
     private fun key(levelId: String) = intPreferencesKey("rating_$levelId")
 
     /** Flow of the player's rating for a level (0 = unrated). */

@@ -1,11 +1,12 @@
-// Firestore rules-unit tests (Task 8 / P0-7, P2-4/5).
+// Firestore rules-unit tests (Task 8 / P0-7, P2-4/5, FX-64, FX-87).
 //
 // Run against the local emulator (no production project is touched):
 //   firebase emulators:exec --project demo-turn --only firestore \
 //     -- 'npm --prefix rules-tests test'
 //
-// The seven cases below are the exact acceptance cases from the audit brief.
-// Positive counterparts are included so a denial cannot pass by accident.
+// Negative cases are paired with honest positive paths so a denial cannot
+// pass by accident. Leaderboard day paths are derived from the wall clock
+// because the rules now bind them to the server clock.
 
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,9 +49,9 @@ beforeEach(async () => {
   await testEnv.clearFirestore();
 });
 
-function firestoreAs(uid) {
+function firestoreAs(uid, claims = {}) {
   return uid
-    ? testEnv.authenticatedContext(uid).firestore()
+    ? testEnv.authenticatedContext(uid, claims).firestore()
     : testEnv.unauthenticatedContext().firestore();
 }
 
@@ -76,6 +77,26 @@ function seededLevel(authorUid) {
   };
 }
 
+const today = () => Math.floor(Date.now() / 86400000);
+
+/** Exactly the shape written by LeaderboardRepository.submitScore. */
+function score(uid, moves, stars, day, overrides = {}) {
+  return {
+    uid,
+    displayName: 'Bob',
+    anonymous: false,
+    moves,
+    stars,
+    epochDay: day,
+    submittedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function scoreRef(db, day, uid) {
+  return doc(db, `daily_scores/${day}/scores/${uid}`);
+}
+
 // 1. Unauthenticated community read is denied.
 test('unauthenticated community read denied', async () => {
   await seed('community_levels/L1', seededLevel('alice'));
@@ -94,42 +115,18 @@ test('uid A writing users/B/... denied', async () => {
 // 3. A fabricated zero-move leaderboard score is rejected.
 test('leaderboard moves=0 rejected', async () => {
   const bob = firestoreAs('bob');
-  await assertFails(
-    setDoc(doc(bob, 'daily_scores/100/scores/bob'), {
-      uid: 'bob',
-      displayName: 'Bob',
-      moves: 0,
-      stars: 3,
-      epochDay: 100,
-      submittedAt: serverTimestamp(),
-    }),
-  );
+  await assertFails(setDoc(scoreRef(bob, today(), 'bob'), score('bob', 0, 3, today())));
 });
 
 // 4. submittedAt must be the server time, not a client-supplied value.
 test('leaderboard submittedAt != request.time rejected', async () => {
   const bob = firestoreAs('bob');
+  const day = today();
   await assertFails(
-    setDoc(doc(bob, 'daily_scores/101/scores/bob'), {
-      uid: 'bob',
-      displayName: 'Bob',
-      moves: 5,
-      stars: 3,
-      epochDay: 101,
-      submittedAt: Timestamp.fromMillis(0),
-    }),
+    setDoc(scoreRef(bob, day, 'bob'), score('bob', 5, 3, day, { submittedAt: Timestamp.fromMillis(0) })),
   );
   // Positive counterpart: a server timestamp is accepted.
-  await assertSucceeds(
-    setDoc(doc(bob, 'daily_scores/102/scores/bob'), {
-      uid: 'bob',
-      displayName: 'Bob',
-      moves: 5,
-      stars: 3,
-      epochDay: 102,
-      submittedAt: serverTimestamp(),
-    }),
-  );
+  await assertSucceeds(setDoc(scoreRef(bob, day, 'bob'), score('bob', 5, 3, day)));
 });
 
 // 5. A non-author cannot edit level content.
@@ -342,16 +339,116 @@ test('direct like doc create cannot drive likes below zero', async () => {
 // Positive path: only improvements are accepted for a leaderboard score.
 test('leaderboard improvement accepted, repeated score rejected', async () => {
   const bob = firestoreAs('bob');
-  const ref = doc(bob, 'daily_scores/200/scores/bob');
-  const score = (moves, stars) => ({
-    uid: 'bob',
-    displayName: 'Bob',
-    moves,
-    stars,
-    epochDay: 200,
-    submittedAt: serverTimestamp(),
-  });
-  await assertSucceeds(setDoc(ref, score(10, 2)));
-  await assertFails(setDoc(ref, score(10, 2)));
-  await assertSucceeds(setDoc(ref, score(8, 2)));
+  const day = today();
+  const ref = scoreRef(bob, day, 'bob');
+  await assertSucceeds(setDoc(ref, score('bob', 10, 2, day)));
+  await assertFails(setDoc(ref, score('bob', 10, 2, day)));
+  await assertSucceeds(setDoc(ref, score('bob', 8, 2, day)));
+});
+
+// FX-64 negative: a future day cannot be pre-seeded, even with a valid score.
+test('future leaderboard day rejected', async () => {
+  const bob = firestoreAs('bob');
+  const future = today() + 1;
+  await assertFails(setDoc(scoreRef(bob, future, 'bob'), score('bob', 1, 3, future)));
+  // Today is still accepted (positive counterpart).
+  await assertSucceeds(setDoc(scoreRef(bob, today(), 'bob'), score('bob', 5, 3, today())));
+});
+
+// FX-64 negative: an arbitrary past day is rejected.
+test('past leaderboard day rejected', async () => {
+  const bob = firestoreAs('bob');
+  const past = today() - 2;
+  await assertFails(setDoc(scoreRef(bob, past, 'bob'), score('bob', 1, 3, past)));
+});
+
+// FX-64 negative: the epochDay field must match the day in the path.
+test('leaderboard epochDay mismatch rejected', async () => {
+  const bob = firestoreAs('bob');
+  const day = today();
+  await assertFails(setDoc(scoreRef(bob, day, 'bob'), score('bob', 4, 2, day, { epochDay: day + 1 })));
+});
+
+// FX-64 negative: a score cannot be posted to another uid's document.
+test('leaderboard write to another uid rejected', async () => {
+  const bob = firestoreAs('bob');
+  const day = today();
+  await assertFails(setDoc(scoreRef(bob, day, 'alice'), score('alice', 4, 2, day)));
+  await assertFails(setDoc(scoreRef(bob, day, 'alice'), score('bob', 4, 2, day)));
+});
+
+// FX-64 negative: leaderboard reads require authentication.
+test('unauthenticated leaderboard read denied', async () => {
+  const anonymous = firestoreAs(null);
+  await assertFails(getDoc(scoreRef(anonymous, today(), 'bob')));
+});
+
+// FX-64 negative: the closed field set and display-name bounds are enforced.
+test('malformed leaderboard score shape rejected', async () => {
+  const bob = firestoreAs('bob');
+  const day = today();
+  await assertFails(setDoc(scoreRef(bob, day, 'bob'), score('bob', 4, 2, day, { extra: true })));
+  await assertFails(setDoc(scoreRef(bob, day, 'bob'), score('bob', 4, 2, day, { displayName: 'x'.repeat(41) })));
+  await assertFails(setDoc(scoreRef(bob, day, 'bob'), score('bob', 4, 2, day, { anonymous: true })));
+  await assertFails(setDoc(scoreRef(bob, day, 'bob'), score('bob', 201, 2, day)));
+  await assertFails(setDoc(scoreRef(bob, day, 'bob'), score('bob', 4, 4, day)));
+  // Honest anonymous entry (empty display name) is accepted.
+  await assertSucceeds(
+    setDoc(scoreRef(bob, day, 'bob'), score('bob', 4, 2, day, { anonymous: true, displayName: '' })),
+  );
+});
+
+// FX-87 negative: authorName/levelJson caps and the closed field set.
+test('community content caps reject oversized payloads and extra fields', async () => {
+  const alice = firestoreAs('alice');
+  await assertFails(
+    setDoc(doc(alice, 'community_levels/L20'), {
+      ...seededLevel('alice'),
+      id: 'L20',
+      authorName: 'A'.repeat(41),
+      uploadedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    setDoc(doc(alice, 'community_levels/L21'), {
+      ...seededLevel('alice'),
+      id: 'L21',
+      levelJson: 'x'.repeat(64001),
+      uploadedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    setDoc(doc(alice, 'community_levels/L22'), {
+      ...seededLevel('alice'),
+      id: 'L22',
+      injected: true,
+      uploadedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(
+    setDoc(doc(alice, 'community_levels/L23'), {
+      ...seededLevel('alice'),
+      id: 'L23',
+      uploadedAt: serverTimestamp(),
+    }),
+  );
+});
+
+// FX-87: reports have a reporter read path and a moderator-claim read path.
+test('reports readable by reporter and moderator only', async () => {
+  const bob = firestoreAs('bob');
+  const reportRef = doc(bob, 'community_levels/L1/reports/R1');
+  const validReport = {
+    levelId: 'L1',
+    reporterUid: 'bob',
+    reason: 'spam',
+    createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(reportRef, validReport));
+  await assertFails(setDoc(doc(bob, 'community_levels/L1/reports/R2'), { ...validReport, reporterUid: 'alice' }));
+  await assertFails(setDoc(doc(bob, 'community_levels/L1/reports/R3'), { ...validReport, extra: 1 }));
+  await assertSucceeds(getDoc(reportRef));
+  await assertFails(getDoc(doc(firestoreAs('alice'), 'community_levels/L1/reports/R1')));
+  await assertSucceeds(getDoc(doc(firestoreAs('mod', { moderator: true }), 'community_levels/L1/reports/R1')));
+  await assertFails(updateDoc(reportRef, { reason: 'edited' }));
 });

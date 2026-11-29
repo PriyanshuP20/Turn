@@ -31,7 +31,42 @@ import androidx.compose.ui.platform.LocalView
  * monitor itself cannot become a source of jank. The gate fails if P95
  * frame time exceeds 30ms (33Hz — below 60fps but above the
  * "perceptible jank" threshold).
+ *
+ * Fixed-capacity frame-time history (FX-07).
+ *
+ * The previous implementation used a `MutableList` and `removeAt(0)` once it
+ * reached 1000 entries — an O(n) array copy on every frame after warm-up,
+ * inside the frame-metrics callback itself. A ring buffer keeps the steady
+ * state O(1); [snapshot] is only called on sample frames.
  */
+internal class FrameTimeRingBuffer(
+    val capacity: Int = DEFAULT_CAPACITY,
+) {
+    private val values = LongArray(capacity.coerceAtLeast(1))
+    private var head = 0
+    private var count = 0
+
+    val size: Int get() = count
+
+    fun add(value: Long) {
+        values[head] = value
+        head = (head + 1) % values.size
+        if (count < values.size) count++
+    }
+
+    /** Oldest-to-newest copy of the retained window. */
+    fun snapshot(): List<Long> {
+        val result = ArrayList<Long>(count)
+        val start = if (count == values.size) head else 0
+        repeat(count) { i -> result += values[(start + i) % values.size] }
+        return result
+    }
+
+    internal companion object {
+        const val DEFAULT_CAPACITY = 1000
+    }
+}
+
 class FrameTimeMonitor private constructor() {
     data class Stats(
         val totalFrames: Int = 0,
@@ -97,7 +132,7 @@ class FrameTimeMonitor private constructor() {
             sampleEveryNFrames: Int = 1,
         ): () -> Stats {
             val sampleEvery = sampleEveryNFrames.coerceAtLeast(1)
-            val frameTimes = mutableListOf<Long>()
+            val frameTimes = FrameTimeRingBuffer()
             var totalFrames = 0
             var jankFrames = 0
             var severeJankFrames = 0
@@ -114,12 +149,8 @@ class FrameTimeMonitor private constructor() {
                     if (ms > maxFrameMs) maxFrameMs = ms
                     if (ms > Stats.JANK_THRESHOLD_MS) jankFrames++
                     if (ms > Stats.SEVERE_JANK_THRESHOLD_MS) severeJankFrames++
+                    // Bounded O(1) append — see FrameTimeRingBuffer (FX-07).
                     frameTimes.add(ms)
-
-                    // Keep last 1000 frames to bound memory.
-                    if (frameTimes.size > 1000) {
-                        frameTimes.removeAt(0)
-                    }
 
                     if (totalFrames % sampleEvery == 0) {
                         onStats(
@@ -129,7 +160,7 @@ class FrameTimeMonitor private constructor() {
                                 severeJankFrames = severeJankFrames,
                                 totalDurationMs = totalDurationMs,
                                 maxFrameMs = maxFrameMs,
-                                frameTimesMs = frameTimes.toList(),
+                                frameTimesMs = frameTimes.snapshot(),
                             ),
                         )
                     }
@@ -152,7 +183,7 @@ class FrameTimeMonitor private constructor() {
                     severeJankFrames = severeJankFrames,
                     totalDurationMs = totalDurationMs,
                     maxFrameMs = maxFrameMs,
-                    frameTimesMs = frameTimes.toList(),
+                    frameTimesMs = frameTimes.snapshot(),
                 )
             }
         }

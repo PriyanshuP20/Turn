@@ -49,8 +49,11 @@ dependencies {
     // AndroidBenchmarkRunner) on this module's runtime classpath. The runner
     // configured above is AndroidJUnitRunner from the transitively available
     // androidx.test:runner, which works with MacrobenchmarkRule.
+    // Kept in lockstep with the `androidx.baselineprofile` plugin (1.3.4).
     implementation("androidx.benchmark:benchmark-macro-junit4:1.3.4")
-    implementation("androidx.test.ext:junit:1.2.1")
-    implementation("androidx.test.espresso:espresso-core:3.6.1")
-    implementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    // Match the app module's instrumentation versions so the benchmark APK
+    // and target APK resolve one runner/test stack (FX-93 batch).
+    implementation("androidx.test.ext:junit:1.3.0")
+    implementation("androidx.test.espresso:espresso-core:3.7.0")
+    implementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }

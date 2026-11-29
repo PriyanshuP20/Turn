@@ -28,11 +28,8 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
 
-        <!-- Resolve AD_SERVICES_CONFIG conflict between AdMob SDK and Firebase Analytics -->
-        <property
-            android:name="android.adservices.AD_SERVICES_CONFIG"
-            android:resource="@xml/gma_ad_services_config"
-            tools:replace="android:resource" />
+        <!-- GMA 25.x no longer ships xml/gma_ad_services_config; the old
+             tools:replace property referencing it was removed. -->
         <!-- Portrait is an intentional product decision: the game is designed
              for a single portrait column and LANDSCAPE IS NOT SUPPORTED.
              Keep this lock; tablet/foldable support is a capped, centered

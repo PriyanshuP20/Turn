@@ -1,6 +1,8 @@
 package com.littlebridge.turn.domain.model
 
-enum class BoardRotation(val degrees: Int) {
+enum class BoardRotation(
+    val degrees: Int,
+) {
     DEG_0(0),
     DEG_90(90),
     DEG_180(180),

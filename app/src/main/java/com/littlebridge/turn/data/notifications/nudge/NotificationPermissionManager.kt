@@ -13,10 +13,12 @@ import androidx.core.content.ContextCompat
  * Permission UX is handled separately from the notification engine.
  * The engine only checks whether permission is granted.
  */
-class NotificationPermissionManager(private val context: Context) {
+class NotificationPermissionManager(
+    private val context: Context,
+) {
     /** True if notification permission is granted. */
-    fun hasPermission(): Boolean {
-        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+    fun hasPermission(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
@@ -24,7 +26,6 @@ class NotificationPermissionManager(private val context: Context) {
         } else {
             true // Pre-Android 13 — permission granted at install time
         }
-    }
 
     /** Request notification permission from an Activity. */
     fun requestPermission(activity: Activity) {

@@ -1,5 +1,9 @@
 # Play Staged Rollout Workflow (task 4.11)
 
+> **Doc review 2026-11-29:** code/gates status is current; the Macrobenchmark
+> frame gate is still RED on SM-X115 (~55 ms P95 vs 30 ms). Release actions are
+> external and collected in `docs/2026-11-29-todo.md`.
+
 ## Overview
 
 This document describes the staged rollout process for publishing Turn to
@@ -33,17 +37,30 @@ Before starting a rollout:
    - `./gradlew :app:detekt`
    - `./gradlew assembleDebug`
    - `./gradlew testDebugUnitTest`
+   - `./gradlew testDebugUnitTest --tests '*RemoteConfigTemplateTest'`
    - `./gradlew :app:lintRelease`
-   - Record the Macrobenchmark frame-gate result; the gate is currently FAIL
-     on SM-X115 (~55 ms P95 vs the unchanged 30 ms threshold), with no
-     same-device before/after baseline. Do not claim a green performance gate
-     until a compatible device/emulator run passes.
+   - Firestore rules (emulator):
+     `npx --yes firebase-tools@14 emulators:exec --project demo-turn --only firestore "npm --prefix rules-tests test"`
+   - Record the Macrobenchmark frame-gate result. `scripts/check_frame_time.py`
+     reports `compilationMode` and P50/P90/P95. Uncompiled `run-from-apk`
+     measurements are ADVISORY (non-blocking) because they are not comparable
+     to the threshold; the 30 ms P95 threshold is unchanged and is enforced for
+     compiled runs (or with `FRAME_GATE_STRICT=1`). The existing SM-X115 result
+     is ~55 ms P95 with no same-device baseline — do not claim a green
+     performance gate until a compiled, compatible device run passes.
 
-2. **Release build succeeds**:
+2. **Release build succeeds with the real upload keystore**:
    ```bash
-   ./gradlew assembleRelease
+   # keystore.properties must exist and point at the upload keystore.
+   ./gradlew :app:validateSigningRelease assembleRelease bundleRelease
    ```
-   The signed APK is at `app/build/outputs/apk/release/app-release.apk`.
+   Only with a valid keystore does `assembleRelease` produce a signed APK at
+   `app/build/outputs/apk/release/app-release.apk`, and `bundleRelease` produce
+   the signed AAB at `app/build/outputs/bundle/release/app-release.aab` — the
+   AAB is the artifact to upload to Play. Without `keystore.properties` both
+   tasks now fail closed (no unsigned or debug-signed "release" is emitted).
+   CI additionally builds with a throwaway certificate and asserts the APK/AAB
+   certificate identity; that CI artifact is **not** uploadable to Play.
 
 3. **Device smoke test** passed on at least:
    - Phone (portrait)
@@ -117,14 +134,18 @@ build and upload via the Play Console API.
 ### Manual AAB build for release
 
 ```bash
-# 1. Ensure keystore.properties is present with signing config.
-# 2. Build the release AAB:
-./gradlew bundleRelease
+# 1. Ensure keystore.properties is present with the real upload signing config.
+#    Without it, step 2 fails closed.
+# 2. Validate the signing config and build the release AAB:
+./gradlew :app:validateSigningRelease bundleRelease
 
-# 3. Verify the AAB:
+# 3. Verify the AAB certificate identity (must match Play App Signing):
+keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
+
+# 4. Verify the AAB:
 bundletool build-apks --bundle=app/build/outputs/bundle/release/app-release.aab --output=app.apks --connected-device
 
-# 4. Upload app-release.aab to Play Console.
+# 5. Upload app-release.aab to Play Console.
 ```
 
 ## Release Notes Template

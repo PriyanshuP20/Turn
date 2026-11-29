@@ -1,7 +1,7 @@
 {
   "id": "level_056",
   "version": 1,
-  "name": "Level 056",
+  "name": "Crossed Currents",
   "rows": 8,
   "columns": 8,
   "tiles": [
@@ -10,7 +10,7 @@
     "#C.....#",
     "#......#",
     "#C.O.r##",
-    "#C...#C#",
+    "#C..C#.#",
     "#.r#RR.#",
     "########"
   ],

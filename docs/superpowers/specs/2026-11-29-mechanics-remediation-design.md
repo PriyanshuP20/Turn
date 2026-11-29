@@ -2,12 +2,18 @@
 
 - **Status:** APPROVED by user on 2026-11-29
 - **Date:** 2026-11-29
-- **Branch:** `development/1.0.7` (HEAD `4e2a20c`, pushed); new work local until approved
+- **Branch:** `development/1.0.7` (HEAD `ec209b1` at the docs review); implementation work is local until approved
 - **Trigger:** deep mechanics/level review found ~40 issues across engine, level data, tests and docs
 
 ## Intent and why
 
-The campaign is structurally clean (100/100 solvable), but the engine/solver disagree on failure, the MIRROR and LIMITED TURNS challenges can be lost on level load, several element interactions are wrong, eight levels have unreachable coins, two pars are inflated, three door levels never use their doors, the audit suite asserts nothing, and the design docs describe a different game. The goal is a correct, trustworthy mechanics layer and a level set whose data, tests and docs agree.
+The campaign is structurally clean (100/100 solvable), but the engine/solver disagree on failure, the MIRROR and LIMITED TURNS challenges can be lost on level load, several element interactions are wrong, fifteen levels have a coin that no winning run can collect (the earlier draft said eight; expanded by the 2026-11-29 engine audit), two pars are inflated, only one of ten door levels actually requires a door (L078), the audit suite asserts nothing, and the design docs describe a different game. The goal is a correct, trustworthy mechanics layer and a level set whose data, tests and docs agree.
+
+> **Docs-review note (2026-11-29):** `docs/LEVEL_DESIGN_GUIDE.md` and
+> `docs/levels/world_*.md` were regenerated, `WORLD_ELEMENT_REQUIREMENTS.md`
+> was reconciled, and the level-data scope was expanded to 15 broken-coin
+> levels. See `docs/superpowers/specs/2026-11-29-level-review-remediation-plan.md`
+> and `docs/2026-11-29-todo.md`. The code-level scope in this design is unchanged.
 
 ## What "fix everything" means here
 

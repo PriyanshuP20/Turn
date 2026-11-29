@@ -204,7 +204,11 @@ class ScreenshotTest {
                     rotation = BoardRotation.DEG_0,
                     predictedGhosts =
                         if (ball != null) {
-                            listOf(ball.id to com.littlebridge.turn.domain.model.Position(4, 5))
+                            listOf(
+                                ball.id to
+                                    com.littlebridge.turn.domain.model
+                                        .Position(4, 5),
+                            )
                         } else {
                             emptyList()
                         },
@@ -302,9 +306,12 @@ class ScreenshotTest {
                             mapOf(
                                 ball.id to
                                     listOf(
-                                        com.littlebridge.turn.domain.model.Position(1, 1),
-                                        com.littlebridge.turn.domain.model.Position(3, 1),
-                                        com.littlebridge.turn.domain.model.Position(3, 5),
+                                        com.littlebridge.turn.domain.model
+                                            .Position(1, 1),
+                                        com.littlebridge.turn.domain.model
+                                            .Position(3, 1),
+                                        com.littlebridge.turn.domain.model
+                                            .Position(3, 5),
                                     ),
                             )
                         } else {

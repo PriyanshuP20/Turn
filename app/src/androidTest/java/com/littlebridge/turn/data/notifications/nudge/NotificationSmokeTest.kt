@@ -67,7 +67,10 @@ class NotificationSmokeTest {
             )
             assertEquals(
                 "Turn smoke message",
-                active!!.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+                active!!
+                    .notification.extras
+                    .getCharSequence(Notification.EXTRA_TEXT)
+                    ?.toString(),
             )
         } finally {
             notificationManager.cancel(notificationId)

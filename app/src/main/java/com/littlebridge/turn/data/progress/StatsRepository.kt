@@ -19,7 +19,9 @@ private val Context.statsStore: DataStore<Preferences> by preferencesDataStore(n
  * Lifetime play statistics (doc: "Personal Statistics"). Written on every
  * rotation; cheap because DataStore edits are async and batched on disk.
  */
-class StatsRepository(private val context: Context) {
+class StatsRepository(
+    private val context: Context,
+) {
     private object Keys {
         val totalTurns = intPreferencesKey("total_turns")
         val clockwiseCount = intPreferencesKey("clockwise_count")

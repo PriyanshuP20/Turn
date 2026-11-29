@@ -3,6 +3,15 @@
 **Branch:** `feature/premium_user_flow`
 **Base:** `development_1.0.2`
 **Date:** 2026-08-30
+**Implementation status:** Implemented — reconciled with the current tree on 2026-11-29
+
+> **Current status (2026-11-29):** `BillingProducts` defines the four SKUs,
+> `BillingManager`/`BillingResultHandler` implement Play Billing 8,
+> `EntitlementManager`/`PremiumState` model the entitlement, and the UI gates
+> undo (1 free use), hints (level 1 free), characters (ad/premium unlock) and
+> ads. The only open work is external: Play Console product configuration,
+> server-side purchase verification, and pricing/`remove_ads` decisions. See
+> `docs/2026-11-29-todo.md`.
 
 ---
 
@@ -508,6 +517,8 @@ Shown when a free user hits a premium-only gate:
 - Purchase flow with test purchases (Play Console test track)
 - Restore purchases flow
 - Subscription expiry detection
+
+> **Doc review 2026-11-29:** the code-level Definition of Done items are implemented; the unchecked boxes below are the device/Play Console verification matrix (TODO-72/73), not missing code.
 
 ### Manual Test Cases
 - [ ] Free user sees ads in all placements
