@@ -809,8 +809,8 @@ fun GameScreen(
 
             GameMode.CUSTOM -> {
                 val level = customLevelRepository.load(levelId)
-                if (level != null) {
-                    val levelState = level.toGameState()
+                val levelState = level?.let { runCatching { it.toGameState() }.getOrNull() }
+                if (levelState != null) {
                     PendingGame.prepareRules(activeChallenges, levelState.allowUndo, sandboxEnabled = false)
                     PendingGame.startRun(levelId)
                     applyChallengeRules()

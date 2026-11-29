@@ -26,7 +26,9 @@ class CustomLevelRepository(
         dir
             .listFiles { file -> file.extension == "json" }
             ?.mapNotNull { file ->
-                runCatching { json.decodeFromString<Level>(file.readText()) }.getOrNull()
+                runCatching { json.decodeFromString<Level>(file.readText()) }
+                    .getOrNull()
+                    ?.takeIf { level -> runCatching { level.toGameState() }.isSuccess }
             }?.sortedByDescending { it.id }
             ?: emptyList()
 
@@ -38,7 +40,11 @@ class CustomLevelRepository(
 
     fun load(id: String): Level? =
         fileFor(id)?.takeIf { it.exists() }?.let { file ->
-            runCatching { json.decodeFromString<Level>(file.readText()) }.getOrNull()
+            runCatching {
+                val level = json.decodeFromString<Level>(file.readText())
+                level.toGameState()
+                level
+            }.getOrNull()
         }
 
     fun save(level: Level): Level {

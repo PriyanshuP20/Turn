@@ -36,6 +36,10 @@ plain text and should be trimmed from the section below before upload.
 - **Notifications, including the flexible-update one, cannot post without
   permission on Android 13+.** The guards cover local nudges, daily reminders
   and the update notification.
+- **Malformed custom levels are skipped instead of crashing the game.**
+  Unknown entity types/colors or out-of-bounds entities are now rejected when
+  loading saved custom levels. Older custom/community payloads that use them
+  may disappear from the collection; re-import an updated payload to play them.
 
 ### Improved
 
