@@ -16,22 +16,27 @@ data class Level(
 ) {
     fun toGameState(): GameState {
         val parsed = LevelParser.parse(tiles)
+        validateEntityIds()
         // The JSON `objects`/`targets` arrays are honored when present —
         // silently dropping them would load a level missing entities.
+        // Malformed entities fail here instead of reaching gameplay.
         val extraBalls =
-            objects.filter { it.type == "ball" }.map { obj ->
+            objects.map { obj ->
+                if (obj.type != "ball") {
+                    throw LevelParseException("Unsupported object type '${obj.type}' for entity '${obj.id}'")
+                }
                 Ball(
                     id = obj.id,
-                    position = Position(obj.row, obj.column),
-                    color = parseColor(obj.color),
+                    position = checkedPosition(obj.id, obj.row, obj.column, parsed.board),
+                    color = parseColor(obj.id, obj.color),
                 )
             }
         val extraTargets =
             targets.map { t ->
                 Target(
                     id = t.id,
-                    position = Position(t.row, t.column),
-                    color = parseColor(t.color),
+                    position = checkedPosition(t.id, t.row, t.column, parsed.board),
+                    color = parseColor(t.id, t.color),
                 )
             }
         return GameState(
@@ -49,13 +54,42 @@ data class Level(
         )
     }
 
-    private fun parseColor(name: String?): BallColor =
+    private fun validateEntityIds() {
+        val seen = mutableSetOf<String>()
+        for (id in objects.map { it.id } + targets.map { it.id }) {
+            if (!seen.add(id)) {
+                throw LevelParseException("Duplicate entity id '$id'")
+            }
+        }
+    }
+
+    private fun checkedPosition(
+        id: String,
+        row: Int,
+        column: Int,
+        board: Board,
+    ): Position {
+        if (row !in 0 until board.rows || column !in 0 until board.columns) {
+            throw LevelParseException(
+                "Entity '$id' at ($row, $column) is outside the ${board.rows}x${board.columns} board",
+            )
+        }
+        return Position(row, column)
+    }
+
+    // Only LevelObject.color is nullable in the schema; its existing neutral
+    // default is preserved, while unknown names are rejected.
+    private fun parseColor(
+        entityId: String,
+        name: String?,
+    ): BallColor =
         when (name?.lowercase()) {
+            null -> BallColor.NEUTRAL
             "red", "r" -> BallColor.RED
             "blue", "b" -> BallColor.BLUE
             "green", "g" -> BallColor.GREEN
             "yellow", "y" -> BallColor.YELLOW
-            else -> BallColor.NEUTRAL
+            else -> throw LevelParseException("Unknown color '$name' for entity '$entityId'")
         }
 }
 

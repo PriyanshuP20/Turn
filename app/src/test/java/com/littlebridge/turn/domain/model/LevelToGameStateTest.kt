@@ -1,6 +1,7 @@
 package com.littlebridge.turn.domain.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
@@ -69,19 +70,75 @@ class LevelToGameStateTest {
     }
 
     @Test
-    fun `unknown object type is ignored and unknown colors fall back`() {
+    fun unknownObjectTypeThrows() {
         val l =
             level(
                 listOf("###", "#.#", "###"),
+                objects = listOf(LevelObject(id = "w1", type = "wall", row = 1, column = 1)),
+            )
+        assertThrows(LevelParseException::class.java) { l.toGameState() }
+    }
+
+    @Test
+    fun unknownColorThrows() {
+        val ball =
+            level(
+                listOf("###", "#.#", "###"),
+                objects = listOf(LevelObject(id = "b1", type = "ball", color = "octarine", row = 1, column = 1)),
+            )
+        assertThrows(LevelParseException::class.java) { ball.toGameState() }
+
+        val target = level(listOf("###", "#.#", "###"), targets = listOf(LevelTarget(id = "t1", color = "octarine", row = 1, column = 1)))
+        assertThrows(LevelParseException::class.java) { target.toGameState() }
+    }
+
+    @Test
+    fun outOfBoundsEntityThrows() {
+        val badRow =
+            level(
+                listOf("###", "#.#", "###"),
+                objects = listOf(LevelObject(id = "b1", type = "ball", color = "red", row = 3, column = 1)),
+            )
+        assertThrows(LevelParseException::class.java) { badRow.toGameState() }
+
+        val badColumn =
+            level(
+                listOf("###", "#.#", "###"),
+                targets = listOf(LevelTarget(id = "t1", color = "blue", row = 1, column = 3)),
+            )
+        assertThrows(LevelParseException::class.java) { badColumn.toGameState() }
+    }
+
+    @Test
+    fun duplicateEntityIdThrows() {
+        val sameType =
+            level(
+                listOf("#####", "#...#", "#####"),
                 objects =
                     listOf(
-                        LevelObject(id = "w1", type = "wall", row = 0, column = 0),
-                        LevelObject(id = "b1", type = "ball", color = "octarine", row = 1, column = 1),
+                        LevelObject(id = "dup", type = "ball", color = "red", row = 1, column = 1),
+                        LevelObject(id = "dup", type = "ball", color = "blue", row = 1, column = 2),
                     ),
             )
-        val state = l.toGameState()
-        assertEquals(1, state.objects.size)
-        assertEquals(BallColor.NEUTRAL, (state.objects.first() as Ball).color)
+        assertThrows(LevelParseException::class.java) { sameType.toGameState() }
+
+        val mixedType =
+            level(
+                listOf("###", "#.#", "###"),
+                objects = listOf(LevelObject(id = "dup", type = "ball", color = "red", row = 1, column = 1)),
+                targets = listOf(LevelTarget(id = "dup", color = "red", row = 1, column = 1)),
+            )
+        assertThrows(LevelParseException::class.java) { mixedType.toGameState() }
+    }
+
+    @Test
+    fun `null ball color keeps the neutral default`() {
+        val l =
+            level(
+                listOf("###", "#.#", "###"),
+                objects = listOf(LevelObject(id = "b1", type = "ball", row = 1, column = 1)),
+            )
+        assertEquals(BallColor.NEUTRAL, (l.toGameState().objects.first() as Ball).color)
     }
 
     @Test
